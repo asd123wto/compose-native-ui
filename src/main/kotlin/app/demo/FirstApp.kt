@@ -1,3 +1,8 @@
+package app.demo
+
+import androidx.compose.desktop.ui.tooling.preview.Preview
+import core.MyWindowStage
+import core.MyWindowsRouting
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.Button
 import androidx.compose.material.Text
@@ -19,7 +24,7 @@ class FirstApp : MyWindowStage() {
 
     init {
 
-        title = "FirstApp"
+        title = "app.demo.FirstApp"
         state = { rememberWindowState(width = 800.dp, height = 640.dp) }
         icon = { painterResource("icon.ico") }
     }
@@ -34,20 +39,21 @@ class FirstApp : MyWindowStage() {
         MyWindowsRouting.exit()
     }
 
-    override var content: @Composable () -> Unit = {
+    @Preview
+    @Composable
+    override fun content(){
         btnText = remember { mutableStateOf("hello First APP!") }
         Column {
             Text(btnText!!.value)
             Button({
                 jump(SecondApp::class) {
-                    Console.log("跳到SecondApp ")
+                    Console.log("打开SecondApp ")
                 }
             }) {
                 Text("跳到SecondApp ")
             }
         }
     }
-
 
 }
 

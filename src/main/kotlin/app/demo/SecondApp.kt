@@ -1,3 +1,7 @@
+package app.demo
+
+import androidx.compose.desktop.ui.tooling.preview.Preview
+import core.MyWindowStage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.Button
 import androidx.compose.material.Text
@@ -14,15 +18,16 @@ import cn.hutool.core.lang.Console
 class SecondApp : MyWindowStage() {
 
     init {
-        title = "SecondApp"
+        title = "app.demo.SecondApp"
         state = { rememberWindowState(width = 1024.dp, height = 768.dp) }
         icon = { painterResource("icon.ico") }
     }
 
-
-    override var content: @Composable () -> Unit = {
+    @Preview
+    @Composable
+    override fun content() {
         Column {
-            Text("hello SecondApp!")
+            Text("hello app.demo.SecondApp!")
             Button({
                 val firstApp = getRequestApp<FirstApp>()
                 firstApp?.let {
@@ -34,5 +39,6 @@ class SecondApp : MyWindowStage() {
             }
         }
     }
+
 
 }

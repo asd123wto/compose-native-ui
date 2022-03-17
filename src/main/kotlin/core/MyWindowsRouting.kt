@@ -1,8 +1,10 @@
+package core
+
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.Window
-import cn.hutool.core.util.IdUtil
 import kotlin.reflect.KClass
 
 /**
@@ -13,7 +15,15 @@ import kotlin.reflect.KClass
 class MyWindowsRouting {
 
     companion object {
-        val windows = mutableStateMapOf<String, MyWindow>()
+        val windows = mutableStateListOf<MyWindow>()
+
+        fun foundWindow(id: String): MyWindow? {
+            windows.forEach { v ->
+                if (v.classId == id)
+                    return v
+            }
+            return null
+        }
 
         fun runMain(mainStage: KClass<out MyWindowStage>, callBack: (() -> Unit)?): Companion {
             openNewWindow(this, mainStage, callBack)
@@ -22,7 +32,15 @@ class MyWindowsRouting {
 
         fun openNewWindow(stage: Any, targetStage: KClass<out MyWindowStage>, callBack: (() -> Unit)?) {
             val target = targetStage.java
-            val id = IdUtil.simpleUUID()
+            val id = target.name
+            val win = foundWindow(id)
+            if (win != null) {
+                win.frame?.let {
+                    it.isAlwaysOnTop = true
+                    it.isAlwaysOnTop = win.window!!.alwaysOnTop
+                }
+                return
+            }
             val window = target.getDeclaredConstructor().newInstance()
             target.superclass.getDeclaredField("stageId").apply {
                 isAccessible = true
@@ -34,19 +52,24 @@ class MyWindowsRouting {
                     set(window, stage.stageId)
                 }
             }
-            windows[id] = MyWindow().apply {
+            windows.add(MyWindow().apply {
+                this.classId = id
                 this.window = window
                 this.callBack = callBack
             }
+            )
         }
 
         @Composable
         fun myWindow(myWindow: MyWindow): Unit {
             val window = myWindow.window!!
             fun content(): @Composable (FrameWindowScope.() -> Unit) = {
+                myWindow.frame = this.window
+                myWindow.frame?.isAlwaysOnTop = window.alwaysOnTop
                 myWindow.callBack?.let { it() }
                 window.content()
             }
+
             return Window(
                 onCloseRequest = window::close,
                 title = window.title,
@@ -58,7 +81,7 @@ class MyWindowsRouting {
                 resizable = window.resizable,
                 enabled = window.enabled,
                 focusable = window.focusable,
-                alwaysOnTop = window.alwaysOnTop,
+                alwaysOnTop = true,
                 onPreviewKeyEvent = window.onPreviewKeyEvent,
                 onKeyEvent = window.onKeyEvent,
             )
@@ -71,8 +94,10 @@ class MyWindowsRouting {
     }
 
     class MyWindow {
+        var classId: String? = null
         var window: MyWindowStage? = null
         var callBack: (() -> Unit)? = null
+        var frame: ComposeWindow? = null
     }
 
 }

@@ -1,3 +1,6 @@
+package core
+
+import androidx.compose.desktop.ui.tooling.preview.Preview
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.KeyEvent
@@ -21,10 +24,15 @@ abstract class MyWindowStage {
     var alwaysOnTop: Boolean = false
     var onPreviewKeyEvent: (KeyEvent) -> Boolean = { false }
     var onKeyEvent: (KeyEvent) -> Boolean = { false }
-    abstract var content: @Composable () -> Unit
+//    abstract var content: @Composable () -> Unit
+
+    @Override
+    @Preview
+    @Composable
+    abstract fun content()
 
     open fun close() {
-        MyWindowsRouting.windows.remove(stageId)
+        MyWindowsRouting.windows.remove(MyWindowsRouting.foundWindow(stageId))
     }
 
     fun jump(targetStage: KClass<out MyWindowStage>, callBack: (() -> Unit)?) {
@@ -33,7 +41,7 @@ abstract class MyWindowStage {
 
     fun <T : MyWindowStage> getRequestApp(): T? {
         stagePid?.let {
-            MyWindowsRouting.windows[stagePid]?.let {
+            MyWindowsRouting.foundWindow(stagePid)?.let {
                 return it.window as T
             }
         }
