@@ -1,14 +1,14 @@
 import org.jetbrains.compose.compose
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
-    kotlin("jvm") version "1.5.21"
-    id("org.jetbrains.compose") version "1.0.0-alpha3"
+    kotlin("multiplatform")
+    id("org.jetbrains.compose")
 }
 
 group = "xyz.labmem"
-version = "1.0"
+version = "1.0-SNAPSHOT"
+
 
 repositories {
     google()
@@ -16,13 +16,30 @@ repositories {
     maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
 }
 
-dependencies {
-    implementation(compose.desktop.currentOs)
-    implementation ("cn.hutool:hutool-all:5.7.13")
-}
+//subprojects {
+//    apply(plugin = "org.jetbrains.kotlin.jvm")
+//    val implementation by configurations
+//    dependencies {
+//        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.3")
+//        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.2")
+//    }
+//}
 
-tasks.withType<KotlinCompile>() {
-    kotlinOptions.jvmTarget = "11"
+kotlin {
+    jvm {
+        compilations.all {
+            kotlinOptions.jvmTarget = "11"
+        }
+        withJava()
+    }
+    sourceSets {
+        val jvmMain by getting {
+            dependencies {
+                implementation(compose.desktop.currentOs)
+            }
+        }
+        val jvmTest by getting
+    }
 }
 
 compose.desktop {
@@ -30,7 +47,7 @@ compose.desktop {
         mainClass = "MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "try"
+            packageName = "composejb-ui"
             packageVersion = "1.0.0"
         }
     }

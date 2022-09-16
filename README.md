@@ -1,7 +1,7 @@
-# TryComposeDesktop
+# uglyUI
 
 #### 介绍
-试玩compose-desktop
+用于compose-jb for desktop 的ui组件
 
 #### 软件架构
 软件架构说明
