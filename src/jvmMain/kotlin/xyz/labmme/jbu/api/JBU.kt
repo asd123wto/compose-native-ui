@@ -29,13 +29,21 @@ object JBU {
     @Composable
     fun Button(
         style: BtnStyle = BtnStyle(),
-        text: String? = "Button",
+        text: String? = "",
         icon: IconStyle = IconStyle(),
         enabled: Boolean = true,
         modifier: Modifier = Modifier,
         onClickSync: (suspend () -> Unit)? = null,
         onClick: (suspend () -> Unit)? = null,
-    ) = ButtonBuilder().build(style, text, icon, enabled, modifier, onClickSync, onClick)
+    ) = ButtonBuilder().build(
+        style,
+        if (text.isNullOrBlank()) if (icon.imageVector == null) "Button" else "" else text,
+        icon,
+        enabled,
+        modifier,
+        onClickSync,
+        onClick
+    )
 
     @Composable
     fun TextInput(

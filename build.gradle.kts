@@ -15,13 +15,15 @@ repositories {
     mavenCentral()
     maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
 }
-
 //subprojects {
 //    apply(plugin = "org.jetbrains.kotlin.jvm")
+//    group = "xyz.labmem"
+//    version = "1.0-SNAPSHOT"
 //    val implementation by configurations
 //    dependencies {
-//        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.3")
-//        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.2")
+////        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.6.3")
+////        implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.2")
+//        implementation("androidx.compose.material:material-icons-extended:1.2.1")
 //    }
 //}
 

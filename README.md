@@ -3,6 +3,8 @@
 #### 介绍
 用于compose-jb for desktop 的ui组件
 
+![img.png](img.png)
+
 #### 软件架构
 软件架构说明
 

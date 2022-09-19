@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.Dp
  * @author: liutianyu
  * @date: 2022/7/11 16:44
  */
-@Deprecated("使用画板做的加载动画，若一直显示有可能影响性能")
+@Deprecated("使用画板做的加载动画，若一直显示有可能影响性能所以放弃此组件")
 class LoadingAnimation {
 
     @Composable

@@ -39,7 +39,7 @@ import xyz.labmme.jbu.style.InputStyle
 import xyz.labmme.jbu.tool.toDp
 
 /**
- * @description: do something
+ * @description: 输入框
  * @author: liutianyu
  * @date: 2022/7/8 16:28
  */

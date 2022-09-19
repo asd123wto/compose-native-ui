@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 import xyz.labmme.jbu.style.MessageStyle
 
+/**
+ * 消息
+ */
 class MessageBuilder(
     private val lable: String?,
     private val msg: String,

@@ -23,7 +23,7 @@ import xyz.labmme.jbu.pojo.TabsData
 import xyz.labmme.jbu.style.TabStyle
 
 /**
- * @description: do something
+ * @description: 标签
  * @author: liutianyu
  * @date: 2022/7/26 14:58
  */

@@ -68,7 +68,7 @@ class BtnEnums {
                     warning -> Color(240, 160, 32)
                     error -> Color(208, 48, 80)
                 }
-                tow -> when (this) {
+                two -> when (this) {
                     default -> Color(244, 245, 245)
                     primary -> Color(204, 234, 218)
                     info -> Color(219, 235, 253)
@@ -102,7 +102,7 @@ class BtnEnums {
                     warning -> Color(252, 176, 64)
                     error -> Color(222, 87, 109)
                 }
-                tow -> when (this) {
+                two -> when (this) {
                     default -> Color(236, 237, 237)
                     primary -> Color(204, 234, 218)
                     info -> Color(206, 227, 252)
@@ -160,7 +160,7 @@ class BtnEnums {
 
     }
 
-    enum class Level { one, tow, three, four, ghost }
+    enum class Level { one, two, three, four, ghost }
 
     enum class Shape {
         default, round;

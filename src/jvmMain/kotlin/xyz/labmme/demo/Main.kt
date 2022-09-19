@@ -36,10 +36,11 @@ fun main() = application {
         val tabList = remember {
             mutableStateListOf<TabsData>().apply {
                 add(TabsData(title = "首页") { Home().show() })
-                add(TabsData(title = "按钮", true) { Button().show() })
+                add(TabsData(title = "按钮",true ) { Button().show() })
                 add(TabsData(title = "输入框") {})
                 add(TabsData(title = "弹出层") {})
                 add(TabsData(title = "标签") {})
+                add(TabsData(title = "栅格",) {Grid().show()})
             }
         }
         Box(modifier = Modifier.fillMaxSize().padding(10f.toDp())) {
