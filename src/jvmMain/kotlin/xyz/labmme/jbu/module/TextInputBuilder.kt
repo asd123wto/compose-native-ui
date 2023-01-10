@@ -106,12 +106,12 @@ class TextInputBuilder {
                     boxWidth_b = it.width.toFloat()
                 }
                 .onPointerEvent(PointerEventType.Enter) {
-                    lineColor = Color(85, 174, 102)
+                    lineColor = style.status.focusedColor()
                     cleanBtnShow = true
                 }
                 .onPointerEvent(PointerEventType.Exit) {
                     if (!lineShow)
-                        lineColor = Color(224, 224, 230)
+                        lineColor = style.status.color()
                     if (textValue.isEmpty() || !lineShow)
                         cleanBtnShow = false
                 }
@@ -150,7 +150,7 @@ class TextInputBuilder {
                             if (Regex("^-?\\d+(\\.\\d+)?$").matches(it) || Regex("^-?\\d+(\\.)?$").matches(it) || it.isBlank() || it == "-") {
                                 cacheValue = it
                             }
-                            textValue = cacheValue
+                            textValue = cacheValue.trim()
                         }
                         if (style.type == InputEnums.Type.trim) {
                             textValue += "_"
@@ -165,7 +165,8 @@ class TextInputBuilder {
                         onValueChange(textValue)
                     },
                     textStyle = TextStyle(
-                        fontSize = style.size.fontSize()
+                        fontSize = style.size.fontSize(),
+                        color = if (enabled) Color.Unspecified else Color(213, 209, 219)
                     ),
                     modifier = Modifier
                         .fillMaxHeight()
@@ -176,12 +177,12 @@ class TextInputBuilder {
                             when {
                                 // 我被聚焦了
                                 it.isFocused -> {
-                                    lineColor = Color(85, 174, 102)
+                                    lineColor = style.status.focusedColor()
                                     lineShow = true
                                 }
                                 // 是否处于捕获状态
                                 !it.isCaptured -> {
-                                    lineColor = Color(224, 224, 230)
+                                    lineColor = style.status.color()
                                     lineShow = false
                                     cleanBtnShow = false
                                 }
@@ -218,7 +219,7 @@ class TextInputBuilder {
                         }
                     },
                 )
-                cleanBtn((lineShow || cleanBtnShow) && textValue.isNotEmpty()) {
+                cleanBtn((lineShow || cleanBtnShow) && textValue.isNotEmpty() && enabled && !readOnly) {
                     textValue = ""
                     onValueChange("")
                 }

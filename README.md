@@ -3,11 +3,19 @@
 #### 介绍
 用于compose-jb for desktop 的ui组件
 
-![img.png](img.png)
+目前实现了:按钮、标签、输入框（单行）、栅格、弹窗等，全组件自适应大小
+
+这个坑实在填不了了，我太菜了😭，性能不行有点卡。等compose desktop出正式版再试试
+
+![img.png](rmimg/img.png)
+![img1.png](rmimg/img1.png)
+![img2.png](rmimg/img2.png)
+![img3.png](rmimg/img3.png)
+![img4.png](rmimg/img4.png)
+![img5.png](rmimg/img5.png)
 
 #### 软件架构
 软件架构说明
-
 
 #### 安装教程
 

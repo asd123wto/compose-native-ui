@@ -68,6 +68,14 @@ class InputEnums {
                 error -> Color(203, 73, 101)
             }
         }
+
+        fun focusedColor(): Color {
+            return when (this) {
+                ok -> Color(85, 174, 102)
+                warning -> Color(252,176,64)
+                error -> Color(222,87,109)
+            }
+        }
     }
 
     enum class Type {
