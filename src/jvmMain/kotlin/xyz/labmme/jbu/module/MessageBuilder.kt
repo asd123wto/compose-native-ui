@@ -38,7 +38,7 @@ class MessageBuilder(
                 delay(200)
                 y = 0f
                 alpha = 1f
-                delay(style.time)
+                delay(if (style.time < 0) 1800000 else style.time)
                 y = -20f
                 alpha = 0.1f
                 delay(200)

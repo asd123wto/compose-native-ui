@@ -81,7 +81,6 @@ class TextInput {
                     }.push {
                         //密码
                         password()
-                    }.push {
                     }.build(2, auto = false)
                 }
             }

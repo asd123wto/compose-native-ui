@@ -22,7 +22,7 @@ import xyz.labmme.jbu.style.MessageStyle
  */
 @OptIn(DelicateCoroutinesApi::class)
 class JBM {
-    private var loadingState: MutableState<Boolean> = mutableStateOf(false)
+    var loadingState: MutableState<Boolean> = mutableStateOf(false)
 
     private var loadingType: MutableState<Int> = mutableStateOf(0)
 
@@ -34,8 +34,7 @@ class JBM {
 
     private var idPool = 0
 
-    fun loading(state: Boolean, type: Int = 0, msg: String = "loading..") {
-        loadingState.value = state
+    fun loading(type: Int = 0, msg: String = "loading..") {
         loadingType.value = type
         loadingMsg.value = msg
     }

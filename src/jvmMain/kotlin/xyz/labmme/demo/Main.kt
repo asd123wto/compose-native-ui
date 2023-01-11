@@ -4,11 +4,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.Text
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
@@ -38,8 +41,18 @@ fun main() = application {
                 add(TabsData(title = "首页") { Home().show() })
                 add(TabsData(title = "按钮") { Button().show() })
                 add(TabsData(title = "输入框") { TextInput().show() })
-                add(TabsData(title = "弹出层") {})
-                add(TabsData(title = "标签") {})
+                add(TabsData(title = "弹出层") { Alert().show() })
+                add(TabsData(title = "标签") {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "上面就是标签，看看就好懒得写了 🤣",
+                            fontSize = 30.sp,
+                        )
+                    }
+                })
                 add(TabsData(title = "栅格") { Grid().show() })
             }
         }
