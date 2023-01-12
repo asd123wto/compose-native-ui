@@ -46,10 +46,10 @@ kotlin {
 
 compose.desktop {
     application {
-        mainClass = "MainKt"
+        mainClass = "xyz.labmme.demo.MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "composejb-ui"
+            packageName = "composejb-ui Demo"
             packageVersion = "1.0.0"
         }
     }
