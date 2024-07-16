@@ -66,7 +66,7 @@ class JBM {
         } else id
 
     init {
-        GlobalScope.launch(Dispatchers.Main) {
+        GlobalScope.launch {
             while (true) {
                 if (showList.size == 0) {
                     delay(500)
@@ -83,7 +83,7 @@ class JBM {
     fun register(scope: FrameWindowScope) {
         var scopeWidth by remember { mutableStateOf(0) }
         var scopeHeight by remember { mutableStateOf(0) }
-        GlobalScope.launch(Dispatchers.Main) {
+        GlobalScope.launch {
             while (true) {
                 scopeWidth = scope.window.width
                 scopeHeight = scope.window.height

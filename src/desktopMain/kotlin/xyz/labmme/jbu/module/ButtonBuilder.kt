@@ -185,7 +185,7 @@ class ButtonBuilder {
                     .onPointerEvent(PointerEventType.Release) {
                         if (enabledState) {
                             ma = 0f
-                            GlobalScope.launch(Dispatchers.Main) {
+                            GlobalScope.launch {
                                 delay(100)
                                 sw = 2f
                                 rw = 3f
@@ -197,7 +197,7 @@ class ButtonBuilder {
                     .onPointerEvent(PointerEventType.Press) {
                         if (enabledState) {
                             ma = 0.4f
-                            GlobalScope.launch(Dispatchers.Main) {
+                            GlobalScope.launch {
                                 sw = 4f
                                 ra = 0.4f
                                 rw = 1.5f
@@ -210,7 +210,7 @@ class ButtonBuilder {
                             focusRequester.requestFocus()
                             //优先同步方法
                             if (onClickSync != null) {
-                                GlobalScope.launch(Dispatchers.Main) {
+                                GlobalScope.launch {
                                     enabledState = false
                                     syncState = true
                                     onClickSync()
@@ -218,7 +218,7 @@ class ButtonBuilder {
                                     enabledState = true
                                 }
                             } else if (onClick != null) {
-                                GlobalScope.launch(Dispatchers.Main) {
+                                GlobalScope.launch {
                                     onClick()
                                 }
                             }

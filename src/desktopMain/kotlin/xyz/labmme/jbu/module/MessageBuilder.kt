@@ -34,7 +34,7 @@ class MessageBuilder(
         var alpha by remember { mutableStateOf(0f) }
         val alphaA by animateFloatAsState(alpha)
         if (run) {
-            GlobalScope.launch(Dispatchers.Main) {
+            GlobalScope.launch {
                 delay(200)
                 y = 0f
                 alpha = 1f

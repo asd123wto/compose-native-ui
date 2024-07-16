@@ -159,7 +159,7 @@ class Alert {
                         JBU.Button(text = "loading模态1（5秒）", style = BtnStyle { it.type = BtnEnums.Type.default }) {
                             modal.loading()
                             modal.loadingState.value = true
-                            GlobalScope.launch(Dispatchers.Main) {
+                            GlobalScope.launch {
                                 delay(5000)
                                 modal.loadingState.value = false
                             }
@@ -167,7 +167,7 @@ class Alert {
                         JBU.Button(text = "loading模态2（5秒）", style = BtnStyle { it.type = BtnEnums.Type.default }) {
                             modal.loading(1)
                             modal.loadingState.value = true
-                            GlobalScope.launch(Dispatchers.Main) {
+                            GlobalScope.launch {
                                 delay(5000)
                                 modal.loadingState.value = false
                             }
@@ -230,7 +230,7 @@ class Alert {
                         text = "启动Loading",
                         style = BtnStyle { it.type = BtnEnums.Type.success }) {
                         modal.loadingState.value = true
-                        GlobalScope.launch(Dispatchers.Main) {
+                        GlobalScope.launch {
                             delay(time.toLong())
                             modal.loadingState.value = false
                         }

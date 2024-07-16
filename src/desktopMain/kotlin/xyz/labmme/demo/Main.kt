@@ -3,9 +3,7 @@ package xyz.labmme.demo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.Text
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +35,7 @@ fun main() = application {
         //注册弹出层
         modal.register(this)
         val tabList = remember {
-            mutableStateListOf<TabsData>().apply {
+            ArrayList<TabsData>().apply {
                 add(TabsData(title = "首页") { Home().show() })
                 add(TabsData(title = "按钮") { Button().show() })
                 add(TabsData(title = "输入框") { TextInput().show() })
