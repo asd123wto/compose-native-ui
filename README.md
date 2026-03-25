@@ -1,47 +1,55 @@
-# uglyUI
+# NativeUI Compose Desktop
 
-#### 介绍
-用于compose-jb for desktop 的ui组件
+一个基于 **Compose Multiplatform Desktop** 的 UI 组件项目，设计思路对齐 [Naive UI](https://www.naiveui.com/)。
 
-目前实现了:按钮、标签、输入框（单行）、栅格、弹窗等，全组件自适应大小
+## 项目定位
 
-这个坑实在填不了了，我太菜了😭，性能不行有点卡。等compose desktop出正式版再试试
+- 本项目当前仅保留 `nativeui` 实现，历史 `JBU` 代码已清理。
+- 目标是提供一套可复用的 Compose Desktop 组件与文档站。
+- 组件风格、交互和 API 设计参考 Naive UI 的理念：
+  - 清晰的状态语义（default / success / warning / error）
+  - 统一的 token 化主题体系（亮色/暗色）
+  - 组件页“示例 + API 表”的文档结构
 
-![img.png](rmimg/img.png)
-![img1.png](rmimg/img1.png)
-![img2.png](rmimg/img2.png)
-![img3.png](rmimg/img3.png)
-![img4.png](rmimg/img4.png)
-![img5.png](rmimg/img5.png)
+## 当前能力
 
-#### 软件架构
-软件架构说明
+- 已实现组件：`Button`、`Input`、`Tabs`、`Message`、`Dialog`
+- 默认字体：`AlibabaPuHuiTi-3-55-RegularL3.ttf`（位于 `src/desktopMain/resources/font`）
+- 项目标识：`nativeui_logo.svg`（位于 `src/desktopMain/resources/svg`）
+- 文档站结构：
+  - 左侧菜单分组
+  - 右侧组件文档页（示例卡片 + API 参数表）
+  - 主题切换（浅色 / 深色 / 跟随系统）
 
-#### 安装教程
+## 技术栈
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+- Kotlin `2.1.20`
+- Compose Plugin `1.10.3`
+- Compose Multiplatform Desktop
+- Coroutines `1.10.1`
 
-#### 使用说明
+## 本地运行
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+```bash
+./gradlew.bat run
+```
 
-#### 参与贡献
+## 构建验证
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+```bash
+./gradlew.bat compileKotlinDesktop --rerun-tasks --console plain
+```
 
+## 目录说明
 
-#### 特技
+```text
+src/desktopMain/kotlin/xyz/labmme/nativeui/
+  components/   # 组件实现
+  theme/        # 主题与语义 token
+  demo/         # 文档站与组件示例
+  core/         # 通用类型与规范
+```
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+## 声明
+
+本项目是 **Compose Desktop 版本的 NativeUI 风格实现**，借鉴 Naive UI 的设计思想，不是 Vue Naive UI 的官方移植版。
