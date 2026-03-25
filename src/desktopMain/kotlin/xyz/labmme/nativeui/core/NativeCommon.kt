@@ -1,0 +1,16 @@
+package xyz.labmme.nativeui.core
+
+import androidx.compose.runtime.Composable
+
+enum class NativeSize {
+    Small, Medium, Large
+}
+
+enum class NativeStatus {
+    Default, Success, Warning, Error
+}
+
+data class NativeFieldSlots(
+    val prefix: (@Composable () -> Unit)? = null,
+    val suffix: (@Composable () -> Unit)? = null,
+)
