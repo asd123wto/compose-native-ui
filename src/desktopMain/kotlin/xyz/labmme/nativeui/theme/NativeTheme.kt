@@ -137,6 +137,25 @@ data class NativeMessageTokens(
 )
 
 @Immutable
+data class NativeNotificationTypeTokens(
+    val border: Color,
+    val background: Color,
+    val iconBackground: Color,
+    val icon: Color,
+)
+
+@Immutable
+data class NativeNotificationTokens(
+    val default: NativeNotificationTypeTokens,
+    val info: NativeNotificationTypeTokens,
+    val success: NativeNotificationTypeTokens,
+    val warning: NativeNotificationTypeTokens,
+    val error: NativeNotificationTypeTokens,
+    val closeIcon: Color,
+    val closeIconHover: Color,
+)
+
+@Immutable
 data class NativeDialogTokens(
     val mask: Color,
     val panelBackground: Color,
@@ -154,6 +173,7 @@ data class NativeSemanticTokens(
     val input: NativeInputTokens,
     val tabs: NativeTabsTokens,
     val message: NativeMessageTokens,
+    val notification: NativeNotificationTokens,
     val dialog: NativeDialogTokens,
 )
 
@@ -401,6 +421,40 @@ private fun buildMessageTokens(palette: NativePalette): NativeMessageTokens {
     )
 }
 
+private fun buildNotificationTypeTokens(
+    palette: NativePalette,
+    accent: Color?,
+): NativeNotificationTypeTokens {
+    val cardBackground = if (palette.isDark) Color(0xFF2A2E36) else Color(0xFFFFFFFF)
+    return if (accent == null) {
+        NativeNotificationTypeTokens(
+            border = palette.border,
+            background = cardBackground,
+            iconBackground = palette.cardAlt,
+            icon = palette.textMuted,
+        )
+    } else {
+        NativeNotificationTypeTokens(
+            border = accent.copy(alpha = if (palette.isDark) 0.74f else 0.52f),
+            background = cardBackground,
+            iconBackground = accent.copy(alpha = if (palette.isDark) 0.28f else 0.18f),
+            icon = accent,
+        )
+    }
+}
+
+private fun buildNotificationTokens(palette: NativePalette): NativeNotificationTokens {
+    return NativeNotificationTokens(
+        default = buildNotificationTypeTokens(palette, accent = null),
+        info = buildNotificationTypeTokens(palette, accent = palette.info),
+        success = buildNotificationTypeTokens(palette, accent = palette.success),
+        warning = buildNotificationTypeTokens(palette, accent = palette.warning),
+        error = buildNotificationTypeTokens(palette, accent = palette.error),
+        closeIcon = palette.textMuted,
+        closeIconHover = palette.text,
+    )
+}
+
 private fun buildDialogTokens(palette: NativePalette): NativeDialogTokens {
     return NativeDialogTokens(
         mask = if (palette.isDark) Color(0xB3000000) else Color(0x66000000),
@@ -424,6 +478,7 @@ private fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         input = buildInputTokens(palette),
         tabs = buildTabsTokens(palette),
         message = buildMessageTokens(palette),
+        notification = buildNotificationTokens(palette),
         dialog = buildDialogTokens(palette),
     )
 }

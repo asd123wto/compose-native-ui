@@ -21,6 +21,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,9 @@ import xyz.labmme.demo.ThemeMode
 import xyz.labmme.nativeui.components.NativeMessageItem
 import xyz.labmme.nativeui.components.NativeMessagePlacement
 import xyz.labmme.nativeui.components.NativeMessageViewport
+import xyz.labmme.nativeui.components.NativeNotificationPlacement
+import xyz.labmme.nativeui.components.NativeNotificationViewport
+import xyz.labmme.nativeui.components.rememberNativeNotificationHostState
 import xyz.labmme.nativeui.components.NativeSection
 import xyz.labmme.nativeui.components.NativeSurface
 import xyz.labmme.nativeui.components.NativeTabs
@@ -61,6 +65,7 @@ private const val PAGE_BUTTON = "button"
 private const val PAGE_INPUT = "input"
 private const val PAGE_TABS = "tabs"
 private const val PAGE_MESSAGE = "message"
+private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
 
 private val menuGroups = listOf(
@@ -93,8 +98,8 @@ private val menuGroups = listOf(
         title = "反馈",
         items = listOf(
             DocMenuItem(PAGE_MESSAGE, "Message 消息", true),
+            DocMenuItem(PAGE_NOTIFICATION, "Notification 通知", true),
             DocMenuItem(PAGE_DIALOG, "Dialog 对话框", true),
-            DocMenuItem("notification", "Notification 通知", false),
             DocMenuItem("spin", "Spin 加载中", false),
         ),
     ),
@@ -122,6 +127,10 @@ fun RebuiltApp(
     var messageIdSeed by remember { mutableLongStateOf(0L) }
     var messages by remember { mutableStateOf(listOf<NativeMessageItem>()) }
     var messagePlacement by remember { mutableStateOf(NativeMessagePlacement.Top) }
+    val notificationHostState = rememberNativeNotificationHostState()
+    var notificationPlacement by remember { mutableStateOf(NativeNotificationPlacement.TopRight) }
+    var notificationScrollable by remember { mutableStateOf(false) }
+    var notificationMax by remember { mutableIntStateOf(5) }
 
     fun pushMessage(item: NativeMessageItem) {
         messageIdSeed += 1
@@ -164,6 +173,15 @@ fun RebuiltApp(
                             messagePlacement = messagePlacement,
                             onMessagePlacementChange = { messagePlacement = it },
                         )
+                        PAGE_NOTIFICATION -> NotificationPageAdvanced(
+                            hostState = notificationHostState,
+                            placement = notificationPlacement,
+                            onPlacementChange = { notificationPlacement = it },
+                            scrollable = notificationScrollable,
+                            onScrollableChange = { notificationScrollable = it },
+                            max = notificationMax,
+                            onMaxChange = { notificationMax = it.coerceIn(1, 12) },
+                        )
                         PAGE_DIALOG -> DialogPageAdvanced()
                         else -> ComingSoonPage(menuItemLabelMap[selectedKey] ?: "组件")
                     }
@@ -178,6 +196,17 @@ fun RebuiltApp(
             width = 396.dp,
             maxVisible = 6,
             placement = messagePlacement,
+            edgePadding = 24.dp,
+        )
+
+        NativeNotificationViewport(
+            items = notificationHostState.items,
+            onDismiss = { id -> notificationHostState.destroy(id) },
+            modifier = Modifier.fillMaxSize(),
+            width = 392.dp,
+            max = notificationMax,
+            scrollable = notificationScrollable,
+            placement = notificationPlacement,
             edgePadding = 24.dp,
         )
     }
@@ -326,7 +355,7 @@ private fun OverviewPage() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
                 Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
-                Text("3. 当前已完整覆盖：Button、Input、Tabs、Message、Dialog。", color = palette.text)
+                Text("3. 当前已完整覆盖：Button、Input、Tabs、Message、Notification、Dialog。", color = palette.text)
             }
         }
     }
