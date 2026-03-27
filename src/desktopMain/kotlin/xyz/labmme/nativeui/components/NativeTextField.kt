@@ -28,10 +28,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +44,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,10 +63,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmme.nativeui.core.NativeFieldSlots
@@ -89,6 +98,26 @@ enum class NativeInputType {
     Textarea,
 }
 
+@Stable
+class NativeInputController {
+    internal var clearAction: (() -> Unit)? = null
+    internal var focusAction: (() -> Unit)? = null
+    internal var blurAction: (() -> Unit)? = null
+    internal var selectAllAction: (() -> Unit)? = null
+    internal var scrollToTopAction: (() -> Unit)? = null
+    internal var scrollToBottomAction: (() -> Unit)? = null
+
+    fun clear() = clearAction?.invoke()
+    fun focus() = focusAction?.invoke()
+    fun blur() = blurAction?.invoke()
+    fun selectAll() = selectAllAction?.invoke()
+    fun scrollToTop() = scrollToTopAction?.invoke()
+    fun scrollToBottom() = scrollToBottomAction?.invoke()
+}
+
+@Composable
+fun rememberNativeInputController(): NativeInputController = remember { NativeInputController() }
+
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun NativeTextField(
@@ -115,9 +144,13 @@ fun NativeTextField(
     minRows: Int = 3,
     maxRows: Int = 6,
     onEnter: (() -> Unit)? = null,
+    onFocus: (() -> Unit)? = null,
+    onBlur: (() -> Unit)? = null,
+    onFocusChange: ((Boolean) -> Unit)? = null,
     previewState: NativeInputPreviewState? = null,
     slots: NativeFieldSlots = NativeFieldSlots(),
     showPasswordToggle: Boolean = true,
+    controller: NativeInputController? = null,
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
@@ -126,6 +159,8 @@ fun NativeTextField(
     val interactionSource = remember { MutableInteractionSource() }
     val focusedActual by interactionSource.collectIsFocusedAsState()
     var pointerHovered by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
     val resolvedType = when {
         password -> NativeInputType.Password
@@ -180,6 +215,7 @@ fun NativeTextField(
     )
 
     val lineHeight = when (size) {
+        NativeSize.Tiny -> 16.dp
         NativeSize.Small -> 18.dp
         NativeSize.Medium -> 20.dp
         NativeSize.Large -> 22.dp
@@ -190,6 +226,7 @@ fun NativeTextField(
 
     val shape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)
     val singleMinHeight = when (size) {
+        NativeSize.Tiny -> metrics.heightTiny
         NativeSize.Small -> metrics.heightSmall
         NativeSize.Medium -> metrics.heightMedium
         NativeSize.Large -> metrics.heightLarge
@@ -203,14 +240,24 @@ fun NativeTextField(
     val minHeight = if (multiline) multiMinHeight + 20.dp + counterReserve else singleMinHeight
 
     val horizontalPadding = when (size) {
+        NativeSize.Tiny -> 8.dp
         NativeSize.Small -> 10.dp
         NativeSize.Medium -> 12.dp
         NativeSize.Large -> 14.dp
     }
-    val verticalPadding = if (multiline) 10.dp else when (size) {
+    val verticalPadding = if (multiline) {
+        if (size == NativeSize.Tiny) 8.dp else 10.dp
+    } else when (size) {
+        NativeSize.Tiny -> 3.dp
         NativeSize.Small -> 5.dp
         NativeSize.Medium -> 9.dp
         NativeSize.Large -> 11.dp
+    }
+    val textFontSize = when (size) {
+        NativeSize.Tiny -> 13.sp
+        NativeSize.Small -> 14.sp
+        NativeSize.Medium -> 14.sp
+        NativeSize.Large -> 14.sp
     }
 
     val prefixSlot = when {
@@ -226,6 +273,72 @@ fun NativeTextField(
     }
     val effectiveMaxLength = maxLength ?: autoMaxLength
     val displayValue = if (effectiveMaxLength != null) value.take(effectiveMaxLength) else value
+    var fieldValue by remember { mutableStateOf(TextFieldValue(displayValue)) }
+    var lastFocusState by remember { mutableStateOf<Boolean?>(null) }
+
+    LaunchedEffect(displayValue) {
+        if (fieldValue.text != displayValue) {
+            val cursor = fieldValue.selection.end.coerceIn(0, displayValue.length)
+            fieldValue = TextFieldValue(
+                text = displayValue,
+                selection = TextRange(cursor),
+            )
+        }
+    }
+
+    LaunchedEffect(focusedActual) {
+        val previous = lastFocusState
+        lastFocusState = focusedActual
+        if (previous == null || previous == focusedActual) return@LaunchedEffect
+        onFocusChange?.invoke(focusedActual)
+        if (focusedActual) onFocus?.invoke() else onBlur?.invoke()
+    }
+
+    LaunchedEffect(controller, disabled, readOnly, multiline) {
+        controller?.clearAction = {
+            if (!disabled && !readOnly) {
+                val cleared = TextFieldValue("")
+                fieldValue = cleared
+                onValueChange("")
+            }
+        }
+        controller?.focusAction = {
+            if (!disabled) {
+                focusRequester.requestFocus()
+            }
+        }
+        controller?.blurAction = { focusManager.clearFocus(force = true) }
+        controller?.selectAllAction = {
+            if (!disabled) {
+                val text = fieldValue.text
+                fieldValue = fieldValue.copy(selection = TextRange(0, text.length))
+            }
+        }
+        controller?.scrollToTopAction = {
+            if (multiline) {
+                fieldValue = fieldValue.copy(selection = TextRange(0))
+                focusRequester.requestFocus()
+            }
+        }
+        controller?.scrollToBottomAction = {
+            if (multiline) {
+                val end = fieldValue.text.length
+                fieldValue = fieldValue.copy(selection = TextRange(end))
+                focusRequester.requestFocus()
+            }
+        }
+    }
+    DisposableEffect(controller) {
+        onDispose {
+            controller?.clearAction = null
+            controller?.focusAction = null
+            controller?.blurAction = null
+            controller?.selectAllAction = null
+            controller?.scrollToTopAction = null
+            controller?.scrollToBottomAction = null
+        }
+    }
+
     val textBodyModifier = when {
         !multiline -> Modifier.fillMaxWidth()
         autosize -> Modifier.fillMaxWidth().heightIn(min = minInputHeight, max = maxInputHeight)
@@ -279,10 +392,11 @@ fun NativeTextField(
         contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart,
     ) {
         BasicTextField(
-            value = displayValue,
-            onValueChange = { nextRawValue ->
+            value = fieldValue,
+            onValueChange = { nextFieldValue ->
                 if (disabled || readOnly) return@BasicTextField
 
+                val nextRawValue = nextFieldValue.text
                 val transformed = when (resolvedType) {
                     NativeInputType.Number -> {
                         if (nextRawValue == "" || nextRawValue == "-" || Regex("^-?\\d*(\\.\\d*)?$").matches(nextRawValue)) {
@@ -297,6 +411,11 @@ fun NativeTextField(
                 if (allowInput != null && !allowInput(transformed)) return@BasicTextField
 
                 val finalValue = if (effectiveMaxLength != null) transformed.take(effectiveMaxLength) else transformed
+                val selectionEnd = nextFieldValue.selection.end.coerceIn(0, finalValue.length)
+                fieldValue = nextFieldValue.copy(
+                    text = finalValue,
+                    selection = TextRange(selectionEnd),
+                )
                 onValueChange(finalValue)
             },
             enabled = !disabled,
@@ -317,7 +436,7 @@ fun NativeTextField(
             textStyle = TextStyle(
                 color = if (disabled) palette.textDisabled else palette.text,
                 lineHeight = lineHeight.value.sp,
-                fontSize = 14.sp,
+                fontSize = textFontSize,
             ),
             visualTransformation = if (resolvedType == NativeInputType.Password && !passwordVisible) {
                 PasswordVisualTransformation()
@@ -326,6 +445,7 @@ fun NativeTextField(
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .focusRequester(focusRequester)
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
                         onEnter?.invoke()
@@ -350,7 +470,7 @@ fun NativeTextField(
                             }
 
                             Box(modifier = Modifier.weight(1f), contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {
-                                if (displayValue.isEmpty() && placeholder.isNotEmpty()) {
+                                if (fieldValue.text.isEmpty() && placeholder.isNotEmpty()) {
                                     Text(text = placeholder, color = palette.textDisabled)
                                 }
                                 inner()
@@ -360,8 +480,11 @@ fun NativeTextField(
                                 NativeInputSpinner(color = palette.primary)
                             }
 
-                            if (clearable && displayValue.isNotEmpty() && !disabled && !readOnly) {
-                                ClearButton(tokens = inputTokens) { onValueChange("") }
+                            if (clearable && fieldValue.text.isNotEmpty() && !disabled && !readOnly) {
+                                ClearButton(tokens = inputTokens) {
+                                    fieldValue = TextFieldValue("")
+                                    onValueChange("")
+                                }
                             }
 
                             if (showPasswordToggle && resolvedType == NativeInputType.Password && !loading) {
@@ -380,11 +503,11 @@ fun NativeTextField(
                     }
 
                     if (showCount) {
-                        val countText = countFormatter?.invoke(displayValue.length, effectiveMaxLength)
+                        val countText = countFormatter?.invoke(fieldValue.text.length, effectiveMaxLength)
                             ?: if (effectiveMaxLength != null) {
-                                "${displayValue.length} / $effectiveMaxLength"
+                                "${fieldValue.text.length} / $effectiveMaxLength"
                             } else {
-                                displayValue.length.toString()
+                                fieldValue.text.length.toString()
                             }
                         Text(
                             text = countText,
@@ -421,8 +544,12 @@ fun NativeTextArea(
     minRows: Int = 3,
     maxRows: Int = 6,
     onEnter: (() -> Unit)? = null,
+    onFocus: (() -> Unit)? = null,
+    onBlur: (() -> Unit)? = null,
+    onFocusChange: ((Boolean) -> Unit)? = null,
     previewState: NativeInputPreviewState? = null,
     slots: NativeFieldSlots = NativeFieldSlots(),
+    controller: NativeInputController? = null,
 ) {
     NativeTextField(
         value = value,
@@ -447,10 +574,289 @@ fun NativeTextArea(
         minRows = minRows,
         maxRows = maxRows,
         onEnter = onEnter,
+        onFocus = onFocus,
+        onBlur = onBlur,
+        onFocusChange = onFocusChange,
         previewState = previewState,
         slots = slots,
         showPasswordToggle = false,
+        controller = controller,
     )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun NativePairInput(
+    startValue: String,
+    endValue: String,
+    onStartValueChange: (String) -> Unit,
+    onEndValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    separator: String = "to",
+    placeholderStart: String = "",
+    placeholderEnd: String = "",
+    size: NativeSize = NativeSize.Medium,
+    status: NativeStatus = NativeStatus.Default,
+    disabled: Boolean = false,
+    readOnly: Boolean = false,
+    round: Boolean = false,
+    clearable: Boolean = false,
+    allowInput: ((String) -> Boolean)? = null,
+    onEnter: (() -> Unit)? = null,
+) {
+    val palette = NativeThemeDefaults.palette
+    val metrics = NativeThemeDefaults.metrics
+    val motion = NativeThemeDefaults.motion
+    val inputTokens = NativeThemeDefaults.semantic.input
+
+    val startInteraction = remember { MutableInteractionSource() }
+    val endInteraction = remember { MutableInteractionSource() }
+    val focusedStart by startInteraction.collectIsFocusedAsState()
+    val focusedEnd by endInteraction.collectIsFocusedAsState()
+    var pointerHovered by remember { mutableStateOf(false) }
+
+    val focused = !disabled && (focusedStart || focusedEnd)
+    val hovered = !disabled && pointerHovered
+
+    val statusColor = when (status) {
+        NativeStatus.Default -> palette.border
+        NativeStatus.Success -> palette.success
+        NativeStatus.Warning -> palette.warning
+        NativeStatus.Error -> palette.error
+    }
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            disabled -> palette.border
+            focused -> palette.primary
+            status != NativeStatus.Default -> statusColor
+            hovered -> palette.borderHover
+            else -> palette.border
+        },
+        animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
+        label = "nativePairInputBorder",
+    )
+    val backgroundColor by animateColorAsState(
+        targetValue = when {
+            disabled -> palette.cardAlt
+            hovered && !focused -> palette.cardAlt
+            else -> palette.card
+        },
+        animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
+        label = "nativePairInputBackground",
+    )
+    val focusAlpha by animateFloatAsState(
+        targetValue = if (focused) 1f else 0f,
+        animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
+        label = "nativePairInputFocusAlpha",
+    )
+    val hoverAlpha by animateFloatAsState(
+        targetValue = if (hovered && !focused && status == NativeStatus.Default) 1f else 0f,
+        animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
+        label = "nativePairInputHoverAlpha",
+    )
+
+    val lineHeight = when (size) {
+        NativeSize.Tiny -> 16.dp
+        NativeSize.Small -> 18.dp
+        NativeSize.Medium -> 20.dp
+        NativeSize.Large -> 22.dp
+    }
+    val minHeight = when (size) {
+        NativeSize.Tiny -> metrics.heightTiny
+        NativeSize.Small -> metrics.heightSmall
+        NativeSize.Medium -> metrics.heightMedium
+        NativeSize.Large -> metrics.heightLarge
+    }
+    val horizontalPadding = when (size) {
+        NativeSize.Tiny -> 8.dp
+        NativeSize.Small -> 10.dp
+        NativeSize.Medium -> 12.dp
+        NativeSize.Large -> 14.dp
+    }
+    val verticalPadding = when (size) {
+        NativeSize.Tiny -> 3.dp
+        NativeSize.Small -> 5.dp
+        NativeSize.Medium -> 9.dp
+        NativeSize.Large -> 11.dp
+    }
+    val textFontSize = when (size) {
+        NativeSize.Tiny -> 13.sp
+        NativeSize.Small -> 14.sp
+        NativeSize.Medium -> 14.sp
+        NativeSize.Large -> 14.sp
+    }
+
+    val shape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)
+    val reserveTrailingSpace = clearable
+    val showClear = clearable && (startValue.isNotEmpty() || endValue.isNotEmpty()) && !disabled && !readOnly
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .onPointerEvent(PointerEventType.Enter) { pointerHovered = true }
+            .onPointerEvent(PointerEventType.Exit) { pointerHovered = false }
+            .background(backgroundColor, shape)
+            .border(1.dp, borderColor, shape)
+            .drawWithContent {
+                drawContent()
+                val baseRadius = if (round) this.size.height / 2f else metrics.radiusSmall.toPx()
+                val ringStroke = when {
+                    focusAlpha > 0f -> 2f
+                    hoverAlpha > 0f -> 1f
+                    else -> 0f
+                }
+                if (ringStroke > 0f) {
+                    val ringColor = if (focusAlpha > 0f) {
+                        inputTokens.focusRing.copy(alpha = focusAlpha)
+                    } else {
+                        inputTokens.hoverOutline.copy(alpha = hoverAlpha)
+                    }
+                    val inset = ringStroke / 2f
+                    drawRoundRect(
+                        color = ringColor,
+                        topLeft = Offset(inset, inset),
+                        size = Size(this.size.width - ringStroke, this.size.height - ringStroke),
+                        cornerRadius = CornerRadius(
+                            x = (baseRadius - inset).coerceAtLeast(0f),
+                            y = (baseRadius - inset).coerceAtLeast(0f),
+                        ),
+                        style = Stroke(width = ringStroke),
+                    )
+                }
+            }
+            .defaultMinSize(minHeight = minHeight)
+            .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = if (reserveTrailingSpace) 22.dp else 0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BasicTextField(
+                value = startValue,
+                onValueChange = { next ->
+                    if (disabled || readOnly) return@BasicTextField
+                    if (allowInput != null && !allowInput(next)) return@BasicTextField
+                    onStartValueChange(next)
+                },
+                enabled = !disabled,
+                readOnly = readOnly,
+                singleLine = true,
+                interactionSource = startInteraction,
+                cursorBrush = SolidColor(palette.primary),
+                textStyle = TextStyle(
+                    color = if (disabled) palette.textDisabled else palette.text,
+                    lineHeight = lineHeight.value.sp,
+                    fontSize = textFontSize,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+                            onEnter?.invoke()
+                        }
+                        false
+                    },
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (startValue.isEmpty() && placeholderStart.isNotEmpty()) {
+                            Text(text = placeholderStart, color = palette.textDisabled)
+                        }
+                        inner()
+                    }
+                },
+            )
+
+            NativePairSeparator(separator = separator, color = palette.textMuted)
+
+            BasicTextField(
+                value = endValue,
+                onValueChange = { next ->
+                    if (disabled || readOnly) return@BasicTextField
+                    if (allowInput != null && !allowInput(next)) return@BasicTextField
+                    onEndValueChange(next)
+                },
+                enabled = !disabled,
+                readOnly = readOnly,
+                singleLine = true,
+                interactionSource = endInteraction,
+                cursorBrush = SolidColor(palette.primary),
+                textStyle = TextStyle(
+                    color = if (disabled) palette.textDisabled else palette.text,
+                    lineHeight = lineHeight.value.sp,
+                    fontSize = textFontSize,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+                            onEnter?.invoke()
+                        }
+                        false
+                    },
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (endValue.isEmpty() && placeholderEnd.isNotEmpty()) {
+                            Text(text = placeholderEnd, color = palette.textDisabled)
+                        }
+                        inner()
+                    }
+                },
+            )
+
+        }
+
+        if (showClear) {
+            Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                ClearButton(tokens = inputTokens) {
+                    onStartValueChange("")
+                    onEndValueChange("")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativePairSeparator(separator: String, color: Color) {
+    val text = separator.trim()
+    when (text) {
+        "-" -> {
+            Canvas(modifier = Modifier.width(24.dp).height(12.dp)) {
+                val cy = size.height / 2f
+                val half = 5f
+                val cx = size.width / 2f
+                drawLine(
+                    color = color,
+                    start = Offset(cx - half, cy),
+                    end = Offset(cx + half, cy),
+                    strokeWidth = 1.7f,
+                    cap = StrokeCap.Round,
+                )
+            }
+        }
+        ":" -> {
+            Canvas(modifier = Modifier.width(24.dp).height(12.dp)) {
+                val cx = size.width / 2f
+                val top = size.height / 2f - 2.5f
+                val bottom = size.height / 2f + 2.5f
+                drawCircle(color = color, radius = 1.3f, center = Offset(cx, top))
+                drawCircle(color = color, radius = 1.3f, center = Offset(cx, bottom))
+            }
+        }
+        else -> {
+            Text(
+                text = text,
+                color = color,
+                fontSize = 12.sp,
+                modifier = Modifier.width(24.dp),
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
 }
 
 @Composable

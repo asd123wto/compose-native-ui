@@ -4,10 +4,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import xyz.labmme.nativeui.components.NativeButton
 import xyz.labmme.nativeui.components.NativeButtonLevel
 import xyz.labmme.nativeui.components.NativeButtonPreviewState
@@ -19,46 +23,50 @@ import xyz.labmme.nativeui.theme.NativeThemeDefaults
 @Composable
 fun ButtonPageAdvanced() {
     var clickCount by remember { mutableIntStateOf(0) }
+    var loadingCompleteCount by remember { mutableIntStateOf(0) }
+    var callbackLoading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val palette = NativeThemeDefaults.palette
 
     DocPageHeader(
         title = "按钮 Button",
-        subtitle = "按钮用来触发一些操作。",
+        subtitle = "按钮用于触发即时操作，支持语义色、层级、图标、标签与状态反馈。",
     )
 
     DocIntroSection(
-        summary = "Button 是最常用的触发器，支持语义色、层级、形态和状态反馈。",
+        summary = "Button 提供操作触发的完整表达：语义色、层级、图标、标签、状态与交互动效。",
         notes = listOf(
-            "主操作使用 Primary，次要操作使用 Default 或 Secondary，保持视觉主次清晰。",
-            "危险行为建议使用 Warning 或 Error，并配合 Dialog 做二次确认。",
-            "网络请求或耗时操作建议启用 loading，避免重复点击。",
+            "主操作建议使用 Primary，次要操作使用 Default/Secondary/Text，保持层级清晰。",
+            "虚线按钮适合弱操作或可选动作；文本按钮适合工具栏和行内操作。",
+            "标签按钮可表达 NEW/BETA 等提示，支持常驻标签与悬浮显示标签两种方式。",
         ),
     )
 
-    NativeSection(title = "演示", subtitle = "每个卡片对应一组典型用法，可在右上角查看代码") {
+    NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
             cards = listOf(
                 DocDemoCardSpec(
-                    title = "类型与层级",
-                    description = "展示 tone 与 level 的组合差异，用于表达按钮语义和优先级。",
+                    title = "基础类型",
+                    description = "展示语义色与层级的基础组合。",
                     code = """
-                        NativeButton(text = "默认", tone = NativeButtonTone.Default) {}
+                        NativeButton(text = "默认") {}
                         NativeButton(text = "主要", tone = NativeButtonTone.Primary) {}
                         NativeButton(
                             text = "次级",
                             tone = NativeButtonTone.Primary,
                             level = NativeButtonLevel.Secondary
                         ) {}
-                        NativeButton(
-                            text = "幽灵",
-                            tone = NativeButtonTone.Primary,
-                            level = NativeButtonLevel.Ghost
-                        ) {}
                     """.trimIndent(),
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "默认", tone = NativeButtonTone.Default) {}
+                        NativeButton(text = "默认") {}
                         NativeButton(text = "主要", tone = NativeButtonTone.Primary) {}
                         NativeButton(text = "信息", tone = NativeButtonTone.Info) {}
+                    }
+                    DocDemoRow {
+                        NativeButton(text = "成功", tone = NativeButtonTone.Success) {}
+                        NativeButton(text = "警告", tone = NativeButtonTone.Warning) {}
+                        NativeButton(text = "错误", tone = NativeButtonTone.Error) {}
                     }
                     DocDemoRow {
                         NativeButton(
@@ -74,14 +82,175 @@ fun ButtonPageAdvanced() {
                     }
                 },
                 DocDemoCardSpec(
-                    title = "尺寸与布局",
-                    description = "展示不同尺寸和 block 模式，适合表单提交、卡片尾部操作栏。",
+                    title = "虚线按钮",
+                    description = "虚线边框已增强对比度，默认和语义色在浅/深色模式都清晰可见。",
                     code = """
+                        NativeButton(text = "默认虚线", dashed = true) {}
+                        NativeButton(
+                            text = "主色虚线",
+                            tone = NativeButtonTone.Primary,
+                            level = NativeButtonLevel.Secondary,
+                            dashed = true
+                        ) {}
+                    """.trimIndent(),
+                ) {
+                    DocDemoRow {
+                        NativeButton(text = "默认虚线", level = NativeButtonLevel.Secondary, dashed = true) {}
+                        NativeButton(
+                            text = "主色虚线",
+                            tone = NativeButtonTone.Primary,
+                            level = NativeButtonLevel.Secondary,
+                            dashed = true,
+                        ) {}
+                    }
+                    DocDemoRow {
+                        NativeButton(
+                            text = "信息虚线",
+                            tone = NativeButtonTone.Info,
+                            level = NativeButtonLevel.Secondary,
+                            dashed = true,
+                        ) {}
+                        NativeButton(
+                            text = "自定义虚线",
+                            tone = NativeButtonTone.Primary,
+                            color = Color(0xFF7B5CFF),
+                            level = NativeButtonLevel.Secondary,
+                            dashed = true,
+                        ) {}
+                    }
+                },
+                DocDemoCardSpec(
+                    title = "文本按钮",
+                    description = "Text 层级适合行内操作、表格工具栏、辅助动作。",
+                    code = """
+                        NativeButton(
+                            text = "文本默认",
+                            level = NativeButtonLevel.Text
+                        ) {}
+                        NativeButton(
+                            text = "文本主色",
+                            tone = NativeButtonTone.Primary,
+                            level = NativeButtonLevel.Text
+                        ) {}
+                    """.trimIndent(),
+                ) {
+                    DocDemoRow {
+                        NativeButton(text = "文本默认", level = NativeButtonLevel.Text) {}
+                        NativeButton(
+                            text = "文本主色",
+                            tone = NativeButtonTone.Primary,
+                            level = NativeButtonLevel.Text,
+                        ) {}
+                        NativeButton(
+                            text = "文本警告",
+                            tone = NativeButtonTone.Warning,
+                            level = NativeButtonLevel.Text,
+                        ) {}
+                    }
+                    DocDemoRow {
+                        NativeButton(
+                            text = "文本禁用",
+                            tone = NativeButtonTone.Primary,
+                            level = NativeButtonLevel.Text,
+                            enabled = false,
+                        ) {}
+                    }
+                },
+                DocDemoCardSpec(
+                    title = "图标按钮",
+                    description = "支持仅图标按钮、前后图标按钮，适合工具栏和快捷操作入口。",
+                    code = """
+                        NativeButton(
+                            text = "",
+                            tone = NativeButtonTone.Primary,
+                            circle = true,
+                            leading = { MiniPlusGlyph(Color.White) }
+                        ) {}
+                        NativeButton(
+                            text = "下载",
+                            tone = NativeButtonTone.Primary,
+                            leading = { SparkGlyph(Color.White) }
+                        ) {}
+                    """.trimIndent(),
+                ) {
+                    DocDemoRow {
+                        NativeButton(
+                            text = "",
+                            tone = NativeButtonTone.Primary,
+                            circle = true,
+                            leading = { MiniPlusGlyph(Color.White) },
+                        ) {}
+                        NativeButton(
+                            text = "",
+                            tone = NativeButtonTone.Default,
+                            circle = true,
+                            leading = { SparkGlyph(palette.text) },
+                        ) {}
+                    }
+                    DocDemoRow {
+                        NativeButton(
+                            text = "前置图标",
+                            tone = NativeButtonTone.Primary,
+                            leading = { SparkGlyph(Color.White) },
+                        ) {}
+                        NativeButton(
+                            text = "后置图标",
+                            trailing = { SparkGlyph(palette.textMuted) },
+                        ) {}
+                    }
+                },
+                DocDemoCardSpec(
+                    title = "标签与 Popover",
+                    description = "支持常驻标签和悬浮 Popover 提示，交互表现更接近 Naive UI 风格。",
+                    code = """
+                        NativeButton(
+                            text = "稳定版",
+                            tone = NativeButtonTone.Primary,
+                            color = Color(0xFFFFFFFF),
+                            tag = "NEW"
+                        ) {}
+                        NativeButton(
+                            text = "实验特性",
+                            level = NativeButtonLevel.Secondary,
+                            tag = "BETA",
+                            tagOnHover = true
+                        ) {}
+                    """.trimIndent(),
+                ) {
+                    DocDemoRow {
+                        NativeButton(
+                            text = "稳定版",
+                            tone = NativeButtonTone.Primary,
+                            color = Color(0xFFFFFFFF),
+                            tag = "NEW",
+                        ) {}
+                        NativeButton(
+                            text = "实验特性",
+                            level = NativeButtonLevel.Secondary,
+                            tag = "BETA",
+                            tagOnHover = true,
+                        ) {}
+                    }
+                    DocDemoRow {
+                        NativeButton(
+                            text = "文档中心",
+                            level = NativeButtonLevel.Text,
+                            tone = NativeButtonTone.Info,
+                            tag = "HOT",
+                            tagOnHover = true,
+                        ) {}
+                    }
+                },
+                DocDemoCardSpec(
+                    title = "尺寸",
+                    description = "展示 Tiny/Small/Medium/Large 尺寸和块级按钮布局。",
+                    code = """
+                        NativeButton(text = "极小", size = NativeSize.Tiny) {}
                         NativeButton(text = "小", size = NativeSize.Small) {}
                         NativeButton(text = "中", size = NativeSize.Medium) {}
                         NativeButton(text = "大", size = NativeSize.Large) {}
                         NativeButton(
-                            text = "块级强调",
+                            text = "块级强调按钮",
                             tone = NativeButtonTone.Primary,
                             level = NativeButtonLevel.Secondary,
                             strong = true,
@@ -90,12 +259,13 @@ fun ButtonPageAdvanced() {
                     """.trimIndent(),
                 ) {
                     DocDemoRow {
+                        NativeButton(text = "极小", tone = NativeButtonTone.Primary, size = NativeSize.Tiny) {}
                         NativeButton(text = "小", tone = NativeButtonTone.Primary, size = NativeSize.Small) {}
                         NativeButton(text = "中", tone = NativeButtonTone.Primary, size = NativeSize.Medium) {}
                         NativeButton(text = "大", tone = NativeButtonTone.Primary, size = NativeSize.Large) {}
                     }
                     NativeButton(
-                        text = "块级强调",
+                        text = "块级强调按钮",
                         tone = NativeButtonTone.Primary,
                         level = NativeButtonLevel.Secondary,
                         strong = true,
@@ -103,119 +273,58 @@ fun ButtonPageAdvanced() {
                     ) {}
                 },
                 DocDemoCardSpec(
-                    title = "形状与插槽",
-                    description = "展示 round、circle 以及 leading / trailing 插槽，适合图标按钮场景。",
+                    title = "状态",
+                    description = "展示 disabled 与 callback 控制 loading（点击后加载 3 秒自动恢复）。",
                     code = """
-                        NativeButton(text = "圆角", round = true) {}
+                        var callbackLoading by remember { mutableStateOf(false) }
                         NativeButton(
-                            text = "",
+                            text = if (callbackLoading) "加载中..." else "点击加载 3 秒",
                             tone = NativeButtonTone.Primary,
-                            circle = true,
-                            leading = { MiniPlusGlyph(Color.White) }
-                        ) {}
-                        NativeButton(
-                            text = "前置",
-                            leading = { SparkGlyph(Color.White) }
-                        ) {}
+                            loading = callbackLoading,
+                        ) {
+                            if (callbackLoading) return@NativeButton
+                            callbackLoading = true
+                            scope.launch {
+                                delay(3000)
+                                callbackLoading = false
+                            }
+                        }
                     """.trimIndent(),
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "圆角", tone = NativeButtonTone.Primary, round = true) {}
                         NativeButton(
-                            text = "",
+                            text = if (callbackLoading) "加载中..." else "点击加载 3 秒",
                             tone = NativeButtonTone.Primary,
-                            circle = true,
-                            leading = { MiniPlusGlyph(Color.White) },
-                        ) {}
-                    }
-                    DocDemoRow {
-                        NativeButton(
-                            text = "前置",
-                            tone = NativeButtonTone.Primary,
-                            leading = { SparkGlyph(Color.White) },
-                        ) {}
-                        NativeButton(
-                            text = "后置",
-                            trailing = { SparkGlyph(NativeThemeDefaults.palette.textMuted) },
-                        ) {}
-                    }
-                },
-                DocDemoCardSpec(
-                    title = "状态与交互",
-                    description = "展示 loading、disabled 与点击回调，验证按钮行为反馈。",
-                    code = """
-                        NativeButton(text = "加载中", loading = true) {}
+                            loading = callbackLoading,
+                        ) {
+                            if (callbackLoading) return@NativeButton
+                            callbackLoading = true
+                            scope.launch {
+                                delay(3000)
+                                callbackLoading = false
+                                loadingCompleteCount += 1
+                            }
+                        }
                         NativeButton(text = "禁用", enabled = false) {}
-                        NativeButton(text = "点击 +1") { clickCount += 1 }
-                    """.trimIndent(),
-                ) {
-                    DocDemoRow {
-                        NativeButton(text = "加载中", tone = NativeButtonTone.Primary, loading = true) {}
-                        NativeButton(text = "禁用", enabled = false) {}
-                    }
-                    DocDemoRow {
                         NativeButton(text = "点击 +1", tone = NativeButtonTone.Primary) { clickCount += 1 }
-                        Text(
-                            text = "点击次数：$clickCount",
-                            color = NativeThemeDefaults.palette.textMuted,
-                            fontSize = 12.sp,
-                        )
                     }
+                    Text(
+                        text = "加载完成次数：$loadingCompleteCount，普通点击次数：$clickCount",
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 },
                 DocDemoCardSpec(
-                    title = "自定义颜色与虚线",
-                    description = "展示 color 与 dashed 参数，便于定制品牌色或弱强调按钮。",
+                    title = "预览态",
+                    description = "用于文档中直接展示 Hover / Pressed 视觉状态。",
                     code = """
                         NativeButton(
-                            text = "自定义绿",
-                            tone = NativeButtonTone.Primary,
-                            color = Color(0xFF12B3A7)
-                        ) {}
-                        NativeButton(
-                            text = "虚线",
-                            level = NativeButtonLevel.Secondary,
-                            dashed = true
-                        ) {}
-                    """.trimIndent(),
-                ) {
-                    DocDemoRow {
-                        NativeButton(
-                            text = "自定义绿",
-                            tone = NativeButtonTone.Primary,
-                            color = Color(0xFF12B3A7),
-                        ) {}
-                        NativeButton(
-                            text = "自定义橙",
-                            tone = NativeButtonTone.Primary,
-                            color = Color(0xFFE8892B),
-                        ) {}
-                    }
-                    DocDemoRow {
-                        NativeButton(
-                            text = "虚线",
-                            level = NativeButtonLevel.Secondary,
-                            dashed = true,
-                        ) {}
-                        NativeButton(
-                            text = "彩色虚线",
-                            tone = NativeButtonTone.Primary,
-                            level = NativeButtonLevel.Secondary,
-                            dashed = true,
-                            color = Color(0xFF735BF2),
-                        ) {}
-                    }
-                },
-                DocDemoCardSpec(
-                    title = "文档预览态",
-                    description = "用于文档中直接展示 Hover / Pressed 状态，不依赖鼠标操作触发。",
-                    code = """
-                        NativeButton(
-                            text = "悬浮",
+                            text = "悬浮态",
                             tone = NativeButtonTone.Primary,
                             previewState = NativeButtonPreviewState.Hover
                         ) {}
                         NativeButton(
-                            text = "按下",
+                            text = "按下态",
                             tone = NativeButtonTone.Primary,
                             previewState = NativeButtonPreviewState.Pressed
                         ) {}
@@ -223,12 +332,12 @@ fun ButtonPageAdvanced() {
                 ) {
                     DocDemoRow {
                         NativeButton(
-                            text = "悬浮",
+                            text = "悬浮态",
                             tone = NativeButtonTone.Primary,
                             previewState = NativeButtonPreviewState.Hover,
                         ) {}
                         NativeButton(
-                            text = "按下",
+                            text = "按下态",
                             tone = NativeButtonTone.Primary,
                             previewState = NativeButtonPreviewState.Pressed,
                         ) {}
@@ -241,22 +350,33 @@ fun ButtonPageAdvanced() {
     DocApiSection(
         title = "NativeButton API",
         rows = listOf(
-            DocApiRow("text", "String", "-", "按钮文本"),
-            DocApiRow("tone", "NativeButtonTone", "Default", "语义色（默认/主色/信息/成功/警告/错误）"),
-            DocApiRow("level", "NativeButtonLevel", "Solid", "层级样式（实心/次级/幽灵等）"),
-            DocApiRow("color", "Color?", "null", "覆盖主题主色"),
-            DocApiRow("size", "NativeSize", "Medium", "尺寸（Small/Medium/Large）"),
+            DocApiRow("text", "String", "-", "按钮文本；配合 circle 可为空"),
+            DocApiRow("tone", "NativeButtonTone", "Default", "语义色（Default/Primary/Info/Success/Warning/Error）"),
+            DocApiRow("level", "NativeButtonLevel", "Solid", "层级（Solid/Secondary/Tertiary/Quaternary/Ghost/Text）"),
+            DocApiRow("color", "Color?", "null", "覆盖 tone 的自定义主色"),
+            DocApiRow("size", "NativeSize", "Medium", "尺寸（Tiny/Small/Medium/Large）"),
             DocApiRow("strong", "Boolean", "false", "强调模式"),
-            DocApiRow("dashed", "Boolean", "false", "虚线边框"),
+            DocApiRow("dashed", "Boolean", "false", "启用虚线边框"),
             DocApiRow("block", "Boolean", "false", "块级宽度"),
-            DocApiRow("round / circle", "Boolean", "false", "圆角按钮与圆形按钮"),
-            DocApiRow("enabled / loading", "Boolean", "true / false", "可用状态与加载状态"),
-            DocApiRow("previewState", "NativeButtonPreviewState?", "null", "文档预览态"),
-            DocApiRow("leading / trailing", "@Composable (() -> Unit)?", "null", "前后插槽"),
+            DocApiRow("round / circle", "Boolean", "false", "圆角按钮 / 圆形按钮"),
+            DocApiRow("loading / enabled", "Boolean", "false / true", "加载与禁用状态"),
+            DocApiRow("tag", "String?", "null", "按钮角标文案，如 NEW/BETA"),
+            DocApiRow("tagOnHover", "Boolean", "false", "true 时仅悬浮显示 tag"),
+            DocApiRow("previewState", "NativeButtonPreviewState?", "null", "文档预览态（Hover/Pressed）"),
+            DocApiRow("leading / trailing", "@Composable (() -> Unit)?", "null", "前后插槽（图标等）"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
         ),
         eventRows = listOf(
             DocApiRow("onClick", "() -> Unit", "-", "点击回调"),
+        ),
+    )
+
+    DocSummarySection(
+        summary = "Button 页面已覆盖从基础到高级的完整能力，示例代码均可直接复制为受控写法。",
+        highlights = listOf(
+            "类型、尺寸、状态、预览态分离展示，便于按场景选型。",
+            "标签、图标、虚线、文本按钮都提供独立示例和对应 API。",
+            "加载示例采用回调控制，演示真实业务中的异步按钮状态流转。",
         ),
     )
 }

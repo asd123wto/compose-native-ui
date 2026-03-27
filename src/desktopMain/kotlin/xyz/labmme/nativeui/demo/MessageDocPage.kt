@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.sp
 import xyz.labmme.nativeui.components.NativeButton
 import xyz.labmme.nativeui.components.NativeButtonTone
 import xyz.labmme.nativeui.components.NativeMessageItem
+import xyz.labmme.nativeui.components.NativeMessagePlacement
 import xyz.labmme.nativeui.components.NativeMessageType
 import xyz.labmme.nativeui.components.NativeSection
 import xyz.labmme.nativeui.theme.NativeThemeDefaults
@@ -17,6 +18,8 @@ import xyz.labmme.nativeui.theme.NativeThemeDefaults
 @Composable
 fun MessagePageAdvanced(
     onPushMessage: (NativeMessageItem) -> Unit,
+    messagePlacement: NativeMessagePlacement,
+    onMessagePlacementChange: (NativeMessagePlacement) -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
     var closeCount by remember { mutableIntStateOf(0) }
@@ -47,15 +50,76 @@ fun MessagePageAdvanced(
         ),
     )
 
-    NativeSection(title = "演示", subtitle = "每个卡片对应一组典型用法，可在右上角查看代码") {
+    NativeSection(title = "演示", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
             cards = listOf(
                 DocDemoCardSpec(
+                    title = "位置 placement",
+                    description = "支持 top、top-left、top-right、bottom、bottom-left、bottom-right。",
+                    code = """
+                        var messagePlacement by remember { mutableStateOf(NativeMessagePlacement.Top) }
+                        var messages by remember { mutableStateOf(listOf<NativeMessageItem>()) }
+
+                        NativeMessageViewport(
+                            messages = messages,
+                            onDismiss = { id ->
+                                messages = messages.filterNot { it.id == id }
+                            },
+                            placement = NativeMessagePlacement.TopRight
+                        )
+
+                        NativeButton(text = "bottom-right") {
+                            messagePlacement = NativeMessagePlacement.BottomRight
+                        }
+                        NativeButton(text = "触发一条消息预览") {
+                            messages = messages + NativeMessageItem(
+                                id = System.currentTimeMillis(),
+                                type = NativeMessageType.Info,
+                                title = "位置预览",
+                                content = "当前 placement: " + messagePlacement.name,
+                                durationMillis = 2200L
+                            )
+                        }
+                    """.trimIndent(),
+                ) {
+                    DocDemoRow {
+                        NativeButton(text = "top") { onMessagePlacementChange(NativeMessagePlacement.Top) }
+                        NativeButton(text = "top-left") { onMessagePlacementChange(NativeMessagePlacement.TopLeft) }
+                        NativeButton(text = "top-right") { onMessagePlacementChange(NativeMessagePlacement.TopRight) }
+                    }
+                    DocDemoRow {
+                        NativeButton(text = "bottom") { onMessagePlacementChange(NativeMessagePlacement.Bottom) }
+                        NativeButton(text = "bottom-left") { onMessagePlacementChange(NativeMessagePlacement.BottomLeft) }
+                        NativeButton(text = "bottom-right") { onMessagePlacementChange(NativeMessagePlacement.BottomRight) }
+                    }
+                    NativeButton(text = "触发一条消息预览", tone = NativeButtonTone.Primary) {
+                        push(
+                            NativeMessageItem(
+                                id = 0,
+                                type = NativeMessageType.Info,
+                                title = "位置预览",
+                                content = "当前 placement: ${messagePlacement.name}",
+                                durationMillis = 2200L,
+                            ),
+                        )
+                    }
+                },
+                DocDemoCardSpec(
                     title = "消息类型",
-                    description = "展示 Info、Success、Warning、Error 四种语义消息。",
+                    description = "展示 Info、Success、Warning、Error、Loading 五种语义消息。",
                     code = """
                         NativeButton(text = "信息") {
                             push(NativeMessageItem(id = 0, content = "信息提示", type = NativeMessageType.Info))
+                        }
+                        NativeButton(text = "加载中") {
+                            push(
+                                NativeMessageItem(
+                                    id = 0,
+                                    content = "任务处理中，请稍候…",
+                                    type = NativeMessageType.Loading,
+                                    durationMillis = null
+                                )
+                            )
                         }
                         NativeButton(text = "错误") {
                             push(NativeMessageItem(id = 0, content = "请求失败", type = NativeMessageType.Error))
@@ -74,6 +138,18 @@ fun MessagePageAdvanced(
                         NativeButton(text = "警告", tone = NativeButtonTone.Warning) {
                             push(NativeMessageItem(id = 0, content = "请检查参数", type = NativeMessageType.Warning))
                         }
+                        NativeButton(text = "加载中") {
+                            push(
+                                NativeMessageItem(
+                                    id = 0,
+                                    content = "任务处理中，请稍候…",
+                                    type = NativeMessageType.Loading,
+                                    durationMillis = null,
+                                ),
+                            )
+                        }
+                    }
+                    DocDemoRow {
                         NativeButton(text = "错误", tone = NativeButtonTone.Error) {
                             push(NativeMessageItem(id = 0, content = "请求失败", type = NativeMessageType.Error))
                         }
@@ -235,11 +311,12 @@ fun MessagePageAdvanced(
                     description = "快速触发多条消息，验证 maxVisible、入场和退场动画表现。",
                     code = """
                         repeat(8) { idx ->
-                            val type = when (idx % 4) {
+                            val type = when (idx % 5) {
                                 0 -> NativeMessageType.Info
                                 1 -> NativeMessageType.Success
                                 2 -> NativeMessageType.Warning
-                                else -> NativeMessageType.Error
+                                3 -> NativeMessageType.Error
+                                else -> NativeMessageType.Loading
                             }
                             push(
                                 NativeMessageItem(
@@ -253,11 +330,12 @@ fun MessagePageAdvanced(
                 ) {
                     NativeButton(text = "连续触发 8 条", tone = NativeButtonTone.Primary) {
                         repeat(8) { idx ->
-                            val type = when (idx % 4) {
+                            val type = when (idx % 5) {
                                 0 -> NativeMessageType.Info
                                 1 -> NativeMessageType.Success
                                 2 -> NativeMessageType.Warning
-                                else -> NativeMessageType.Error
+                                3 -> NativeMessageType.Error
+                                else -> NativeMessageType.Loading
                             }
                             push(
                                 NativeMessageItem(
@@ -278,7 +356,7 @@ fun MessagePageAdvanced(
         title = "NativeMessage API",
         rows = listOf(
             DocApiRow("content / title", "String / String?", "- / null", "正文和标题"),
-            DocApiRow("type", "NativeMessageType", "Info", "消息类型"),
+            DocApiRow("type", "NativeMessageType", "Info", "消息类型（Info/Success/Warning/Error/Loading）"),
             DocApiRow("visible", "Boolean", "true", "显示状态"),
             DocApiRow("durationMillis", "Long?", "2400L", "自动关闭时长"),
             DocApiRow("closable", "Boolean", "true", "是否显示关闭按钮"),
@@ -288,6 +366,7 @@ fun MessagePageAdvanced(
             DocApiRow("multiline / maxLines", "Boolean / Int", "false / 2", "多行和行数限制"),
             DocApiRow("keepAliveOnHover", "Boolean", "true", "悬浮暂停倒计时"),
             DocApiRow("renderContent", "@Composable ColumnScope.() -> Unit", "null", "自定义正文"),
+            DocApiRow("placement", "NativeMessagePlacement", "Top", "动画方向参考的位置语义（通常由 Viewport 统一传入）"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
         ),
         eventRows = listOf(
@@ -303,7 +382,23 @@ fun MessagePageAdvanced(
             DocApiRow("onDismiss", "(Long) -> Unit", "-", "按 id 移除消息"),
             DocApiRow("width", "Dp", "360.dp", "视口宽度"),
             DocApiRow("maxVisible", "Int", "6", "最大可见数量"),
+            DocApiRow(
+                "placement",
+                "NativeMessagePlacement",
+                "Top",
+                "消息位置：Top / TopLeft / TopRight / Bottom / BottomLeft / BottomRight",
+            ),
+            DocApiRow("edgePadding", "Dp", "24.dp", "视口与窗口边缘的安全内边距"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
+        ),
+    )
+
+    DocSummarySection(
+        summary = "Message 页面已覆盖通知类反馈的主要能力，包含类型、位置、时长、队列与自定义内容。",
+        highlights = listOf(
+            "placement 支持六种方位，且入场与退场方向自动联动。",
+            "type、closable、icon、renderContent 等能力均提供对应示例代码。",
+            "队列示例覆盖高频触发场景，便于验证并发显示与退出节奏。",
         ),
     )
 }

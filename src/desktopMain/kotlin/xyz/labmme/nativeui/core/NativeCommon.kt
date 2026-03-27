@@ -3,7 +3,7 @@ package xyz.labmme.nativeui.core
 import androidx.compose.runtime.Composable
 
 enum class NativeSize {
-    Small, Medium, Large
+    Tiny, Small, Medium, Large
 }
 
 enum class NativeStatus {

@@ -3,7 +3,11 @@ package xyz.labmme.nativeui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -32,8 +37,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +48,8 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,7 +60,16 @@ import xyz.labmme.nativeui.theme.NativeMessageTypeTokens
 import xyz.labmme.nativeui.theme.NativeThemeDefaults
 
 enum class NativeMessageType {
-    Info, Success, Warning, Error
+    Info, Success, Warning, Error, Loading
+}
+
+enum class NativeMessagePlacement {
+    Top,
+    TopLeft,
+    TopRight,
+    Bottom,
+    BottomLeft,
+    BottomRight,
 }
 
 data class NativeMessageItem(
@@ -99,6 +115,7 @@ private fun messageTokensOf(
         NativeMessageType.Success -> success
         NativeMessageType.Warning -> warning
         NativeMessageType.Error -> error
+        NativeMessageType.Loading -> info
     }
 }
 
@@ -119,6 +136,7 @@ fun NativeMessage(
     maxLines: Int = 2,
     icon: (@Composable () -> Unit)? = null,
     renderContent: (@Composable ColumnScope.() -> Unit)? = null,
+    placement: NativeMessagePlacement = NativeMessagePlacement.Top,
     onClose: (() -> Unit)? = null,
     onAfterLeave: (() -> Unit)? = null,
 ) {
@@ -134,6 +152,11 @@ fun NativeMessage(
 
     val transitionState = remember { MutableTransitionState(false) }
     var hovered by remember { mutableStateOf(false) }
+    val fromBottom = remember(placement) {
+        placement == NativeMessagePlacement.Bottom ||
+            placement == NativeMessagePlacement.BottomLeft ||
+            placement == NativeMessagePlacement.BottomRight
+    }
 
     LaunchedEffect(visible) {
         transitionState.targetState = visible
@@ -169,10 +192,16 @@ fun NativeMessage(
     AnimatedVisibility(
         visibleState = transitionState,
         enter = fadeIn(tween(160, easing = MessageEasing)) +
-            slideInVertically(tween(220, easing = MessageEasing), initialOffsetY = { -20 }) +
+            slideInVertically(
+                tween(220, easing = MessageEasing),
+                initialOffsetY = { if (fromBottom) 20 else -20 },
+            ) +
             scaleIn(tween(220, easing = MessageEasing), initialScale = 0.95f),
         exit = fadeOut(tween(190, easing = MessageEasing)) +
-            slideOutVertically(tween(190, easing = MessageEasing), targetOffsetY = { -14 }) +
+            slideOutVertically(
+                tween(190, easing = MessageEasing),
+                targetOffsetY = { if (fromBottom) 14 else -14 },
+            ) +
             scaleOut(tween(190, easing = MessageEasing), targetScale = 0.98f),
         modifier = modifier,
     ) {
@@ -312,6 +341,16 @@ fun NativeMessage(
 
 @Composable
 private fun NativeMessageGlyph(type: NativeMessageType, color: Color) {
+    val loadingRotation by rememberInfiniteTransition(label = "native-message-loading")
+        .animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = tween(durationMillis = 900, easing = androidx.compose.animation.core.LinearEasing),
+            ),
+            label = "native-message-loading-angle",
+        )
+
     Canvas(modifier = Modifier.size(10.dp)) {
         when (type) {
             NativeMessageType.Info -> {
@@ -377,6 +416,20 @@ private fun NativeMessageGlyph(type: NativeMessageType, color: Color) {
                     cap = StrokeCap.Round,
                 )
             }
+
+            NativeMessageType.Loading -> {
+                rotate(loadingRotation) {
+                    drawArc(
+                        color = color,
+                        startAngle = -35f,
+                        sweepAngle = 300f,
+                        useCenter = false,
+                        topLeft = androidx.compose.ui.geometry.Offset(1f, 1f),
+                        size = androidx.compose.ui.geometry.Size(size.width - 2f, size.height - 2f),
+                        style = Stroke(width = 1.8f, cap = StrokeCap.Round),
+                    )
+                }
+            }
         }
     }
 }
@@ -388,8 +441,23 @@ fun NativeMessageViewport(
     modifier: Modifier = Modifier,
     width: Dp = 360.dp,
     maxVisible: Int = 6,
+    placement: NativeMessagePlacement = NativeMessagePlacement.Top,
+    edgePadding: Dp = 24.dp,
 ) {
     var nodes by remember { mutableStateOf(listOf<NativeMessageNode>()) }
+    val fromBottom = remember(placement) {
+        placement == NativeMessagePlacement.Bottom ||
+            placement == NativeMessagePlacement.BottomLeft ||
+            placement == NativeMessagePlacement.BottomRight
+    }
+    val viewportAlignment = when (placement) {
+        NativeMessagePlacement.Top -> Alignment.TopCenter
+        NativeMessagePlacement.TopLeft -> Alignment.TopStart
+        NativeMessagePlacement.TopRight -> Alignment.TopEnd
+        NativeMessagePlacement.Bottom -> Alignment.BottomCenter
+        NativeMessagePlacement.BottomLeft -> Alignment.BottomStart
+        NativeMessagePlacement.BottomRight -> Alignment.BottomEnd
+    }
 
     val limitedMessages = remember(messages, maxVisible) {
         if (maxVisible <= 0 || messages.size <= maxVisible) messages
@@ -430,15 +498,16 @@ fun NativeMessageViewport(
 
         nodes = merged
     }
-
-    Column(
-        modifier = modifier
-            .padding(top = 12.dp)
-            .width(width)
-            .animateContentSize(animationSpec = tween(220, easing = MessageEasing)),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .align(viewportAlignment)
+                .padding(horizontal = edgePadding, vertical = 12.dp)
+                .width(width)
+                .animateContentSize(animationSpec = tween(220, easing = MessageEasing)),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         nodes.forEach { node ->
             key(node.item.id) {
                 val isVisible = node.phase == NativeMessagePhase.Visible
@@ -454,11 +523,11 @@ fun NativeMessageViewport(
                     visible = isVisible,
                     enter = expandVertically(
                         animationSpec = tween(220, easing = MessageEasing),
-                        expandFrom = Alignment.Top,
+                        expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
                     ) + fadeIn(tween(160, easing = MessageEasing)),
                     exit = shrinkVertically(
                         animationSpec = tween(220, easing = MessageEasing),
-                        shrinkTowards = Alignment.Top,
+                        shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
                     ) + fadeOut(tween(180, easing = MessageEasing)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -477,6 +546,7 @@ fun NativeMessageViewport(
                         maxLines = node.item.maxLines,
                         icon = node.item.icon,
                         renderContent = node.item.renderContent,
+                        placement = placement,
                         onClose = {
                             if (node.phase == NativeMessagePhase.Visible) {
                                 node.item.onClose?.invoke()
@@ -487,5 +557,8 @@ fun NativeMessageViewport(
                 }
             }
         }
+        }
     }
 }
+
+

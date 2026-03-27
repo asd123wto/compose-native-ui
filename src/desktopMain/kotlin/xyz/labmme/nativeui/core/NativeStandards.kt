@@ -62,6 +62,12 @@ object NativeComponentStandards {
                 requirement = "带退出动画的组件采用“先 Exiting 再移除节点”流程，避免瞬移。",
                 example = "Message 先播放退出动画，再从队列移除。",
             ),
+            NativeRule(
+                key = "motion-floating-layer",
+                title = "浮层不占位",
+                requirement = "Popover/Tooltip 等悬浮反馈统一使用浮层渲染，不通过预留布局空间实现。",
+                example = "Button 的 hover tag 使用 Popup 悬浮在按钮上方，不影响按钮排版。",
+            ),
         ),
     )
 

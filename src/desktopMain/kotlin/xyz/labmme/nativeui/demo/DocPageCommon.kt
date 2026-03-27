@@ -72,13 +72,32 @@ fun DocIntroSection(
     notes: List<String> = emptyList(),
 ) {
     val palette = NativeThemeDefaults.palette
-    NativeSection(title = "组件说明", subtitle = "风格对齐 Naive UI 组件文档") {
+    NativeSection(title = "组件说明", subtitle = null) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text = summary, color = palette.text)
                 notes.forEachIndexed { index, note ->
                     Text(
                         text = "${index + 1}. $note",
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DocSummarySection(summary: String, highlights: List<String>) {
+    val palette = NativeThemeDefaults.palette
+    NativeSection(title = "概括", subtitle = null) {
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = summary, color = palette.text)
+                highlights.forEachIndexed { index, item ->
+                    Text(
+                        text = "${index + 1}. $item",
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )

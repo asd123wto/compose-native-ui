@@ -38,7 +38,7 @@ fun DialogPageAdvanced() {
         ),
     )
 
-    NativeSection(title = "演示", subtitle = "每个卡片对应一组典型用法，可在右上角查看代码") {
+    NativeSection(title = "演示", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
             cards = listOf(
                 DocDemoCardSpec(
@@ -163,6 +163,15 @@ fun DialogPageAdvanced() {
             DocApiRow("onConfirm", "() -> Unit", "-", "确认回调"),
             DocApiRow("onCancel", "() -> Unit", "-", "取消回调"),
             DocApiRow("onDismissRequest", "(() -> Unit)?", "onCancel", "关闭请求回调"),
+        ),
+    )
+
+    DocSummarySection(
+        summary = "Dialog 页面聚焦确认类交互，覆盖关闭策略、文案定制与两种弹窗模式。",
+        highlights = listOf(
+            "默认关闭策略偏安全，避免 ESC/遮罩误关闭关键流程。",
+            "支持主窗口内弹层与屏幕居中独立窗口两种使用方式。",
+            "示例代码展示了 show、onConfirm、onCancel、onDismissRequest 的完整配合。",
         ),
     )
 

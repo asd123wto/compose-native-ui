@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmme.demo.ThemeMode
 import xyz.labmme.nativeui.components.NativeMessageItem
+import xyz.labmme.nativeui.components.NativeMessagePlacement
 import xyz.labmme.nativeui.components.NativeMessageViewport
 import xyz.labmme.nativeui.components.NativeSection
 import xyz.labmme.nativeui.components.NativeSurface
@@ -120,6 +121,7 @@ fun RebuiltApp(
     var selectedKey by remember { mutableStateOf(PAGE_OVERVIEW) }
     var messageIdSeed by remember { mutableLongStateOf(0L) }
     var messages by remember { mutableStateOf(listOf<NativeMessageItem>()) }
+    var messagePlacement by remember { mutableStateOf(NativeMessagePlacement.Top) }
 
     fun pushMessage(item: NativeMessageItem) {
         messageIdSeed += 1
@@ -157,7 +159,11 @@ fun RebuiltApp(
                         PAGE_BUTTON -> ButtonPageAdvanced()
                         PAGE_INPUT -> InputPageAdvanced()
                         PAGE_TABS -> TabsPageAdvanced()
-                        PAGE_MESSAGE -> MessagePageAdvanced(onPushMessage = ::pushMessage)
+                        PAGE_MESSAGE -> MessagePageAdvanced(
+                            onPushMessage = ::pushMessage,
+                            messagePlacement = messagePlacement,
+                            onMessagePlacementChange = { messagePlacement = it },
+                        )
                         PAGE_DIALOG -> DialogPageAdvanced()
                         else -> ComingSoonPage(menuItemLabelMap[selectedKey] ?: "组件")
                     }
@@ -168,11 +174,11 @@ fun RebuiltApp(
         NativeMessageViewport(
             messages = messages,
             onDismiss = { id -> messages = messages.filterNot { it.id == id } },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 24.dp),
+            modifier = Modifier.fillMaxSize(),
             width = 396.dp,
             maxVisible = 6,
+            placement = messagePlacement,
+            edgePadding = 24.dp,
         )
     }
 }
@@ -312,6 +318,16 @@ private fun OverviewPage() {
                 "这里仅保留统一规范与本批重点；组件 API 和示例请查看对应组件页面。",
                 color = palette.textMuted,
             )
+        }
+    }
+
+    NativeSection(title = "文档概括", subtitle = null) {
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
+                Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
+                Text("3. 当前已完整覆盖：Button、Input、Tabs、Message、Dialog。", color = palette.text)
+            }
         }
     }
 
