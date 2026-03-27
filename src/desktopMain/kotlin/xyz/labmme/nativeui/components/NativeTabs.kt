@@ -566,7 +566,7 @@ private fun LineTabs(
                         else -> palette.textMuted
                     },
                     animationSpec = tween(motion.durationMid, easing = NaiveTabsEasing),
-                    label = "lineTabText${'$'}index",
+                label = "lineTabText-$index",
                 )
 
                 Box(
@@ -726,7 +726,7 @@ private fun SegmentTabs(
                                 else -> palette.textMuted
                             },
                             animationSpec = tween(motion.durationMid, easing = NaiveTabsEasing),
-                            label = "segmentTabText${'$'}index",
+                label = "segmentTabText-$index",
                         )
 
                         Box(
@@ -871,7 +871,7 @@ private fun CardTabs(
                         else -> palette.cardAlt
                     },
                     animationSpec = tween(motion.durationMid, easing = NaiveTabsEasing),
-                    label = "cardTabBackground${'$'}index",
+                    label = $$"cardTabBackground$index",
                 )
                 val border by animateColorAsState(
                     targetValue = when {
@@ -881,7 +881,7 @@ private fun CardTabs(
                         else -> palette.border
                     },
                     animationSpec = tween(motion.durationMid, easing = NaiveTabsEasing),
-                    label = "cardTabBorder${'$'}index",
+                label = "cardTabBorder-$index",
                 )
                 val foreground by animateColorAsState(
                     targetValue = when {
@@ -891,7 +891,7 @@ private fun CardTabs(
                         else -> palette.textMuted
                     },
                     animationSpec = tween(motion.durationMid, easing = NaiveTabsEasing),
-                    label = "cardTabForeground${'$'}index",
+                label = "cardTabForeground-$index",
                 )
 
                 Box(
