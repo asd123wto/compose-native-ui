@@ -63,6 +63,7 @@ data class DocMenuGroup(
 private const val PAGE_OVERVIEW = "overview"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_INPUT = "input"
+private const val PAGE_SELECT = "select"
 private const val PAGE_TABS = "tabs"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
@@ -80,7 +81,7 @@ private val menuGroups = listOf(
         items = listOf(
             DocMenuItem(PAGE_BUTTON, "Button 按钮", true),
             DocMenuItem(PAGE_INPUT, "Input 输入框", true),
-            DocMenuItem("select", "Select 选择器", false),
+            DocMenuItem(PAGE_SELECT, "Select 选择器", true),
             DocMenuItem("switch", "Switch 开关", false),
             DocMenuItem("checkbox", "Checkbox 多选框", false),
             DocMenuItem("radio", "Radio 单选框", false),
@@ -167,6 +168,7 @@ fun RebuiltApp(
                         PAGE_OVERVIEW -> OverviewPage()
                         PAGE_BUTTON -> ButtonPageAdvanced()
                         PAGE_INPUT -> InputPageAdvanced()
+                        PAGE_SELECT -> SelectPageAdvanced()
                         PAGE_TABS -> TabsPageAdvanced()
                         PAGE_MESSAGE -> MessagePageAdvanced(
                             onPushMessage = ::pushMessage,
@@ -355,7 +357,7 @@ private fun OverviewPage() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
                 Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
-                Text("3. 当前已完整覆盖：Button、Input、Tabs、Message、Notification、Dialog。", color = palette.text)
+                Text("3. 当前已完整覆盖：Button、Input、Select、Tabs、Message、Notification、Dialog。", color = palette.text)
             }
         }
     }

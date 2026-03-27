@@ -871,7 +871,7 @@ private fun CardTabs(
                         else -> palette.cardAlt
                     },
                     animationSpec = tween(motion.durationMid, easing = NaiveTabsEasing),
-                    label = $$"cardTabBackground$index",
+                    label = "cardTabBackground-$index",
                 )
                 val border by animateColorAsState(
                     targetValue = when {
