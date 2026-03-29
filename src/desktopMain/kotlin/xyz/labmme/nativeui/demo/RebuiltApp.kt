@@ -61,9 +61,14 @@ data class DocMenuGroup(
 )
 
 private const val PAGE_OVERVIEW = "overview"
+private const val PAGE_LAYOUT = "layout"
+private const val PAGE_SPACE = "space"
+private const val PAGE_GRID = "grid"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_INPUT = "input"
 private const val PAGE_SELECT = "select"
+private const val PAGE_SWITCH = "switch"
+private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_TABS = "tabs"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
@@ -77,13 +82,21 @@ private val menuGroups = listOf(
         ),
     ),
     DocMenuGroup(
+        title = "布局",
+        items = listOf(
+            DocMenuItem(PAGE_LAYOUT, "Layout 布局", true),
+            DocMenuItem(PAGE_SPACE, "Space 间距", true),
+            DocMenuItem(PAGE_GRID, "Grid 栅格", true),
+        ),
+    ),
+    DocMenuGroup(
         title = "数据录入",
         items = listOf(
             DocMenuItem(PAGE_BUTTON, "Button 按钮", true),
             DocMenuItem(PAGE_INPUT, "Input 输入框", true),
             DocMenuItem(PAGE_SELECT, "Select 选择器", true),
-            DocMenuItem("switch", "Switch 开关", false),
-            DocMenuItem("checkbox", "Checkbox 多选框", false),
+            DocMenuItem(PAGE_SWITCH, "Switch 开关", true),
+            DocMenuItem(PAGE_CHECKBOX, "Checkbox 多选框", true),
             DocMenuItem("radio", "Radio 单选框", false),
         ),
     ),
@@ -166,9 +179,14 @@ fun RebuiltApp(
                 ) {
                     when (selectedKey) {
                         PAGE_OVERVIEW -> OverviewPage()
+                        PAGE_LAYOUT -> LayoutPageAdvanced()
+                        PAGE_SPACE -> SpacePageAdvanced()
+                        PAGE_GRID -> GridPageAdvanced()
                         PAGE_BUTTON -> ButtonPageAdvanced()
                         PAGE_INPUT -> InputPageAdvanced()
                         PAGE_SELECT -> SelectPageAdvanced()
+                        PAGE_SWITCH -> SwitchPageAdvanced()
+                        PAGE_CHECKBOX -> CheckboxPageAdvanced()
                         PAGE_TABS -> TabsPageAdvanced()
                         PAGE_MESSAGE -> MessagePageAdvanced(
                             onPushMessage = ::pushMessage,
@@ -357,7 +375,17 @@ private fun OverviewPage() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
                 Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
-                Text("3. 当前已完整覆盖：Button、Input、Select、Tabs、Message、Notification、Dialog。", color = palette.text)
+                Text("3. 当前已完整覆盖：Layout、Space、Grid、Button、Input、Select、Switch、Checkbox、Tabs、Message、Notification、Dialog。", color = palette.text)
+            }
+        }
+    }
+
+    NativeSection(title = "组件协同检查（当前）", subtitle = null) {
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("1. 组件协同状态：整体可协同，核心基础组件（Button / Input / Tabs）已在多数页面复用。", color = palette.text)
+                Text("2. Demo 互相使用：12 个组件页中，11 个页面已复用至少 1 个其他组件；Button 页目前主要为单组件展示。", color = palette.text)
+                Text("3. 已纳入新规则：后续每个新组件页至少新增 1 个跨组件协同示例，确保组件体系互相咬合。", color = palette.text)
             }
         }
     }
@@ -365,6 +393,8 @@ private fun OverviewPage() {
     OverviewRuleSection(NativeComponentStandards.uiRules)
     OverviewRuleSection(NativeComponentStandards.motionRules)
     OverviewRuleSection(NativeComponentStandards.apiRules)
+    OverviewRuleSection(NativeComponentStandards.demoRules)
+    OverviewRuleSection(NativeComponentStandards.qualityRules)
 
     NativeSection(title = "本批重点", subtitle = null) {
         SelectionContainer {

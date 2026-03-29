@@ -211,6 +211,18 @@ fun DocCardGrid(cards: List<DocDemoCardSpec>) {
 }
 
 @Composable
+fun DocCardColumn(cards: List<DocDemoCardSpec>) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        cards.forEach { spec ->
+            DocDemoCard(spec)
+        }
+    }
+}
+
+@Composable
 private fun DocDemoCard(spec: DocDemoCardSpec) {
     val palette = NativeThemeDefaults.palette
     var showCode by remember(spec.title) { mutableStateOf(false) }

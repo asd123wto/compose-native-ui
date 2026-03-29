@@ -87,6 +87,12 @@ data class NativeButtonTokens(
 
 @Immutable
 data class NativeInputTokens(
+    val border: Color,
+    val borderHover: Color,
+    val borderDisabled: Color,
+    val background: Color,
+    val backgroundHover: Color,
+    val backgroundDisabled: Color,
     val hoverOutline: Color,
     val focusRing: Color,
     val clearBackground: NativeInteractionColors,
@@ -106,6 +112,40 @@ data class NativeSelectTokens(
     val tagText: Color,
     val groupText: Color,
     val emptyText: Color,
+)
+
+@Immutable
+data class NativeSwitchTokens(
+    val rail: NativeInteractionColors,
+    val railActive: NativeInteractionColors,
+    val railDisabled: Color,
+    val railBorder: Color,
+    val railBorderActive: Color,
+    val railBorderDisabled: Color,
+    val focusRing: Color,
+    val button: Color,
+    val buttonBorder: Color,
+    val buttonDisabled: Color,
+    val buttonIcon: Color,
+    val loading: Color,
+    val text: Color,
+    val textActive: Color,
+    val textDisabled: Color,
+)
+
+@Immutable
+data class NativeCheckboxTokens(
+    val box: NativeInteractionColors,
+    val boxChecked: NativeInteractionColors,
+    val boxDisabled: Color,
+    val border: NativeInteractionColors,
+    val borderChecked: NativeInteractionColors,
+    val borderDisabled: Color,
+    val focusRing: Color,
+    val mark: Color,
+    val markDisabled: Color,
+    val label: Color,
+    val labelDisabled: Color,
 )
 
 @Immutable
@@ -174,6 +214,8 @@ data class NativeSemanticTokens(
     val button: NativeButtonTokens,
     val input: NativeInputTokens,
     val select: NativeSelectTokens,
+    val switch: NativeSwitchTokens,
+    val checkbox: NativeCheckboxTokens,
     val tabs: NativeTabsTokens,
     val message: NativeMessageTokens,
     val notification: NativeNotificationTokens,

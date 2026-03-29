@@ -177,7 +177,7 @@ fun NativeTextField(
     var passwordVisible by remember { mutableStateOf(false) }
 
     val statusColor = when (status) {
-        NativeStatus.Default -> palette.border
+        NativeStatus.Default -> inputTokens.border
         NativeStatus.Success -> palette.success
         NativeStatus.Warning -> palette.warning
         NativeStatus.Error -> palette.error
@@ -185,20 +185,20 @@ fun NativeTextField(
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            disabled -> palette.border
+            disabled -> inputTokens.borderDisabled
             focused -> palette.primary
             status != NativeStatus.Default -> statusColor
-            hovered -> palette.borderHover
-            else -> palette.border
+            hovered -> inputTokens.borderHover
+            else -> inputTokens.border
         },
         animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
         label = "nativeInputBorder",
     )
     val backgroundColor by animateColorAsState(
         targetValue = when {
-            disabled -> palette.cardAlt
-            hovered && !focused -> palette.cardAlt
-            else -> palette.card
+            disabled -> inputTokens.backgroundDisabled
+            hovered && !focused -> inputTokens.backgroundHover
+            else -> inputTokens.background
         },
         animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
         label = "nativeInputBackground",
@@ -619,27 +619,27 @@ fun NativePairInput(
     val hovered = !disabled && pointerHovered
 
     val statusColor = when (status) {
-        NativeStatus.Default -> palette.border
+        NativeStatus.Default -> inputTokens.border
         NativeStatus.Success -> palette.success
         NativeStatus.Warning -> palette.warning
         NativeStatus.Error -> palette.error
     }
     val borderColor by animateColorAsState(
         targetValue = when {
-            disabled -> palette.border
+            disabled -> inputTokens.borderDisabled
             focused -> palette.primary
             status != NativeStatus.Default -> statusColor
-            hovered -> palette.borderHover
-            else -> palette.border
+            hovered -> inputTokens.borderHover
+            else -> inputTokens.border
         },
         animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
         label = "nativePairInputBorder",
     )
     val backgroundColor by animateColorAsState(
         targetValue = when {
-            disabled -> palette.cardAlt
-            hovered && !focused -> palette.cardAlt
-            else -> palette.card
+            disabled -> inputTokens.backgroundDisabled
+            hovered && !focused -> inputTokens.backgroundHover
+            else -> inputTokens.background
         },
         animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
         label = "nativePairInputBackground",

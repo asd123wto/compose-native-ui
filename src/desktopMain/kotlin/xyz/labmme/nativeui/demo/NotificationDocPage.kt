@@ -245,7 +245,7 @@ fun NotificationPageAdvanced(
                                     Box(
                                         modifier = Modifier
                                             .size(30.dp)
-                                            .background(Color(0xFF18A058), RoundedCornerShape(999.dp)),
+                                            .background(palette.success, RoundedCornerShape(999.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text("A", color = Color.White)
@@ -270,7 +270,7 @@ fun NotificationPageAdvanced(
                                     Box(
                                         modifier = Modifier
                                             .size(30.dp)
-                                            .background(Color(0xFF18A058), RoundedCornerShape(999.dp)),
+                                            .background(palette.success, RoundedCornerShape(999.dp)),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text("A", color = Color.White, fontWeight = FontWeight.Bold)

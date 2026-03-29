@@ -220,6 +220,7 @@ fun NativeSelect(
     val metrics = NativeThemeDefaults.metrics
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.select
+    val inputTokens = NativeThemeDefaults.semantic.input
     val density = androidx.compose.ui.platform.LocalDensity.current
     val inputFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val multiInputFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -331,24 +332,24 @@ fun NativeSelect(
     val nodes = if (createEnabled) menuEntries + NativeSelectMenuNode.Create(createCandidate) else menuEntries
 
     val statusColor = when (status) {
-        NativeStatus.Default -> palette.border
+        NativeStatus.Default -> inputTokens.border
         NativeStatus.Success -> palette.success
         NativeStatus.Warning -> palette.warning
         NativeStatus.Error -> palette.error
     }
     val borderColor by animateColorAsState(
         targetValue = when {
-            disabled -> palette.border
+            disabled -> inputTokens.borderDisabled
             expanded -> palette.primary
             status != NativeStatus.Default -> statusColor
-            hovered -> palette.borderHover
-            else -> palette.border
+            hovered -> inputTokens.borderHover
+            else -> inputTokens.border
         },
         animationSpec = tween(motion.durationMid, easing = NaiveSelectEasing),
         label = "nativeSelectBorder",
     )
     val backgroundColor by animateColorAsState(
-        targetValue = if (disabled) palette.cardAlt else palette.card,
+        targetValue = if (disabled) inputTokens.backgroundDisabled else inputTokens.background,
         animationSpec = tween(motion.durationMid, easing = NaiveSelectEasing),
         label = "nativeSelectBackground",
     )

@@ -55,12 +55,37 @@ fun SelectPageAdvanced() {
             NativeSelectOption("南京", "nanjing", disabled = true),
         )
     }
-    val iconTagOptions = remember {
+    val iconTagOptions = remember(
+        palette.info,
+        palette.success,
+        palette.warning,
+        palette.error,
+    ) {
         listOf<NativeSelectEntry>(
-            NativeSelectOption("上海", "shanghai", icon = { SelectCityIcon(Color(0xFF2080F0)) }, tagColor = Color(0xFF2080F0)),
-            NativeSelectOption("杭州", "hangzhou", icon = { SelectCityIcon(Color(0xFF18A058)) }, tagColor = Color(0xFF18A058)),
-            NativeSelectOption("成都", "chengdu", icon = { SelectCityIcon(Color(0xFFF0A020)) }, tagColor = Color(0xFFF0A020)),
-            NativeSelectOption("深圳", "shenzhen", icon = { SelectCityIcon(Color(0xFFD03050)) }, tagColor = Color(0xFFD03050)),
+            NativeSelectOption(
+                "上海",
+                "shanghai",
+                icon = { SelectCityIcon(color = palette.info, iconPath = "svg/nativeui_logo.svg") },
+                tagColor = palette.info,
+            ),
+            NativeSelectOption(
+                "杭州",
+                "hangzhou",
+                icon = { SelectCityIcon(color = palette.success, iconPath = "svg/eye_show.svg") },
+                tagColor = palette.success,
+            ),
+            NativeSelectOption(
+                "成都",
+                "chengdu",
+                icon = { SelectCityIcon(color = palette.warning, iconPath = "svg/eye_hide.svg") },
+                tagColor = palette.warning,
+            ),
+            NativeSelectOption(
+                "深圳",
+                "shenzhen",
+                icon = { SelectCityIcon(color = palette.error, iconPath = "svg/eye_show_d.svg") },
+                tagColor = palette.error,
+            ),
         )
     }
     val groupedOptions = remember {
@@ -684,13 +709,10 @@ fun SelectPageAdvanced() {
 }
 
 @Composable
-private fun SelectCityIcon(color: Color) {
-    val iconPath = when (color) {
-        Color(0xFF2080F0) -> "svg/nativeui_logo.svg"
-        Color(0xFF18A058) -> "svg/eye_show.svg"
-        Color(0xFFF0A020) -> "svg/eye_hide.svg"
-        else -> "svg/eye_show_d.svg"
-    }
+private fun SelectCityIcon(
+    color: Color,
+    iconPath: String,
+) {
     Box(
         modifier = Modifier
             .size(18.dp)

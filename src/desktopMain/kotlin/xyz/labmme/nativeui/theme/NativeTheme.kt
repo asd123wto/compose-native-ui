@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 
 internal val LightPalette = NativePalette(
     isDark = false,
-    body = Color(0xFFF6F6F8),
+    body = Color(0xFFFFFFFF),
     card = Color(0xFFFFFFFF),
     cardAlt = Color(0xFFFAFAFC),
     cardPressed = Color(0xFFF3F3F5),
@@ -34,29 +34,29 @@ internal val LightPalette = NativePalette(
     success = Color(0xFF18A058),
     warning = Color(0xFFF0A020),
     error = Color(0xFFD03050),
-    shadow = Color(0x14000000),
+    shadow = Color(0x1A000000),
 )
 
 internal val DarkPalette = NativePalette(
     isDark = true,
     body = Color(0xFF101014),
-    card = Color(0xFF181C23),
-    cardAlt = Color(0xFF222833),
-    cardPressed = Color(0xFF2A3240),
-    border = Color(0xFF343D4C),
+    card = Color(0xFF18181C),
+    cardAlt = Color(0xFF24242A),
+    cardPressed = Color(0x17FFFFFF),
+    border = Color(0x3DFFFFFF),
     borderHover = Color(0xFF63E2B7),
-    text = Color(0xFFEDF2F7),
-    textMuted = Color(0xFFADB7C4),
-    textDisabled = Color(0xFF707B89),
+    text = Color(0xFFD1D1D6),
+    textMuted = Color(0xFF85858A),
+    textDisabled = Color(0xFF616166),
     primary = Color(0xFF63E2B7),
     primaryHover = Color(0xFF7FE7C4),
-    primaryPressed = Color(0xFF4DCB9F),
-    primarySuppl = Color(0xFF7FE7C4),
-    info = Color(0xFF70C0FF),
+    primaryPressed = Color(0xFF5ACEA7),
+    primarySuppl = Color(0xFF2A947D),
+    info = Color(0xFF70C0E8),
     success = Color(0xFF63E2B7),
     warning = Color(0xFFF2C97D),
-    error = Color(0xFFEF8A9E),
-    shadow = Color(0x5A000000),
+    error = Color(0xFFE88080),
+    shadow = Color(0x29000000),
 )
 
 internal val DefaultMetrics = NativeMetrics(

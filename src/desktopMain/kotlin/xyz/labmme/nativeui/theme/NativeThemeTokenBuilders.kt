@@ -20,6 +20,20 @@ internal fun buildButtonToneTokens(
 }
 
 internal fun buildButtonTokens(palette: NativePalette): NativeButtonTokens {
+    val defaultSecondaryBackground = if (palette.isDark) {
+        NativeInteractionColors(
+            rest = Color(0x14FFFFFF),
+            hover = Color(0x1FFFFFFF),
+            pressed = Color(0x14FFFFFF),
+        )
+    } else {
+        NativeInteractionColors(
+            rest = Color(0x0D2E3338),
+            hover = Color(0x172E3338),
+            pressed = Color(0x212E3338),
+        )
+    }
+
     return NativeButtonTokens(
         defaultTone = buildButtonToneTokens(
             accent = palette.primary,
@@ -63,11 +77,7 @@ internal fun buildButtonTokens(palette: NativePalette): NativeButtonTokens {
             onSolid = Color.White,
             palette = palette,
         ),
-        defaultSolidBackground = NativeInteractionColors(
-            rest = palette.card,
-            hover = palette.card,
-            pressed = palette.cardPressed,
-        ),
+        defaultSolidBackground = defaultSecondaryBackground,
         defaultSolidBorder = NativeInteractionColors(
             rest = palette.border,
             hover = palette.primaryHover,
@@ -78,7 +88,7 @@ internal fun buildButtonTokens(palette: NativePalette): NativeButtonTokens {
             hover = palette.primaryHover,
             pressed = palette.primaryPressed,
         ),
-        disabledSolidBackground = palette.cardPressed,
+        disabledSolidBackground = if (palette.isDark) Color(0x14FFFFFF) else Color(0x0D2E3338),
         disabledSubtleBackground = palette.cardAlt,
         disabledText = palette.textDisabled,
         overlayDefaultHoverAlpha = 0.08f,
@@ -93,13 +103,25 @@ internal fun buildButtonTokens(palette: NativePalette): NativeButtonTokens {
 }
 
 internal fun buildInputTokens(palette: NativePalette): NativeInputTokens {
+    val borderRest = if (palette.isDark) Color.Transparent else palette.border
+    val borderDisabled = if (palette.isDark) Color.Transparent else palette.border
+    val background = if (palette.isDark) Color(0x1AFFFFFF) else Color(0xFFFFFFFF)
+    val backgroundHover = if (palette.isDark) Color(0x24FFFFFF) else Color(0xFFFFFFFF)
+    val backgroundDisabled = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFFAFAFC)
+
     return NativeInputTokens(
-        hoverOutline = palette.primaryHover.copy(alpha = if (palette.isDark) 0.46f else 0.34f),
-        focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.24f else 0.18f),
+        border = borderRest,
+        borderHover = palette.primaryHover,
+        borderDisabled = borderDisabled,
+        background = background,
+        backgroundHover = backgroundHover,
+        backgroundDisabled = backgroundDisabled,
+        hoverOutline = palette.primaryHover.copy(alpha = if (palette.isDark) 0.56f else 0.32f),
+        focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.30f else 0.20f),
         clearBackground = NativeInteractionColors(
-            rest = palette.border,
-            hover = palette.textMuted,
-            pressed = palette.text,
+            rest = if (palette.isDark) Color(0xFF616166) else Color(0xFFC0C4CC),
+            hover = if (palette.isDark) Color(0xFF7A7A80) else Color(0xFF909399),
+            pressed = if (palette.isDark) Color(0xFF4F4F55) else Color(0xFF606266),
         ),
         clearIcon = NativeInteractionColors(
             rest = Color.White,
@@ -111,21 +133,21 @@ internal fun buildInputTokens(palette: NativePalette): NativeInputTokens {
 
 internal fun buildSelectTokens(palette: NativePalette): NativeSelectTokens {
     return NativeSelectTokens(
-        menuBackground = palette.card,
+        menuBackground = if (palette.isDark) Color(0xFF48484E) else Color(0xFFFFFFFF),
         menuBorder = palette.border,
         optionHover = if (palette.isDark) {
-            palette.primary.copy(alpha = 0.16f)
+            Color(0x17FFFFFF)
         } else {
             palette.cardPressed
         },
         optionSelectedBackground = if (palette.isDark) {
-            palette.primary.copy(alpha = 0.24f)
+            Color(0x1FFFFFFF)
         } else {
             palette.primary.copy(alpha = 0.14f)
         },
         optionSelectedText = if (palette.isDark) palette.text else palette.primaryPressed,
         optionDisabledText = palette.textDisabled,
-        tagBackground = if (palette.isDark) palette.cardAlt else palette.card,
+        tagBackground = if (palette.isDark) Color(0xFF333336) else Color(0xFFEEEEEE),
         tagBorder = palette.border,
         tagText = palette.text,
         groupText = palette.textMuted,
@@ -136,37 +158,97 @@ internal fun buildSelectTokens(palette: NativePalette): NativeSelectTokens {
 internal fun buildTabsTokens(palette: NativePalette): NativeTabsTokens {
     return NativeTabsTokens(
         lineHoverIndicator = if (palette.isDark) {
-            palette.primaryHover.copy(alpha = 0.72f)
+            palette.primaryHover.copy(alpha = 0.74f)
         } else {
-            palette.primaryHover.copy(alpha = 0.5f)
+            palette.primaryHover.copy(alpha = 0.62f)
         },
         lineSelectedIndicator = palette.primary,
-        segmentTrackBackground = palette.cardAlt,
-        segmentTrackBorder = palette.border,
+        segmentTrackBackground = if (palette.isDark) Color(0x1AFFFFFF) else Color(0xFFF7F7FA),
+        segmentTrackBorder = if (palette.isDark) Color.Transparent else Color(0xFFEFEFF5),
         segmentPillBackground = if (palette.isDark) {
-            palette.primary.copy(alpha = 0.26f)
+            Color(0x1AFFFFFF)
         } else {
-            palette.primary.copy(alpha = 0.12f)
+            Color(0xFFFFFFFF)
         },
         segmentPillBorder = if (palette.isDark) {
-            palette.primary.copy(alpha = 0.58f)
+            Color(0x2BFFFFFF)
         } else {
-            palette.border
+            Color(0xFFE0E0E6)
         },
-        segmentActiveText = if (palette.isDark) palette.text else palette.primaryPressed,
+        segmentActiveText = if (palette.isDark) palette.text else palette.text,
         segmentHoverBackground = if (palette.isDark) {
-            palette.primary.copy(alpha = 0.14f)
+            Color(0x14FFFFFF)
         } else {
-            palette.primary.copy(alpha = 0.06f)
+            Color(0x0D2E3338)
         },
+    )
+}
+
+internal fun buildSwitchTokens(palette: NativePalette): NativeSwitchTokens {
+    return NativeSwitchTokens(
+        rail = NativeInteractionColors(
+            rest = if (palette.isDark) Color(0x33FFFFFF) else Color(0x24000000),
+            hover = if (palette.isDark) Color(0x3DFFFFFF) else Color(0x2E000000),
+            pressed = if (palette.isDark) Color(0x2BFFFFFF) else Color(0x26000000),
+        ),
+        railActive = NativeInteractionColors(
+            rest = if (palette.isDark) palette.primarySuppl else palette.primary,
+            hover = palette.primaryHover,
+            pressed = palette.primaryPressed,
+        ),
+        railDisabled = if (palette.isDark) Color(0x0FFFFFFF) else Color(0x1A000000),
+        railBorder = Color.Transparent,
+        railBorderActive = Color.Transparent,
+        railBorderDisabled = Color.Transparent,
+        focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.30f else 0.20f),
+        button = Color(0xFFFFFFFF),
+        buttonBorder = if (palette.isDark) Color(0x29000000) else Color(0x22000000),
+        buttonDisabled = if (palette.isDark) Color(0xFFE0E0E6) else Color(0xFFF2F3F5),
+        buttonIcon = if (palette.isDark) Color(0xFF000000) else palette.textMuted,
+        loading = if (palette.isDark) palette.primarySuppl else palette.primary,
+        text = if (palette.isDark) palette.text else Color.White,
+        textActive = Color(0xFFFFFFFF),
+        textDisabled = palette.textDisabled,
+    )
+}
+
+internal fun buildCheckboxTokens(palette: NativePalette): NativeCheckboxTokens {
+    return NativeCheckboxTokens(
+        box = NativeInteractionColors(
+            rest = if (palette.isDark) Color.Transparent else palette.card,
+            hover = if (palette.isDark) Color(0x1FFFFFFF) else Color(0xFFF8F8FA),
+            pressed = if (palette.isDark) Color(0x17FFFFFF) else Color(0xFFEDEDF1),
+        ),
+        boxChecked = NativeInteractionColors(
+            rest = palette.primary,
+            hover = palette.primaryHover,
+            pressed = palette.primaryPressed,
+        ),
+        boxDisabled = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFFAFAFC),
+        border = NativeInteractionColors(
+            rest = palette.border,
+            hover = palette.primaryHover,
+            pressed = palette.primary,
+        ),
+        borderChecked = NativeInteractionColors(
+            rest = palette.primary,
+            hover = palette.primaryHover,
+            pressed = palette.primaryPressed,
+        ),
+        borderDisabled = palette.border,
+        focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.30f else 0.24f),
+        mark = if (palette.isDark) palette.card else Color.White,
+        markDisabled = palette.textDisabled,
+        label = palette.text,
+        labelDisabled = palette.textDisabled,
     )
 }
 
 internal fun buildMessageTypeTokens(palette: NativePalette, accent: Color): NativeMessageTypeTokens {
     return NativeMessageTypeTokens(
-        border = accent.copy(alpha = if (palette.isDark) 0.82f else 0.56f),
+        border = accent.copy(alpha = if (palette.isDark) 0.64f else 0.42f),
         background = if (palette.isDark) Color(0xFF48484E) else Color(0xFFFFFFFF),
-        iconBackground = accent.copy(alpha = if (palette.isDark) 0.42f else 0.26f),
+        iconBackground = accent.copy(alpha = if (palette.isDark) 0.34f else 0.20f),
         icon = accent,
     )
 }
@@ -186,19 +268,19 @@ internal fun buildNotificationTypeTokens(
     palette: NativePalette,
     accent: Color?,
 ): NativeNotificationTypeTokens {
-    val cardBackground = if (palette.isDark) Color(0xFF2A2E36) else Color(0xFFFFFFFF)
+    val cardBackground = if (palette.isDark) Color(0xFF48484E) else Color(0xFFFFFFFF)
     return if (accent == null) {
         NativeNotificationTypeTokens(
             border = palette.border,
             background = cardBackground,
-            iconBackground = palette.cardAlt,
+            iconBackground = if (palette.isDark) Color(0x1AFFFFFF) else Color(0xFFF3F3F5),
             icon = palette.textMuted,
         )
     } else {
         NativeNotificationTypeTokens(
-            border = accent.copy(alpha = if (palette.isDark) 0.74f else 0.52f),
+            border = accent.copy(alpha = if (palette.isDark) 0.56f else 0.40f),
             background = cardBackground,
-            iconBackground = accent.copy(alpha = if (palette.isDark) 0.28f else 0.18f),
+            iconBackground = accent.copy(alpha = if (palette.isDark) 0.24f else 0.16f),
             icon = accent,
         )
     }
@@ -218,16 +300,12 @@ internal fun buildNotificationTokens(palette: NativePalette): NativeNotification
 
 internal fun buildDialogTokens(palette: NativePalette): NativeDialogTokens {
     return NativeDialogTokens(
-        mask = if (palette.isDark) Color(0xB3000000) else Color(0x66000000),
-        panelBackground = palette.card,
-        panelBorder = palette.border,
+        mask = if (palette.isDark) Color(0x99000000) else Color(0x66000000),
+        panelBackground = if (palette.isDark) Color(0xFF2C2C32) else Color(0xFFFFFFFF),
+        panelBorder = if (palette.isDark) Color(0x17FFFFFF) else Color(0xFFEFEFF5),
         panelShadow = palette.shadow,
-        closeBackgroundHover = palette.cardAlt,
-        closeBorderHover = if (palette.isDark) {
-            palette.borderHover.copy(alpha = 0.46f)
-        } else {
-            palette.borderHover.copy(alpha = 0.26f)
-        },
+        closeBackgroundHover = if (palette.isDark) Color(0x1FFFFFFF) else Color(0x17000000),
+        closeBorderHover = Color.Transparent,
         closeIcon = palette.textMuted,
         closeIconHover = palette.text,
     )
@@ -238,6 +316,8 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         button = buildButtonTokens(palette),
         input = buildInputTokens(palette),
         select = buildSelectTokens(palette),
+        switch = buildSwitchTokens(palette),
+        checkbox = buildCheckboxTokens(palette),
         tabs = buildTabsTokens(palette),
         message = buildMessageTokens(palette),
         notification = buildNotificationTokens(palette),

@@ -130,6 +130,7 @@ fun NativeButton(
     val metrics = NativeThemeDefaults.metrics
     val motion = NativeThemeDefaults.motion
     val semanticTokens = NativeThemeDefaults.semantic.button
+    val semantic = NativeThemeDefaults.semantic
     val interactionSource = remember { MutableInteractionSource() }
     val hoveredActual by interactionSource.collectIsHoveredAsState()
     val pressedActual by interactionSource.collectIsPressedAsState()
@@ -527,11 +528,17 @@ fun NativeButton(
 
         if (!tag.isNullOrBlank() && tagOnHover && popoverAlpha > 0.01f) {
             val popoverBackground = if (tone == NativeButtonTone.Default) {
-                if (palette.isDark) Color(0xFF3A3A3C) else Color(0xFF1F2329)
+                semantic.notification.default.background
             } else {
                 toneTokens.accent
             }
-            val popoverForeground = if (popoverBackground.luminance() > 0.58f) Color.Black else Color.White
+            val popoverForeground = if (tone == NativeButtonTone.Default) {
+                palette.text
+            } else if (popoverBackground.luminance() > 0.58f) {
+                Color.Black
+            } else {
+                Color.White
+            }
             val popoverPositionProvider = remember {
                 NativeButtonPopoverPositionProvider(
                     gapPx = 10,
@@ -551,7 +558,7 @@ fun NativeButton(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .background(popoverBackground.copy(alpha = popoverAlpha), RoundedCornerShape(8.dp))
-                            .border(1.dp, popoverForeground.copy(alpha = 0.16f), RoundedCornerShape(8.dp))
+                            .border(1.dp, palette.border.copy(alpha = 0.9f), RoundedCornerShape(8.dp))
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         Text(

@@ -113,7 +113,7 @@ fun ButtonPageAdvanced() {
                         NativeButton(
                             text = "自定义虚线",
                             tone = NativeButtonTone.Primary,
-                            color = Color(0xFF7B5CFF),
+                            color = palette.info,
                             level = NativeButtonLevel.Secondary,
                             dashed = true,
                         ) {}
