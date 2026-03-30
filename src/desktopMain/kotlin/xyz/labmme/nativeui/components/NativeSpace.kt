@@ -1,13 +1,7 @@
 package xyz.labmme.nativeui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
@@ -44,14 +38,24 @@ private fun nativeSpacePresetValue(preset: NativeSpacePreset): Dp {
     }
 }
 
-private fun nativeHorizontalArrangement(justify: NativeSpaceJustify, space: Dp): Arrangement.Horizontal {
-    return when (justify) {
-        NativeSpaceJustify.Start -> Arrangement.spacedBy(space, Alignment.Start)
-        NativeSpaceJustify.Center -> Arrangement.spacedBy(space, Alignment.CenterHorizontally)
-        NativeSpaceJustify.End -> Arrangement.spacedBy(space, Alignment.End)
-        NativeSpaceJustify.SpaceBetween -> Arrangement.SpaceBetween
-        NativeSpaceJustify.SpaceAround -> Arrangement.SpaceAround
-        NativeSpaceJustify.SpaceEvenly -> Arrangement.SpaceEvenly
+private fun NativeSpaceAlign.toFlexAlign(): String {
+    return when (this) {
+        NativeSpaceAlign.Start -> "start"
+        NativeSpaceAlign.Center -> "center"
+        NativeSpaceAlign.End -> "end"
+        NativeSpaceAlign.Baseline -> "baseline"
+        NativeSpaceAlign.Stretch -> "stretch"
+    }
+}
+
+private fun NativeSpaceJustify.toFlexJustify(): String {
+    return when (this) {
+        NativeSpaceJustify.Start -> "start"
+        NativeSpaceJustify.Center -> "center"
+        NativeSpaceJustify.End -> "end"
+        NativeSpaceJustify.SpaceBetween -> "space-between"
+        NativeSpaceJustify.SpaceAround -> "space-around"
+        NativeSpaceJustify.SpaceEvenly -> "space-evenly"
     }
 }
 
@@ -74,66 +78,29 @@ fun NativeSpace(
     val resolvedSize = preset?.let(::nativeSpacePresetValue)
     val resolvedHorizontal = resolvedSize ?: horizontalSize
     val resolvedVertical = resolvedSize ?: verticalSize
-    val baseModifier = if (inline) modifier else modifier.fillMaxWidth()
     val layoutDirection = when {
         reverse && rtl -> LayoutDirection.Ltr
         reverse || rtl -> LayoutDirection.Rtl
         else -> LayoutDirection.Ltr
     }
-
-    if (!vertical && wrap) {
-        CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
-        ) {
-            FlowRow(
-                modifier = baseModifier,
-                horizontalArrangement = nativeHorizontalArrangement(justify, resolvedHorizontal),
-                verticalArrangement = Arrangement.spacedBy(resolvedVertical),
-                content = { content() },
-            )
-        }
-        return
-    }
-
-    if (vertical) {
-        Column(
-            modifier = baseModifier,
-            verticalArrangement = when (justify) {
-                NativeSpaceJustify.Start -> Arrangement.spacedBy(resolvedVertical, Alignment.Top)
-                NativeSpaceJustify.Center -> Arrangement.spacedBy(resolvedVertical, Alignment.CenterVertically)
-                NativeSpaceJustify.End -> Arrangement.spacedBy(resolvedVertical, Alignment.Bottom)
-                NativeSpaceJustify.SpaceBetween -> Arrangement.SpaceBetween
-                NativeSpaceJustify.SpaceAround -> Arrangement.SpaceAround
-                NativeSpaceJustify.SpaceEvenly -> Arrangement.SpaceEvenly
-            },
-            horizontalAlignment = when (align) {
-                NativeSpaceAlign.Start -> Alignment.Start
-                NativeSpaceAlign.Center -> Alignment.CenterHorizontally
-                NativeSpaceAlign.End -> Alignment.End
-                NativeSpaceAlign.Baseline -> Alignment.Start
-                NativeSpaceAlign.Stretch -> Alignment.Start
-            },
-        ) {
-            content()
-        }
-        return
+    val flexSize = if (resolvedHorizontal == resolvedVertical) {
+        NativeFlexSize.Number(resolvedHorizontal)
+    } else {
+        NativeFlexSize.Pair(horizontal = resolvedHorizontal, vertical = resolvedVertical)
     }
 
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalLayoutDirection provides layoutDirection,
     ) {
-        Row(
-            modifier = baseModifier,
-            horizontalArrangement = nativeHorizontalArrangement(justify, resolvedHorizontal),
-            verticalAlignment = when (align) {
-                NativeSpaceAlign.Start -> Alignment.Top
-                NativeSpaceAlign.Center -> Alignment.CenterVertically
-                NativeSpaceAlign.End -> Alignment.Bottom
-                NativeSpaceAlign.Baseline -> Alignment.CenterVertically
-                NativeSpaceAlign.Stretch -> Alignment.Top
-            },
-        ) {
-            content()
-        }
+        NativeFlex(
+            modifier = modifier,
+            align = align.toFlexAlign(),
+            inline = inline,
+            justify = justify.toFlexJustify(),
+            size = flexSize,
+            vertical = vertical,
+            wrap = wrap,
+            content = content,
+        )
     }
 }

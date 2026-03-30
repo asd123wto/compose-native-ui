@@ -267,7 +267,7 @@ fun NativeSwitch(
     SubcomposeLayout(
         modifier = modifier
             .height(spec.height)
-            .pointerHoverIcon(if (interactive) PointerIcon.Hand else PointerIcon.Default)
+            .pointerHoverIcon(nativeClickablePointerIcon(interactive))
             .semantics { role = Role.Switch }
             .onFocusChanged {
                 focused = it.hasFocus
@@ -504,45 +504,13 @@ private fun NativeSwitchSpinner(
     scale: Float,
     radius: Dp,
 ) {
-    val transition = rememberInfiniteTransition(label = "nativeSwitchSpinner")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = LinearEasing),
-        ),
-        label = "nativeSwitchSpinnerAngle",
+    NativeLoadingSpinner(
+        size = (radius * 2f).coerceAtLeast(8.dp),
+        color = color,
+        strokeWidth = strokeWidth,
+        scale = scale,
+        sweepAngle = 300f,
+        durationMillis = 900,
+        trackAlpha = 0.22f,
     )
-    val sweep by transition.animateFloat(
-        initialValue = 70f,
-        targetValue = 280f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(760, easing = NativeSwitchEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "nativeSwitchSpinnerSweep",
-    )
-    Canvas(
-        modifier = Modifier
-            .size((radius * 2f).coerceAtLeast(8.dp))
-            .graphicsLayer(
-                scaleX = scale.coerceIn(0.6f, 1.4f),
-                scaleY = scale.coerceIn(0.6f, 1.4f),
-            ),
-    ) {
-        drawArc(
-            color = color.copy(alpha = 0.22f),
-            startAngle = 0f,
-            sweepAngle = 360f,
-            useCenter = false,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-        )
-        drawArc(
-            color = color,
-            startAngle = angle,
-            sweepAngle = sweep,
-            useCenter = false,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-        )
-    }
 }

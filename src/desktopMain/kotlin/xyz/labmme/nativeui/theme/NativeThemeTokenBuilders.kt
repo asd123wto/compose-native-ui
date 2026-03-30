@@ -14,7 +14,7 @@ internal fun buildButtonToneTokens(
         accentHover = accentHover,
         accentPressed = accentPressed,
         onSolid = onSolid,
-        ripple = onSolid,
+        ripple = accent,
         shadow = accent.copy(alpha = if (palette.isDark) 0.36f else 0.24f),
     )
 }
@@ -81,7 +81,7 @@ internal fun buildButtonTokens(palette: NativePalette): NativeButtonTokens {
         defaultSolidBorder = NativeInteractionColors(
             rest = palette.border,
             hover = palette.primaryHover,
-            pressed = palette.border,
+            pressed = palette.primaryPressed,
         ),
         defaultSolidText = NativeInteractionColors(
             rest = palette.text,
@@ -311,6 +311,21 @@ internal fun buildDialogTokens(palette: NativePalette): NativeDialogTokens {
     )
 }
 
+internal fun buildSplitTokens(palette: NativePalette): NativeSplitTokens {
+    return NativeSplitTokens(
+        resizeTriggerColor = if (palette.isDark) {
+            palette.border.copy(alpha = 0.72f)
+        } else {
+            palette.border.copy(alpha = 0.9f)
+        },
+        resizeTriggerColorHover = if (palette.isDark) {
+            palette.primaryHover.copy(alpha = 0.92f)
+        } else {
+            palette.primaryHover
+        },
+    )
+}
+
 internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
     return NativeSemanticTokens(
         button = buildButtonTokens(palette),
@@ -322,5 +337,6 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         message = buildMessageTokens(palette),
         notification = buildNotificationTokens(palette),
         dialog = buildDialogTokens(palette),
+        split = buildSplitTokens(palette),
     )
 }

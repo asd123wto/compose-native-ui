@@ -422,15 +422,14 @@ fun NativeNotification(
 
 @Composable
 private fun NativeNotificationGlyph(type: NativeNotificationType, color: Color) {
-    val loadingRotation by rememberInfiniteTransition(label = "native-notification-loading")
-        .animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 900, easing = LinearEasing),
-            ),
-            label = "native-notification-loading-angle",
+    if (type == NativeNotificationType.Loading) {
+        NativeLoadingSpinner(
+            size = 12.dp,
+            color = color,
+            strokeWidth = 1.9f,
         )
+        return
+    }
 
     Canvas(modifier = Modifier.size(12.dp)) {
         when (type) {
@@ -506,19 +505,7 @@ private fun NativeNotificationGlyph(type: NativeNotificationType, color: Color) 
                 )
             }
 
-            NativeNotificationType.Loading -> {
-                rotate(loadingRotation) {
-                    drawArc(
-                        color = color,
-                        startAngle = -35f,
-                        sweepAngle = 300f,
-                        useCenter = false,
-                        topLeft = androidx.compose.ui.geometry.Offset(1.2f, 1.2f),
-                        size = androidx.compose.ui.geometry.Size(size.width - 2.4f, size.height - 2.4f),
-                        style = Stroke(width = 1.9f, cap = StrokeCap.Round),
-                    )
-                }
-            }
+            NativeNotificationType.Loading -> Unit
         }
     }
 }

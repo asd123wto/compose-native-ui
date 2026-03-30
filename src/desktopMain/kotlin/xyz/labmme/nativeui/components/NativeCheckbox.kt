@@ -312,7 +312,7 @@ fun NativeCheckbox(
 
     Row(
         modifier = modifier
-            .pointerHoverIcon(if (interactive) PointerIcon.Hand else PointerIcon.Default)
+            .pointerHoverIcon(nativeClickablePointerIcon(interactive))
             .semantics { role = Role.Checkbox }
             .onFocusChanged {
                 focused = it.hasFocus

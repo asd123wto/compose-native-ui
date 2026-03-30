@@ -599,7 +599,7 @@ private fun LineTabs(
                         ) {
                             tryChangeIndex(selectedIndex, index, items, disabledIndices, beforeChange, onSelectedChange)
                         }
-                        .then(if (!disabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                        .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                         .clip(RoundedCornerShape(metrics.radius))
                         .background(
                             when {
@@ -760,7 +760,7 @@ private fun SegmentTabs(
                                         )
                                     }
                                 }
-                                .then(if (!disabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+                                .pointerHoverIcon(nativeClickablePointerIcon(!disabled)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
@@ -915,7 +915,7 @@ private fun CardTabs(
                                 tryChangeIndex(selectedIndex, index, items, disabledIndices, beforeChange, onSelectedChange)
                             }
                         }
-                        .then(if (!disabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                        .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                         .padding(horizontal = metrics.horizontalPadding),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1046,7 +1046,7 @@ private fun VerticalTabs(
                             tryChangeIndex(selectedIndex, index, items, disabledIndices, beforeChange, onSelectedChange)
                         }
                     }
-                    .then(if (!disabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+                    .pointerHoverIcon(nativeClickablePointerIcon(!disabled)),
                 contentAlignment = Alignment.Center,
             ) {
                 if ((type == NativeTabsType.Line || type == NativeTabsType.Bar) && active) {

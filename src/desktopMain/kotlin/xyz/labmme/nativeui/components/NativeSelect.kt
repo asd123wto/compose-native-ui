@@ -425,7 +425,7 @@ fun NativeSelect(
                 .onSizeChanged { widthPx = it.width }
                 .onPointerEvent(PointerEventType.Enter) { hovered = true }
                 .onPointerEvent(PointerEventType.Exit) { hovered = false }
-                .pointerHoverIcon(if (!disabled) PointerIcon.Hand else PointerIcon.Default)
+                .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                 .background(backgroundColor, RoundedCornerShape(metrics.radiusSmall))
                 .border(1.dp, borderColor, RoundedCornerShape(metrics.radiusSmall))
                 .defaultMinSize(minHeight = minHeight)
@@ -898,7 +898,7 @@ private fun SelectOptionRow(
             .onPointerEvent(PointerEventType.Enter) { hovered = true }
             .onPointerEvent(PointerEventType.Exit) { hovered = false }
             .background(background, RoundedCornerShape(6.dp))
-            .then(if (!disabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
             .clickable(
                 enabled = !disabled,
                 indication = null,
@@ -1131,22 +1131,9 @@ private fun SelectArrowGlyph(
 
 @Composable
 private fun SelectLoadingGlyph(color: Color) {
-    val infinite = androidx.compose.animation.core.rememberInfiniteTransition(label = "nativeSelectLoading")
-    val angle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-            animation = tween(900, easing = androidx.compose.animation.core.LinearEasing),
-        ),
-        label = "nativeSelectLoadingAngle",
+    NativeLoadingSpinner(
+        size = 12.dp,
+        color = color,
+        strokeWidth = 1.8f,
     )
-    Canvas(modifier = Modifier.size(12.dp)) {
-        drawArc(
-            color = color,
-            startAngle = angle,
-            sweepAngle = 300f,
-            useCenter = false,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8f, cap = StrokeCap.Round),
-        )
-    }
 }

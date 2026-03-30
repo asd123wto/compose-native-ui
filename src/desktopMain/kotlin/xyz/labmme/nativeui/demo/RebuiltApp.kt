@@ -64,6 +64,8 @@ private const val PAGE_OVERVIEW = "overview"
 private const val PAGE_LAYOUT = "layout"
 private const val PAGE_SPACE = "space"
 private const val PAGE_GRID = "grid"
+private const val PAGE_FLEX = "flex"
+private const val PAGE_SPLIT = "split"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_INPUT = "input"
 private const val PAGE_SELECT = "select"
@@ -127,7 +129,20 @@ private val menuGroups = listOf(
     ),
 )
 
-private val menuItemLabelMap = menuGroups
+private val resolvedMenuGroups = menuGroups.map { group ->
+    if (group.items.any { it.key == PAGE_GRID }) {
+        group.copy(
+            items = group.items + listOf(
+                DocMenuItem(PAGE_FLEX, "Flex 弹性布局", true),
+                DocMenuItem(PAGE_SPLIT, "Split 分割面板", true),
+            ),
+        )
+    } else {
+        group
+    }
+}
+
+private val menuItemLabelMap = resolvedMenuGroups
     .flatMap { it.items }
     .associate { it.key to it.label }
 
@@ -162,7 +177,7 @@ fun RebuiltApp(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DocSidebar(
-                groups = menuGroups,
+                groups = resolvedMenuGroups,
                 selectedKey = selectedKey,
                 onSelect = { selectedKey = it },
                 themeMode = themeMode,
@@ -182,6 +197,8 @@ fun RebuiltApp(
                         PAGE_LAYOUT -> LayoutPageAdvanced()
                         PAGE_SPACE -> SpacePageAdvanced()
                         PAGE_GRID -> GridPageAdvanced()
+                        PAGE_FLEX -> FlexPageAdvanced()
+                        PAGE_SPLIT -> SplitPageAdvanced()
                         PAGE_BUTTON -> ButtonPageAdvanced()
                         PAGE_INPUT -> InputPageAdvanced()
                         PAGE_SELECT -> SelectPageAdvanced()

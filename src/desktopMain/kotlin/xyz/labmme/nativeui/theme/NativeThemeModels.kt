@@ -210,6 +210,12 @@ data class NativeDialogTokens(
 )
 
 @Immutable
+data class NativeSplitTokens(
+    val resizeTriggerColor: Color,
+    val resizeTriggerColorHover: Color,
+)
+
+@Immutable
 data class NativeSemanticTokens(
     val button: NativeButtonTokens,
     val input: NativeInputTokens,
@@ -220,4 +226,5 @@ data class NativeSemanticTokens(
     val message: NativeMessageTokens,
     val notification: NativeNotificationTokens,
     val dialog: NativeDialogTokens,
+    val split: NativeSplitTokens,
 )

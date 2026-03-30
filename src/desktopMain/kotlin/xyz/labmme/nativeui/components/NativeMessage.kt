@@ -341,15 +341,14 @@ fun NativeMessage(
 
 @Composable
 private fun NativeMessageGlyph(type: NativeMessageType, color: Color) {
-    val loadingRotation by rememberInfiniteTransition(label = "native-message-loading")
-        .animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                animation = tween(durationMillis = 900, easing = androidx.compose.animation.core.LinearEasing),
-            ),
-            label = "native-message-loading-angle",
+    if (type == NativeMessageType.Loading) {
+        NativeLoadingSpinner(
+            size = 10.dp,
+            color = color,
+            strokeWidth = 1.8f,
         )
+        return
+    }
 
     Canvas(modifier = Modifier.size(10.dp)) {
         when (type) {
@@ -417,19 +416,7 @@ private fun NativeMessageGlyph(type: NativeMessageType, color: Color) {
                 )
             }
 
-            NativeMessageType.Loading -> {
-                rotate(loadingRotation) {
-                    drawArc(
-                        color = color,
-                        startAngle = -35f,
-                        sweepAngle = 300f,
-                        useCenter = false,
-                        topLeft = androidx.compose.ui.geometry.Offset(1f, 1f),
-                        size = androidx.compose.ui.geometry.Size(size.width - 2f, size.height - 2f),
-                        style = Stroke(width = 1.8f, cap = StrokeCap.Round),
-                    )
-                }
-            }
+            NativeMessageType.Loading -> Unit
         }
     }
 }

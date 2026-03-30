@@ -350,6 +350,7 @@ fun NativeTextField(
             .fillMaxWidth()
             .onPointerEvent(PointerEventType.Enter) { pointerHovered = true }
             .onPointerEvent(PointerEventType.Exit) { pointerHovered = false }
+            .then(if (disabled) Modifier.pointerHoverIcon(NativePointerIcons.Disabled) else Modifier)
             .background(backgroundColor, shape)
             .border(1.dp, borderColor, shape)
             .drawWithContent {
@@ -948,21 +949,9 @@ private fun PasswordToggleButton(visible: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun NativeInputSpinner(color: Color) {
-    val transition = rememberInfiniteTransition(label = "inputSpinner")
-    val angle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(900, easing = LinearEasing)),
-        label = "inputSpinnerAngle",
+    NativeLoadingSpinner(
+        size = 14.dp,
+        color = color,
+        strokeWidth = 2f,
     )
-
-    Canvas(modifier = Modifier.size(14.dp)) {
-        drawArc(
-            color = color,
-            startAngle = angle,
-            sweepAngle = 300f,
-            useCenter = false,
-            style = Stroke(width = 2f, cap = StrokeCap.Round),
-        )
-    }
 }
