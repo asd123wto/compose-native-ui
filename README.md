@@ -23,7 +23,7 @@
 
 ## 技术栈
 
-- Kotlin `2.1.20`
+- Kotlin `2.2.20`
 - Compose Plugin `1.10.3`
 - Compose Multiplatform Desktop
 - Coroutines `1.10.1`

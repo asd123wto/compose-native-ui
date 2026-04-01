@@ -44,3 +44,4 @@ bin/
 
 /.codex_*
 *.vue
+.workbuddy
