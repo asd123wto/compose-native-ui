@@ -70,10 +70,10 @@ import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
-import try_compose_desktop.generated.resources.eye_hide
-import try_compose_desktop.generated.resources.eye_hide_d
-import try_compose_desktop.generated.resources.eye_show
-import try_compose_desktop.generated.resources.eye_show_d
+import try_compose_desktop.generated.resources.input_eye_hide
+import try_compose_desktop.generated.resources.input_eye_hide_d
+import try_compose_desktop.generated.resources.input_eye_show
+import try_compose_desktop.generated.resources.input_eye_show_d
 import xyz.labmem.nativeui.core.NativeFieldSlots
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
@@ -82,10 +82,10 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NaiveInputEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
-private val EyeShowIcon: DrawableResource = Res.drawable.eye_show
-private val EyeShowHoverIcon: DrawableResource = Res.drawable.eye_show_d
-private val EyeHideIcon: DrawableResource = Res.drawable.eye_hide
-private val EyeHideHoverIcon: DrawableResource = Res.drawable.eye_hide_d
+private val EyeShowIcon: DrawableResource = Res.drawable.input_eye_show
+private val EyeShowHoverIcon: DrawableResource = Res.drawable.input_eye_show_d
+private val EyeHideIcon: DrawableResource = Res.drawable.input_eye_hide
+private val EyeHideHoverIcon: DrawableResource = Res.drawable.input_eye_hide_d
 
 enum class NativeInputPreviewState {
     Hover, Focused

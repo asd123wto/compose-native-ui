@@ -12,7 +12,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
-import try_compose_desktop.generated.resources.nativeui_logo
+import try_compose_desktop.generated.resources.logo_nativeui
 import xyz.labmem.nativeui.demo.RebuiltApp
 import xyz.labmem.nativeui.theme.NativeTheme
 
@@ -32,7 +32,7 @@ fun main() = application {
         onCloseRequest = ::exitApplication,
         title = "NativeUI Desktop",
         state = windowState,
-        icon = painterResource(Res.drawable.nativeui_logo),
+        icon = painterResource(Res.drawable.logo_nativeui),
     ) {
         NativeTheme(darkTheme = useDarkTheme) {
             RebuiltApp(

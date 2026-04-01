@@ -2,7 +2,6 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,11 +32,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
-import try_compose_desktop.generated.resources.nativeui_logo
+import try_compose_desktop.generated.resources.logo_nativeui
 import xyz.labmem.demo.ThemeMode
 import xyz.labmem.nativeui.components.NativeMessageItem
 import xyz.labmem.nativeui.components.NativeMessagePlacement
 import xyz.labmem.nativeui.components.NativeMessageViewport
+import xyz.labmem.nativeui.components.NativeMenu
+import xyz.labmem.nativeui.components.NativeMenuGroupOption
+import xyz.labmem.nativeui.components.NativeMenuMode
+import xyz.labmem.nativeui.components.NativeMenuNode
+import xyz.labmem.nativeui.components.NativeMenuOption
 import xyz.labmem.nativeui.components.NativeNotificationPlacement
 import xyz.labmem.nativeui.components.NativeNotificationViewport
 import xyz.labmem.nativeui.components.rememberNativeNotificationHostState
@@ -48,17 +52,6 @@ import xyz.labmem.nativeui.components.NativeTabsType
 import xyz.labmem.nativeui.core.NativeComponentStandards
 import xyz.labmem.nativeui.core.NativeRuleGroup
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
-
-data class DocMenuItem(
-    val key: String,
-    val label: String,
-    val available: Boolean,
-)
-
-data class DocMenuGroup(
-    val title: String,
-    val items: List<DocMenuItem>,
-)
 
 private const val PAGE_OVERVIEW = "overview"
 private const val PAGE_LAYOUT = "layout"
@@ -79,75 +72,68 @@ private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
 
-private val menuGroups = listOf(
-    DocMenuGroup(
-        title = "通用",
-        items = listOf(
-            DocMenuItem(PAGE_OVERVIEW, "概览", true),
+private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
+    NativeMenuGroupOption(
+        key = "group-general",
+        label = "通用",
+        children = listOf(
+            sidebarMenuItem(PAGE_OVERVIEW, "概览"),
         ),
     ),
-    DocMenuGroup(
-        title = "布局",
-        items = listOf(
-            DocMenuItem(PAGE_LAYOUT, "Layout 布局", true),
-            DocMenuItem(PAGE_SPACE, "Space 间距", true),
-            DocMenuItem(PAGE_GRID, "Grid 栅格", true),
+    NativeMenuGroupOption(
+        key = "group-layout",
+        label = "布局",
+        children = listOf(
+            sidebarMenuItem(PAGE_LAYOUT, "Layout 布局"),
+            sidebarMenuItem(PAGE_SPACE, "Space 间距"),
+            sidebarMenuItem(PAGE_GRID, "Grid 栅格"),
+            sidebarMenuItem(PAGE_FLEX, "Flex 弹性布局"),
+            sidebarMenuItem(PAGE_SPLIT, "Split 分割面板"),
         ),
     ),
-    DocMenuGroup(
-        title = "数据录入",
-        items = listOf(
-            DocMenuItem(PAGE_BUTTON, "Button 按钮", true),
-            DocMenuItem(PAGE_INPUT, "Input 输入框", true),
-            DocMenuItem(PAGE_SELECT, "Select 选择器", true),
-            DocMenuItem(PAGE_SWITCH, "Switch 开关", true),
-            DocMenuItem(PAGE_CHECKBOX, "Checkbox 多选框", true),
-            DocMenuItem(PAGE_RADIO, "Radio 单选框", true),
+    NativeMenuGroupOption(
+        key = "group-input",
+        label = "数据录入",
+        children = listOf(
+            sidebarMenuItem(PAGE_BUTTON, "Button 按钮"),
+            sidebarMenuItem(PAGE_INPUT, "Input 输入框"),
+            sidebarMenuItem(PAGE_SELECT, "Select 选择器"),
+            sidebarMenuItem(PAGE_SWITCH, "Switch 开关"),
+            sidebarMenuItem(PAGE_CHECKBOX, "Checkbox 多选框"),
+            sidebarMenuItem(PAGE_RADIO, "Radio 单选框"),
         ),
     ),
-    DocMenuGroup(
-        title = "导航",
-        items = listOf(
-            DocMenuItem(PAGE_TABS, "Tabs 标签页", true),
-            DocMenuItem(PAGE_MENU, "Menu 菜单", true),
-            DocMenuItem(PAGE_DROPDOWN, "Dropdown 下拉菜单", true),
+    NativeMenuGroupOption(
+        key = "group-navigation",
+        label = "导航",
+        children = listOf(
+            sidebarMenuItem(PAGE_TABS, "Tabs 标签页"),
+            sidebarMenuItem(PAGE_MENU, "Menu 菜单"),
+            sidebarMenuItem(PAGE_DROPDOWN, "Dropdown 下拉菜单"),
         ),
     ),
-    DocMenuGroup(
-        title = "反馈",
-        items = listOf(
-            DocMenuItem(PAGE_MESSAGE, "Message 消息", true),
-            DocMenuItem(PAGE_NOTIFICATION, "Notification 通知", true),
-            DocMenuItem(PAGE_DIALOG, "Dialog 对话框", true),
-            DocMenuItem("spin", "Spin 加载中", false),
+    NativeMenuGroupOption(
+        key = "group-feedback",
+        label = "反馈",
+        children = listOf(
+            sidebarMenuItem(PAGE_MESSAGE, "Message 消息"),
+            sidebarMenuItem(PAGE_NOTIFICATION, "Notification 通知"),
+            sidebarMenuItem(PAGE_DIALOG, "Dialog 对话框"),
+            sidebarMenuItem("spin", "Spin 加载中", available = false),
         ),
     ),
-    DocMenuGroup(
-        title = "数据展示",
-        items = listOf(
-            DocMenuItem("tag", "Tag 标签", false),
-            DocMenuItem("table", "Table 表格", false),
-            DocMenuItem("card", "Card 卡片", false),
+    NativeMenuGroupOption(
+        key = "group-display",
+        label = "数据展示",
+        children = listOf(
+            sidebarMenuItem("tag", "Tag 标签", available = false),
+            sidebarMenuItem("table", "Table 表格", available = false),
+            sidebarMenuItem("card", "Card 卡片", available = false),
         ),
     ),
 )
 
-private val resolvedMenuGroups = menuGroups.map { group ->
-    if (group.items.any { it.key == PAGE_GRID }) {
-        group.copy(
-            items = group.items + listOf(
-                DocMenuItem(PAGE_FLEX, "Flex 弹性布局", true),
-                DocMenuItem(PAGE_SPLIT, "Split 分割面板", true),
-            ),
-        )
-    } else {
-        group
-    }
-}
-
-private val menuItemLabelMap = resolvedMenuGroups
-    .flatMap { it.items }
-    .associate { it.key to it.label }
+private val menuItemLabelMap = buildSidebarLabelMap(sidebarMenuOptions)
 
 @Composable
 fun RebuiltApp(
@@ -180,7 +166,7 @@ fun RebuiltApp(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             DocSidebar(
-                groups = resolvedMenuGroups,
+                options = sidebarMenuOptions,
                 selectedKey = selectedKey,
                 onSelect = { selectedKey = it },
                 themeMode = themeMode,
@@ -257,7 +243,7 @@ fun RebuiltApp(
 
 @Composable
 private fun DocSidebar(
-    groups: List<DocMenuGroup>,
+    options: List<NativeMenuNode>,
     selectedKey: String,
     onSelect: (String) -> Unit,
     themeMode: ThemeMode,
@@ -273,7 +259,7 @@ private fun DocSidebar(
         ThemeMode.System -> 2
     }
 
-    NativeSurface(modifier = Modifier.width(260.dp).fillMaxHeight(), padded = false) {
+    NativeSurface(modifier = Modifier.width(296.dp).fillMaxHeight(), padded = false) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -286,7 +272,7 @@ private fun DocSidebar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    painter = painterResource(Res.drawable.nativeui_logo),
+                    painter = painterResource(Res.drawable.logo_nativeui),
                     contentDescription = "NativeUI Logo",
                     modifier = Modifier
                         .background(palette.cardAlt, navCardShape)
@@ -331,54 +317,67 @@ private fun DocSidebar(
                 )
             }
 
-            groups.forEach { group ->
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = group.title,
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    group.items.forEach { item ->
-                        val active = selectedKey == item.key
-                        val bgColor = if (active) {
-                            palette.primary.copy(alpha = if (palette.isDark) 0.24f else 0.14f)
-                        } else {
-                            palette.card
-                        }
-                        val textColor = when {
-                            active -> palette.primary
-                            item.available -> palette.text
-                            else -> palette.textDisabled
-                        }
+            NativeMenu(
+                options = options,
+                value = selectedKey,
+                mode = NativeMenuMode.Vertical,
+                rootIndent = 10.dp,
+                indent = 16.dp,
+                onUpdateValue = { key, _ -> onSelect(key as String) },
+            )
+        }
+    }
+}
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(bgColor, navCardShape)
-                                .border(
-                                    1.dp,
-                                    if (active) {
-                                        palette.primary.copy(alpha = if (palette.isDark) 0.45f else 0.3f)
-                                    } else {
-                                        palette.border
-                                    },
-                                    navCardShape,
-                                )
-                                .clickable { onSelect(item.key) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(item.label, color = textColor, fontSize = 13.sp)
-                            if (!item.available) {
-                                Text("Soon", color = palette.textDisabled, fontSize = 11.sp)
-                            }
-                        }
-                    }
+private fun sidebarMenuItem(
+    key: String,
+    label: String,
+    available: Boolean = true,
+): NativeMenuOption {
+    return NativeMenuOption(
+        key = key,
+        label = label,
+        disabled = !available,
+        extra = if (available) null else ({ SidebarSoonTag() }),
+    )
+}
+
+private fun buildSidebarLabelMap(options: List<NativeMenuNode>): Map<String, String> {
+    val labels = mutableMapOf<String, String>()
+
+    fun collect(nodes: List<NativeMenuNode>) {
+        nodes.forEach { node ->
+            when (node) {
+                is NativeMenuOption -> {
+                    labels[node.key as String] = node.label
+                    collect(node.children)
                 }
+                is NativeMenuGroupOption -> collect(node.children)
+                else -> Unit
             }
         }
+    }
+
+    collect(options)
+    return labels
+}
+
+@Composable
+private fun SidebarSoonTag() {
+    val palette = NativeThemeDefaults.palette
+    Box(
+        modifier = Modifier
+            .background(palette.cardAlt, RoundedCornerShape(6.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "Soon",
+            color = palette.textDisabled,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 

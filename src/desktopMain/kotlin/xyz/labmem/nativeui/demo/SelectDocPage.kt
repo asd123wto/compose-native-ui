@@ -28,10 +28,10 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
-import try_compose_desktop.generated.resources.eye_hide
-import try_compose_desktop.generated.resources.eye_show
-import try_compose_desktop.generated.resources.eye_show_d
-import try_compose_desktop.generated.resources.nativeui_logo
+import try_compose_desktop.generated.resources.input_eye_hide
+import try_compose_desktop.generated.resources.input_eye_show
+import try_compose_desktop.generated.resources.input_eye_show_d
+import try_compose_desktop.generated.resources.logo_nativeui
 import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeSection
@@ -69,25 +69,25 @@ fun SelectPageAdvanced() {
                 NativeSelectOption(
                     "上海",
                     "shanghai",
-                    icon = { SelectCityIcon(color = palette.info, icon = Res.drawable.nativeui_logo) },
+                    icon = { SelectCityIcon(color = palette.info, icon = Res.drawable.logo_nativeui) },
                     tagColor = palette.info,
                 ),
                 NativeSelectOption(
                     "杭州",
                     "hangzhou",
-                    icon = { SelectCityIcon(color = palette.success, icon = Res.drawable.eye_show) },
+                    icon = { SelectCityIcon(color = palette.success, icon = Res.drawable.input_eye_show) },
                     tagColor = palette.success,
                 ),
                 NativeSelectOption(
                     "成都",
                     "chengdu",
-                    icon = { SelectCityIcon(color = palette.warning, icon = Res.drawable.eye_hide) },
+                    icon = { SelectCityIcon(color = palette.warning, icon = Res.drawable.input_eye_hide) },
                     tagColor = palette.warning,
                 ),
                 NativeSelectOption(
                     "深圳",
                     "shenzhen",
-                    icon = { SelectCityIcon(color = palette.error, icon = Res.drawable.eye_show_d) },
+                    icon = { SelectCityIcon(color = palette.error, icon = Res.drawable.input_eye_show_d) },
                     tagColor = palette.error,
                 ),
         )

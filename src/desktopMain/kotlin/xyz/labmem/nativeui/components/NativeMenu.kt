@@ -553,7 +553,7 @@ private fun NativeVerticalMenuNode(
             node.children.forEach { child ->
                 NativeVerticalMenuNode(
                     node = child,
-                    depth = depth,
+                    depth = depth + 1,
                     selectedKey = selectedKey,
                     expandedKeys = expandedKeys,
                     descendantsMap = descendantsMap,
