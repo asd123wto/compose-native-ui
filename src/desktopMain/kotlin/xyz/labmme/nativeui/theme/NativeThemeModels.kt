@@ -115,6 +115,50 @@ data class NativeSelectTokens(
 )
 
 @Immutable
+data class NativeDropdownTokens(
+    val menuBackground: Color,
+    val menuBorder: Color,
+    val optionHover: Color,
+    val optionText: Color,
+    val optionTextDisabled: Color,
+    val groupText: Color,
+    val divider: Color,
+    val chevron: Color,
+    val invertedMenuBackground: Color,
+    val invertedMenuBorder: Color,
+    val invertedOptionHover: Color,
+    val invertedOptionText: Color,
+    val invertedOptionTextDisabled: Color,
+    val invertedGroupText: Color,
+    val invertedDivider: Color,
+    val invertedChevron: Color,
+)
+
+@Immutable
+data class NativeMenuTokens(
+    val background: Color,
+    val border: Color,
+    val itemHover: Color,
+    val itemActive: Color,
+    val itemText: Color,
+    val itemTextActive: Color,
+    val itemTextDisabled: Color,
+    val groupText: Color,
+    val divider: Color,
+    val expandIcon: Color,
+    val invertedBackground: Color,
+    val invertedBorder: Color,
+    val invertedItemHover: Color,
+    val invertedItemActive: Color,
+    val invertedItemText: Color,
+    val invertedItemTextActive: Color,
+    val invertedItemTextDisabled: Color,
+    val invertedGroupText: Color,
+    val invertedDivider: Color,
+    val invertedExpandIcon: Color,
+)
+
+@Immutable
 data class NativeSwitchTokens(
     val rail: NativeInteractionColors,
     val railActive: NativeInteractionColors,
@@ -146,6 +190,30 @@ data class NativeCheckboxTokens(
     val markDisabled: Color,
     val label: Color,
     val labelDisabled: Color,
+)
+
+@Immutable
+data class NativeRadioTokens(
+    val dotBackground: NativeInteractionColors,
+    val dotBackgroundChecked: NativeInteractionColors,
+    val dotBorder: NativeInteractionColors,
+    val dotBorderChecked: NativeInteractionColors,
+    val dotBackgroundDisabled: Color,
+    val dotBorderDisabled: Color,
+    val dotInner: Color,
+    val dotInnerDisabled: Color,
+    val focusRing: Color,
+    val label: Color,
+    val labelDisabled: Color,
+    val buttonBackground: NativeInteractionColors,
+    val buttonBackgroundChecked: NativeInteractionColors,
+    val buttonBorder: NativeInteractionColors,
+    val buttonBorderChecked: NativeInteractionColors,
+    val buttonText: NativeInteractionColors,
+    val buttonTextChecked: NativeInteractionColors,
+    val buttonBackgroundDisabled: Color,
+    val buttonBorderDisabled: Color,
+    val buttonTextDisabled: Color,
 )
 
 @Immutable
@@ -220,8 +288,11 @@ data class NativeSemanticTokens(
     val button: NativeButtonTokens,
     val input: NativeInputTokens,
     val select: NativeSelectTokens,
+    val dropdown: NativeDropdownTokens,
+    val menu: NativeMenuTokens,
     val switch: NativeSwitchTokens,
     val checkbox: NativeCheckboxTokens,
+    val radio: NativeRadioTokens,
     val tabs: NativeTabsTokens,
     val message: NativeMessageTokens,
     val notification: NativeNotificationTokens,

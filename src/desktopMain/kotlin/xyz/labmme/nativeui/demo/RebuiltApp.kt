@@ -1,4 +1,4 @@
-package xyz.labmme.nativeui.demo
+﻿package xyz.labmme.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,7 +71,10 @@ private const val PAGE_INPUT = "input"
 private const val PAGE_SELECT = "select"
 private const val PAGE_SWITCH = "switch"
 private const val PAGE_CHECKBOX = "checkbox"
+private const val PAGE_RADIO = "radio"
 private const val PAGE_TABS = "tabs"
+private const val PAGE_MENU = "menu"
+private const val PAGE_DROPDOWN = "dropdown"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
@@ -99,15 +102,15 @@ private val menuGroups = listOf(
             DocMenuItem(PAGE_SELECT, "Select 选择器", true),
             DocMenuItem(PAGE_SWITCH, "Switch 开关", true),
             DocMenuItem(PAGE_CHECKBOX, "Checkbox 多选框", true),
-            DocMenuItem("radio", "Radio 单选框", false),
+            DocMenuItem(PAGE_RADIO, "Radio 单选框", true),
         ),
     ),
     DocMenuGroup(
         title = "导航",
         items = listOf(
             DocMenuItem(PAGE_TABS, "Tabs 标签页", true),
-            DocMenuItem("menu", "Menu 菜单", false),
-            DocMenuItem("dropdown", "Dropdown 下拉菜单", false),
+            DocMenuItem(PAGE_MENU, "Menu 菜单", true),
+            DocMenuItem(PAGE_DROPDOWN, "Dropdown 下拉菜单", true),
         ),
     ),
     DocMenuGroup(
@@ -204,7 +207,10 @@ fun RebuiltApp(
                         PAGE_SELECT -> SelectPageAdvanced()
                         PAGE_SWITCH -> SwitchPageAdvanced()
                         PAGE_CHECKBOX -> CheckboxPageAdvanced()
+                        PAGE_RADIO -> RadioPageAdvanced()
                         PAGE_TABS -> TabsPageAdvanced()
+                        PAGE_MENU -> MenuPageAdvanced()
+                        PAGE_DROPDOWN -> DropdownPageAdvanced()
                         PAGE_MESSAGE -> MessagePageAdvanced(
                             onPushMessage = ::pushMessage,
                             messagePlacement = messagePlacement,
@@ -220,7 +226,7 @@ fun RebuiltApp(
                             onMaxChange = { notificationMax = it.coerceIn(1, 12) },
                         )
                         PAGE_DIALOG -> DialogPageAdvanced()
-                        else -> ComingSoonPage(menuItemLabelMap[selectedKey] ?: "组件")
+                        else -> ComingSoonPage(menuItemLabelMap[selectedKey] ?: "缁勪欢")
                     }
                 }
             }
@@ -387,12 +393,12 @@ private fun OverviewPage() {
         }
     }
 
-    NativeSection(title = "文档概括", subtitle = null) {
+    NativeSection(title = "文档概述", subtitle = null) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
                 Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
-                Text("3. 当前已完整覆盖：Layout、Space、Grid、Button、Input、Select、Switch、Checkbox、Tabs、Message、Notification、Dialog。", color = palette.text)
+                Text("3. 当前已完整覆盖：Layout、Space、Grid、Flex、Split、Button、Input、Select、Switch、Checkbox、Radio、Tabs、Menu、Dropdown、Message、Notification、Dialog。", color = palette.text)
             }
         }
     }
@@ -400,8 +406,8 @@ private fun OverviewPage() {
     NativeSection(title = "组件协同检查（当前）", subtitle = null) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1. 组件协同状态：整体可协同，核心基础组件（Button / Input / Tabs）已在多数页面复用。", color = palette.text)
-                Text("2. Demo 互相使用：12 个组件页中，11 个页面已复用至少 1 个其他组件；Button 页目前主要为单组件展示。", color = palette.text)
+                Text("1. 组件协同状态：整体可协同，核心基础组件（Button / Input / Tabs）已在多个页面复用。", color = palette.text)
+                Text("2. Demo 互相使用：大部分组件页都复用了至少 1 个其它组件；Button 页主要保持单组件展示。", color = palette.text)
                 Text("3. 已纳入新规则：后续每个新组件页至少新增 1 个跨组件协同示例，确保组件体系互相咬合。", color = palette.text)
             }
         }
@@ -480,3 +486,5 @@ private fun ComingSoonPage(componentName: String) {
         }
     }
 }
+
+
