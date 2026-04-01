@@ -18,10 +18,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -30,6 +33,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.min
 import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeSection
@@ -183,8 +187,14 @@ private fun RowScope.DocApiCell(text: String, weight: Float, header: Boolean = f
 
 @Composable
 fun DocCardGrid(cards: List<DocDemoCardSpec>) {
-    val leftCards = remember(cards) { cards.filterIndexed { index, _ -> index % 2 == 0 } }
-    val rightCards = remember(cards) { cards.filterIndexed { index, _ -> index % 2 == 1 } }
+    val revealCount = rememberProgressiveCardCount(
+        total = cards.size,
+        initial = 4,
+        chunkSize = 4,
+    )
+    val visibleCards = remember(cards, revealCount) { cards.take(revealCount) }
+    val leftCards = remember(visibleCards) { visibleCards.filterIndexed { index, _ -> index % 2 == 0 } }
+    val rightCards = remember(visibleCards) { visibleCards.filterIndexed { index, _ -> index % 2 == 1 } }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -212,14 +222,42 @@ fun DocCardGrid(cards: List<DocDemoCardSpec>) {
 
 @Composable
 fun DocCardColumn(cards: List<DocDemoCardSpec>) {
+    val revealCount = rememberProgressiveCardCount(
+        total = cards.size,
+        initial = 6,
+        chunkSize = 4,
+    )
+    val visibleCards = remember(cards, revealCount) { cards.take(revealCount) }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        cards.forEach { spec ->
+        visibleCards.forEach { spec ->
             DocDemoCard(spec)
         }
     }
+}
+
+@Composable
+private fun rememberProgressiveCardCount(
+    total: Int,
+    initial: Int,
+    chunkSize: Int,
+): Int {
+    var revealCount by remember(total, initial, chunkSize) {
+        mutableIntStateOf(min(total, initial))
+    }
+
+    LaunchedEffect(total, initial, chunkSize) {
+        revealCount = min(total, initial)
+        while (revealCount < total) {
+            withFrameNanos { }
+            revealCount = min(total, revealCount + chunkSize)
+        }
+    }
+
+    return revealCount
 }
 
 @Composable

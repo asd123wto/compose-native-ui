@@ -263,7 +263,7 @@ private fun NativeDialogScreenCentered(
             cancelText = cancelText,
             closable = closable,
             closeOnEsc = closeOnEsc,
-            closeOnClickOutside = false,
+            closeOnClickOutside = closeOnClickOutside,
             onConfirm = onConfirm,
             onCancel = onCancel,
             onDismissRequest = onDismissRequest,

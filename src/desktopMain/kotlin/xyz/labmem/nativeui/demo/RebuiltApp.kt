@@ -19,12 +19,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +48,7 @@ import xyz.labmem.nativeui.components.NativeNotificationPlacement
 import xyz.labmem.nativeui.components.NativeNotificationViewport
 import xyz.labmem.nativeui.components.rememberNativeNotificationHostState
 import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeSpin
 import xyz.labmem.nativeui.components.NativeSurface
 import xyz.labmem.nativeui.components.NativeTabs
 import xyz.labmem.nativeui.components.NativeTabsType
@@ -71,6 +74,7 @@ private const val PAGE_DROPDOWN = "dropdown"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
+private const val PAGE_SPIN = "spin"
 
 private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     NativeMenuGroupOption(
@@ -119,7 +123,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_MESSAGE, "Message 消息"),
             sidebarMenuItem(PAGE_NOTIFICATION, "Notification 通知"),
             sidebarMenuItem(PAGE_DIALOG, "Dialog 对话框"),
-            sidebarMenuItem("spin", "Spin 加载中", available = false),
+            sidebarMenuItem(PAGE_SPIN, "Spin 加载中"),
         ),
     ),
     NativeMenuGroupOption(
@@ -142,6 +146,8 @@ fun RebuiltApp(
 ) {
     val palette = NativeThemeDefaults.palette
     var selectedKey by remember { mutableStateOf(PAGE_OVERVIEW) }
+    var renderedKey by remember { mutableStateOf(PAGE_OVERVIEW) }
+    var contentLoading by remember { mutableStateOf(false) }
     var messageIdSeed by remember { mutableLongStateOf(0L) }
     var messages by remember { mutableStateOf(listOf<NativeMessageItem>()) }
     var messagePlacement by remember { mutableStateOf(NativeMessagePlacement.Top) }
@@ -153,6 +159,16 @@ fun RebuiltApp(
     fun pushMessage(item: NativeMessageItem) {
         messageIdSeed += 1
         messages = messages + item.copy(id = messageIdSeed)
+    }
+
+    LaunchedEffect(selectedKey) {
+        if (selectedKey == renderedKey) return@LaunchedEffect
+        contentLoading = true
+        withFrameNanos { }
+        renderedKey = selectedKey
+        withFrameNanos { }
+        withFrameNanos { }
+        contentLoading = false
     }
 
     Box(
@@ -174,46 +190,56 @@ fun RebuiltApp(
             )
 
             NativeSurface(modifier = Modifier.weight(1f), padded = false) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    when (selectedKey) {
-                        PAGE_OVERVIEW -> OverviewPage()
-                        PAGE_LAYOUT -> LayoutPageAdvanced()
-                        PAGE_SPACE -> SpacePageAdvanced()
-                        PAGE_GRID -> GridPageAdvanced()
-                        PAGE_FLEX -> FlexPageAdvanced()
-                        PAGE_SPLIT -> SplitPageAdvanced()
-                        PAGE_BUTTON -> ButtonPageAdvanced()
-                        PAGE_INPUT -> InputPageAdvanced()
-                        PAGE_SELECT -> SelectPageAdvanced()
-                        PAGE_SWITCH -> SwitchPageAdvanced()
-                        PAGE_CHECKBOX -> CheckboxPageAdvanced()
-                        PAGE_RADIO -> RadioPageAdvanced()
-                        PAGE_TABS -> TabsPageAdvanced()
-                        PAGE_MENU -> MenuPageAdvanced()
-                        PAGE_DROPDOWN -> DropdownPageAdvanced()
-                        PAGE_MESSAGE -> MessagePageAdvanced(
-                            onPushMessage = ::pushMessage,
-                            messagePlacement = messagePlacement,
-                            onMessagePlacementChange = { messagePlacement = it },
-                        )
-                        PAGE_NOTIFICATION -> NotificationPageAdvanced(
-                            hostState = notificationHostState,
-                            placement = notificationPlacement,
-                            onPlacementChange = { notificationPlacement = it },
-                            scrollable = notificationScrollable,
-                            onScrollableChange = { notificationScrollable = it },
-                            max = notificationMax,
-                            onMaxChange = { notificationMax = it.coerceIn(1, 12) },
-                        )
-                        PAGE_DIALOG -> DialogPageAdvanced()
-                        else -> ComingSoonPage(menuItemLabelMap[selectedKey] ?: "缁勪欢")
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp, vertical = 20.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        when (renderedKey) {
+                            PAGE_OVERVIEW -> OverviewPage()
+                            PAGE_LAYOUT -> LayoutPageAdvanced()
+                            PAGE_SPACE -> SpacePageAdvanced()
+                            PAGE_GRID -> GridPageAdvanced()
+                            PAGE_FLEX -> FlexPageAdvanced()
+                            PAGE_SPLIT -> SplitPageAdvanced()
+                            PAGE_BUTTON -> ButtonPageAdvanced()
+                            PAGE_INPUT -> InputPageAdvanced()
+                            PAGE_SELECT -> SelectPageAdvanced()
+                            PAGE_SWITCH -> SwitchPageAdvanced()
+                            PAGE_CHECKBOX -> CheckboxPageAdvanced()
+                            PAGE_RADIO -> RadioPageAdvanced()
+                            PAGE_TABS -> TabsPageAdvanced()
+                            PAGE_MENU -> MenuPageAdvanced()
+                            PAGE_DROPDOWN -> DropdownPageAdvanced()
+                            PAGE_MESSAGE -> MessagePageAdvanced(
+                                onPushMessage = ::pushMessage,
+                                messagePlacement = messagePlacement,
+                                onMessagePlacementChange = { messagePlacement = it },
+                            )
+                            PAGE_NOTIFICATION -> NotificationPageAdvanced(
+                                hostState = notificationHostState,
+                                placement = notificationPlacement,
+                                onPlacementChange = { notificationPlacement = it },
+                                scrollable = notificationScrollable,
+                                onScrollableChange = { notificationScrollable = it },
+                                max = notificationMax,
+                                onMaxChange = { notificationMax = it.coerceIn(1, 12) },
+                            )
+                            PAGE_DIALOG -> DialogPageAdvanced()
+                            PAGE_SPIN -> SpinPageAdvanced()
+                            else -> ComingSoonPage(menuItemLabelMap[renderedKey] ?: "组件")
+                        }
                     }
+
+                    NativeSpin(
+                        modifier = Modifier.fillMaxSize(),
+                        spinning = contentLoading,
+                        description = "正在加载页面",
+                        size = 22.dp,
+                    ) {}
                 }
             }
         }
@@ -337,7 +363,7 @@ private fun sidebarMenuItem(
     return NativeMenuOption(
         key = key,
         label = label,
-        disabled = !available,
+        disabled = false,
         extra = if (available) null else ({ SidebarSoonTag() }),
     )
 }
