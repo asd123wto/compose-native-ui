@@ -38,12 +38,17 @@ fun SpacePageAdvanced() {
     var verticalSize by remember { mutableIntStateOf(12) }
     var alignMode by remember { mutableStateOf(NativeSpaceAlign.Center) }
 
-    DocPageHeader(
+    DocLazyPage {
+        item {
+            DocPageHeader(
         title = "间距 Space",
         subtitle = "按 Naive UI Space 文档顺序重排，统一为单列演示并强化交互可读性。",
     )
 
-    DocIntroSection(
+        }
+
+        item {
+            DocIntroSection(
         summary = "本页示例顺序与 Naive UI 一致：basic、vertical、from-end、space-between、space-around、center、reverse、grid-debug、rtl-debug。",
         notes = listOf(
             "全部示例使用中文说明，卡片结构与 Layout 页统一。",
@@ -52,7 +57,10 @@ fun SpacePageAdvanced() {
         ),
     )
 
-    NativeSection(title = "组件示例", subtitle = "双列展示（与 Naive UI Space 页卡片排版一致）") {
+        }
+
+        item {
+            NativeSection(title = "组件示例", subtitle = "双列展示（与 Naive UI Space 页卡片排版一致）") {
         DocCardGrid(
             cards = listOf(
                 DocDemoCardSpec(
@@ -357,7 +365,10 @@ fun SpacePageAdvanced() {
         )
     }
 
-    DocApiSection(
+        }
+
+        item {
+            DocApiSection(
         title = "NativeSpace API",
         rows = listOf(
             DocApiRow("vertical", "Boolean", "false", "是否纵向布局"),
@@ -374,7 +385,10 @@ fun SpacePageAdvanced() {
         ),
     )
 
-    DocApiSection(
+        }
+
+        item {
+            DocApiSection(
         title = "枚举说明",
         rows = listOf(
             DocApiRow("NativeSpacePreset", "enum", "Medium", "Small / Medium / Large"),
@@ -383,7 +397,10 @@ fun SpacePageAdvanced() {
         ),
     )
 
-    DocSummarySection(
+        }
+
+        item {
+            DocSummarySection(
         summary = "Space 已按 Layout 页同等级标准完成重构：官方示例顺序、单列文档结构、可交互增强卡片与完整 API 说明。",
         highlights = listOf(
             "官方 9 个核心 demo（含 grid-debug、rtl-debug）全部落地。",
@@ -391,6 +408,8 @@ fun SpacePageAdvanced() {
             "保留增强控制卡片，便于快速调试 wrap/size/align 的组合行为。",
         ),
     )
+        }
+    }
 }
 
 @Composable

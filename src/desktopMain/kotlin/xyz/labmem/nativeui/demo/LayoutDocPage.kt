@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -353,7 +354,7 @@ fun LayoutPageAdvanced() {
                             bordered = true,
                         ) {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                NativeLayoutContent { LayoutCenterText("平山道") }
+                                NativeLayoutContent(modifier = Modifier.weight(1f)) { LayoutCenterText("平山道") }
                                 NativeLayoutSider(
                                     position = NativeLayoutSiderPosition.Right,
                                     width = 240.dp,
@@ -375,7 +376,7 @@ fun LayoutPageAdvanced() {
                             bordered = true,
                         ) {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                NativeLayoutContent { LayoutCenterText("平山道") }
+                                NativeLayoutContent(modifier = Modifier.weight(1f)) { LayoutCenterText("平山道") }
                                 NativeLayoutSider(
                                     position = NativeLayoutSiderPosition.Right,
                                     width = 240.dp,
@@ -468,7 +469,7 @@ fun LayoutPageAdvanced() {
                                     showTrigger = NativeLayoutSiderTrigger.ArrowCircle,
                                     bordered = true,
                                 ) {
-                                    LayoutCenterText("海淀桥")
+                                    LayoutCollapsedSiderContent()
                                 }
                                 NativeLayoutContent { LayoutCenterText("平山道") }
                             }
@@ -583,7 +584,7 @@ fun LayoutPageAdvanced() {
                             onClick = { breakpointPreviewWidth = 960 },
                         )
                         Text(
-                            text = "容器宽度：${breakpointPreviewWidth}dp，断点：760dp",
+                            text = "容器宽度：${breakpointPreviewWidth}dp，断点：520dp",
                             color = palette.textMuted,
                             fontSize = 12.sp,
                         )
@@ -593,7 +594,7 @@ fun LayoutPageAdvanced() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(220.dp)
-                                .padding(horizontal = if (breakpointPreviewWidth == 640) 120.dp else 0.dp),
+                                .padding(horizontal = if (breakpointPreviewWidth == 640) 140.dp else 24.dp),
                             hasSider = true,
                             bordered = true,
                         ) {
@@ -601,11 +602,11 @@ fun LayoutPageAdvanced() {
                                 NativeLayoutSider(
                                     width = 220.dp,
                                     collapsedWidth = 64.dp,
-                                    breakpointWidth = 760.dp,
-                                    showTrigger = NativeLayoutSiderTrigger.ArrowCircle,
+                                    breakpointWidth = 520.dp,
+                                    showCollapsedContent = false,
                                     bordered = true,
                                 ) {
-                                    LayoutLongTextColumn("断点边栏", 6)
+                                    LayoutBreakpointSiderContent()
                                 }
                                 NativeLayoutContent {
                                     LayoutCenterText("当容器变窄时自动折叠")
@@ -868,6 +869,56 @@ fun LayoutPageAdvanced() {
     )
 }
 
+
+@Composable
+private fun LayoutCollapsedSiderContent() {
+    val palette = NativeThemeDefaults.palette
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        repeat(3) { index ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .background(palette.primary.copy(alpha = if (index == 0) 0.26f else 0.14f))
+                    .border(1.dp, palette.primary.copy(alpha = 0.22f)),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LayoutBreakpointSiderContent() {
+    val palette = NativeThemeDefaults.palette
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Text("BP", color = palette.text, fontWeight = FontWeight.Bold)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .background(palette.primary.copy(alpha = 0.18f))
+                .border(1.dp, palette.primary.copy(alpha = 0.24f)),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(10.dp)
+                .background(palette.primary.copy(alpha = 0.12f))
+                .border(1.dp, palette.primary.copy(alpha = 0.2f)),
+        )
+    }
+}
 @Composable
 private fun LayoutLevelBlock(text: String, alpha: Float) {
     val palette = NativeThemeDefaults.palette
@@ -900,6 +951,8 @@ private fun LayoutCenterText(text: String, inverted: Boolean = false) {
             text = text,
             color = if (inverted) palette.text else palette.textMuted,
             fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -918,6 +971,8 @@ private fun LayoutLongTextColumn(text: String, count: Int, inverted: Boolean = f
                 text = text,
                 color = if (inverted) palette.text else palette.textMuted,
                 fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

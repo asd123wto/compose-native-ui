@@ -49,12 +49,17 @@ fun GridPageAdvanced() {
 
     val collapseOverflow = collapseEnabled && collapseItemCount > collapseRows * 5
 
-    DocPageHeader(
+    DocLazyPage {
+        item {
+            DocPageHeader(
         title = "栅格 Grid",
         subtitle = "按 Naive UI Grid 文档顺序重排：single-column 页面，每个示例单独成卡片并可直接操作。",
     )
 
-    DocIntroSection(
+        }
+
+        item {
+            DocIntroSection(
         summary = "本页结构已对齐 Naive UI：basic、gap、offset、responsive、responsive-item、collapse、layout-shift-disabled、grid-basic-debug。",
         notes = listOf(
             "基础示例统一使用绿色色块，优先保证“占位关系”一眼可见。",
@@ -63,7 +68,10 @@ fun GridPageAdvanced() {
         ),
     )
 
-    NativeSection(title = "组件示例", subtitle = "单列展示，和 Naive UI Grid 页面阅读方式一致") {
+        }
+
+        item {
+            NativeSection(title = "组件示例", subtitle = "单列展示，和 Naive UI Grid 页面阅读方式一致") {
         DocCardColumn(
             cards = listOf(
                 DocDemoCardSpec(
@@ -534,7 +542,10 @@ fun GridPageAdvanced() {
         )
     }
 
-    DocApiSection(
+        }
+
+        item {
+            DocApiSection(
         title = "NativeGrid API",
         rows = listOf(
             DocApiRow("cols", "Int", "24", "栅格列数"),
@@ -550,7 +561,10 @@ fun GridPageAdvanced() {
         ),
     )
 
-    DocApiSection(
+        }
+
+        item {
+            DocApiSection(
         title = "NativeGridItem API",
         rows = listOf(
             DocApiRow("span", "Int", "1", "占据列数，0 表示隐藏"),
@@ -562,7 +576,10 @@ fun GridPageAdvanced() {
         ),
     )
 
-    DocApiSection(
+        }
+
+        item {
+            DocApiSection(
         title = "响应式描述类型",
         rows = listOf(
             DocApiRow("NativeResponsiveInt", "data class", "-", "支持 xs/s/m/l/xl/xxl 六个断点"),
@@ -571,7 +588,10 @@ fun GridPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
+        }
+
+        item {
+            DocSummarySection(
         summary = "Grid 页面已按 Layout 同等级标准重做：官方顺序、单列阅读结构、可交互参数面板与完整 API 表。",
         highlights = listOf(
             "补齐并重排 8 个核心示例，和 Naive UI Grid 页面语义一致。",
@@ -579,6 +599,8 @@ fun GridPageAdvanced() {
             "折叠、suffix、layout-shift-disabled 都提供实时操作与状态反馈，排查布局问题更直接。",
         ),
     )
+        }
+    }
 }
 
 @Composable

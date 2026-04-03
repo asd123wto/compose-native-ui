@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +69,7 @@ import androidx.compose.ui.zIndex
 import java.awt.Cursor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeLayoutEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -156,44 +159,44 @@ private fun layoutPositionModifier(modifier: Modifier, position: NativeLayoutPos
 }
 
 @Composable
-fun NativeLayout(
-    modifier: Modifier = Modifier,
-    hasSider: Boolean = false,
-    siderPlacement: NativeLayoutSiderPosition = NativeLayoutSiderPosition.Left,
-    embedded: Boolean = false,
-    inverted: Boolean = false,
-    position: NativeLayoutPosition = NativeLayoutPosition.Static,
-    bordered: Boolean = true,
-    rounded: Dp = 0.dp,
-    scrollable: Boolean = false,
-    scrollbarMode: NativeLayoutScrollbarMode = NativeLayoutScrollbarMode.Custom,
-    onScroll: ((Int) -> Unit)? = null,
-    controller: NativeLayoutScrollController? = null,
-    state: NativeLayoutState? = null,
-    stateKey: String = "layout",
-    content: @Composable BoxScope.() -> Unit,
+private fun BindNativeLayoutScrollState(
+    scrollState: ScrollState,
+    scrollable: Boolean,
+    state: NativeLayoutState?,
+    stateKey: String,
+    onScroll: ((Int) -> Unit)?,
 ) {
-    val palette = NativeThemeDefaults.palette
-    val radius = RoundedCornerShape(rounded)
-    val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
-    val baseModifier = layoutPositionModifier(modifier, position)
-    var containerWidthPx by remember { mutableIntStateOf(0) }
+    LaunchedEffect(scrollState, scrollable, state, stateKey, onScroll) {
+        snapshotFlow { scrollState.value }
+            .collect { value ->
+                if (!scrollable) return@collect
+                onScroll?.invoke(value)
+                if (state?.scrollOf(stateKey) != value) {
+                    state?.setScroll(stateKey, value)
+                }
+            }
+    }
 
-    LaunchedEffect(scrollState.value) {
-        if (scrollable) {
-            onScroll?.invoke(scrollState.value)
-            state?.setScroll(stateKey, scrollState.value)
-        }
-    }
-    LaunchedEffect(scrollable, state, stateKey, state?.scrollOf(stateKey)) {
+    LaunchedEffect(scrollState, scrollable, state, stateKey) {
         if (!scrollable || state == null) return@LaunchedEffect
-        val target = state.scrollOf(stateKey).coerceAtMost(scrollState.maxValue)
-        if (target != scrollState.value) {
-            scrollState.scrollTo(target)
-        }
+        snapshotFlow { state.scrollOf(stateKey) to scrollState.maxValue }
+            .collect { (stored, maxValue) ->
+                val target = stored.coerceAtMost(maxValue)
+                if (abs(target - scrollState.value) > 2) {
+                    scrollState.scrollTo(target)
+                }
+            }
     }
-    DisposableEffect(controller, scrollable) {
+}
+
+@Composable
+private fun BindNativeLayoutScrollController(
+    controller: NativeLayoutScrollController?,
+    scrollable: Boolean,
+    scrollState: ScrollState,
+) {
+    val scope = rememberCoroutineScope()
+    DisposableEffect(controller, scrollable, scrollState) {
         controller?.scrollToAction = { y, smooth ->
             if (scrollable) {
                 scope.launch {
@@ -217,6 +220,44 @@ fun NativeLayout(
             controller?.scrollToBottomAction = null
         }
     }
+}
+
+@Composable
+fun NativeLayout(
+    modifier: Modifier = Modifier,
+    hasSider: Boolean = false,
+    siderPlacement: NativeLayoutSiderPosition = NativeLayoutSiderPosition.Left,
+    embedded: Boolean = false,
+    inverted: Boolean = false,
+    position: NativeLayoutPosition = NativeLayoutPosition.Static,
+    bordered: Boolean = true,
+    rounded: Dp = 0.dp,
+    scrollable: Boolean = false,
+    scrollbarMode: NativeLayoutScrollbarMode = NativeLayoutScrollbarMode.Custom,
+    onScroll: ((Int) -> Unit)? = null,
+    controller: NativeLayoutScrollController? = null,
+    state: NativeLayoutState? = null,
+    stateKey: String = "layout",
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val palette = NativeThemeDefaults.palette
+    val radius = RoundedCornerShape(rounded)
+    val scrollState = rememberScrollState()
+    val baseModifier = layoutPositionModifier(modifier, position)
+    var containerWidthPx by remember { mutableIntStateOf(0) }
+
+    BindNativeLayoutScrollState(
+        scrollState = scrollState,
+        scrollable = scrollable,
+        state = state,
+        stateKey = stateKey,
+        onScroll = onScroll,
+    )
+    BindNativeLayoutScrollController(
+        controller = controller,
+        scrollable = scrollable,
+        scrollState = scrollState,
+    )
 
     Box(
         modifier = baseModifier
@@ -322,47 +363,21 @@ fun NativeLayoutContent(
     stateKey: String = "content",
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val baseModifier = layoutPositionModifier(modifier, position)
 
-    LaunchedEffect(scrollState.value) {
-        if (scrollable) {
-            onScroll?.invoke(scrollState.value)
-            state?.setScroll(stateKey, scrollState.value)
-        }
-    }
-    LaunchedEffect(scrollable, state, stateKey, state?.scrollOf(stateKey)) {
-        if (!scrollable || state == null) return@LaunchedEffect
-        val target = state.scrollOf(stateKey).coerceAtMost(scrollState.maxValue)
-        if (target != scrollState.value) {
-            scrollState.scrollTo(target)
-        }
-    }
-    DisposableEffect(controller, scrollable) {
-        controller?.scrollToAction = { y, smooth ->
-            if (scrollable) {
-                scope.launch {
-                    if (smooth) scrollState.animateScrollTo(y) else scrollState.scrollTo(y)
-                }
-            }
-        }
-        controller?.scrollToTopAction = {
-            if (scrollable) {
-                scope.launch { scrollState.animateScrollTo(0) }
-            }
-        }
-        controller?.scrollToBottomAction = {
-            if (scrollable) {
-                scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
-            }
-        }
-        onDispose {
-            controller?.scrollToAction = null
-            controller?.scrollToTopAction = null
-            controller?.scrollToBottomAction = null
-        }
-    }
+    BindNativeLayoutScrollState(
+        scrollState = scrollState,
+        scrollable = scrollable,
+        state = state,
+        stateKey = stateKey,
+        onScroll = onScroll,
+    )
+    BindNativeLayoutScrollController(
+        controller = controller,
+        scrollable = scrollable,
+        scrollState = scrollState,
+    )
 
     Box(
         modifier = baseModifier
@@ -442,7 +457,6 @@ fun NativeLayoutSider(
     val palette = NativeThemeDefaults.palette
     val motion = NativeThemeDefaults.motion
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val resolvedMinWidth = minWidth.coerceAtMost(maxWidth)
     val resolvedMaxWidth = maxWidth.coerceAtLeast(resolvedMinWidth)
@@ -488,11 +502,14 @@ fun NativeLayoutSider(
     }
 
     val layoutContainerWidthPx = LocalNativeLayoutContainerWidthPx.current
-    val shouldCollapseByBreakpoint = remember(layoutContainerWidthPx, breakpointWidth, density) {
-        if (layoutContainerWidthPx == null || breakpointWidth == null) {
+    val breakpointWidthPx = remember(breakpointWidth, density) {
+        breakpointWidth?.let { with(density) { it.roundToPx() } }
+    }
+    val shouldCollapseByBreakpoint = remember(layoutContainerWidthPx, breakpointWidthPx) {
+        if (layoutContainerWidthPx == null || breakpointWidthPx == null) {
             null
         } else {
-            layoutContainerWidthPx <= with(density) { breakpointWidth.roundToPx() }
+            layoutContainerWidthPx <= breakpointWidthPx
         }
     }
 
@@ -508,43 +525,18 @@ fun NativeLayoutSider(
         delay(motion.durationMid.toLong())
         if (isCollapsed) onAfterLeave?.invoke() else onAfterEnter?.invoke()
     }
-    LaunchedEffect(scrollState.value) {
-        if (scrollable) {
-            onScroll?.invoke(scrollState.value)
-            state?.setScroll(stateKey, scrollState.value)
-        }
-    }
-    LaunchedEffect(scrollable, state, stateKey, state?.scrollOf(stateKey)) {
-        if (!scrollable || state == null) return@LaunchedEffect
-        val target = state.scrollOf(stateKey).coerceAtMost(scrollState.maxValue)
-        if (target != scrollState.value) {
-            scrollState.scrollTo(target)
-        }
-    }
-    DisposableEffect(controller, scrollable) {
-        controller?.scrollToAction = { y, smooth ->
-            if (scrollable) {
-                scope.launch {
-                    if (smooth) scrollState.animateScrollTo(y) else scrollState.scrollTo(y)
-                }
-            }
-        }
-        controller?.scrollToTopAction = {
-            if (scrollable) {
-                scope.launch { scrollState.animateScrollTo(0) }
-            }
-        }
-        controller?.scrollToBottomAction = {
-            if (scrollable) {
-                scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
-            }
-        }
-        onDispose {
-            controller?.scrollToAction = null
-            controller?.scrollToTopAction = null
-            controller?.scrollToBottomAction = null
-        }
-    }
+    BindNativeLayoutScrollState(
+        scrollState = scrollState,
+        scrollable = scrollable,
+        state = state,
+        stateKey = stateKey,
+        onScroll = onScroll,
+    )
+    BindNativeLayoutScrollController(
+        controller = controller,
+        scrollable = scrollable,
+        scrollState = scrollState,
+    )
 
     val visibleWidthTarget = when (collapseMode) {
         NativeLayoutSiderCollapseMode.Width -> if (isCollapsed) actualCollapsedWidth else effectiveWidth
@@ -559,7 +551,11 @@ fun NativeLayoutSider(
         },
         label = "nativeLayoutSiderVisibleWidth",
     )
-    val translateTarget = if (collapseMode == NativeLayoutSiderCollapseMode.Transform && isCollapsed) {
+    val translateTarget = if (
+        collapseMode == NativeLayoutSiderCollapseMode.Transform &&
+        isCollapsed &&
+        !showCollapsedContent
+    ) {
         with(density) { (effectiveWidth - actualCollapsedWidth).toPx() } * if (position == NativeLayoutSiderPosition.Left) -1f else 1f
     } else {
         0f

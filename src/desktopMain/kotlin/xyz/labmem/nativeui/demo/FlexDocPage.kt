@@ -37,12 +37,17 @@ fun FlexPageAdvanced() {
     var sizeMode by remember { mutableStateOf<NativeFlexSize>(NativeFlexSize.Medium) }
     var alignMode by remember { mutableStateOf("center") }
 
-    DocPageHeader(
+    DocLazyPage {
+        item {
+            DocPageHeader(
         title = "弹性布局 Flex",
         subtitle = "按 Naive UI Flex 文档顺序实现，统一为单列卡片展示并补充可交互调试示例。",
     )
 
-    DocIntroSection(
+        }
+
+        item {
+            DocIntroSection(
         summary = "Flex 使用原生 flex 语义组织子项，核心是 justify / align / wrap / vertical / size。推荐优先使用 Flex 来做排列与间距。",
         notes = listOf(
             "组件 API 对齐 Naive UI：align、inline、justify、size、vertical、wrap。",
@@ -51,7 +56,10 @@ fun FlexPageAdvanced() {
         ),
     )
 
-    NativeSection(title = "组件示例", subtitle = "单列展示（与布局组件同标准）") {
+        }
+
+        item {
+            NativeSection(title = "组件示例", subtitle = "单列展示（与布局组件同标准）") {
         DocCardColumn(
             cards = listOf(
                 DocDemoCardSpec(
@@ -327,7 +335,10 @@ fun FlexPageAdvanced() {
         )
     }
 
-    DocApiSection(
+        }
+
+        item {
+            DocApiSection(
         title = "NativeFlex API",
         rows = listOf(
             DocApiRow("align", "String?", "null", "交叉轴对齐方式，参考 align-items（start/end/center/stretch 等）"),
@@ -341,7 +352,10 @@ fun FlexPageAdvanced() {
         ),
     )
 
-    DocApiSection(
+        }
+
+        item {
+            DocApiSection(
         title = "NativeFlexSize API",
         rows = listOf(
             DocApiRow("Small", "object", "-", "预设间距：水平 8dp，垂直 4dp"),
@@ -352,7 +366,10 @@ fun FlexPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
+        }
+
+        item {
+            DocSummarySection(
         summary = "Flex 已按布局组件同标准完成：官方示例顺序、单列卡片、可切换代码、完整 API 表与增强调试示例。",
         highlights = listOf(
             "覆盖 Naive UI Flex 的核心能力与示例语义：排列、对齐、方向、换行与间距。",
@@ -360,6 +377,8 @@ fun FlexPageAdvanced() {
             "与现有 Button/Layout 文档结构保持一致，后续组件可直接复用此模板。",
         ),
     )
+        }
+    }
 }
 
 @Composable

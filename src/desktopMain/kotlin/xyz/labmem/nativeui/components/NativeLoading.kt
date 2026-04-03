@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -66,6 +67,7 @@ fun NativeLoadingSpinner(
 
     Canvas(
         modifier = modifier
+            .padding((safeStroke * 0.5f).dp)
             .size(size)
             .scale(safeScale)
     ) {
@@ -119,7 +121,7 @@ fun NativeSpin(
     stroke: Color? = null,
     delayMillis: Int = 0,
     rotateIcon: Boolean = true,
-    strokeWidth: Float = 2f,
+    strokeWidth: Float = 2.2f,
     scale: Float = 1f,
     icon: (@Composable () -> Unit)? = null,
     content: (@Composable BoxScope.() -> Unit)? = null,

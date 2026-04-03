@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
 import try_compose_desktop.generated.resources.logo_nativeui
@@ -148,6 +149,7 @@ fun RebuiltApp(
     var selectedKey by remember { mutableStateOf(PAGE_OVERVIEW) }
     var renderedKey by remember { mutableStateOf(PAGE_OVERVIEW) }
     var contentLoading by remember { mutableStateOf(false) }
+    var warmedPageKeys by remember { mutableStateOf(setOf(PAGE_OVERVIEW)) }
     var messageIdSeed by remember { mutableLongStateOf(0L) }
     var messages by remember { mutableStateOf(listOf<NativeMessageItem>()) }
     var messagePlacement by remember { mutableStateOf(NativeMessagePlacement.Top) }
@@ -163,11 +165,14 @@ fun RebuiltApp(
 
     LaunchedEffect(selectedKey) {
         if (selectedKey == renderedKey) return@LaunchedEffect
+        val firstVisit = selectedKey !in warmedPageKeys
         contentLoading = true
         withFrameNanos { }
+        delay(if (firstVisit) 140L else 64L)
         renderedKey = selectedKey
+        warmedPageKeys = warmedPageKeys + selectedKey
         withFrameNanos { }
-        withFrameNanos { }
+        delay(if (firstVisit) 110L else 36L)
         contentLoading = false
     }
 
@@ -191,46 +196,41 @@ fun RebuiltApp(
 
             NativeSurface(modifier = Modifier.weight(1f), padded = false) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 24.dp, vertical = 20.dp)
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        when (renderedKey) {
-                            PAGE_OVERVIEW -> OverviewPage()
-                            PAGE_LAYOUT -> LayoutPageAdvanced()
-                            PAGE_SPACE -> SpacePageAdvanced()
-                            PAGE_GRID -> GridPageAdvanced()
-                            PAGE_FLEX -> FlexPageAdvanced()
-                            PAGE_SPLIT -> SplitPageAdvanced()
-                            PAGE_BUTTON -> ButtonPageAdvanced()
-                            PAGE_INPUT -> InputPageAdvanced()
-                            PAGE_SELECT -> SelectPageAdvanced()
-                            PAGE_SWITCH -> SwitchPageAdvanced()
-                            PAGE_CHECKBOX -> CheckboxPageAdvanced()
-                            PAGE_RADIO -> RadioPageAdvanced()
-                            PAGE_TABS -> TabsPageAdvanced()
-                            PAGE_MENU -> MenuPageAdvanced()
-                            PAGE_DROPDOWN -> DropdownPageAdvanced()
-                            PAGE_MESSAGE -> MessagePageAdvanced(
+                    if (isLazyDocPage(renderedKey)) {
+                        RenderDocPage(
+                            pageKey = renderedKey,
+                            onPushMessage = ::pushMessage,
+                            messagePlacement = messagePlacement,
+                            onMessagePlacementChange = { messagePlacement = it },
+                            notificationHostState = notificationHostState,
+                            notificationPlacement = notificationPlacement,
+                            onNotificationPlacementChange = { notificationPlacement = it },
+                            notificationScrollable = notificationScrollable,
+                            onNotificationScrollableChange = { notificationScrollable = it },
+                            notificationMax = notificationMax,
+                            onNotificationMaxChange = { notificationMax = it.coerceIn(1, 12) },
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 24.dp, vertical = 20.dp)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            RenderDocPage(
+                                pageKey = renderedKey,
                                 onPushMessage = ::pushMessage,
                                 messagePlacement = messagePlacement,
                                 onMessagePlacementChange = { messagePlacement = it },
+                                notificationHostState = notificationHostState,
+                                notificationPlacement = notificationPlacement,
+                                onNotificationPlacementChange = { notificationPlacement = it },
+                                notificationScrollable = notificationScrollable,
+                                onNotificationScrollableChange = { notificationScrollable = it },
+                                notificationMax = notificationMax,
+                                onNotificationMaxChange = { notificationMax = it.coerceIn(1, 12) },
                             )
-                            PAGE_NOTIFICATION -> NotificationPageAdvanced(
-                                hostState = notificationHostState,
-                                placement = notificationPlacement,
-                                onPlacementChange = { notificationPlacement = it },
-                                scrollable = notificationScrollable,
-                                onScrollableChange = { notificationScrollable = it },
-                                max = notificationMax,
-                                onMaxChange = { notificationMax = it.coerceIn(1, 12) },
-                            )
-                            PAGE_DIALOG -> DialogPageAdvanced()
-                            PAGE_SPIN -> SpinPageAdvanced()
-                            else -> ComingSoonPage(menuItemLabelMap[renderedKey] ?: "组件")
                         }
                     }
 
@@ -352,6 +352,62 @@ private fun DocSidebar(
                 onUpdateValue = { key, _ -> onSelect(key as String) },
             )
         }
+    }
+}
+
+private fun isLazyDocPage(pageKey: String): Boolean {
+    return pageKey == PAGE_SPACE ||
+        pageKey == PAGE_GRID ||
+        pageKey == PAGE_FLEX
+}
+
+@Composable
+private fun RenderDocPage(
+    pageKey: String,
+    onPushMessage: (NativeMessageItem) -> Unit,
+    messagePlacement: NativeMessagePlacement,
+    onMessagePlacementChange: (NativeMessagePlacement) -> Unit,
+    notificationHostState: xyz.labmem.nativeui.components.NativeNotificationHostState,
+    notificationPlacement: NativeNotificationPlacement,
+    onNotificationPlacementChange: (NativeNotificationPlacement) -> Unit,
+    notificationScrollable: Boolean,
+    onNotificationScrollableChange: (Boolean) -> Unit,
+    notificationMax: Int,
+    onNotificationMaxChange: (Int) -> Unit,
+) {
+    when (pageKey) {
+        PAGE_OVERVIEW -> OverviewPage()
+        PAGE_LAYOUT -> LayoutPageAdvanced()
+        PAGE_SPACE -> SpacePageAdvanced()
+        PAGE_GRID -> GridPageAdvanced()
+        PAGE_FLEX -> FlexPageAdvanced()
+        PAGE_SPLIT -> SplitPageAdvanced()
+        PAGE_BUTTON -> ButtonPageAdvanced()
+        PAGE_INPUT -> InputPageAdvanced()
+        PAGE_SELECT -> SelectPageAdvanced()
+        PAGE_SWITCH -> SwitchPageAdvanced()
+        PAGE_CHECKBOX -> CheckboxPageAdvanced()
+        PAGE_RADIO -> RadioPageAdvanced()
+        PAGE_TABS -> TabsPageAdvanced()
+        PAGE_MENU -> MenuPageAdvanced()
+        PAGE_DROPDOWN -> DropdownPageAdvanced()
+        PAGE_MESSAGE -> MessagePageAdvanced(
+            onPushMessage = onPushMessage,
+            messagePlacement = messagePlacement,
+            onMessagePlacementChange = onMessagePlacementChange,
+        )
+        PAGE_NOTIFICATION -> NotificationPageAdvanced(
+            hostState = notificationHostState,
+            placement = notificationPlacement,
+            onPlacementChange = onNotificationPlacementChange,
+            scrollable = notificationScrollable,
+            onScrollableChange = onNotificationScrollableChange,
+            max = notificationMax,
+            onMaxChange = onNotificationMaxChange,
+        )
+        PAGE_DIALOG -> DialogPageAdvanced()
+        PAGE_SPIN -> SpinPageAdvanced()
+        else -> ComingSoonPage(menuItemLabelMap[pageKey] ?: "组件")
     }
 }
 
