@@ -51,17 +51,17 @@ fun SpinPageAdvanced() {
         subtitle = "示例顺序与 Naive UI Spin 组件页保持一致",
     ) {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法",
                     description = "提供 small、medium、large 三种常用尺寸。",
-                    code = """
+                    code = { """
                         DocDemoRow {
                             NativeSpin(size = 16.dp)
                             NativeSpin(size = 20.dp)
                             NativeSpin(size = 28.dp)
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSpin(size = 16.dp)
@@ -72,7 +72,7 @@ fun SpinPageAdvanced() {
                 DocDemoCardSpec(
                     title = "填充内容",
                     description = "将其他内容包裹在 Spin 中，通过 show 控制遮罩显示。",
-                    code = """
+                    code = { """
                         NativeSpin(
                             show = wrapShow,
                             modifier = Modifier.fillMaxWidth(),
@@ -82,7 +82,7 @@ fun SpinPageAdvanced() {
                                 desc = "明天再打开行李箱。宝贝，挂电话啦。"
                             )
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSpin(
                         show = wrapShow,
@@ -100,7 +100,7 @@ fun SpinPageAdvanced() {
                 DocDemoCardSpec(
                     title = "文字信息",
                     description = "可以在圈圈下面放一段文字说明当前加载状态。",
-                    code = """
+                    code = { """
                         NativeSpin(
                             show = descriptionShow,
                             modifier = Modifier.fillMaxWidth(),
@@ -111,7 +111,7 @@ fun SpinPageAdvanced() {
                                 desc = "明天再打开行李箱。宝贝，挂电话啦。"
                             )
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSpin(
                         show = descriptionShow,
@@ -130,7 +130,7 @@ fun SpinPageAdvanced() {
                 DocDemoCardSpec(
                     title = "自定义图标",
                     description = "用自定义图标替换默认 Spin 指示器，并保持旋转。",
-                    code = """
+                    code = { """
                         NativeSpin(
                             show = customIconShow,
                             size = 24.dp,
@@ -142,7 +142,7 @@ fun SpinPageAdvanced() {
                                 )
                             }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         NativeSpin(
@@ -164,7 +164,7 @@ fun SpinPageAdvanced() {
                 DocDemoCardSpec(
                     title = "延迟",
                     description = "设置 delay 后，如果在延迟时间结束前已经完成，就不会显示 Spin，适合避免闪烁。",
-                    code = """
+                    code = { """
                         NativeSpin(
                             show = delayShow,
                             delayMillis = 1000,
@@ -175,7 +175,7 @@ fun SpinPageAdvanced() {
                                 desc = "明天再打开行李箱。宝贝，挂电话啦。"
                             )
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSpin(
                         show = delayShow,
@@ -202,11 +202,11 @@ fun SpinPageAdvanced() {
                 DocDemoCardSpec(
                     title = "阻塞性方法 Debug",
                     description = "桌面端调用阻塞对话框时，能用这个示例观察加载动画在阻塞场景下的表现。",
-                    code = """
+                    code = { """
                         NativeButton(text = "点此报警") {
                             JOptionPane.showMessageDialog(null, "已警告")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(text = "点此报警") {
@@ -222,7 +222,7 @@ fun SpinPageAdvanced() {
                         fontSize = 12.sp,
                     )
                 },
-            ),
+            ) },
         )
     }
 

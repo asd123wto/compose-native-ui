@@ -24,9 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -190,6 +190,71 @@ data class NativeDropdownRenderScope(
     val option: NativeDropdownOption,
     val onSelect: () -> Unit,
 )
+
+private sealed interface NativeDropdownListItem {
+    val key: Any
+
+    data class OptionEntry(
+        val option: NativeDropdownOption,
+    ) : NativeDropdownListItem {
+        override val key: Any = option.key
+    }
+
+    data class GroupHeaderEntry(
+        val group: NativeDropdownGroupOption,
+    ) : NativeDropdownListItem {
+        override val key: Any = group.key
+    }
+
+    data class DividerEntry(
+        val divider: NativeDropdownDividerOption,
+    ) : NativeDropdownListItem {
+        override val key: Any = divider.key
+    }
+
+    data class RenderEntry(
+        val render: NativeDropdownRenderOption,
+    ) : NativeDropdownListItem {
+        override val key: Any = render.key
+    }
+}
+
+private fun flattenDropdownItems(options: List<NativeDropdownNode>): List<NativeDropdownListItem> {
+    return buildList {
+        options.forEach { node ->
+            when (node) {
+                is NativeDropdownOption -> {
+                    if (node.show) add(NativeDropdownListItem.OptionEntry(node))
+                }
+
+                is NativeDropdownGroupOption -> {
+                    if (!node.show) return@forEach
+                    add(NativeDropdownListItem.GroupHeaderEntry(node))
+                    node.children.forEach { child ->
+                        if (child.show) add(NativeDropdownListItem.OptionEntry(child))
+                    }
+                }
+
+                is NativeDropdownDividerOption -> {
+                    if (node.show) add(NativeDropdownListItem.DividerEntry(node))
+                }
+
+                is NativeDropdownRenderOption -> {
+                    if (node.show) add(NativeDropdownListItem.RenderEntry(node))
+                }
+            }
+        }
+    }
+}
+
+private fun dropdownListItemKey(item: NativeDropdownListItem): String {
+    return when (item) {
+        is NativeDropdownListItem.OptionEntry -> "option-${item.option.key}"
+        is NativeDropdownListItem.GroupHeaderEntry -> "group-${item.group.key}"
+        is NativeDropdownListItem.DividerEntry -> "divider-${item.divider.key}"
+        is NativeDropdownListItem.RenderEntry -> "render-${item.render.key}"
+    }
+}
 
 private data class NativeDropdownPopupPositionProvider(
     val placement: NativeDropdownPlacement,
@@ -553,6 +618,7 @@ private fun NativeDropdownPopupMenu(
     val motion = NativeThemeDefaults.motion
     val metrics = NativeThemeDefaults.metrics
     val spec = remember(menuSize) { dropdownSizeSpec(menuSize) }
+    val visibleItems = remember(options) { flattenDropdownItems(options) }
     var expandedChildKey by remember(options) { mutableStateOf<Any?>(null) }
     val panelAlpha by animateFloatAsState(
         targetValue = 1f,
@@ -628,160 +694,155 @@ private fun NativeDropdownPopupMenu(
             }
         }
 
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = maxHeight)
-                .verticalScroll(rememberScrollState()),
+                .heightIn(max = maxHeight),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            options.forEach { node ->
-                when (node) {
-                    is NativeDropdownOption -> {
-                        if (node.show) {
-                            NativeDropdownOptionRow(
-                                option = node,
-                                optionSize = menuSize,
-                                inverted = inverted,
-                                expanded = expandedChildKey == node.key,
-                                onExpandedChange = { next ->
-                                    expandedChildKey = when {
-                                        next -> node.key
-                                        expandedChildKey == node.key -> null
-                                        else -> expandedChildKey
-                                    }
-                                },
-                                renderIcon = renderIcon,
-                                renderLabel = renderLabel,
-                                renderOption = renderOption,
-                                onHoverDelta = onHoverDelta,
-                                onNestedPopupHoverDelta = onNestedPopupHoverDelta,
-                                onSelect = onSelect,
-                            )
-                        }
+            items(
+                items = visibleItems,
+                key = ::dropdownListItemKey,
+            ) { item ->
+                when (item) {
+                    is NativeDropdownListItem.OptionEntry -> {
+                        val option = item.option
+                        NativeDropdownOptionRow(
+                            option = option,
+                            optionSize = menuSize,
+                            inverted = inverted,
+                            expanded = expandedChildKey == option.key,
+                            onExpandedChange = { next ->
+                                expandedChildKey = when {
+                                    next -> option.key
+                                    expandedChildKey == option.key -> null
+                                    else -> expandedChildKey
+                                }
+                            },
+                            renderIcon = renderIcon,
+                            renderLabel = renderLabel,
+                            renderOption = renderOption,
+                            onHoverDelta = onHoverDelta,
+                            onNestedPopupHoverDelta = onNestedPopupHoverDelta,
+                            onSelect = onSelect,
+                        )
                     }
 
-                    is NativeDropdownGroupOption -> {
-                        if (node.show) {
-                            var groupHoverReported by remember(node.key) { mutableStateOf(false) }
-
-                            fun reportGroupHover(hovered: Boolean) {
-                                if (hovered) {
-                                    if (!groupHoverReported) {
-                                        groupHoverReported = true
-                                        onHoverDelta(1)
-                                    }
-                                } else {
-                                    if (groupHoverReported) {
-                                        groupHoverReported = false
-                                        onHoverDelta(-1)
-                                    }
-                                }
-                            }
-
-                            DisposableEffect(node.key) {
-                                onDispose { reportGroupHover(false) }
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onPointerEvent(PointerEventType.Enter) { reportGroupHover(true) }
-                                    .onPointerEvent(PointerEventType.Exit) { reportGroupHover(false) }
-                                    .padding(
-                                        horizontal = spec.groupPaddingHorizontal,
-                                        vertical = 4.dp,
-                                    ),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                node.icon?.let { icon ->
-                                    Box(
-                                        modifier = Modifier.size(spec.iconSize),
-                                        contentAlignment = Alignment.Center,
-                                    ) { icon() }
-                                }
-                                Text(
-                                    text = node.label,
-                                    color = if (inverted) tokens.invertedGroupText else tokens.groupText,
-                                    fontSize = (spec.textSize - 1).sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                            node.children.forEach { child ->
-                                if (child.show) {
-                                    NativeDropdownOptionRow(
-                                        option = child,
-                                        optionSize = menuSize,
-                                        inverted = inverted,
-                                        expanded = expandedChildKey == child.key,
-                                        onExpandedChange = { next ->
-                                            expandedChildKey = when {
-                                                next -> child.key
-                                                expandedChildKey == child.key -> null
-                                                else -> expandedChildKey
-                                            }
-                                        },
-                                        renderIcon = renderIcon,
-                                        renderLabel = renderLabel,
-                                        renderOption = renderOption,
-                                        onHoverDelta = onHoverDelta,
-                                        onNestedPopupHoverDelta = onNestedPopupHoverDelta,
-                                        onSelect = onSelect,
-                                    )
-                                }
-                            }
-                        }
+                    is NativeDropdownListItem.GroupHeaderEntry -> {
+                        NativeDropdownGroupHeaderRow(
+                            group = item.group,
+                            spec = spec,
+                            inverted = inverted,
+                            onHoverDelta = onHoverDelta,
+                        )
                     }
 
-                    is NativeDropdownDividerOption -> {
-                        if (node.show) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                                    .heightIn(min = 1.dp)
-                                    .background(if (inverted) tokens.invertedDivider else tokens.divider),
-                            )
-                        }
+                    is NativeDropdownListItem.DividerEntry -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                .heightIn(min = 1.dp)
+                                .background(if (inverted) tokens.invertedDivider else tokens.divider),
+                        )
                     }
 
-                    is NativeDropdownRenderOption -> {
-                        if (node.show) {
-                            var renderHoverReported by remember(node.key) { mutableStateOf(false) }
-
-                            fun reportRenderHover(hovered: Boolean) {
-                                if (hovered) {
-                                    if (!renderHoverReported) {
-                                        renderHoverReported = true
-                                        onHoverDelta(1)
-                                    }
-                                } else {
-                                    if (renderHoverReported) {
-                                        renderHoverReported = false
-                                        onHoverDelta(-1)
-                                    }
-                                }
-                            }
-
-                            DisposableEffect(node.key) {
-                                onDispose { reportRenderHover(false) }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onPointerEvent(PointerEventType.Enter) { reportRenderHover(true) }
-                                    .onPointerEvent(PointerEventType.Exit) { reportRenderHover(false) }
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            ) {
-                                node.render()
-                            }
-                        }
+                    is NativeDropdownListItem.RenderEntry -> {
+                        NativeDropdownRenderRow(
+                            node = item.render,
+                            onHoverDelta = onHoverDelta,
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NativeDropdownGroupHeaderRow(
+    group: NativeDropdownGroupOption,
+    spec: NativeDropdownSizeSpec,
+    inverted: Boolean,
+    onHoverDelta: (Int) -> Unit,
+) {
+    val tokens = NativeThemeDefaults.semantic.dropdown
+    var groupHoverReported by remember(group.key) { mutableStateOf(false) }
+
+    fun reportGroupHover(hovered: Boolean) {
+        if (hovered) {
+            if (!groupHoverReported) {
+                groupHoverReported = true
+                onHoverDelta(1)
+            }
+        } else if (groupHoverReported) {
+            groupHoverReported = false
+            onHoverDelta(-1)
+        }
+    }
+
+    DisposableEffect(group.key) {
+        onDispose { reportGroupHover(false) }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onPointerEvent(PointerEventType.Enter) { reportGroupHover(true) }
+            .onPointerEvent(PointerEventType.Exit) { reportGroupHover(false) }
+            .padding(
+                horizontal = spec.groupPaddingHorizontal,
+                vertical = 4.dp,
+            ),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        group.icon?.let { icon ->
+            Box(
+                modifier = Modifier.size(spec.iconSize),
+                contentAlignment = Alignment.Center,
+            ) { icon() }
+        }
+        Text(
+            text = group.label,
+            color = if (inverted) tokens.invertedGroupText else tokens.groupText,
+            fontSize = (spec.textSize - 1).sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+private fun NativeDropdownRenderRow(
+    node: NativeDropdownRenderOption,
+    onHoverDelta: (Int) -> Unit,
+) {
+    var renderHoverReported by remember(node.key) { mutableStateOf(false) }
+
+    fun reportRenderHover(hovered: Boolean) {
+        if (hovered) {
+            if (!renderHoverReported) {
+                renderHoverReported = true
+                onHoverDelta(1)
+            }
+        } else if (renderHoverReported) {
+            renderHoverReported = false
+            onHoverDelta(-1)
+        }
+    }
+
+    DisposableEffect(node.key) {
+        onDispose { reportRenderHover(false) }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .onPointerEvent(PointerEventType.Enter) { reportRenderHover(true) }
+            .onPointerEvent(PointerEventType.Exit) { reportRenderHover(false) }
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    ) {
+        node.render()
     }
 }
 

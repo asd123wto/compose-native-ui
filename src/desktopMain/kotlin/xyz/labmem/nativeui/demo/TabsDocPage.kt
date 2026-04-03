@@ -113,11 +113,11 @@ fun TabsPageAdvanced() {
 
     NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "卡片类型",
                     description = "Card 类型支持关闭按钮。标签较多时可横向滚动，鼠标滚轮也可滑动。",
-                    code = """
+                    code = { """
                         var cardIndex by remember { mutableIntStateOf(0) }
                         val cardTabs = remember {
                             mutableStateListOf("日志", "监控", "分析", "告警", "审计", "工单", "权限", "设置")
@@ -143,7 +143,7 @@ fun TabsPageAdvanced() {
                         ) { _, item ->
                             DocTabsPanel(title = item + " 面板", desc = "Card 标签可关闭，标签过多时支持滚动查看。")
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTabs(
                         items = cardTabs,
@@ -169,14 +169,14 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "分段类型",
                     description = "Segment 适合视图切换与筛选场景。",
-                    code = """
+                    code = { """
                         NativeTabs(
                             items = dayItems,
                             selectedIndex = segmentIndex,
                             onSelectedChange = { segmentIndex = it },
                             type = NativeTabsType.Segment
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTabs(
                         items = dayItems,
@@ -195,7 +195,7 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "尺寸",
                     description = "Small / Medium / Large 三档尺寸对比。",
-                    code = """
+                    code = { """
                         var sizeIndex by remember { mutableIntStateOf(1) }
                         val dayItems = listOf("日", "周", "月", "年")
 
@@ -217,7 +217,7 @@ fun TabsPageAdvanced() {
                             onSelectedChange = { sizeIndex = it },
                             size = NativeTabsSize.Large,
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTabs(
                         items = dayItems,
@@ -243,7 +243,7 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "展示指令",
                     description = "单个 Tabs 内展示 show / if / show:lazy，输入后切换可观察保留行为。",
-                    code = """
+                    code = { """
                         val directiveItems = listOf("show", "if", "show:lazy")
                         var directiveIndex by remember { mutableIntStateOf(0) }
                         var previousDirectiveIndex by remember { mutableIntStateOf(0) }
@@ -295,7 +295,7 @@ fun TabsPageAdvanced() {
                                 )
                             }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTabs(
                         items = directiveItems,
@@ -347,14 +347,14 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "切换前回调",
                     description = "beforeChange 可拦截切换（示例：拦截“管理”页签）。",
-                    code = """
+                    code = { """
                         NativeTabs(
                             items = listOf("概览", "成员", "管理"),
                             selectedIndex = beforeIndex,
                             onSelectedChange = { beforeIndex = it },
                             beforeChange = { _, next -> next != 2 }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     val beforeItems = listOf("概览", "成员", "管理")
                     NativeTabs(
@@ -390,7 +390,7 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "手动更新指示条",
                     description = "手动修改标签与内容后，通过 indicatorVersion 主动触发指示条重算。",
-                    code = """
+                    code = { """
                         var manualIndex by remember { mutableIntStateOf(0) }
                         var manualVersion by remember { mutableIntStateOf(0) }
                         var manualLongTitle by remember { mutableStateOf(false) }
@@ -427,7 +427,7 @@ fun TabsPageAdvanced() {
                                 desc = manualContents.getOrElse(index) { "无内容" } + "（版本号：" + manualVersion + "）",
                             )
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeButton(
@@ -478,7 +478,7 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "触发方式",
                     description = "支持 Click 与 Hover 两种触发方式。",
-                    code = """
+                    code = { """
                         val cityItems = listOf("上海", "杭州", "成都", "深圳")
                         var triggerClickIndex by remember { mutableIntStateOf(0) }
                         var triggerHoverIndex by remember { mutableIntStateOf(0) }
@@ -495,7 +495,7 @@ fun TabsPageAdvanced() {
                             onSelectedChange = { triggerHoverIndex = it },
                             trigger = NativeTabsTrigger.Hover,
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTabs(
                         items = cityItems,
@@ -514,7 +514,7 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "可增加标签",
                     description = "addable + closable 动态增删。标签过多可滚动，且每个标签都有独立内容。",
-                    code = """
+                    code = { """
                         var dynamicIndex by remember { mutableIntStateOf(0) }
                         var dynamicSeed by remember { mutableIntStateOf(9) }
                         val dynamicTabs = remember {
@@ -559,7 +559,7 @@ fun TabsPageAdvanced() {
                                 clearable = true,
                             )
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     val dynamicTitles = dynamicTabs.map { it.title }
                     NativeTabs(
@@ -603,13 +603,13 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "不使用面板",
                     description = "仅渲染标签，不渲染内容面板。",
-                    code = """
+                    code = { """
                         NativeTabs(
                             items = dayItems,
                             selectedIndex = noPaneIndex,
                             onSelectedChange = { noPaneIndex = it }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTabs(
                         items = dayItems,
@@ -620,7 +620,7 @@ fun TabsPageAdvanced() {
                 DocDemoCardSpec(
                     title = "Too Simple 登录注册",
                     description = "对齐 Naive UI 文档风格：卡片容器、表单行、Line 标签切换与内容留白。",
-                    code = """
+                    code = { """
                         var authIndex by remember { mutableIntStateOf(0) }
                         var loginUser by remember { mutableStateOf("") }
                         var loginPwd by remember { mutableStateOf("") }
@@ -651,7 +651,7 @@ fun TabsPageAdvanced() {
                                 NativeButton(text = "注册", tone = NativeButtonTone.Primary, block = true, onClick = {})
                             }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     val authItems = listOf("登录", "注册")
                     Column(
@@ -728,7 +728,7 @@ fun TabsPageAdvanced() {
                         }
                     }
                 },
-            ),
+            ) },
         )
     }
 

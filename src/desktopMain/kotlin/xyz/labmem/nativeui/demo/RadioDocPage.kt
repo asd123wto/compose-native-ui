@@ -69,11 +69,11 @@ fun RadioPageAdvanced() {
 
     NativeSection(title = "组件示例（官方对齐）", subtitle = "示例顺序与 Naive UI Radio 文档一致") {
         DocCardColumn(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法",
                     description = "独立单选 + 禁用状态切换。",
-                    code = """
+                    code = { """
                         var basicValue by remember { mutableStateOf<String?>(null) }
                         var disabled by remember { mutableStateOf(true) }
 
@@ -83,7 +83,7 @@ fun RadioPageAdvanced() {
                             name = "basic-demo",
                             onCheckedChange = { if (it) basicValue = "Definitely Maybe" }
                         ) { Text("Definitely Maybe") }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -131,13 +131,13 @@ fun RadioPageAdvanced() {
                 DocDemoCardSpec(
                     title = "选项组",
                     description = "RadioGroup 管理同组单选值。",
-                    code = """
+                    code = { """
                         var value by remember { mutableStateOf<Any?>("shakermaker") }
                         NativeRadioGroup(value = value, name = "radiogroup", onUpdateValue = { value = it }) {
                             NativeRadio(value = "rock'n'roll star", label = "Rock'n'Roll Star")
                             NativeRadio(value = "shakermaker", label = "Shakermaker")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeRadioGroup(
                         value = groupValue,
@@ -166,7 +166,7 @@ fun RadioPageAdvanced() {
                 DocDemoCardSpec(
                     title = "按钮组",
                     description = "RadioButton 组合成分段按钮组，可独立禁用某项。",
-                    code = """
+                    code = { """
                         NativeRadioGroup(value = buttonValue, name = "radiobuttongroup1", onUpdateValue = { buttonValue = it }) {
                             Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                                 songs.forEach { song ->
@@ -176,7 +176,7 @@ fun RadioPageAdvanced() {
                                 }
                             }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         NativeRadioGroup(
@@ -214,10 +214,10 @@ fun RadioPageAdvanced() {
                 DocDemoCardSpec(
                     title = "尺寸",
                     description = "按钮组支持 Small / Medium / Large（官方使用 medium 与 large）。",
-                    code = """
+                    code = { """
                         NativeRadioGroup(value = sizeValue, size = NativeSize.Medium) { ... }
                         NativeRadioGroup(value = sizeValue, size = NativeSize.Large) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         NativeRadioGroup(
@@ -250,22 +250,22 @@ fun RadioPageAdvanced() {
                         }
                     }
                 },
-            ),
+            ) },
         )
     }
 
     NativeSection(title = "Compose 拓展", subtitle = "在官方能力之上补充桌面端增强能力") {
         DocCardColumn(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "Tiny 尺寸",
                     description = "额外提供 Tiny，用于工具栏或高密度面板。",
-                    code = """
+                    code = { """
                         NativeRadioGroup(value = tinyValue, size = NativeSize.Tiny, onUpdateValue = { tinyValue = it }) {
                             NativeRadio(value = "a", label = "A")
                             NativeRadio(value = "b", label = "B")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeRadioGroup(
                         value = tinyValue,
@@ -282,12 +282,12 @@ fun RadioPageAdvanced() {
                 DocDemoCardSpec(
                     title = "焦点控制器",
                     description = "通过 controller 手动 focus/blur，便于表单引导。",
-                    code = """
+                    code = { """
                         val controller = rememberNativeRadioController()
                         NativeRadio(controller = controller, label = "受控焦点项")
                         controller.focus()
                         controller.blur()
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -315,7 +315,7 @@ fun RadioPageAdvanced() {
                         )
                     }
                 },
-            ),
+            ) },
         )
     }
 

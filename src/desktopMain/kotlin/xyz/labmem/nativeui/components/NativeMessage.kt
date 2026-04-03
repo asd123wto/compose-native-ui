@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -85,8 +86,6 @@ data class NativeMessageItem(
 
 private val MessageEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private const val MessageExitCleanupMillis = 240L
-private const val MessageTimerTickMillis = 36L
-
 private enum class NativeMessagePhase {
     Visible,
     Exiting,
@@ -146,11 +145,14 @@ fun NativeMessage(
 
     val transitionState = remember { MutableTransitionState(false) }
     var hovered by remember { mutableStateOf(false) }
+    var remainingMillis by remember(visible, durationMillis) { mutableLongStateOf(durationMillis ?: 0L) }
+    var lastCountdownStartedAt by remember { mutableLongStateOf(0L) }
     val fromBottom = remember(placement) {
         placement == NativeMessagePlacement.Bottom ||
             placement == NativeMessagePlacement.BottomLeft ||
             placement == NativeMessagePlacement.BottomRight
     }
+    val pauseTimer = keepAliveOnHover && hovered
 
     LaunchedEffect(visible) {
         transitionState.targetState = visible
@@ -166,21 +168,32 @@ fun NativeMessage(
         }
     }
 
-    LaunchedEffect(visible, durationMillis, keepAliveOnHover) {
-        if (!visible || durationMillis == null || durationMillis <= 0L) return@LaunchedEffect
-        var remaining = durationMillis
-        while (remaining > 0L && visible) {
-            if (keepAliveOnHover && hovered) {
-                delay(MessageTimerTickMillis)
-                continue
-            }
-            val step = minOf(remaining, MessageTimerTickMillis)
-            delay(step)
-            if (!(keepAliveOnHover && hovered)) {
-                remaining -= step
-            }
+    LaunchedEffect(visible, durationMillis) {
+        if (!visible || durationMillis == null || durationMillis <= 0L) {
+            remainingMillis = 0L
+            lastCountdownStartedAt = 0L
+            return@LaunchedEffect
         }
-        if (visible) onClose?.invoke()
+        remainingMillis = durationMillis
+        lastCountdownStartedAt = System.currentTimeMillis()
+    }
+
+    LaunchedEffect(visible, durationMillis, pauseTimer) {
+        if (!visible || durationMillis == null || durationMillis <= 0L || !pauseTimer) return@LaunchedEffect
+        val elapsed = (System.currentTimeMillis() - lastCountdownStartedAt).coerceAtLeast(0L)
+        remainingMillis = (remainingMillis - elapsed).coerceAtLeast(0L)
+    }
+
+    LaunchedEffect(visible, durationMillis, pauseTimer, remainingMillis) {
+        if (!visible || durationMillis == null || durationMillis <= 0L || pauseTimer || remainingMillis <= 0L) {
+            if (visible && durationMillis != null && durationMillis > 0L && !pauseTimer && remainingMillis <= 0L) {
+                onClose?.invoke()
+            }
+            return@LaunchedEffect
+        }
+        lastCountdownStartedAt = System.currentTimeMillis()
+        delay(remainingMillis)
+        if (visible && !(keepAliveOnHover && hovered)) onClose?.invoke()
     }
 
     AnimatedVisibility(

@@ -131,18 +131,18 @@ fun DropdownPageAdvanced() {
 
     NativeSection(title = "组件示例（官方对齐）", subtitle = "每个卡片可切换当前实现代码") {
         DocCardColumn(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法",
                     description = "默认 hover 触发，点击菜单项关闭。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = basicOptions,
                             onSelect = { _, option -> selectedLabel = option.label }
                         ) {
                             NativeButton(text = "悬浮查看菜单")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeDropdown(
                         options = basicOptions,
@@ -155,12 +155,12 @@ fun DropdownPageAdvanced() {
                 DocDemoCardSpec(
                     title = "触发方式",
                     description = "支持 Hover / Click / Manual。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = basicOptions,
                             trigger = NativeDropdownTrigger.Click
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -203,14 +203,14 @@ fun DropdownPageAdvanced() {
                 DocDemoCardSpec(
                     title = "位置与偏移",
                     description = "placement + xOffset/yOffset。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = basicOptions,
                             placement = NativeDropdownPlacement.TopStart,
                             xOffset = 8.dp,
                             yOffset = 4.dp
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(text = "上方", level = NativeButtonLevel.Secondary) {
@@ -243,12 +243,12 @@ fun DropdownPageAdvanced() {
                 DocDemoCardSpec(
                     title = "尺寸",
                     description = "Small / Medium / Large / Huge。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = basicOptions,
                             size = NativeDropdownSize.Large
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(text = "S", level = NativeButtonLevel.Secondary) { dropdownSize = NativeDropdownSize.Small }
@@ -267,11 +267,11 @@ fun DropdownPageAdvanced() {
                 DocDemoCardSpec(
                     title = "级联菜单",
                     description = "多层 children 级联展开。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = cascadeOptions
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeDropdown(
                         options = cascadeOptions,
@@ -283,13 +283,13 @@ fun DropdownPageAdvanced() {
                 DocDemoCardSpec(
                     title = "分组 / 分割线 / 自定义节点",
                     description = "group、divider 与 render 节点。",
-                    code = """
+                    code = { """
                         val options = listOf(
                             NativeDropdownGroupOption(...),
                             NativeDropdownDividerOption(...),
                             NativeDropdownRenderOption(...)
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     val mixedOptions = remember(groupedOptions) {
                         groupedOptions + NativeDropdownRenderOption(
@@ -315,13 +315,13 @@ fun DropdownPageAdvanced() {
                 DocDemoCardSpec(
                     title = "箭头与反白",
                     description = "arrow + inverted 视觉。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = basicOptions,
                             arrow = true,
                             inverted = true
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeDropdown(
@@ -344,14 +344,14 @@ fun DropdownPageAdvanced() {
                 DocDemoCardSpec(
                     title = "渲染插槽",
                     description = "renderIcon / renderLabel / renderOption。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = basicOptions,
                             renderIcon = { ... },
                             renderLabel = { ... },
                             renderOption = { scope -> ... }
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeDropdown(
                         options = basicOptions,
@@ -377,13 +377,13 @@ fun DropdownPageAdvanced() {
                 DocDemoCardSpec(
                     title = "显隐控制与 show 指令",
                     description = "show/onShowChange 受控 + 节点 show。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = showOptions,
                             show = controlledShow,
                             onShowChange = { controlledShow = it }
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -405,23 +405,23 @@ fun DropdownPageAdvanced() {
                         NativeButton(text = "受控显隐菜单", onClick = {})
                     }
                 },
-            ),
+            ) },
         )
     }
 
     NativeSection(title = "Compose 拓展", subtitle = "在官方能力之上的桌面增强") {
         DocCardColumn(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "菜单宽度与滚动",
                     description = "menuWidth + maxHeight 可用于长列表场景。",
-                    code = """
+                    code = { """
                         NativeDropdown(
                             options = manyOptions,
                             menuWidth = 260.dp,
                             maxHeight = 220.dp
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     val longOptions = remember {
                         (1..24).map { index ->
@@ -440,7 +440,7 @@ fun DropdownPageAdvanced() {
                         NativeButton(text = "长列表菜单", onClick = {})
                     }
                 },
-            ),
+            ) },
         )
     }
 

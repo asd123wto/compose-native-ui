@@ -208,8 +208,6 @@ fun rememberNativeNotificationHostState(): NativeNotificationHostState {
 
 private val NotificationEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private const val NotificationExitCleanupMillis = 240L
-private const val NotificationTimerTickMillis = 36L
-
 private enum class NativeNotificationPhase {
     Visible,
     Exiting,
@@ -250,10 +248,13 @@ fun NativeNotification(
     val metrics = NativeThemeDefaults.metrics
     val transitionState = remember { MutableTransitionState(false) }
     var hovered by remember { mutableStateOf(false) }
+    var remainingMillis by remember(visible, item.durationMillis) { mutableLongStateOf(item.durationMillis ?: 0L) }
+    var lastCountdownStartedAt by remember { mutableLongStateOf(0L) }
     val fromBottom = remember(placement) {
         placement == NativeNotificationPlacement.BottomLeft ||
             placement == NativeNotificationPlacement.BottomRight
     }
+    val pauseTimer = item.keepAliveOnHover && hovered
 
     LaunchedEffect(visible) {
         transitionState.targetState = visible
@@ -269,20 +270,35 @@ fun NativeNotification(
         }
     }
 
-    LaunchedEffect(visible, item.durationMillis, item.keepAliveOnHover) {
-        val duration = item.durationMillis ?: return@LaunchedEffect
-        if (!visible || duration <= 0L) return@LaunchedEffect
-        var remaining = duration
-        while (remaining > 0L && visible) {
-            if (item.keepAliveOnHover && hovered) {
-                delay(NotificationTimerTickMillis)
-                continue
-            }
-            val step = minOf(remaining, NotificationTimerTickMillis)
-            delay(step)
-            if (!(item.keepAliveOnHover && hovered)) remaining -= step
+    LaunchedEffect(visible, item.durationMillis) {
+        val duration = item.durationMillis
+        if (!visible || duration == null || duration <= 0L) {
+            remainingMillis = 0L
+            lastCountdownStartedAt = 0L
+            return@LaunchedEffect
         }
-        if (visible) onClose?.invoke()
+        remainingMillis = duration
+        lastCountdownStartedAt = System.currentTimeMillis()
+    }
+
+    LaunchedEffect(visible, item.durationMillis, pauseTimer) {
+        val duration = item.durationMillis
+        if (!visible || duration == null || duration <= 0L || !pauseTimer) return@LaunchedEffect
+        val elapsed = (System.currentTimeMillis() - lastCountdownStartedAt).coerceAtLeast(0L)
+        remainingMillis = (remainingMillis - elapsed).coerceAtLeast(0L)
+    }
+
+    LaunchedEffect(visible, item.durationMillis, pauseTimer, remainingMillis) {
+        val duration = item.durationMillis
+        if (!visible || duration == null || duration <= 0L || pauseTimer || remainingMillis <= 0L) {
+            if (visible && duration != null && duration > 0L && !pauseTimer && remainingMillis <= 0L) {
+                onClose?.invoke()
+            }
+            return@LaunchedEffect
+        }
+        lastCountdownStartedAt = System.currentTimeMillis()
+        delay(remainingMillis)
+        if (visible && !(item.keepAliveOnHover && hovered)) onClose?.invoke()
     }
 
     AnimatedVisibility(
@@ -518,6 +534,7 @@ fun NativeNotificationViewport(
     maxHeight: Dp = 560.dp,
 ) {
     var nodes by remember { mutableStateOf(listOf<NativeNotificationNode>()) }
+    val viewportScrollState = rememberScrollState()
     val fromBottom = remember(placement) {
         placement == NativeNotificationPlacement.BottomLeft ||
             placement == NativeNotificationPlacement.BottomRight
@@ -576,7 +593,7 @@ fun NativeNotificationViewport(
                     if (scrollable) {
                         Modifier
                             .heightIn(max = maxHeight)
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(viewportScrollState)
                     } else {
                         Modifier
                     },

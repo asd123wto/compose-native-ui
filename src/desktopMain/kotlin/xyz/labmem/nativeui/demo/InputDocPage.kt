@@ -69,11 +69,11 @@ fun InputPageAdvanced() {
 
     NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础类型",
                     description = "Text、Search、Number、Trim 四种基础输入行为。",
-                    code = """
+                    code = { """
                         NativeTextField(value = text, onValueChange = { text = it })
                         NativeTextField(
                             value = search,
@@ -90,7 +90,7 @@ fun InputPageAdvanced() {
                             onValueChange = { trim = it },
                             type = NativeInputType.Trim
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = text,
@@ -123,7 +123,7 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "输入成对值",
                     description = "单框双值输入，中间分隔符支持 to / - / : 等，形态对齐 Naive UI。",
-                    code = """
+                    code = { """
                         var pairLeft by remember { mutableStateOf("杭州") }
                         var pairRight by remember { mutableStateOf("上海") }
 
@@ -134,7 +134,7 @@ fun InputPageAdvanced() {
                             onEndValueChange = { pairRight = it },
                             separator = "to",
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativePairInput(
                         startValue = pairLeft,
@@ -165,14 +165,14 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "密码与清空",
                     description = "密码眼睛开关、clearable 和 loading 状态组合。",
-                    code = """
+                    code = { """
                         NativeTextField(
                             value = password,
                             onValueChange = { password = it },
                             type = NativeInputType.Password,
                             clearable = true
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = password,
@@ -198,13 +198,13 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "尺寸",
                     description = "Tiny / Small / Medium / Large 四档尺寸。",
-                    code = """
+                    code = { """
                         NativeTextField(
                             value = text,
                             onValueChange = { text = it },
                             size = NativeSize.Tiny
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = text,
@@ -234,14 +234,14 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "状态",
                     description = "Success / Warning / Error 状态和 disabled / readOnly 展示。",
-                    code = """
+                    code = { """
                         NativeTextField(
                             value = text,
                             onValueChange = { text = it },
                             status = NativeStatus.Success
                         )
                         NativeTextField(value = "禁用", onValueChange = {}, disabled = true)
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = text,
@@ -267,13 +267,13 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "预览态",
                     description = "文档专用的 Hover / Focused 预览效果。",
-                    code = """
+                    code = { """
                         NativeTextField(
                             value = text,
                             onValueChange = { text = it },
                             previewState = NativeInputPreviewState.Hover
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = "Hover 预览",
@@ -291,7 +291,7 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "前后插槽",
                     description = "prefix / suffix 与 clearable 组合。",
-                    code = """
+                    code = { """
                         NativeTextField(
                             value = phone,
                             onValueChange = { phone = it },
@@ -301,7 +301,7 @@ fun InputPageAdvanced() {
                                 suffix = { Text("手机号") }
                             )
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = phone,
@@ -316,7 +316,7 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "事件",
                     description = "展示 onEnter、onFocus、onBlur、onFocusChange 事件。",
-                    code = """
+                    code = { """
                         NativeTextField(
                             value = eventValue,
                             onValueChange = { eventValue = it },
@@ -327,7 +327,7 @@ fun InputPageAdvanced() {
                                 latestFocusState = if (focused) "已聚焦" else "已失焦"
                             }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = eventValue,
@@ -349,7 +349,7 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "手动操作（单行）",
                     description = "通过 NativeInputController 手动清除、聚焦、失焦、全选。",
-                    code = """
+                    code = { """
                         val controller = rememberNativeInputController()
                         NativeTextField(
                             value = manualValue,
@@ -360,7 +360,7 @@ fun InputPageAdvanced() {
                         controller.focus()
                         controller.blur()
                         controller.selectAll()
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = manualValue,
@@ -387,7 +387,7 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "手动操作（滚动）",
                     description = "多行输入通过 controller 手动滚动到顶部/底部（定位到首行/末行）。",
-                    code = """
+                    code = { """
                         val areaController = rememberNativeInputController()
                         NativeTextArea(
                             value = areaManualValue,
@@ -397,7 +397,7 @@ fun InputPageAdvanced() {
                         )
                         areaController.scrollToTop()
                         areaController.scrollToBottom()
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextArea(
                         value = areaManualValue,
@@ -421,7 +421,7 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "输入约束与计数",
                     description = "allowInput、maxLength、countFormatter 组合示例。",
-                    code = """
+                    code = { """
                         NativeTextField(
                             value = limited,
                             onValueChange = { limited = it },
@@ -435,7 +435,7 @@ fun InputPageAdvanced() {
                             showCount = true,
                             maxLength = 40
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = limited,
@@ -458,7 +458,7 @@ fun InputPageAdvanced() {
                 DocDemoCardSpec(
                     title = "Textarea",
                     description = "固定行数和自动高度两种多行输入模式。",
-                    code = """
+                    code = { """
                         NativeTextArea(
                             value = fixedArea,
                             onValueChange = { fixedArea = it },
@@ -471,7 +471,7 @@ fun InputPageAdvanced() {
                             minRows = 2,
                             maxRows = 6
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextArea(
                         value = fixedArea,
@@ -490,7 +490,7 @@ fun InputPageAdvanced() {
                         showCount = true,
                     )
                 },
-            ),
+            ) },
         )
     }
 

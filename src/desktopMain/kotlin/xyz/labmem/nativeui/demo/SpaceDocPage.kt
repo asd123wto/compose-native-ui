@@ -62,18 +62,18 @@ fun SpacePageAdvanced() {
         item {
             NativeSection(title = "组件示例", subtitle = "双列展示（与 Naive UI Space 页卡片排版一致）") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法（basic）",
                     description = "默认横向排列，自动换行。",
-                    code = """
+                    code = { """
                         NativeSpace {
                             SpaceDemoButton("Oops!")
                             SpaceDemoButton("Oops!")
                             SpaceDemoButton("Oops!")
                             SpaceDemoButton("Long! Long! Cross the line!")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSpace {
                         SpaceDemoButton("Oops!")
@@ -85,13 +85,13 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "垂直（vertical）",
                     description = "vertical=true 时纵向排列。",
-                    code = """
+                    code = { """
                         NativeSpace(vertical = true, inline = true) {
                             SpaceDemoButton("Oops!")
                             SpaceDemoButton("Oops!")
                             SpaceDemoButton("Oops!")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSpace(vertical = true, inline = true) {
                         SpaceDemoButton("Oops!")
@@ -102,13 +102,13 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "从尾部（from-end）",
                     description = "justify = End，内容靠主轴末端对齐。",
-                    code = """
+                    code = { """
                         NativeSpace(
                             modifier = Modifier.fillMaxWidth(),
                             justify = NativeSpaceJustify.End,
                             wrap = false
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SpaceLane {
                         NativeSpace(
@@ -125,13 +125,13 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "间隙分布（space-between）",
                     description = "justify = SpaceBetween，首尾贴边，中间均分。",
-                    code = """
+                    code = { """
                         NativeSpace(
                             modifier = Modifier.fillMaxWidth(),
                             justify = NativeSpaceJustify.SpaceBetween,
                             wrap = false
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SpaceLane {
                         NativeSpace(
@@ -148,14 +148,14 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "空间围绕（space-around）",
                     description = "justify = SpaceAround，常配合 large 尺寸使用。",
-                    code = """
+                    code = { """
                         NativeSpace(
                             modifier = Modifier.fillMaxWidth(),
                             justify = NativeSpaceJustify.SpaceAround,
                             preset = NativeSpacePreset.Large,
                             wrap = false
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SpaceLane {
                         NativeSpace(
@@ -173,13 +173,13 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "从中间（center）",
                     description = "justify = Center，内容整体居中。",
-                    code = """
+                    code = { """
                         NativeSpace(
                             modifier = Modifier.fillMaxWidth(),
                             justify = NativeSpaceJustify.Center,
                             wrap = false
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SpaceLane {
                         NativeSpace(
@@ -196,13 +196,13 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "反向（reverse）",
                     description = "reverse = true，子项顺序反转。",
-                    code = """
+                    code = { """
                         NativeSpace(reverse = true) {
                             SpaceDemoButton("1")
                             SpaceDemoButton("2")
                             SpaceDemoButton("3")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSpace(reverse = true) {
                         SpaceDemoButton("1")
@@ -213,12 +213,12 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "Grid Debug",
                     description = "对齐 Naive UI 的 grid-debug：两行 tomato 色块。",
-                    code = """
+                    code = { """
                         NativeSpace(vertical = true, size = 20.dp, inline = true) {
                             TomatoGridRow()
                             TomatoGridRow()
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSpace(vertical = true, size = 20.dp, inline = true) {
                         TomatoGridRow()
@@ -228,13 +228,13 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "Rtl Debug",
                     description = "通过 rtl 开关验证 RTL 下的排列方向。",
-                    code = """
+                    code = { """
                         NativeSpace(rtl = rtlEnabled) {
                             SpaceDemoButton("Oops!")
                             SpaceDemoButton("Oops!")
                             SpaceDemoButton("Long! Long! Cross the line!")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -255,7 +255,7 @@ fun SpacePageAdvanced() {
                 DocDemoCardSpec(
                     title = "增强：换行与尺寸控制",
                     description = "补充官方示例外的可视化控制，用于调试 wrap/size/align。",
-                    code = """
+                    code = { """
                         NativeSpace(
                             wrap = wrapEnabled,
                             preset = preset,
@@ -263,7 +263,7 @@ fun SpacePageAdvanced() {
                             verticalSize = verticalSize.dp,
                             align = alignMode
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -361,7 +361,7 @@ fun SpacePageAdvanced() {
                         fontSize = 12.sp,
                     )
                 },
-            ),
+            ) },
         )
     }
 

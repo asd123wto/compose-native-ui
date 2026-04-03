@@ -40,11 +40,11 @@ fun DialogPageAdvanced() {
 
     NativeSection(title = "组件实例", subtitle = "代码展示为当前卡片实际实现（省略 import）") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础确认",
                     description = "最基础的确认弹窗，展示 show、onConfirm、onCancel 的配合方式。",
-                    code = """
+                    code = { """
                         NativeDialog(
                             show = basicOpen,
                             title = "删除确认",
@@ -62,7 +62,7 @@ fun DialogPageAdvanced() {
                                 basicOpen = false
                             }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(text = "打开基础弹窗", tone = NativeButtonTone.Primary) { basicOpen = true }
@@ -72,7 +72,7 @@ fun DialogPageAdvanced() {
                 DocDemoCardSpec(
                     title = "自定义按钮文案",
                     description = "通过 confirmText 和 cancelText 让动作表达更明确。",
-                    code = """
+                    code = { """
                         NativeDialog(
                             show = customTextOpen,
                             title = "发布确认",
@@ -88,14 +88,14 @@ fun DialogPageAdvanced() {
                                 customTextOpen = false
                             }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeButton(text = "打开自定义文案", tone = NativeButtonTone.Info) { customTextOpen = true }
                 },
                 DocDemoCardSpec(
                     title = "隐藏右上角关闭",
                     description = "设置 closable = false，适合需要明确选择结果的流程。",
-                    code = """
+                    code = { """
                         NativeDialog(
                             show = noCloseOpen,
                             title = "强确认弹窗",
@@ -104,14 +104,14 @@ fun DialogPageAdvanced() {
                             onConfirm = { noCloseOpen = false },
                             onCancel = { noCloseOpen = false }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeButton(text = "打开不可右上角关闭", tone = NativeButtonTone.Warning) { noCloseOpen = true }
                 },
                 DocDemoCardSpec(
                     title = "默认关闭策略",
                     description = "默认不会因 ESC 或遮罩点击而关闭，适合关键确认场景。",
-                    code = """
+                    code = { """
                         NativeDialog(
                             show = dismissOpen,
                             title = "默认行为",
@@ -119,14 +119,14 @@ fun DialogPageAdvanced() {
                             onConfirm = { dismissOpen = false },
                             onCancel = { dismissOpen = false }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeButton(text = "打开默认关闭策略") { dismissOpen = true }
                 },
                 DocDemoCardSpec(
                     title = "允许 ESC 与遮罩关闭",
                     description = "开启 closeOnEsc 和 closeOnClickOutside 后，可恢复轻量关闭方式。",
-                    code = """
+                    code = { """
                         NativeDialog(
                             show = softCloseOpen,
                             title = "轻量关闭",
@@ -137,14 +137,14 @@ fun DialogPageAdvanced() {
                             onCancel = { softCloseOpen = false },
                             onDismissRequest = { softCloseOpen = false }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeButton(text = "打开 ESC/遮罩可关闭示例") { softCloseOpen = true }
                 },
                 DocDemoCardSpec(
                     title = "屏幕居中弹窗",
                     description = "设置 mode = ScreenCentered 后，以独立窗口方式居中显示。",
-                    code = """
+                    code = { """
                         NativeDialog(
                             show = screenCenterOpen,
                             mode = NativeDialogMode.ScreenCentered,
@@ -153,11 +153,11 @@ fun DialogPageAdvanced() {
                             onConfirm = { screenCenterOpen = false },
                             onCancel = { screenCenterOpen = false }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeButton(text = "打开屏幕居中弹窗", tone = NativeButtonTone.Success) { screenCenterOpen = true }
                 },
-            ),
+            ) },
         )
     }
 

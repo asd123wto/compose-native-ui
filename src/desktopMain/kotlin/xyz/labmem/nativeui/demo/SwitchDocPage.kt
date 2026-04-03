@@ -57,11 +57,11 @@ fun SwitchPageAdvanced() {
 
     NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法",
                     description = "受控开关 + 禁用态。",
-                    code = """
+                    code = { """
                         var basicValue by remember { mutableStateOf(false) }
 
                         NativeSwitch(
@@ -72,7 +72,7 @@ fun SwitchPageAdvanced() {
                             value = basicValue,
                             disabled = true
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -89,11 +89,11 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "尺寸",
                     description = "支持 small / medium / large。",
-                    code = """
+                    code = { """
                         NativeSwitch(size = NativeSwitchSize.Small)
                         NativeSwitch(size = NativeSwitchSize.Medium)
                         NativeSwitch(size = NativeSwitchSize.Large)
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(size = NativeSwitchSize.Small)
@@ -104,7 +104,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "内容",
                     description = "开关内可显示选中/未选中内容。",
-                    code = """
+                    code = { """
                         var contentValue by remember { mutableStateOf(false) }
 
                         NativeSwitch(
@@ -113,7 +113,7 @@ fun SwitchPageAdvanced() {
                             checkedContent = { Text("自然赠予你，树冠 微风 肩头的暴雨") },
                             uncheckedContent = { Text("片刻后生成，平衡 忠诚 不息的身体") }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSwitch(
                         value = contentValue,
@@ -125,7 +125,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "加载中",
                     description = "静态 loading + 回调控制的异步 loading。",
-                    code = """
+                    code = { """
                         var loadingValue by remember { mutableStateOf(false) }
                         var loading by remember { mutableStateOf(false) }
 
@@ -144,7 +144,7 @@ fun SwitchPageAdvanced() {
                                 }
                             }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -175,7 +175,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "事件",
                     description = "onValueChange 与 onUpdateValue 同时回调。",
-                    code = """
+                    code = { """
                         var basicValue by remember { mutableStateOf(false) }
                         var eventValue by remember { mutableStateOf("false") }
 
@@ -188,7 +188,7 @@ fun SwitchPageAdvanced() {
                                 eventValue = next.toString()
                             }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -215,7 +215,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "非受控模式",
                     description = "不传 value，使用 defaultValue 初始化，并通过回调监听。",
-                    code = """
+                    code = { """
                         var uncontrolledValueText by remember { mutableStateOf("true") }
 
                         NativeSwitch(
@@ -224,7 +224,7 @@ fun SwitchPageAdvanced() {
                                 uncontrolledValueText = next.toString()
                             }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -239,7 +239,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "自定义选中值",
                     description = "用 checkedValue / uncheckedValue 指定业务值。",
-                    code = """
+                    code = { """
                         var customValue by remember { mutableStateOf<Any>("周末支持一下") }
 
                         NativeSwitch(
@@ -248,7 +248,7 @@ fun SwitchPageAdvanced() {
                             uncheckedValue = "周末支持一下",
                             onValueChange = { customValue = it },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSwitch(
                         value = customValue,
@@ -261,7 +261,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "形状与橡皮筋",
                     description = "支持 round 形状切换和 rubberBand 按压形变。",
-                    code = """
+                    code = { """
                         NativeSwitch(
                             value = shapeRound,
                             round = false,
@@ -272,7 +272,7 @@ fun SwitchPageAdvanced() {
                             rubberBand = false,
                             onValueChange = { shapeRound = it as Boolean }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -291,7 +291,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "自定义轨道颜色",
                     description = "通过 railStyle 根据 focused/checked 定制轨道。",
-                    code = """
+                    code = { """
                         val railStyle: (NativeSwitchRailInfo) -> NativeSwitchRailStyle = { info ->
                             if (info.checked) {
                                 NativeSwitchRailStyle(
@@ -315,7 +315,7 @@ fun SwitchPageAdvanced() {
                             checkedContent = { Text("傍晚六点下班") },
                             uncheckedContent = { Text("午夜零点下班") },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSwitch(
                         value = railColorValue,
@@ -342,7 +342,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "自定义图标",
                     description = "支持 icon / checkedIcon / uncheckedIcon（示例改为 emoji）。",
-                    code = """
+                    code = { """
                         var iconValue by remember { mutableStateOf(false) }
 
                         NativeSwitch(
@@ -358,7 +358,7 @@ fun SwitchPageAdvanced() {
                             uncheckedIcon = { Text("👈") },
                             onValueChange = { iconValue = it as Boolean },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -379,7 +379,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "图标类型扩展",
                     description = "除了 emoji，也可使用文字、线性绘制图标与彩色图标。",
-                    code = """
+                    code = { """
                         var iconTypeValue by remember { mutableStateOf(false) }
 
                         NativeSwitch(
@@ -394,7 +394,7 @@ fun SwitchPageAdvanced() {
                             uncheckedIcon = { SparkGlyph(Color(0xFF767C82)) },
                             onValueChange = { iconTypeValue = it as Boolean }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -420,7 +420,7 @@ fun SwitchPageAdvanced() {
                 DocDemoCardSpec(
                     title = "spinProps",
                     description = "可自定义加载图标的粗细、缩放与颜色。",
-                    code = """
+                    code = { """
                         NativeSwitch(
                             value = spinValue,
                             loading = true,
@@ -431,7 +431,7 @@ fun SwitchPageAdvanced() {
                                 radius = 6.2.dp
                             )
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -450,7 +450,7 @@ fun SwitchPageAdvanced() {
                         )
                     }
                 },
-            ),
+            ) },
         )
     }
 

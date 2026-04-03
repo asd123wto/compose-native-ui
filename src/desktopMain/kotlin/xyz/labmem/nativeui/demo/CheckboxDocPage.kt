@@ -64,18 +64,18 @@ fun CheckboxPageAdvanced() {
 
     NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法",
                     description = "最常见的受控勾选与禁用态。",
-                    code = """
+                    code = { """
                         var basicChecked by remember { mutableStateOf(false) }
                         NativeCheckbox(
                             checked = basicChecked,
                             onCheckedChange = { basicChecked = it },
                             label = "默认复选框"
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeCheckbox(
@@ -93,12 +93,12 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "尺寸",
                     description = "支持 Tiny / Small / Medium / Large。",
-                    code = """
+                    code = { """
                         NativeCheckbox(size = NativeSize.Tiny, label = "Tiny")
                         NativeCheckbox(size = NativeSize.Small, label = "Small")
                         NativeCheckbox(size = NativeSize.Medium, label = "Medium")
                         NativeCheckbox(size = NativeSize.Large, label = "Large")
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeCheckbox(checked = tinyChecked, onCheckedChange = { tinyChecked = it }, size = NativeSize.Tiny, label = "Tiny")
@@ -110,7 +110,7 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "分组与约束",
                     description = "min=1、max=3，超限项会自动不可点。",
-                    code = """
+                    code = { """
                         var groupValues by remember { mutableStateOf(listOf<Any>("杭州", "成都")) }
                         NativeCheckboxGroup(
                             value = groupValues,
@@ -123,7 +123,7 @@ fun CheckboxPageAdvanced() {
                             NativeCheckbox(value = "成都", label = "成都")
                             NativeCheckbox(value = "深圳", label = "深圳")
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeCheckboxGroup(
                         value = groupValues,
@@ -158,12 +158,12 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "栅格布局",
                     description = "按两列栅格排布分组复选框。",
-                    code = """
+                    code = { """
                         NativeCheckboxGroup(value = gridValues, onUpdateValue = { next, _ -> gridValues = next }) {
                             Row { NativeCheckbox(value = "上海", label = "上海"); NativeCheckbox(value = "杭州", label = "杭州") }
                             Row { NativeCheckbox(value = "南京", label = "南京"); NativeCheckbox(value = "苏州", label = "苏州") }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeCheckboxGroup(
                         value = gridValues,
@@ -184,7 +184,7 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "不确定态",
                     description = "常用于“全选”场景，父项展示 indeterminate。",
-                    code = """
+                    code = { """
                         val allChildren = listOf("西湖", "灵隐", "钱塘江")
                         val allChecked = childValues.size == allChildren.size
                         val indeterminate = childValues.isNotEmpty() && !allChecked
@@ -194,7 +194,7 @@ fun CheckboxPageAdvanced() {
                             indeterminate = indeterminate,
                             label = "全选"
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeCheckbox(
                         checked = allChecked,
@@ -219,7 +219,7 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "受控模式",
                     description = "checked 与 onUpdateChecked 组合管理外部状态。",
-                    code = """
+                    code = { """
                         var controlledChecked by remember { mutableStateOf<Any>("off") }
                         NativeCheckbox(
                             checked = controlledChecked,
@@ -228,7 +228,7 @@ fun CheckboxPageAdvanced() {
                             onUpdateChecked = { controlledChecked = it },
                             label = "受控值"
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeCheckbox(
                         checked = controlledChecked,
@@ -246,14 +246,14 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "事件",
                     description = "onCheckedChange + onUpdateChecked 同时返回。",
-                    code = """
+                    code = { """
                         NativeCheckbox(
                             checked = basicChecked,
                             onCheckedChange = { checked -> eventText = checked.toString() },
                             onUpdateChecked = { raw -> println(raw) },
                             label = "监听变化"
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeCheckbox(
                         checked = basicChecked,
@@ -275,7 +275,7 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "自定义值",
                     description = "checkedValue / uncheckedValue 可绑定业务值。",
-                    code = """
+                    code = { """
                         var customValue by remember { mutableStateOf<Any>("night") }
                         NativeCheckbox(
                             checked = customValue,
@@ -284,7 +284,7 @@ fun CheckboxPageAdvanced() {
                             onUpdateChecked = { customValue = it },
                             label = "白天模式"
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeCheckbox(
                         checked = customValue,
@@ -302,12 +302,12 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "焦点控制",
                     description = "通过 controller 手动 focus / blur。",
-                    code = """
+                    code = { """
                         val controller = rememberNativeCheckboxController()
                         NativeCheckbox(controller = controller, label = "可聚焦复选框")
                         controller.focus()
                         controller.blur()
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeCheckbox(
@@ -333,7 +333,7 @@ fun CheckboxPageAdvanced() {
                 DocDemoCardSpec(
                     title = "自定义标签内容",
                     description = "content 插槽可完全自定义右侧文本。",
-                    code = """
+                    code = { """
                         NativeCheckbox(checked = true) {
                             Text(
                                 text = "高优先级任务",
@@ -341,7 +341,7 @@ fun CheckboxPageAdvanced() {
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeCheckbox(
                         checked = true,
@@ -354,7 +354,7 @@ fun CheckboxPageAdvanced() {
                         },
                     )
                 },
-            ),
+            ) },
         )
     }
 

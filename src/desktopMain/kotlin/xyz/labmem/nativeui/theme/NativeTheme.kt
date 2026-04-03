@@ -8,6 +8,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -78,29 +79,29 @@ internal val DefaultMotion = NativeMotion(
 )
 
 @Composable
-private fun buildNativeTypography(): Typography {
-    val nativeMainFontFamily = FontFamily(
-        // 当前项目只提供单字重字体文件，避免伪装成多字重注册。
-        Font(Res.font.nativeui_main_regular, weight = FontWeight.Normal),
-    )
-    val base = Typography()
-    return Typography(
-        displayLarge = base.displayLarge.copy(fontFamily = nativeMainFontFamily),
-        displayMedium = base.displayMedium.copy(fontFamily = nativeMainFontFamily),
-        displaySmall = base.displaySmall.copy(fontFamily = nativeMainFontFamily),
-        headlineLarge = base.headlineLarge.copy(fontFamily = nativeMainFontFamily),
-        headlineMedium = base.headlineMedium.copy(fontFamily = nativeMainFontFamily),
-        headlineSmall = base.headlineSmall.copy(fontFamily = nativeMainFontFamily),
-        titleLarge = base.titleLarge.copy(fontFamily = nativeMainFontFamily),
-        titleMedium = base.titleMedium.copy(fontFamily = nativeMainFontFamily),
-        titleSmall = base.titleSmall.copy(fontFamily = nativeMainFontFamily),
-        bodyLarge = base.bodyLarge.copy(fontFamily = nativeMainFontFamily),
-        bodyMedium = base.bodyMedium.copy(fontFamily = nativeMainFontFamily),
-        bodySmall = base.bodySmall.copy(fontFamily = nativeMainFontFamily),
-        labelLarge = base.labelLarge.copy(fontFamily = nativeMainFontFamily),
-        labelMedium = base.labelMedium.copy(fontFamily = nativeMainFontFamily),
-        labelSmall = base.labelSmall.copy(fontFamily = nativeMainFontFamily),
-    )
+private fun rememberNativeTypography(): Typography {
+    val nativeMainFont = Font(Res.font.nativeui_main_regular, weight = FontWeight.Normal)
+    return remember(nativeMainFont) {
+        val nativeMainFontFamily = FontFamily(nativeMainFont)
+        val base = Typography()
+        Typography(
+            displayLarge = base.displayLarge.copy(fontFamily = nativeMainFontFamily),
+            displayMedium = base.displayMedium.copy(fontFamily = nativeMainFontFamily),
+            displaySmall = base.displaySmall.copy(fontFamily = nativeMainFontFamily),
+            headlineLarge = base.headlineLarge.copy(fontFamily = nativeMainFontFamily),
+            headlineMedium = base.headlineMedium.copy(fontFamily = nativeMainFontFamily),
+            headlineSmall = base.headlineSmall.copy(fontFamily = nativeMainFontFamily),
+            titleLarge = base.titleLarge.copy(fontFamily = nativeMainFontFamily),
+            titleMedium = base.titleMedium.copy(fontFamily = nativeMainFontFamily),
+            titleSmall = base.titleSmall.copy(fontFamily = nativeMainFontFamily),
+            bodyLarge = base.bodyLarge.copy(fontFamily = nativeMainFontFamily),
+            bodyMedium = base.bodyMedium.copy(fontFamily = nativeMainFontFamily),
+            bodySmall = base.bodySmall.copy(fontFamily = nativeMainFontFamily),
+            labelLarge = base.labelLarge.copy(fontFamily = nativeMainFontFamily),
+            labelMedium = base.labelMedium.copy(fontFamily = nativeMainFontFamily),
+            labelSmall = base.labelSmall.copy(fontFamily = nativeMainFontFamily),
+        )
+    }
 }
 
 private val LocalNativePalette = staticCompositionLocalOf { LightPalette }
@@ -114,24 +115,26 @@ fun NativeTheme(
     content: @Composable () -> Unit,
 ) {
     val palette = if (darkTheme) DarkPalette else LightPalette
-    val semantic = buildSemanticTokens(palette)
-    val typography = buildNativeTypography()
-    val materialScheme = if (darkTheme) {
-        darkColorScheme(
-            primary = palette.primary,
-            background = palette.body,
-            surface = palette.card,
-            onBackground = palette.text,
-            onSurface = palette.text,
-        )
-    } else {
-        lightColorScheme(
-            primary = palette.primary,
-            background = palette.body,
-            surface = palette.card,
-            onBackground = palette.text,
-            onSurface = palette.text,
-        )
+    val semantic = remember(palette) { buildSemanticTokens(palette) }
+    val typography = rememberNativeTypography()
+    val materialScheme = remember(palette, darkTheme) {
+        if (darkTheme) {
+            darkColorScheme(
+                primary = palette.primary,
+                background = palette.body,
+                surface = palette.card,
+                onBackground = palette.text,
+                onSurface = palette.text,
+            )
+        } else {
+            lightColorScheme(
+                primary = palette.primary,
+                background = palette.body,
+                surface = palette.card,
+                onBackground = palette.text,
+                onSurface = palette.text,
+            )
+        }
     }
 
     CompositionLocalProvider(

@@ -181,11 +181,11 @@ fun SelectPageAdvanced() {
 
     NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法",
                     description = "单选、clearable 与默认占位文案。",
-                    code = """
+                    code = { """
                         var singleValue by remember { mutableStateOf<String?>(null) }
                         NativeSelect(
                             options = cityOptions,
@@ -193,7 +193,7 @@ fun SelectPageAdvanced() {
                             onValueChange = { singleValue = it },
                             clearable = true
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = cityOptions,
@@ -216,7 +216,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "多选",
                     description = "multiple + maxTagCount，支持标签折叠展示。",
-                    code = """
+                    code = { """
                         var multipleValues by remember { mutableStateOf(listOf("shanghai", "chengdu")) }
                         NativeSelect(
                             options = cityOptions,
@@ -228,7 +228,7 @@ fun SelectPageAdvanced() {
                             clearable = true,
                             maxTagCount = 2
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = cityOptions,
@@ -245,7 +245,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "禁用与状态",
                     description = "disabled 与 success / warning / error 状态。",
-                    code = """
+                    code = { """
                         NativeSelect(
                             options = cityOptions,
                             value = disabledValue,
@@ -253,7 +253,7 @@ fun SelectPageAdvanced() {
                             disabled = true
                         )
                         NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, status = NativeStatus.Success)
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = cityOptions,
@@ -287,12 +287,12 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "尺寸",
                     description = "Tiny / Small / Medium / Large 四档尺寸。",
-                    code = """
+                    code = { """
                         NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Tiny)
                         NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Small)
                         NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Medium)
                         NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Large)
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Tiny, placeholder = "Tiny")
                     NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Small, placeholder = "Small")
@@ -302,14 +302,14 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "分组选项",
                     description = "按分组展示并保持统一选择交互。",
-                    code = """
+                    code = { """
                         NativeSelect(
                             options = groupedOptions,
                             value = groupValue,
                             onValueChange = { groupValue = it },
                             placeholder = "请选择分组城市"
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = groupedOptions,
@@ -321,7 +321,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "本地过滤",
                     description = "先点击展开菜单，再输入关键字进行本地过滤。",
-                    code = """
+                    code = { """
                         NativeSelect(
                             options = cityOptions,
                             value = filterValue,
@@ -329,7 +329,7 @@ fun SelectPageAdvanced() {
                             filterable = true,
                             clearable = true
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = cityOptions,
@@ -343,7 +343,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "远程搜索",
                     description = "remote + onSearch，模拟服务端查询。",
-                    code = """
+                    code = { """
                         var remoteKeyword by remember { mutableStateOf("") }
                         var remoteLoading by remember { mutableStateOf(false) }
                         var remoteOptions by remember { mutableStateOf(listOf<NativeSelectEntry>()) }
@@ -364,7 +364,7 @@ fun SelectPageAdvanced() {
                             loading = remoteLoading,
                             onSearch = { remoteKeyword = it },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = remoteOptions,
@@ -381,7 +381,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "可创建与回退选项",
                     description = "tag 模式可创建新选项，结合 fallbackOption 兜底展示。",
-                    code = """
+                    code = { """
                         var tagValues by remember { mutableStateOf(listOf("alpha")) }
                         NativeSelect(
                             options = cityOptions,
@@ -394,7 +394,7 @@ fun SelectPageAdvanced() {
                             tag = true,
                             fallbackOption = { raw -> NativeSelectOption("自定义: " + raw, raw) }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = cityOptions,
@@ -412,7 +412,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "自定义渲染",
                     description = "renderOption / renderTag / renderLabel 定制展示。",
-                    code = """
+                    code = { """
                         NativeSelect(
                             options = cityOptions,
                             value = null,
@@ -424,7 +424,7 @@ fun SelectPageAdvanced() {
                             renderTag = { option, onClose -> ... },
                             renderLabel = { option, _ -> ... }
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = cityOptions,
@@ -465,7 +465,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "受控展开 + 位置",
                     description = "show/onShowChange 控制展开，并支持上下方向位置。",
-                    code = """
+                    code = { """
                         var controlledShow by remember { mutableStateOf(false) }
                         var placement by remember { mutableStateOf(NativeSelectPlacement.BottomStart) }
                         NativeSelect(
@@ -476,7 +476,7 @@ fun SelectPageAdvanced() {
                             onShowChange = { controlledShow = it },
                             placement = placement
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = cityOptions,
@@ -509,7 +509,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "图标、标签色与聚焦",
                     description = "内置图标与标签颜色，并支持 controller 聚焦/失焦。",
-                    code = """
+                    code = { """
                         val controller = rememberNativeSelectController()
                         NativeSelect(
                             options = cityOptions,
@@ -521,7 +521,7 @@ fun SelectPageAdvanced() {
                         )
                         controller.focusInput()
                         controller.blurInput()
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = cityOptions,
@@ -544,7 +544,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "实例控制与菜单设置",
                     description = "controller 手动清空/展开/收起，菜单宽度与滚动配置可控。",
-                    code = """
+                    code = { """
                         val controller = rememberNativeSelectController()
                         NativeSelect(
                             options = longOptions,
@@ -558,7 +558,7 @@ fun SelectPageAdvanced() {
                         controller.open()
                         controller.close()
                         controller.clear()
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = longOptions,
@@ -585,7 +585,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "图标选项",
                     description = "选项使用 svg 图标，单选场景展示图标与文本对齐。",
-                    code = """
+                    code = { """
                         var iconValue by remember { mutableStateOf<String?>(null) }
                         NativeSelect(
                             options = iconTagOptions,
@@ -593,7 +593,7 @@ fun SelectPageAdvanced() {
                             onValueChange = { iconValue = it },
                             clearable = true
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = iconTagOptions,
@@ -606,7 +606,7 @@ fun SelectPageAdvanced() {
                 DocDemoCardSpec(
                     title = "标签色",
                     description = "多选标签使用 option.tagColor，便于区分不同选项。",
-                    code = """
+                    code = { """
                         var tagColorValues by remember { mutableStateOf(listOf("shanghai", "hangzhou")) }
                         NativeSelect(
                             options = iconTagOptions,
@@ -617,7 +617,7 @@ fun SelectPageAdvanced() {
                             onValuesChange = { tagColorValues = it },
                             clearable = true
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeSelect(
                         options = iconTagOptions,
@@ -630,7 +630,7 @@ fun SelectPageAdvanced() {
                         placeholder = "请选择多个城市",
                     )
                 },
-            ),
+            ) },
         )
     }
 

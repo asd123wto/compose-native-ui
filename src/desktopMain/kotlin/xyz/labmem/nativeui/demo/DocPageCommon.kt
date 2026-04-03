@@ -53,9 +53,21 @@ data class DocApiRow(
 data class DocDemoCardSpec(
     val title: String,
     val description: String,
-    val code: String,
+    val code: () -> String,
     val content: @Composable ColumnScope.() -> Unit,
-)
+) {
+    constructor(
+        title: String,
+        description: String,
+        code: String,
+        content: @Composable ColumnScope.() -> Unit,
+    ) : this(
+        title = title,
+        description = description,
+        code = { code },
+        content = content,
+    )
+}
 
 @Composable
 fun DocLazyPage(content: LazyListScope.() -> Unit) {
@@ -69,16 +81,18 @@ fun DocLazyPage(content: LazyListScope.() -> Unit) {
 
 @Composable
 fun DocPageHeader(title: String, subtitle: String) {
-    val palette = NativeThemeDefaults.palette
-    SelectionContainer {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = title,
-                color = palette.text,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(text = subtitle, color = palette.textMuted)
+    DocDeferredMount(frameDelay = 0) {
+        val palette = NativeThemeDefaults.palette
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = title,
+                    color = palette.text,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(text = subtitle, color = palette.textMuted)
+            }
         }
     }
 }
@@ -88,17 +102,19 @@ fun DocIntroSection(
     summary: String,
     notes: List<String> = emptyList(),
 ) {
-    val palette = NativeThemeDefaults.palette
-    NativeSection(title = "组件说明", subtitle = null) {
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = summary, color = palette.text)
-                notes.forEachIndexed { index, note ->
-                    Text(
-                        text = "${index + 1}. $note",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
+    DocDeferredMount(frameDelay = 1) {
+        val palette = NativeThemeDefaults.palette
+        NativeSection(title = "组件说明", subtitle = null) {
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = summary, color = palette.text)
+                    notes.forEachIndexed { index, note ->
+                        Text(
+                            text = "${index + 1}. $note",
+                            color = palette.textMuted,
+                            fontSize = 12.sp,
+                        )
+                    }
                 }
             }
         }
@@ -107,17 +123,19 @@ fun DocIntroSection(
 
 @Composable
 fun DocSummarySection(summary: String, highlights: List<String>) {
-    val palette = NativeThemeDefaults.palette
-    NativeSection(title = "概括", subtitle = null) {
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text = summary, color = palette.text)
-                highlights.forEachIndexed { index, item ->
-                    Text(
-                        text = "${index + 1}. $item",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
+    DocDeferredMount(frameDelay = 5) {
+        val palette = NativeThemeDefaults.palette
+        NativeSection(title = "概括", subtitle = null) {
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text = summary, color = palette.text)
+                    highlights.forEachIndexed { index, item ->
+                        Text(
+                            text = "${index + 1}. $item",
+                            color = palette.textMuted,
+                            fontSize = 12.sp,
+                        )
+                    }
                 }
             }
         }
@@ -130,21 +148,23 @@ fun DocApiSection(
     rows: List<DocApiRow>,
     eventRows: List<DocApiRow> = emptyList(),
 ) {
-    val palette = NativeThemeDefaults.palette
-    NativeSection(title = title, subtitle = "参数") {
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                DocApiHeader()
-                rows.forEach { row -> DocApiRowView(row) }
-                if (eventRows.isNotEmpty()) {
-                    Text(
-                        text = "事件",
-                        color = palette.text,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
-                    )
+    DocDeferredMount(frameDelay = 4) {
+        val palette = NativeThemeDefaults.palette
+        NativeSection(title = title, subtitle = "参数") {
+            SelectionContainer {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     DocApiHeader()
-                    eventRows.forEach { row -> DocApiRowView(row) }
+                    rows.forEach { row -> DocApiRowView(row) }
+                    if (eventRows.isNotEmpty()) {
+                        Text(
+                            text = "事件",
+                            color = palette.text,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
+                        )
+                        DocApiHeader()
+                        eventRows.forEach { row -> DocApiRowView(row) }
+                    }
                 }
             }
         }
@@ -199,55 +219,63 @@ private fun RowScope.DocApiCell(text: String, weight: Float, header: Boolean = f
 }
 
 @Composable
-fun DocCardGrid(cards: List<DocDemoCardSpec>) {
-    val revealCount = rememberProgressiveCardCount(
-        total = cards.size,
-        initial = 4,
-        chunkSize = 4,
-    )
-    val visibleCards = remember(cards, revealCount) { cards.take(revealCount) }
-    val leftCards = remember(visibleCards) { visibleCards.filterIndexed { index, _ -> index % 2 == 0 } }
-    val rightCards = remember(visibleCards) { visibleCards.filterIndexed { index, _ -> index % 2 == 1 } }
+fun DocCardGrid(cards: @Composable () -> List<DocDemoCardSpec>) {
+    DocDeferredMount(frameDelay = 2) {
+        val cardList = cards()
+        val revealCount = rememberProgressiveCardCount(
+            total = cardList.size,
+            initial = 2,
+            chunkSize = 2,
+            frameDelay = 1,
+        )
+        val visibleCards = remember(cardList, revealCount) { cardList.take(revealCount) }
+        val leftCards = remember(visibleCards) { visibleCards.filterIndexed { index, _ -> index % 2 == 0 } }
+        val rightCards = remember(visibleCards) { visibleCards.filterIndexed { index, _ -> index % 2 == 1 } }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            leftCards.forEach { spec ->
-                DocDemoCard(spec)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                leftCards.forEach { spec ->
+                    DocDemoCard(spec)
+                }
             }
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            rightCards.forEach { spec ->
-                DocDemoCard(spec)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                rightCards.forEach { spec ->
+                    DocDemoCard(spec)
+                }
             }
         }
     }
 }
 
 @Composable
-fun DocCardColumn(cards: List<DocDemoCardSpec>) {
-    val revealCount = rememberProgressiveCardCount(
-        total = cards.size,
-        initial = 6,
-        chunkSize = 4,
-    )
-    val visibleCards = remember(cards, revealCount) { cards.take(revealCount) }
+fun DocCardColumn(cards: @Composable () -> List<DocDemoCardSpec>) {
+    DocDeferredMount(frameDelay = 2) {
+        val cardList = cards()
+        val revealCount = rememberProgressiveCardCount(
+            total = cardList.size,
+            initial = 3,
+            chunkSize = 2,
+            frameDelay = 1,
+        )
+        val visibleCards = remember(cardList, revealCount) { cardList.take(revealCount) }
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        visibleCards.forEach { spec ->
-            DocDemoCard(spec)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            visibleCards.forEach { spec ->
+                DocDemoCard(spec)
+            }
         }
     }
 }
@@ -257,13 +285,17 @@ private fun rememberProgressiveCardCount(
     total: Int,
     initial: Int,
     chunkSize: Int,
+    frameDelay: Int = 0,
 ): Int {
     var revealCount by remember(total, initial, chunkSize) {
         mutableIntStateOf(min(total, initial))
     }
 
-    LaunchedEffect(total, initial, chunkSize) {
+    LaunchedEffect(total, initial, chunkSize, frameDelay) {
         revealCount = min(total, initial)
+        repeat(frameDelay.coerceAtLeast(0)) {
+            withFrameNanos { }
+        }
         while (revealCount < total) {
             withFrameNanos { }
             revealCount = min(total, revealCount + chunkSize)
@@ -310,6 +342,7 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
         )
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = spec.content)
         AnimatedVisibility(visible = showCode) {
+            val codeText = remember(spec) { spec.code() }
             SelectionContainer {
                 Box(
                     modifier = Modifier
@@ -319,7 +352,7 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
                         .padding(10.dp),
                 ) {
                     Text(
-                        text = spec.code,
+                        text = codeText,
                         color = palette.text,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
@@ -338,6 +371,30 @@ fun DocDemoRow(content: @Composable RowScope.() -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
+}
+
+@Composable
+private fun DocDeferredMount(
+    frameDelay: Int,
+    content: @Composable () -> Unit,
+) {
+    var mounted by remember(frameDelay) { mutableStateOf(frameDelay <= 0) }
+
+    LaunchedEffect(frameDelay) {
+        if (frameDelay <= 0) {
+            mounted = true
+            return@LaunchedEffect
+        }
+        mounted = false
+        repeat(frameDelay) {
+            withFrameNanos { }
+        }
+        mounted = true
+    }
+
+    if (mounted) {
+        content()
+    }
 }
 
 @Composable

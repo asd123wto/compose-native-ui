@@ -773,6 +773,7 @@ private fun SelectMenu(
     onOptionSelect: (NativeSelectOption) -> Unit,
     onCreateSelect: (String) -> Unit,
 ) {
+    val menuScrollState = rememberScrollState()
     if (virtualScroll) {
         LazyColumn(
             modifier = Modifier
@@ -808,7 +809,7 @@ private fun SelectMenu(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxHeight)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(menuScrollState)
                 .onPointerEvent(PointerEventType.Scroll) { event ->
                     val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                     onScroll?.invoke(delta)

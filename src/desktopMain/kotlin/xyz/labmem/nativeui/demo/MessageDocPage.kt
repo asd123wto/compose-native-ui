@@ -52,11 +52,11 @@ fun MessagePageAdvanced(
 
     NativeSection(title = "演示", subtitle = "代码为当前卡片实现（省略 import）") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "位置 placement",
                     description = "支持 top、top-left、top-right、bottom、bottom-left、bottom-right。",
-                    code = """
+                    code = { """
                         var messagePlacement by remember { mutableStateOf(NativeMessagePlacement.Top) }
                         var messages by remember { mutableStateOf(listOf<NativeMessageItem>()) }
 
@@ -80,7 +80,7 @@ fun MessagePageAdvanced(
                                 durationMillis = 2200L
                             )
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(text = "top") { onMessagePlacementChange(NativeMessagePlacement.Top) }
@@ -107,7 +107,7 @@ fun MessagePageAdvanced(
                 DocDemoCardSpec(
                     title = "消息类型",
                     description = "展示 Info、Success、Warning、Error、Loading 五种语义消息。",
-                    code = """
+                    code = { """
                         NativeButton(text = "信息") {
                             push(NativeMessageItem(id = 0, content = "信息提示", type = NativeMessageType.Info))
                         }
@@ -124,7 +124,7 @@ fun MessagePageAdvanced(
                         NativeButton(text = "错误") {
                             push(NativeMessageItem(id = 0, content = "请求失败", type = NativeMessageType.Error))
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(text = "信息", tone = NativeButtonTone.Info) {
@@ -158,11 +158,11 @@ fun MessagePageAdvanced(
                 DocDemoCardSpec(
                     title = "时长控制",
                     description = "展示自动关闭、悬浮是否暂停计时，以及常驻消息。",
-                    code = """
+                    code = { """
                         push(NativeMessageItem(id = 0, content = "1 秒后关闭", durationMillis = 1000L))
                         push(NativeMessageItem(id = 0, content = "悬浮继续倒计时", keepAliveOnHover = false))
                         push(NativeMessageItem(id = 0, content = "常驻消息", durationMillis = null))
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(text = "1 秒自动关闭", tone = NativeButtonTone.Primary) {
@@ -192,7 +192,7 @@ fun MessagePageAdvanced(
                 DocDemoCardSpec(
                     title = "图标与关闭",
                     description = "展示 closable、showIcon 以及自定义图标。",
-                    code = """
+                    code = { """
                         push(NativeMessageItem(id = 0, content = "隐藏关闭按钮", closable = false))
                         push(NativeMessageItem(id = 0, content = "不显示图标", showIcon = false))
                         push(
@@ -203,7 +203,7 @@ fun MessagePageAdvanced(
                                 icon = { SparkGlyph(palette.success) }
                             )
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(text = "不可关闭", tone = NativeButtonTone.Warning) {
@@ -239,7 +239,7 @@ fun MessagePageAdvanced(
                 DocDemoCardSpec(
                     title = "标题与多行",
                     description = "展示 title、timestamp、multiline、maxLines 的组合效果。",
-                    code = """
+                    code = { """
                         push(
                             NativeMessageItem(
                                 id = 0,
@@ -251,7 +251,7 @@ fun MessagePageAdvanced(
                                 maxLines = 6
                             )
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeButton(text = "多行消息", tone = NativeButtonTone.Primary) {
                         push(
@@ -271,7 +271,7 @@ fun MessagePageAdvanced(
                 DocDemoCardSpec(
                     title = "自定义内容",
                     description = "通过 renderContent 渲染自定义正文，可放操作链接或多段信息。",
-                    code = """
+                    code = { """
                         push(
                             NativeMessageItem(
                                 id = 0,
@@ -284,7 +284,7 @@ fun MessagePageAdvanced(
                                 }
                             )
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeButton(text = "自定义内容", tone = NativeButtonTone.Info) {
                         push(
@@ -309,7 +309,7 @@ fun MessagePageAdvanced(
                 DocDemoCardSpec(
                     title = "队列展示",
                     description = "快速触发多条消息，验证 maxVisible、入场和退场动画表现。",
-                    code = """
+                    code = { """
                         repeat(8) { idx ->
                             val type = when (idx % 5) {
                                 0 -> NativeMessageType.Info
@@ -326,7 +326,7 @@ fun MessagePageAdvanced(
                                 )
                             )
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeButton(text = "连续触发 8 条", tone = NativeButtonTone.Primary) {
                         repeat(8) { idx ->
@@ -348,7 +348,7 @@ fun MessagePageAdvanced(
                         }
                     }
                 },
-            ),
+            ) },
         )
     }
 

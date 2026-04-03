@@ -66,11 +66,11 @@ fun SplitPageAdvanced() {
         subtitle = "每个官方用法单独卡片展示，可切换查看当前示例代码",
     ) {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法",
                     description = "对应 Naive UI basic：横向分割，限制最小和最大比例。",
-                    code = """
+                    code = { """
                         var basicSize by remember { mutableStateOf<NativeSplitValue>(NativeSplitValue.Ratio(0.5f)) }
                         NativeSplit(
                             size = basicSize,
@@ -80,7 +80,7 @@ fun SplitPageAdvanced() {
                             first = { SplitPane("面板一", "最小 25% / 最大 75%") },
                             second = { SplitPane("面板二", "拖拽中间分隔条") },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane {
                         NativeSplit(
@@ -101,7 +101,7 @@ fun SplitPageAdvanced() {
                 DocDemoCardSpec(
                     title = "垂直分割",
                     description = "对应 Naive UI vertical：direction = Vertical。",
-                    code = """
+                    code = { """
                         NativeSplit(
                             direction = NativeSplitDirection.Vertical,
                             size = verticalSize,
@@ -109,7 +109,7 @@ fun SplitPageAdvanced() {
                             first = { SplitPane("上方面板", "可拖拽调整高度") },
                             second = { SplitPane("下方面板", "支持键盘上下微调") },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane(height = 320.dp) {
                         NativeSplit(
@@ -124,7 +124,7 @@ fun SplitPageAdvanced() {
                 DocDemoCardSpec(
                     title = "嵌套分割",
                     description = "对应 Naive UI nest：Split 内再嵌套 Split。",
-                    code = """
+                    code = { """
                         NativeSplit(
                             defaultSize = NativeSplitValue.Ratio(0.38f),
                             first = { SplitPane("Pane 1", "左侧") },
@@ -140,7 +140,7 @@ fun SplitPageAdvanced() {
                                 }
                             },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane(height = 320.dp) {
                         NativeSplit(
@@ -166,7 +166,7 @@ fun SplitPageAdvanced() {
                 DocDemoCardSpec(
                     title = "事件",
                     description = "对应 Naive UI event：drag-start / drag-move / drag-end。",
-                    code = """
+                    code = { """
                         NativeSplit(
                             size = eventSize,
                             onUpdateSize = { eventSize = it },
@@ -176,7 +176,7 @@ fun SplitPageAdvanced() {
                             first = { SplitPane("面板一", "拖拽查看事件计数") },
                             second = { SplitPane("面板二", "start / move / end") },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane {
                         NativeSplit(
@@ -198,7 +198,7 @@ fun SplitPageAdvanced() {
                 DocDemoCardSpec(
                     title = "插槽自定义分隔条",
                     description = "对应 Naive UI slot：自定义 resize-trigger 内容。",
-                    code = """
+                    code = { """
                         NativeSplit(
                             defaultSize = NativeSplitValue.Ratio(0.4f),
                             min = NativeSplitValue.Ratio(0.25f),
@@ -220,7 +220,7 @@ fun SplitPageAdvanced() {
                                 }
                             },
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane {
                         NativeSplit(
@@ -251,7 +251,7 @@ fun SplitPageAdvanced() {
                 DocDemoCardSpec(
                     title = "受控模式",
                     description = "对应 Naive UI controlled：外部输入值控制 split size。",
-                    code = """
+                    code = { """
                         var controlledSize by remember { mutableStateOf<NativeSplitValue>(NativeSplitValue.Ratio(0.8f)) }
                         var controlledInput by remember { mutableStateOf("0.8") }
 
@@ -272,7 +272,7 @@ fun SplitPageAdvanced() {
                                 controlledInput = splitValueToInput(next)
                             },
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeTextField(
                         value = controlledInput,
@@ -300,7 +300,7 @@ fun SplitPageAdvanced() {
                 DocDemoCardSpec(
                     title = "像素值",
                     description = "对应 Naive UI pixel-value：min/max/default-size 使用像素值。",
-                    code = """
+                    code = { """
                         NativeSplit(
                             defaultSize = NativeSplitValue.Px(200.dp),
                             min = NativeSplitValue.Px(100.dp),
@@ -308,7 +308,7 @@ fun SplitPageAdvanced() {
                             first = { SplitPane("面板一", "min 100dp / default 200dp / max 300dp") },
                             second = { SplitPane("面板二", "像素值分割") },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane {
                         NativeSplit(
@@ -320,17 +320,17 @@ fun SplitPageAdvanced() {
                         )
                     }
                 },
-            ),
+            ) },
         )
     }
 
     NativeSection(title = "Compose 增强", subtitle = "不破坏 Naive 对齐语义，增强桌面交互体验") {
         DocCardGrid(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "禁用与 watch-props",
                     description = "禁用拖拽，并监听 defaultSize 变化重置非受控值。",
-                    code = """
+                    code = { """
                         NativeSplit(
                             disabled = true,
                             defaultSize = NativeSplitValue.Ratio(0.5f),
@@ -338,7 +338,7 @@ fun SplitPageAdvanced() {
                             first = { SplitPane("面板一", "disabled=true") },
                             second = { SplitPane("面板二", "分隔条隐藏") },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane {
                         NativeSplit(
@@ -353,7 +353,7 @@ fun SplitPageAdvanced() {
                 DocDemoCardSpec(
                     title = "双击重置 + 键盘步进",
                     description = "双击分隔条回到默认值；键盘步进距离可配置，便于桌面精调。",
-                    code = """
+                    code = { """
                         var enhancedSize by remember { mutableStateOf<NativeSplitValue>(NativeSplitValue.Ratio(0.35f)) }
                         NativeSplit(
                             size = enhancedSize,
@@ -365,7 +365,7 @@ fun SplitPageAdvanced() {
                             first = { SplitPane("面板一", "双击分隔条可重置") },
                             second = { SplitPane("面板二", "方向键每次 20dp") },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane {
                         NativeSplit(
@@ -388,7 +388,7 @@ fun SplitPageAdvanced() {
                 DocDemoCardSpec(
                     title = "吸附点 Snap",
                     description = "拖拽结束后吸附到最近预设点，适合固定分栏比例场景。",
-                    code = """
+                    code = { """
                         var snapSize by remember { mutableStateOf<NativeSplitValue>(NativeSplitValue.Ratio(0.5f)) }
                         NativeSplit(
                             size = snapSize,
@@ -402,7 +402,7 @@ fun SplitPageAdvanced() {
                             first = { SplitPane("面板一", "20% / 50% / 80%") },
                             second = { SplitPane("面板二", "结束拖拽时自动吸附") },
                         )
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     SplitPanelLane {
                         NativeSplit(
@@ -424,7 +424,7 @@ fun SplitPageAdvanced() {
                         fontSize = 12.sp,
                     )
                 },
-            ),
+            ) },
         )
     }
 

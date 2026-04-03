@@ -73,15 +73,15 @@ fun LayoutPageAdvanced() {
 
     NativeSection(title = "组件示例", subtitle = "单列展示，和 Naive UI Layout 页面阅读方式一致") {
         DocCardColumn(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法（basic）",
                     description = "三种基础布局组合，完全对应 Naive UI 基础示例结构。",
-                    code = """
+                    code = { """
                         // 1) Header + Content + Footer
                         // 2) Header + (Sider + Content) + Footer
                         // 3) Sider + (Header + Content + Footer)
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         NativeLayout(modifier = Modifier.fillMaxWidth().height(170.dp), bordered = true) {
@@ -146,10 +146,10 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "关于设定 Padding（set-padding）",
                     description = "不推荐在 Layout/Sider 外层直接加 padding；推荐在内容层处理内边距。",
-                    code = """
+                    code = { """
                         // 不推荐：直接给 sider 外层布局做 padding
                         // 推荐：在 content 层使用 padding（可滚动区域保持完整）
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
@@ -191,11 +191,11 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "嵌入效果（embedded）",
                     description = "背景更暗，用来突出内容卡片。",
-                    code = """
+                    code = { """
                         NativeLayout(embedded = true) {
                             NativeLayoutContent(embedded = true) { ... }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(180.dp), embedded = true, bordered = true) {
                         NativeLayoutContent(embedded = true) {
@@ -214,11 +214,11 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "使用边框（border）",
                     description = "sider、header、footer 均可单独设置 bordered。",
-                    code = """
+                    code = { """
                         NativeLayoutSider(bordered = true) { ... }
                         NativeLayoutHeader(bordered = true) { ... }
                         NativeLayoutFooter(bordered = true) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
                         Row(modifier = Modifier.fillMaxSize()) {
@@ -238,11 +238,11 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "绝对定位模式（absolute）",
                     description = "Layout 组件支持 absolute，适合固定容器内滚动场景。",
-                    code = """
+                    code = { """
                         Box(Modifier.height(360.dp)) {
                             NativeLayout(position = NativeLayoutPosition.Absolute) { ... }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Box(
                         modifier = Modifier
@@ -275,10 +275,10 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "使用内置滚动条（scrollbar）",
                     description = "sider 与 content 同时开启滚动，展示内置滚动条行为。",
-                    code = """
+                    code = { """
                         NativeLayoutSider(scrollable = true) { ... }
                         NativeLayoutContent(scrollable = true) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(360.dp), bordered = true) {
                         Column(modifier = Modifier.fillMaxSize()) {
@@ -298,14 +298,14 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "折叠侧边栏（collapse）",
                     description = "展示 width 与 transform 两种折叠模式。",
-                    code = """
+                    code = { """
                         NativeLayoutSider(
                             collapseMode = NativeLayoutSiderCollapseMode.Width,
                             collapsedWidth = 120.dp,
                             width = 240.dp,
                             showTrigger = NativeLayoutSiderTrigger.ArrowCircle
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
@@ -341,10 +341,10 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "折叠侧边栏的位置（collapse-right）",
                     description = "侧边栏放在右侧，分别演示 width 与 transform 模式。",
-                    code = """
+                    code = { """
                         NativeLayout(hasSider = true, siderPlacement = Right) { ... }
                         NativeLayoutSider(position = Right, showTrigger = ArrowCircle/Bar) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         NativeLayout(
@@ -396,11 +396,11 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "反转（inverted）",
                     description = "header / sider / footer 可统一反转风格。",
-                    code = """
+                    code = { """
                         NativeSwitch(value = inverted) { ... }
                         NativeLayoutHeader(inverted = inverted) { ... }
                         NativeLayoutSider(inverted = inverted) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeSwitch(
@@ -436,12 +436,12 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "隐藏侧边栏内容（show-sider-content）",
                     description = "折叠后可选择是否展示侧栏内容。",
-                    code = """
+                    code = { """
                         NativeLayoutSider(
                             showCollapsedContent = false,
                             showTrigger = NativeLayoutSiderTrigger.ArrowCircle
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
@@ -479,12 +479,12 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "滚动到（scroll-to）",
                     description = "按钮触发边栏与内容区滚动到指定位置。",
-                    code = """
+                    code = { """
                         val siderController = rememberNativeLayoutScrollController()
                         val contentController = rememberNativeLayoutScrollController()
                         siderController.scrollTo(120)
                         contentController.scrollTo(120)
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -526,7 +526,7 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "增强：可拖拽侧栏（resizable）",
                     description = "拖动侧栏边缘调整宽度，双击边缘恢复默认宽度。",
-                    code = """
+                    code = { """
                         NativeLayoutSider(
                             width = resizableSiderWidth,
                             minWidth = 160.dp,
@@ -534,7 +534,7 @@ fun LayoutPageAdvanced() {
                             resizable = true,
                             onUpdateWidth = { resizableSiderWidth = it }
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Text(
                         text = "当前宽度：${resizableSiderWidth.value.toInt()}dp（拖动侧栏边缘或双击边缘重置）",
@@ -563,12 +563,12 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "增强：断点自动折叠（breakpoint）",
                     description = "当容器宽度小于断点时自动折叠，大于断点时自动展开。",
-                    code = """
+                    code = { """
                         NativeLayoutSider(
                             breakpointWidth = 760.dp,
                             defaultCollapsed = false
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -618,12 +618,12 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "增强：滚动条模式（scrollbar-mode）",
                     description = "支持 Custom / Hidden / Native 三种滚动条策略。",
-                    code = """
+                    code = { """
                         NativeLayoutContent(
                             scrollable = true,
                             scrollbarMode = scrollbarMode
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -667,11 +667,11 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "增强：统一状态管理（layout-state）",
                     description = "通过 NativeLayoutState 统一管理折叠状态与滚动位置。",
-                    code = """
+                    code = { """
                         val state = rememberNativeLayoutState()
                         NativeLayoutSider(state = state, stateKey = "demo-sider") { ... }
                         NativeLayoutContent(state = state, stateKey = "demo-content") { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -713,14 +713,14 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "P1：自定义触发器插槽（trigger-slot）",
                     description = "支持自定义触发器内容，仍保留内置触发交互语义。",
-                    code = """
+                    code = { """
                         NativeLayoutSider(
                             showTrigger = NativeLayoutSiderTrigger.ArrowCircle,
                             triggerContent = { collapsed ->
                                 Text(if (collapsed) "展开" else "收起")
                             }
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
                         Row(modifier = Modifier.fillMaxSize()) {
@@ -749,11 +749,11 @@ fun LayoutPageAdvanced() {
                 DocDemoCardSpec(
                     title = "P1：折叠动效参数（animation）",
                     description = "可外置折叠动画时长，用于匹配整站动效节奏。",
-                    code = """
+                    code = { """
                         NativeLayoutSider(
                             animationDurationMs = animationDuration
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -793,7 +793,7 @@ fun LayoutPageAdvanced() {
                         }
                     }
                 },
-            ),
+            ) },
         )
     }
 

@@ -82,7 +82,7 @@ fun MenuPageAdvanced() {
     )
 
     NativeSection(title = "组件示例", subtitle = "与 Naive UI Menu 组件页同顺序展示") {
-        DocCardColumn(cards = menuDocCards())
+        DocCardColumn(cards = { menuDocCards() })
     }
 
     DocApiSection(
@@ -742,7 +742,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "水平菜单",
             description = "一个横向菜单，保留官方示例里的 Split 包裹关系，用于表现响应式横向导航。",
-            code = """
+            code = { """
                 val options = buildNovelMenuOptions()
                 var activeKey by remember { mutableStateOf<Any?>("hear-the-wind-sing") }
                 
@@ -761,7 +761,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                     },
                     second = {}
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var activeKey by remember { mutableStateOf<Any?>("hear-the-wind-sing") }
             MenuDemoViewport {
@@ -794,7 +794,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "选中和路由",
             description = "通常可以在这里接路由，当前示例保留选中变化和带链接语义的标签渲染。",
-            code = """
+            code = { """
                 var lastEvent by remember { mutableStateOf("尚未触发事件") }
                 
                 NativeMenu(
@@ -810,7 +810,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         lastEvent = "onUpdateValue: ${'$'}key / ${'$'}{item.label}"
                     }
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var lastEvent by remember { mutableStateOf("尚未触发事件") }
             MenuDemoViewport {
@@ -835,7 +835,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "批量处理菜单渲染",
             description = "使用 renderLabel、renderIcon、expandIcon 批量控制菜单标签、图标与展开箭头的渲染。",
-            code = """
+            code = { """
                 var collapsed by remember { mutableStateOf(true) }
                 
                 MenuSiderScene(
@@ -855,7 +855,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         expandIcon = { _, expanded -> MenuExpandGlyph(expanded) }
                     )
                 }
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var collapsed by remember { mutableStateOf(true) }
             MenuDemoViewport {
@@ -899,7 +899,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "展开子菜单",
             description = "如果不手动控制 expandedKeys，菜单会自动展开当前路径；这里保留默认展开 keys 和事件反馈。",
-            code = """
+            code = { """
                 var lastEvent by remember { mutableStateOf("尚未触发展开事件") }
                 
                 NativeMenu(
@@ -909,7 +909,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         lastEvent = "onUpdateExpandedKeys: ${'$'}keys"
                     }
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var lastEvent by remember { mutableStateOf("尚未触发展开事件") }
             MenuDemoViewport {
@@ -928,13 +928,13 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "缩进",
             description = "可以通过 indent 和 rootIndent 控制层级间距，rootIndent 只影响第一层。",
-            code = """
+            code = { """
                 NativeMenu(
                     options = buildNovelMenuOptions(),
                     rootIndent = 36.dp,
                     indent = 12.dp
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(240.dp)) {
@@ -949,7 +949,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "压缩菜单",
             description = "让垂直菜单随着侧栏一起压缩，箭头触发器放在 Sider 上，与官方示例一致。",
-            code = """
+            code = { """
                 var collapsed by remember { mutableStateOf(true) }
                 var activeKey by remember { mutableStateOf<Any?>("hear-the-wind-sing") }
                 
@@ -967,7 +967,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         onUpdateValue = { key, _ -> activeKey = key }
                     )
                 }
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var collapsed by remember { mutableStateOf(true) }
             var activeKey by remember { mutableStateOf<Any?>("hear-the-wind-sing") }
@@ -998,7 +998,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "反转",
             description = "通过 inverted 增加对比，通常和 Layout 一起使用。",
-            code = """
+            code = { """
                 var inverted by remember { mutableStateOf(false) }
                 
                 MenuSiderScene(
@@ -1012,7 +1012,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         collapsedIconSize = 22.dp
                     )
                 }
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var inverted by remember { mutableStateOf(false) }
             MenuDemoViewport {
@@ -1039,13 +1039,13 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "菜单内容很长",
             description = "把标签做得很长时，菜单应保持结构稳定，超出部分按单行省略展示。",
-            code = """
+            code = { """
                 NativeMenu(
                     modifier = Modifier.width(180.dp),
                     options = buildLongLabelMenuOptions(),
                     defaultValue = "1"
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(180.dp)) {
@@ -1060,13 +1060,13 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "手风琴",
             description = "像手风琴一样，同层只能展开一个父级菜单。",
-            code = """
+            code = { """
                 NativeMenu(
                     options = buildAccordionMenuOptions(),
                     defaultExpandedKeys = listOf("fish", "braise"),
                     accordion = true
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(240.dp)) {
@@ -1081,14 +1081,14 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "使用 router-link",
             description = "在桌面端用 renderLabel 模拟路由入口的标签样式，保持官方示例的语义和排布。",
-            code = """
+            code = { """
                 NativeMenu(
                     options = buildRouterMenuOptions(),
                     renderLabel = { node ->
                         MenuLinkText(menuNodeLabel(node))
                     }
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(320.dp)) {
@@ -1104,7 +1104,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "自定义字段",
             description = "后端给的字段名不一定是 key / label / children，这里先用数据映射把结构转换成 Menu 所需的数据。",
-            code = """
+            code = { """
                 val backendOptions = buildBackendMenuOptions()
                 val adaptedOptions = backendOptions.map { it.toNativeMenuNode() }
                 
@@ -1120,7 +1120,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         collapsedIconSize = 22.dp
                     )
                 }
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var collapsed by remember { mutableStateOf(true) }
             val adaptedOptions = remember { buildBackendMenuOptions().map { it.toNativeMenuNode() } }
@@ -1142,7 +1142,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "展开选中的值",
             description = "当选中值由外部驱动时，可以通过实例方法 showOption 展开对应路径。",
-            code = """
+            code = { """
                 val controller = rememberNativeMenuController()
                 var accordion by remember { mutableStateOf(false) }
                 var selectedKey by remember { mutableStateOf<Any?>("难吃") }
@@ -1159,7 +1159,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                     accordion = accordion,
                     onUpdateValue = { key, _ -> selectedKey = key }
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             val controller = rememberNativeMenuController()
             var accordion by remember { mutableStateOf(false) }
@@ -1203,7 +1203,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "控制选项的显示隐藏",
             description = "不同角色可以看到不同菜单，通过节点的 show 字段控制显示状态。",
-            code = """
+            code = { """
                 var bossMode by remember { mutableStateOf(false) }
                 val options = buildRoleMenuOptions(showFishingBook = !bossMode)
                 
@@ -1215,7 +1215,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 )
                 
                 NativeMenu(options = options)
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var bossMode by remember { mutableStateOf(false) }
             val options = remember(bossMode) { buildRoleMenuOptions(showFishingBook = !bossMode) }
@@ -1237,7 +1237,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "Debug",
             description = "调试场景下，可以通过 extra 挂载额外内容，快速查看节点附加状态。",
-            code = """
+            code = { """
                 NativeMenu(
                     options = listOf(
                         NativeMenuOption(
@@ -1252,7 +1252,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         )
                     )
                 )
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(240.dp)) {
@@ -1263,7 +1263,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         DocDemoCardSpec(
             title = "Show debug",
             description = "当部分节点被隐藏后，菜单仍应维持正确结构，压缩态与普通态都不能出现错位。",
-            code = """
+            code = { """
                 var collapsed by remember { mutableStateOf(true) }
                 
                 MenuSiderScene(
@@ -1278,7 +1278,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         collapsedIconSize = 22.dp
                     )
                 }
-            """.trimIndent(),
+            """.trimIndent() },
         ) {
             var collapsed by remember { mutableStateOf(true) }
             MenuDemoViewport {

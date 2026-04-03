@@ -73,17 +73,17 @@ fun GridPageAdvanced() {
         item {
             NativeSection(title = "组件示例", subtitle = "单列展示，和 Naive UI Grid 页面阅读方式一致") {
         DocCardColumn(
-            cards = listOf(
+            cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法（basic）",
                     description = "最基础的 4 列栅格，`n-grid-item` 在本项目对应 `NativeGridItem`。",
-                    code = """
+                    code = { """
                         NativeGrid(cols = 4, xGap = 12.dp) {
                             repeat(4) { index ->
                                 NativeGridItem { GridBlock("${'$'}{index + 1}", index) }
                             }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     GridPanel {
                         NativeGrid(cols = 4, xGap = 12.dp) {
@@ -98,13 +98,13 @@ fun GridPageAdvanced() {
                 DocDemoCardSpec(
                     title = "间隔（gap）",
                     description = "设置 `xGap` 与 `yGap`，横向和纵向间距独立生效。",
-                    code = """
+                    code = { """
                         NativeGrid(cols = 4, xGap = 12.dp, yGap = 8.dp) {
                             repeat(8) { index ->
                                 NativeGridItem { GridBlock("${'$'}{index + 1}", index) }
                             }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     GridPanel {
                         NativeGrid(cols = 4, xGap = 12.dp, yGap = 8.dp) {
@@ -119,12 +119,12 @@ fun GridPageAdvanced() {
                 DocDemoCardSpec(
                     title = "偏移（offset）",
                     description = "通过 `offset` 留出左侧空列，观察元素对齐位置变化。",
-                    code = """
+                    code = { """
                         NativeGrid(cols = 4, xGap = 12.dp) {
                             NativeGridItem(offset = 1) { GridBlock("A", 0) }
                             NativeGridItem(offset = 1) { GridBlock("B", 1) }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     GridPanel {
                         NativeGrid(cols = 4, xGap = 12.dp) {
@@ -140,7 +140,7 @@ fun GridPageAdvanced() {
                 DocDemoCardSpec(
                     title = "响应式列数（responsive）",
                     description = "分别展示 `Self` 与 `Screen`：Self 取容器宽度，Screen 取屏幕宽度。",
-                    code = """
+                    code = { """
                         NativeGrid(
                             cols = 2,
                             colsResponsive = NativeResponsiveInt(xs = 2, s = 3, m = 4, l = 6),
@@ -152,7 +152,7 @@ fun GridPageAdvanced() {
                             colsResponsive = NativeResponsiveInt(xs = 2, s = 3, m = 4, l = 5, xl = 6, xxl = 7),
                             responsive = NativeGridResponsiveMode.Screen
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     Text("Self 响应式", color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
                     DocDemoRow {
@@ -219,7 +219,7 @@ fun GridPageAdvanced() {
                 DocDemoCardSpec(
                     title = "响应式栅格项（responsive-item）",
                     description = "启用 `itemResponsive` 后，单个 item 的 `span/offset` 可按断点变化；`span = 0` 会隐藏。",
-                    code = """
+                    code = { """
                         NativeGrid(cols = 4, itemResponsive = true, responsive = NativeGridResponsiveMode.Self) {
                             NativeGridItem(
                                 span = 1,
@@ -227,7 +227,7 @@ fun GridPageAdvanced() {
                             ) { ... }
                             NativeGridItem { ... }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -306,7 +306,7 @@ fun GridPageAdvanced() {
                 DocDemoCardSpec(
                     title = "折叠（collapse）",
                     description = "折叠在响应式布局下依然生效，支持动态项数、折叠行数与 suffix 行尾节点。",
-                    code = """
+                    code = { """
                         NativeGrid(
                             cols = 5,
                             collapsed = collapseEnabled,
@@ -317,7 +317,7 @@ fun GridPageAdvanced() {
                             }
                             NativeGridItem(suffix = true) { ... }
                         }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -388,13 +388,13 @@ fun GridPageAdvanced() {
                 DocDemoCardSpec(
                     title = "避免 Layout Shift（layout-shift-disabled）",
                     description = "开启后会关闭所有响应式行为，并禁用 `suffix` 与 `offset`，用于稳定布局场景。",
-                    code = """
+                    code = { """
                         NativeGrid(
                             cols = 4,
                             itemResponsive = true,
                             layoutShiftDisabled = disableLayoutShift
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -471,7 +471,7 @@ fun GridPageAdvanced() {
                 DocDemoCardSpec(
                     title = "Grid Basic Debug（扩展调试）",
                     description = "对齐官方 debug 思路：混合 span、offset、span=0 与 suffix 按钮。",
-                    code = """
+                    code = { """
                         NativeGrid(
                             cols = 3,
                             colsResponsive = NativeResponsiveInt(xs = 3, s = 4, m = 5, l = 6, xl = 7),
@@ -479,7 +479,7 @@ fun GridPageAdvanced() {
                             collapsed = debugCollapsed,
                             collapsedRows = 3
                         ) { ... }
-                    """.trimIndent(),
+                    """.trimIndent() },
                 ) {
                     DocDemoRow {
                         NativeButton(
@@ -538,7 +538,7 @@ fun GridPageAdvanced() {
                         }
                     }
                 },
-            ),
+            ) },
         )
     }
 
