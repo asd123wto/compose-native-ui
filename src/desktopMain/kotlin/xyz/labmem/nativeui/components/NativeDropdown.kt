@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -51,8 +52,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -65,10 +64,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import java.awt.MouseInfo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
@@ -355,6 +352,50 @@ class NativeDropdownController {
 fun rememberNativeDropdownController(): NativeDropdownController = remember { NativeDropdownController() }
 
 @Composable
+private fun NativeDropdownPopupHost(
+    show: Boolean,
+    animated: Boolean,
+    popupPositionProvider: PopupPositionProvider,
+    properties: PopupProperties = PopupProperties(),
+    onDismissRequest: () -> Unit,
+    content: @Composable (visible: Boolean) -> Unit,
+) {
+    val motion = NativeThemeDefaults.motion
+    val exitDurationMs = if (animated) motion.durationMid else 0
+    var mounted by remember { mutableStateOf(show) }
+    var panelVisible by remember { mutableStateOf(show && !animated) }
+
+    LaunchedEffect(show, animated, exitDurationMs) {
+        if (show) {
+            mounted = true
+            if (!animated) {
+                panelVisible = true
+            } else {
+                panelVisible = false
+                withFrameNanos { }
+                panelVisible = true
+            }
+        } else if (mounted) {
+            panelVisible = false
+            if (exitDurationMs > 0) {
+                delay(exitDurationMs.toLong())
+            }
+            mounted = false
+        }
+    }
+
+    if (!mounted) return
+
+    Popup(
+        popupPositionProvider = popupPositionProvider,
+        properties = properties,
+        onDismissRequest = onDismissRequest,
+    ) {
+        content(panelVisible)
+    }
+}
+
+@Composable
 fun NativeDropdown(
     options: List<NativeDropdownNode>,
     modifier: Modifier = Modifier,
@@ -385,33 +426,12 @@ fun NativeDropdown(
     var triggerHovered by remember { mutableStateOf(false) }
     var menuPanelHovered by remember { mutableStateOf(false) }
     var menuHoverCount by remember { mutableStateOf(0) }
-    var triggerBoundsOnScreen by remember { mutableStateOf<Rect?>(null) }
-    var menuBoundsOnScreen by remember { mutableStateOf<Rect?>(null) }
     var nestedMenuHoverCount by remember { mutableStateOf(0) }
     var hoverKeepAliveUntilMs by remember { mutableStateOf(0L) }
     val scope = rememberCoroutineScope()
     var closeJob by remember { mutableStateOf<Job?>(null) }
     val mergedShow = show ?: innerShow
     val menuHovered = menuPanelHovered || menuHoverCount > 0
-
-    fun currentPointerOnScreen(): Offset? {
-        val point = MouseInfo.getPointerInfo()?.location ?: return null
-        return Offset(point.x.toFloat(), point.y.toFloat())
-    }
-
-    fun containsPoint(bounds: Rect?, point: Offset?): Boolean {
-        if (bounds == null || point == null) return false
-        return point.x >= bounds.left - 1f &&
-            point.x <= bounds.right + 1f &&
-            point.y >= bounds.top - 1f &&
-            point.y <= bounds.bottom + 1f
-    }
-
-    fun syncHoverStateFromGeometry() {
-        val pointer = currentPointerOnScreen()
-        triggerHovered = containsPoint(triggerBoundsOnScreen, pointer)
-        menuPanelHovered = containsPoint(menuBoundsOnScreen, pointer)
-    }
 
     fun armHoverKeepAlive(extraMs: Long = 220L) {
         if (trigger == NativeDropdownTrigger.Hover) {
@@ -431,7 +451,6 @@ fun NativeDropdown(
             triggerHovered = false
             menuPanelHovered = false
             menuHoverCount = 0
-            menuBoundsOnScreen = null
             nestedMenuHoverCount = 0
             hoverKeepAliveUntilMs = 0L
         }
@@ -441,7 +460,6 @@ fun NativeDropdown(
         closeJob?.cancel()
         closeJob = scope.launch {
             delay(180)
-            syncHoverStateFromGeometry()
             val now = System.currentTimeMillis()
             if (!triggerHovered && !menuHovered && nestedMenuHoverCount <= 0 && now >= hoverKeepAliveUntilMs) {
                 setShow(false)
@@ -472,14 +490,6 @@ fun NativeDropdown(
         }
     }
 
-    LaunchedEffect(mergedShow, trigger) {
-        if (!mergedShow || trigger != NativeDropdownTrigger.Hover) return@LaunchedEffect
-        while (isActive) {
-            syncHoverStateFromGeometry()
-            delay(48)
-        }
-    }
-
     val provider = remember(placement, trigger, xOffset, yOffset, density) {
         NativeDropdownPopupPositionProvider(
             placement = placement,
@@ -492,17 +502,6 @@ fun NativeDropdown(
 
     Box(
         modifier = modifier
-            .onGloballyPositioned { coordinates ->
-                val topLeft = coordinates.positionOnScreen()
-                if (topLeft != Offset.Unspecified) {
-                    triggerBoundsOnScreen = Rect(
-                        left = topLeft.x,
-                        top = topLeft.y,
-                        right = topLeft.x + coordinates.size.width,
-                        bottom = topLeft.y + coordinates.size.height,
-                    )
-                }
-            }
             .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
             .onPointerEvent(PointerEventType.Enter) {
                 triggerHovered = true
@@ -531,66 +530,66 @@ fun NativeDropdown(
     ) {
         content()
 
-        if (mergedShow) {
-            Popup(
-                popupPositionProvider = provider,
-                properties = PopupProperties(
-                    focusable = trigger != NativeDropdownTrigger.Hover,
-                    dismissOnBackPress = keyboard && trigger != NativeDropdownTrigger.Hover,
-                    dismissOnClickOutside = true,
-                ),
-                onDismissRequest = {
-                    onClickOutside?.invoke()
-                    setShow(false)
+        NativeDropdownPopupHost(
+            show = mergedShow,
+            animated = animated,
+            popupPositionProvider = provider,
+            properties = PopupProperties(
+                focusable = trigger != NativeDropdownTrigger.Hover,
+                dismissOnBackPress = keyboard && trigger != NativeDropdownTrigger.Hover,
+                dismissOnClickOutside = true,
+            ),
+            onDismissRequest = {
+                onClickOutside?.invoke()
+                setShow(false)
+            },
+        ) { popupVisible ->
+            NativeDropdownPopupMenu(
+                options = options,
+                menuSize = size,
+                inverted = inverted,
+                animated = animated,
+                visible = popupVisible,
+                arrow = arrow,
+                maxHeight = maxHeight,
+                menuWidth = menuWidth,
+                renderIcon = renderIcon,
+                renderLabel = renderLabel,
+                renderOption = renderOption,
+                onPointerEnter = {
+                    menuPanelHovered = true
+                    armHoverKeepAlive()
+                    closeJob?.cancel()
                 },
-            ) {
-                NativeDropdownPopupMenu(
-                    options = options,
-                    menuSize = size,
-                    inverted = inverted,
-                    animated = animated,
-                    arrow = arrow,
-                    maxHeight = maxHeight,
-                    menuWidth = menuWidth,
-                    renderIcon = renderIcon,
-                    renderLabel = renderLabel,
-                    renderOption = renderOption,
-                    onBoundsChange = { bounds -> menuBoundsOnScreen = bounds },
-                    onPointerEnter = {
-                        menuPanelHovered = true
+                onPointerExit = {
+                    menuPanelHovered = false
+                    if (trigger == NativeDropdownTrigger.Hover) {
+                        scheduleHide()
+                    }
+                },
+                onHoverDelta = { delta ->
+                    menuHoverCount = (menuHoverCount + delta).coerceAtLeast(0)
+                    if (delta > 0) {
                         armHoverKeepAlive()
                         closeJob?.cancel()
-                    },
-                    onPointerExit = {
-                        menuPanelHovered = false
-                        if (trigger == NativeDropdownTrigger.Hover) {
-                            scheduleHide()
-                        }
-                    },
-                    onHoverDelta = { delta ->
-                        menuHoverCount = (menuHoverCount + delta).coerceAtLeast(0)
-                        if (delta > 0) {
-                            armHoverKeepAlive()
-                            closeJob?.cancel()
-                        } else if (trigger == NativeDropdownTrigger.Hover) {
-                            scheduleHide()
-                        }
-                    },
-                    onNestedPopupHoverDelta = { delta ->
-                        nestedMenuHoverCount = (nestedMenuHoverCount + delta).coerceAtLeast(0)
-                        if (delta > 0) {
-                            armHoverKeepAlive()
-                            closeJob?.cancel()
-                        } else if (trigger == NativeDropdownTrigger.Hover) {
-                            scheduleHide()
-                        }
-                    },
-                    onSelect = { key, option ->
-                        onSelect?.invoke(key, option)
-                        setShow(false)
-                    },
-                )
-            }
+                    } else if (trigger == NativeDropdownTrigger.Hover) {
+                        scheduleHide()
+                    }
+                },
+                onNestedPopupHoverDelta = { delta ->
+                    nestedMenuHoverCount = (nestedMenuHoverCount + delta).coerceAtLeast(0)
+                    if (delta > 0) {
+                        armHoverKeepAlive()
+                        closeJob?.cancel()
+                    } else if (trigger == NativeDropdownTrigger.Hover) {
+                        scheduleHide()
+                    }
+                },
+                onSelect = { key, option ->
+                    onSelect?.invoke(key, option)
+                    setShow(false)
+                },
+            )
         }
     }
 }
@@ -601,13 +600,13 @@ private fun NativeDropdownPopupMenu(
     menuSize: NativeDropdownSize,
     inverted: Boolean,
     animated: Boolean,
+    visible: Boolean,
     arrow: Boolean,
     maxHeight: Dp,
     menuWidth: Dp?,
     renderIcon: (@Composable (NativeDropdownOption) -> Unit)?,
     renderLabel: (@Composable (NativeDropdownOption) -> Unit)?,
     renderOption: (@Composable (NativeDropdownRenderScope) -> Unit)?,
-    onBoundsChange: (Rect?) -> Unit = {},
     onPointerEnter: () -> Unit,
     onPointerExit: () -> Unit,
     onHoverDelta: (Int) -> Unit = {},
@@ -621,12 +620,12 @@ private fun NativeDropdownPopupMenu(
     val visibleItems = remember(options) { flattenDropdownItems(options) }
     var expandedChildKey by remember(options) { mutableStateOf<Any?>(null) }
     val panelAlpha by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (visible) 1f else 0f,
         animationSpec = tween(if (animated) motion.durationMid else 0, easing = NativeDropdownEasing),
         label = "nativeDropdownPanelAlpha",
     )
     val panelScale by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (visible) 1f else 0.96f,
         animationSpec = tween(if (animated) motion.durationMid else 0, easing = NativeDropdownEasing),
         label = "nativeDropdownPanelScale",
     )
@@ -646,19 +645,7 @@ private fun NativeDropdownPopupMenu(
                 scaleX = panelScale
                 scaleY = panelScale
             }
-            .onGloballyPositioned { coordinates ->
-                val topLeft = coordinates.positionOnScreen()
-                if (topLeft != Offset.Unspecified) {
-                    onBoundsChange(
-                        Rect(
-                        left = topLeft.x,
-                        top = topLeft.y,
-                        right = topLeft.x + coordinates.size.width,
-                        bottom = topLeft.y + coordinates.size.height,
-                        )
-                    )
-                }
-            }
+            .onPointerEvent(PointerEventType.Enter) { onPointerEnter() }
             .onPointerEvent(PointerEventType.Move) { onPointerEnter() }
             .onPointerEvent(PointerEventType.Exit) { onPointerExit() }
             .background(bgColor, RoundedCornerShape(metrics.radiusLarge))
@@ -1075,23 +1062,26 @@ private fun NativeDropdownOptionRow(
             }
         }
 
-        if (hasChildren && subMenuExpanded) {
-            Popup(
-                popupPositionProvider = NativeDropdownSubMenuPositionProvider(
-                    gapPx = -1,
-                    marginPx = 8,
-                ),
-                onDismissRequest = {
-                    onExpandedChange(false)
-                    subTreeHoverCount = 0
-                    reportSubMenuHover(false)
-                },
-            ) {
+        NativeDropdownPopupHost(
+            show = hasChildren && subMenuExpanded,
+            animated = true,
+            popupPositionProvider = NativeDropdownSubMenuPositionProvider(
+                gapPx = -1,
+                marginPx = 8,
+            ),
+            onDismissRequest = {
+                onExpandedChange(false)
+                subTreeHoverCount = 0
+                reportSubMenuHover(false)
+            },
+        ) { popupVisible ->
+            if (hasChildren) {
                 NativeDropdownPopupMenu(
                     options = option.children,
                     menuSize = optionSize,
                     inverted = inverted,
                     animated = true,
+                    visible = popupVisible,
                     arrow = false,
                     maxHeight = 280.dp,
                     menuWidth = null,

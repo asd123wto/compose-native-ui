@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -229,6 +230,7 @@ fun NativeSelect(
     var query by remember { mutableStateOf("") }
     var innerShow by remember { mutableStateOf(false) }
     var requestInputFocusSignal by remember { mutableStateOf(0) }
+    var lastDismissNanos by remember { mutableLongStateOf(0L) }
     val expanded = show ?: innerShow
     val created = remember { mutableStateListOf<NativeSelectOption>() }
 
@@ -433,6 +435,8 @@ fun NativeSelect(
                     indication = null,
                     interactionSource = triggerClickInteraction,
                 ) {
+                    val now = System.nanoTime()
+                    if (!expanded && now - lastDismissNanos < 180_000_000L) return@clickable
                     setExpanded(!expanded)
                     if (!expanded && (filterable || showOnFocus)) {
                         requestInputFocusSignal += 1
@@ -562,7 +566,10 @@ fun NativeSelect(
             key(placement) {
                 Popup(
                     popupPositionProvider = menuPositionProvider,
-                    onDismissRequest = { setExpanded(false) },
+                    onDismissRequest = {
+                        lastDismissNanos = System.nanoTime()
+                        setExpanded(false)
+                    },
                     properties = PopupProperties(
                         focusable = false,
                         dismissOnBackPress = false,

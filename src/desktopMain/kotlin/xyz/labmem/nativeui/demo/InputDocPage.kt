@@ -587,7 +587,7 @@ fun InputPageAdvanced() {
         highlights = listOf(
             "成对值、事件、实例控制、输入约束都提供了可运行示例代码。",
             "TextField / PairInput / TextArea 三套 API 在术语和参数语义上保持统一。",
-            "前后插槽、状态、预览态、计数规则等细节已在卡片中独立展示。",
+            "前后插槽、状态、预览态、计数规则等细节已在卡片中独立展示；数字输入已拆到 Input Number 独立页面。",
         ),
     )
 }

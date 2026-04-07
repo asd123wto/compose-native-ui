@@ -60,6 +60,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
@@ -100,6 +101,13 @@ enum class NativeInputType {
     Textarea,
 }
 
+private fun TextRange.coerceIn(minimumValue: Int, maximumValue: Int): TextRange {
+    return TextRange(
+        start = start.coerceIn(minimumValue, maximumValue),
+        end = end.coerceIn(minimumValue, maximumValue),
+    )
+}
+
 @Stable
 class NativeInputController {
     internal var clearAction: (() -> Unit)? = null
@@ -134,12 +142,14 @@ fun NativeTextField(
     disabled: Boolean = false,
     readOnly: Boolean = false,
     round: Boolean = false,
+    bordered: Boolean = true,
     clearable: Boolean = false,
     loading: Boolean = false,
     showCount: Boolean = false,
     maxLength: Int? = null,
     allowInput: ((String) -> Boolean)? = null,
     countFormatter: ((Int, Int?) -> String)? = null,
+    textDecoration: TextDecoration? = null,
     singleLine: Boolean = true,
     rows: Int = 3,
     autosize: Boolean = false,
@@ -148,6 +158,8 @@ fun NativeTextField(
     onEnter: (() -> Unit)? = null,
     onFocus: (() -> Unit)? = null,
     onBlur: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    onKeyDown: ((Key) -> Boolean)? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
     previewState: NativeInputPreviewState? = null,
     slots: NativeFieldSlots = NativeFieldSlots(),
@@ -184,11 +196,19 @@ fun NativeTextField(
         NativeStatus.Warning -> palette.warning
         NativeStatus.Error -> palette.error
     }
+    val activeBorderColor = when (status) {
+        NativeStatus.Default -> palette.primary
+        else -> statusColor
+    }
+    val caretColor = when (status) {
+        NativeStatus.Default -> palette.primary
+        else -> statusColor
+    }
 
     val borderColor by animateColorAsState(
         targetValue = when {
             disabled -> inputTokens.borderDisabled
-            focused -> palette.primary
+            focused -> activeBorderColor
             status != NativeStatus.Default -> statusColor
             hovered -> inputTokens.borderHover
             else -> inputTokens.border
@@ -277,6 +297,7 @@ fun NativeTextField(
     val displayValue = if (effectiveMaxLength != null) value.take(effectiveMaxLength) else value
     var fieldValue by remember { mutableStateOf(TextFieldValue(displayValue)) }
     var lastFocusState by remember { mutableStateOf<Boolean?>(null) }
+    val showClear = clearable && fieldValue.text.isNotEmpty() && (focused || hovered) && !disabled && !readOnly
 
     LaunchedEffect(displayValue) {
         if (fieldValue.text != displayValue) {
@@ -301,6 +322,7 @@ fun NativeTextField(
             if (!disabled && !readOnly) {
                 val cleared = TextFieldValue("")
                 fieldValue = cleared
+                onClear?.invoke()
                 onValueChange("")
             }
         }
@@ -354,7 +376,7 @@ fun NativeTextField(
             .onPointerEvent(PointerEventType.Exit) { pointerHovered = false }
             .then(if (disabled) Modifier.pointerHoverIcon(NativePointerIcons.Disabled) else Modifier)
             .background(backgroundColor, shape)
-            .border(1.dp, borderColor, shape)
+            .border(if (bordered) 1.dp else 0.dp, borderColor, shape)
             .drawWithContent {
                 drawContent()
                 val baseRadius = if (round) this.size.height / 2f else metrics.radiusSmall.toPx()
@@ -365,7 +387,10 @@ fun NativeTextField(
                 }
                 if (ringStroke > 0f) {
                     val ringColor = when {
-                        focusAlpha > 0f -> inputTokens.focusRing.copy(alpha = focusAlpha)
+                        focusAlpha > 0f -> when (status) {
+                            NativeStatus.Default -> inputTokens.focusRing.copy(alpha = focusAlpha)
+                            else -> activeBorderColor.copy(alpha = 0.24f * focusAlpha)
+                        }
                         else -> inputTokens.hoverOutline.copy(alpha = hoverAlpha)
                     }
                     val inset = ringStroke / 2f
@@ -414,10 +439,9 @@ fun NativeTextField(
                 if (allowInput != null && !allowInput(transformed)) return@BasicTextField
 
                 val finalValue = if (effectiveMaxLength != null) transformed.take(effectiveMaxLength) else transformed
-                val selectionEnd = nextFieldValue.selection.end.coerceIn(0, finalValue.length)
                 fieldValue = nextFieldValue.copy(
                     text = finalValue,
-                    selection = TextRange(selectionEnd),
+                    selection = nextFieldValue.selection.coerceIn(0, finalValue.length),
                 )
                 onValueChange(finalValue)
             },
@@ -435,11 +459,12 @@ fun NativeTextField(
                 else -> fixedRows
             },
             interactionSource = interactionSource,
-            cursorBrush = SolidColor(palette.primary),
+            cursorBrush = SolidColor(caretColor),
             textStyle = TextStyle(
                 color = if (disabled) palette.textDisabled else palette.text,
                 lineHeight = lineHeight.value.sp,
                 fontSize = textFontSize,
+                textDecoration = textDecoration,
             ),
             visualTransformation = if (resolvedType == NativeInputType.Password && !passwordVisible) {
                 PasswordVisualTransformation()
@@ -450,8 +475,11 @@ fun NativeTextField(
                 .fillMaxWidth()
                 .focusRequester(focusRequester)
                 .onPreviewKeyEvent { event ->
-                    if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
-                        onEnter?.invoke()
+                    if (event.type == KeyEventType.KeyDown) {
+                        if (onKeyDown?.invoke(event.key) == true) return@onPreviewKeyEvent true
+                        if (event.key == Key.Enter) {
+                            onEnter?.invoke()
+                        }
                     }
                     false
                 },
@@ -460,6 +488,13 @@ fun NativeTextField(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(if (multiline && showCount) 6.dp else 0.dp),
                 ) {
+                    val countText = countFormatter?.invoke(fieldValue.text.length, effectiveMaxLength)
+                        ?: if (effectiveMaxLength != null) {
+                            "${fieldValue.text.length} / $effectiveMaxLength"
+                        } else {
+                            fieldValue.text.length.toString()
+                        }
+
                     Box(modifier = textBodyModifier) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -483,11 +518,20 @@ fun NativeTextField(
                                 NativeInputSpinner(color = palette.primary)
                             }
 
-                            if (clearable && fieldValue.text.isNotEmpty() && !disabled && !readOnly) {
-                                ClearButton(tokens = inputTokens) {
+                            if (clearable) {
+                                ClearButton(tokens = inputTokens, visible = showClear) {
                                     fieldValue = TextFieldValue("")
+                                    onClear?.invoke()
                                     onValueChange("")
                                 }
+                            }
+
+                            if (showCount && !multiline) {
+                                Text(
+                                    text = countText,
+                                    color = palette.textMuted,
+                                    fontSize = 12.sp,
+                                )
                             }
 
                             if (showPasswordToggle && resolvedType == NativeInputType.Password && !loading) {
@@ -505,13 +549,7 @@ fun NativeTextField(
                         }
                     }
 
-                    if (showCount) {
-                        val countText = countFormatter?.invoke(fieldValue.text.length, effectiveMaxLength)
-                            ?: if (effectiveMaxLength != null) {
-                                "${fieldValue.text.length} / $effectiveMaxLength"
-                            } else {
-                                fieldValue.text.length.toString()
-                            }
+                    if (showCount && multiline) {
                         Text(
                             text = countText,
                             color = palette.textMuted,
@@ -536,12 +574,14 @@ fun NativeTextArea(
     disabled: Boolean = false,
     readOnly: Boolean = false,
     round: Boolean = false,
+    bordered: Boolean = true,
     clearable: Boolean = false,
     loading: Boolean = false,
     showCount: Boolean = false,
     maxLength: Int? = null,
     allowInput: ((String) -> Boolean)? = null,
     countFormatter: ((Int, Int?) -> String)? = null,
+    textDecoration: TextDecoration? = null,
     rows: Int = 3,
     autosize: Boolean = false,
     minRows: Int = 3,
@@ -549,6 +589,8 @@ fun NativeTextArea(
     onEnter: (() -> Unit)? = null,
     onFocus: (() -> Unit)? = null,
     onBlur: (() -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    onKeyDown: ((Key) -> Boolean)? = null,
     onFocusChange: ((Boolean) -> Unit)? = null,
     previewState: NativeInputPreviewState? = null,
     slots: NativeFieldSlots = NativeFieldSlots(),
@@ -565,12 +607,14 @@ fun NativeTextArea(
         disabled = disabled,
         readOnly = readOnly,
         round = round,
+        bordered = bordered,
         clearable = clearable,
         loading = loading,
         showCount = showCount,
         maxLength = maxLength,
         allowInput = allowInput,
         countFormatter = countFormatter,
+        textDecoration = textDecoration,
         singleLine = false,
         rows = rows,
         autosize = autosize,
@@ -579,6 +623,8 @@ fun NativeTextArea(
         onEnter = onEnter,
         onFocus = onFocus,
         onBlur = onBlur,
+        onClear = onClear,
+        onKeyDown = onKeyDown,
         onFocusChange = onFocusChange,
         previewState = previewState,
         slots = slots,
@@ -627,10 +673,18 @@ fun NativePairInput(
         NativeStatus.Warning -> palette.warning
         NativeStatus.Error -> palette.error
     }
+    val activeBorderColor = when (status) {
+        NativeStatus.Default -> palette.primary
+        else -> statusColor
+    }
+    val caretColor = when (status) {
+        NativeStatus.Default -> palette.primary
+        else -> statusColor
+    }
     val borderColor by animateColorAsState(
         targetValue = when {
             disabled -> inputTokens.borderDisabled
-            focused -> palette.primary
+            focused -> activeBorderColor
             status != NativeStatus.Default -> statusColor
             hovered -> inputTokens.borderHover
             else -> inputTokens.border
@@ -691,7 +745,7 @@ fun NativePairInput(
 
     val shape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)
     val reserveTrailingSpace = clearable
-    val showClear = clearable && (startValue.isNotEmpty() || endValue.isNotEmpty()) && !disabled && !readOnly
+    val showClear = clearable && (startValue.isNotEmpty() || endValue.isNotEmpty()) && (focused || hovered) && !disabled && !readOnly
 
     Box(
         modifier = modifier
@@ -710,7 +764,10 @@ fun NativePairInput(
                 }
                 if (ringStroke > 0f) {
                     val ringColor = if (focusAlpha > 0f) {
-                        inputTokens.focusRing.copy(alpha = focusAlpha)
+                        when (status) {
+                            NativeStatus.Default -> inputTokens.focusRing.copy(alpha = focusAlpha)
+                            else -> activeBorderColor.copy(alpha = 0.24f * focusAlpha)
+                        }
                     } else {
                         inputTokens.hoverOutline.copy(alpha = hoverAlpha)
                     }
@@ -749,7 +806,7 @@ fun NativePairInput(
                 readOnly = readOnly,
                 singleLine = true,
                 interactionSource = startInteraction,
-                cursorBrush = SolidColor(palette.primary),
+                cursorBrush = SolidColor(caretColor),
                 textStyle = TextStyle(
                     color = if (disabled) palette.textDisabled else palette.text,
                     lineHeight = lineHeight.value.sp,
@@ -786,7 +843,7 @@ fun NativePairInput(
                 readOnly = readOnly,
                 singleLine = true,
                 interactionSource = endInteraction,
-                cursorBrush = SolidColor(palette.primary),
+                cursorBrush = SolidColor(caretColor),
                 textStyle = TextStyle(
                     color = if (disabled) palette.textDisabled else palette.text,
                     lineHeight = lineHeight.value.sp,
@@ -812,9 +869,9 @@ fun NativePairInput(
 
         }
 
-        if (showClear) {
+        if (clearable) {
             Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                ClearButton(tokens = inputTokens) {
+                ClearButton(tokens = inputTokens, visible = showClear) {
                     onStartValueChange("")
                     onEndValueChange("")
                 }
@@ -863,7 +920,7 @@ private fun NativePairSeparator(separator: String, color: Color) {
 }
 
 @Composable
-private fun ClearButton(tokens: NativeInputTokens, onClick: () -> Unit) {
+private fun ClearButton(tokens: NativeInputTokens, visible: Boolean, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val pressed by interactionSource.collectIsPressedAsState()
@@ -891,30 +948,39 @@ private fun ClearButton(tokens: NativeInputTokens, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(16.dp)
-            .background(background, RoundedCornerShape(999.dp))
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick,
-            )
-            .pointerHoverIcon(PointerIcon.Hand),
+            .then(
+                if (visible) {
+                    Modifier
+                        .background(background, RoundedCornerShape(999.dp))
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = onClick,
+                        )
+                        .pointerHoverIcon(PointerIcon.Hand)
+                } else {
+                    Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(10.dp)) {
-            drawLine(
-                color = iconColor,
-                start = Offset(2f, 2f),
-                end = Offset(size.width - 2f, size.height - 2f),
-                strokeWidth = 1.7f,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = iconColor,
-                start = Offset(size.width - 2f, 2f),
-                end = Offset(2f, size.height - 2f),
-                strokeWidth = 1.7f,
-                cap = StrokeCap.Round,
-            )
+        if (visible) {
+            Canvas(modifier = Modifier.size(10.dp)) {
+                drawLine(
+                    color = iconColor,
+                    start = Offset(2f, 2f),
+                    end = Offset(size.width - 2f, size.height - 2f),
+                    strokeWidth = 1.7f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = iconColor,
+                    start = Offset(size.width - 2f, 2f),
+                    end = Offset(2f, size.height - 2f),
+                    strokeWidth = 1.7f,
+                    cap = StrokeCap.Round,
+                )
+            }
         }
     }
 }
