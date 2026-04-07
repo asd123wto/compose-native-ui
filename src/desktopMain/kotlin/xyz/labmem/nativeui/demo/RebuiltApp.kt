@@ -66,6 +66,7 @@ private const val PAGE_SPLIT = "split"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_INPUT = "input"
 private const val PAGE_INPUT_NUMBER = "input-number"
+private const val PAGE_AUTO_COMPLETE = "auto-complete"
 private const val PAGE_FORM = "form"
 private const val PAGE_SELECT = "select"
 private const val PAGE_SWITCH = "switch"
@@ -105,6 +106,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_BUTTON, "Button 按钮"),
             sidebarMenuItem(PAGE_INPUT, "Input 输入框"),
             sidebarMenuItem(PAGE_INPUT_NUMBER, "Input Number 数字输入"),
+            sidebarMenuItem(PAGE_AUTO_COMPLETE, "Auto Complete 自动填充"),
             sidebarMenuItem(PAGE_FORM, "Form 表单"),
             sidebarMenuItem(PAGE_SELECT, "Select 选择器"),
             sidebarMenuItem(PAGE_SWITCH, "Switch 开关"),
@@ -389,6 +391,7 @@ private fun RenderDocPage(
         PAGE_BUTTON -> ButtonPageAdvanced()
         PAGE_INPUT -> InputPageAdvanced()
         PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
+        PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()
         PAGE_FORM -> FormPageAdvanced(onPushMessage = onPushMessage)
         PAGE_SELECT -> SelectPageAdvanced()
         PAGE_SWITCH -> SwitchPageAdvanced()
@@ -487,7 +490,7 @@ private fun OverviewPage() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
                 Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
-                Text("3. 当前已完整覆盖：Layout、Space、Grid、Flex、Split、Button、Input、Input Number、Form、Select、Switch、Checkbox、Radio、Tabs、Menu、Dropdown、Message、Notification、Dialog。", color = palette.text)
+                Text("3. 当前已完整覆盖：Layout、Space、Grid、Flex、Split、Button、Input、Input Number、Auto Complete、Form、Select、Switch、Checkbox、Radio、Tabs、Menu、Dropdown、Message、Notification、Dialog。", color = palette.text)
             }
         }
     }

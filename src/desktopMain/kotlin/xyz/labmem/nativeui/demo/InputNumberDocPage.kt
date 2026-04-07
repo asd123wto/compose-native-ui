@@ -125,7 +125,7 @@ fun InputNumberPageAdvanced(
                         NativeInputNumber(
                             value = value,
                             onValueChange = { value = it },
-                            modifier = Modifier.width(220.dp),
+                            modifier = Modifier.weight(1f),
                             clearable = true,
                             loading = loading,
                         )

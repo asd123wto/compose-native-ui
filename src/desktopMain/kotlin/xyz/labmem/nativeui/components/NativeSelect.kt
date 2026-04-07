@@ -3,8 +3,13 @@
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,10 +51,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -81,6 +88,9 @@ import kotlinx.coroutines.delay
 import kotlin.math.max
 
 private val NaiveSelectEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val NaiveSelectEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+private val NaiveSelectEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private const val NativeSelectDismissGuardNanos = 650_000_000L
 
 private fun isSelectSubmitKey(event: KeyEvent): Boolean {
     return event.key == Key.Enter || event.key == Key.NumPadEnter
@@ -107,6 +117,15 @@ enum class NativeSelectPlacement {
     BottomEnd,
     TopStart,
     TopEnd,
+}
+
+private fun selectMenuTransformOrigin(placement: NativeSelectPlacement): TransformOrigin {
+    return when (placement) {
+        NativeSelectPlacement.BottomStart -> TransformOrigin(0f, 0f)
+        NativeSelectPlacement.BottomEnd -> TransformOrigin(1f, 0f)
+        NativeSelectPlacement.TopStart -> TransformOrigin(0f, 1f)
+        NativeSelectPlacement.TopEnd -> TransformOrigin(1f, 1f)
+    }
 }
 
 @Stable
@@ -426,6 +445,12 @@ fun NativeSelect(
                 .onSizeChanged { widthPx = it.width }
                 .onPointerEvent(PointerEventType.Enter) { hovered = true }
                 .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .onPointerEvent(PointerEventType.Press) {
+                    if (!disabled && expanded && !filterable) {
+                        lastDismissNanos = System.nanoTime()
+                        setExpanded(false)
+                    }
+                }
                 .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                 .background(backgroundColor, RoundedCornerShape(metrics.radiusSmall))
                 .border(1.dp, borderColor, RoundedCornerShape(metrics.radiusSmall))
@@ -436,7 +461,7 @@ fun NativeSelect(
                     interactionSource = triggerClickInteraction,
                 ) {
                     val now = System.nanoTime()
-                    if (!expanded && now - lastDismissNanos < 180_000_000L) return@clickable
+                    if (!expanded && now - lastDismissNanos < NativeSelectDismissGuardNanos) return@clickable
                     setExpanded(!expanded)
                     if (!expanded && (filterable || showOnFocus)) {
                         requestInputFocusSignal += 1
@@ -563,6 +588,8 @@ fun NativeSelect(
 
         if (expanded) {
             val width = with(density) { max(widthPx, 1).toDp() }
+            val menuShape = RoundedCornerShape(metrics.radiusLarge)
+            val transformOrigin = selectMenuTransformOrigin(placement)
             key(placement) {
                 Popup(
                     popupPositionProvider = menuPositionProvider,
@@ -576,44 +603,68 @@ fun NativeSelect(
                         dismissOnClickOutside = true,
                     ),
                 ) {
-                Column(
-                    modifier = Modifier
-                        .then(
-                            if (consistentMenuWidth) Modifier.width(width)
-                            else Modifier.widthIn(min = 220.dp, max = 420.dp),
-                        )
-                        .background(tokens.menuBackground, RoundedCornerShape(metrics.radiusLarge))
-                        .border(1.dp, tokens.menuBorder, RoundedCornerShape(metrics.radiusLarge))
-                        .padding(vertical = 6.dp),
-                ) {
-                    header?.let {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { it() }
-                    }
-                    if (nodes.isEmpty() && !loading) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp)) {
-                            if (empty != null) empty() else Text("鏆傛棤鏁版嵁", color = tokens.emptyText, fontSize = 12.sp)
+                    val menuVisibleState = remember { MutableTransitionState(false) }
+                    menuVisibleState.targetState = true
+                    AnimatedVisibility(
+                        visibleState = menuVisibleState,
+                        enter = fadeIn(tween(90, easing = NaiveSelectEaseOut)) +
+                            scaleIn(
+                                animationSpec = tween(160, easing = NaiveSelectEaseOut),
+                                initialScale = 0.98f,
+                                transformOrigin = transformOrigin,
+                            ),
+                        exit = fadeOut(tween(100, easing = NaiveSelectEaseIn)) +
+                            scaleOut(
+                                animationSpec = tween(100, easing = NaiveSelectEaseIn),
+                                targetScale = 0.98f,
+                                transformOrigin = transformOrigin,
+                            ),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .then(
+                                    if (consistentMenuWidth) Modifier.width(width)
+                                    else Modifier.widthIn(min = 220.dp, max = 420.dp),
+                                )
+                                .shadow(elevation = 7.dp, shape = menuShape, clip = false),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                .background(tokens.menuBackground, menuShape)
+                                .border(1.dp, tokens.menuBorder, menuShape)
+                                .padding(vertical = 6.dp),
+                            ) {
+                                header?.let {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { it() }
+                                }
+                                if (nodes.isEmpty() && !loading) {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp)) {
+                                        if (empty != null) empty() else Text("鏆傛棤鏁版嵁", color = tokens.emptyText, fontSize = 12.sp)
+                                    }
+                                } else {
+                                    SelectMenu(
+                                        nodes = nodes,
+                                        selectedValues = selectedValues.toSet(),
+                                        showCheckmark = showCheckmark,
+                                        virtualScroll = virtualScroll,
+                                        maxHeight = menuMaxHeight,
+                                        onScroll = onScroll,
+                                        renderOption = renderOption,
+                                        onOptionSelect = { option ->
+                                            if (option.disabled) return@SelectMenu
+                                            if (multiple) setMulti(option) else setSingle(option)
+                                        },
+                                        onCreateSelect = { raw -> createOrSelect(raw) },
+                                    )
+                                }
+                                action?.let {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { it() }
+                                }
+                            }
                         }
-                    } else {
-                        SelectMenu(
-                            nodes = nodes,
-                            selectedValues = selectedValues.toSet(),
-                            showCheckmark = showCheckmark,
-                            virtualScroll = virtualScroll,
-                            maxHeight = menuMaxHeight,
-                            onScroll = onScroll,
-                            renderOption = renderOption,
-                            onOptionSelect = { option ->
-                                if (option.disabled) return@SelectMenu
-                                if (multiple) setMulti(option) else setSingle(option)
-                            },
-                            onCreateSelect = { raw -> createOrSelect(raw) },
-                        )
-                    }
-                    action?.let {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)) { it() }
                     }
                 }
-            }
             }
         }
     }
