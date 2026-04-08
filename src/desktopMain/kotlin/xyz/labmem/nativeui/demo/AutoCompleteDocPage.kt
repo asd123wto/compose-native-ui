@@ -3,6 +3,7 @@ package xyz.labmem.nativeui.demo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,22 +32,38 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 fun AutoCompletePageAdvanced() {
     DocPageHeader(
         title = "自动填充 Auto Complete",
-        subtitle = "用来当搜索提示或者类似的东西。实现对齐 Naive UI AutoComplete 的输入建议、选项选择和自定义渲染能力。",
+        subtitle = "用来做搜索提示或者类似的补全输入，文档页按 Naive UI auto-complete 的 zhCN demo 顺序组织。",
     )
 
     DocIntroSection(
-        summary = "NativeAutoComplete 基于 NativeTextField 和弹出菜单实现，使用受控 value / onValueChange 模式，并支持 Compose slot 形式的自定义输入和自定义选项渲染。",
+        summary = "NativeAutoComplete 基于输入框和弹出菜单实现，使用受控 value / onValueChange 模式，并支持 Compose slot 形式的自定义输入和选项渲染。",
         notes = listOf(
-            "默认展示逻辑与 Naive UI 一致：聚焦后，输入值非空才展示菜单；也可以用 getShow 自定义展示条件。",
+            "默认显示逻辑与 Naive UI 一致：聚焦后，输入值非空时显示菜单；也可以通过 getShow 自定义显示条件。",
             "options 支持普通选项和分组选项；字符串选项在 Kotlin 中用 NativeAutoCompleteOption(value) 表达。",
-            "DOM 相关的 to / inputProps / menuProps / scrollbarProps 不直接照搬，Compose 中分别由 Popup、Modifier 和组件 slot 承担。",
+            "DOM 相关的 to / inputProps / menuProps / scrollbarProps 没有直接照搬，Compose 里分别由 Popup、Modifier 和 slot 承担。",
         ),
     )
 
     NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI auto-complete zhCN demo") {
         DocCardGrid {
             listOf(
-                autoCompleteCard("基础用法", "basic.demo.vue", "NativeAutoComplete(value = value, options = emailOptions(value), clearable = true)") {
+                autoCompleteCard(
+                    title = "基础用法",
+                    description = "最基础的自动补全输入示例。",
+                    code = {
+                        """
+                        var value by remember { mutableStateOf("") }
+
+                        NativeAutoComplete(
+                            value = value,
+                            onValueChange = { value = it.orEmpty() },
+                            options = emailOptions(value),
+                            placeholder = "邮箱",
+                            clearable = true,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf("") }
                     NativeAutoComplete(
                         value = value,
@@ -56,13 +73,40 @@ fun AutoCompletePageAdvanced() {
                         clearable = true,
                     )
                 },
-                autoCompleteCard("尺寸", "size.demo.vue", "NativeAutoComplete(size = NativeSize.Small / Medium / Large)") {
+                autoCompleteCard(
+                    title = "尺寸",
+                    description = "支持 small、medium 和 large 三种尺寸。",
+                    code = {
+                        """
+                        NativeAutoComplete(
+                            value = value,
+                            onValueChange = { value = it.orEmpty() },
+                            options = emailOptions(value),
+                            placeholder = "邮箱",
+                            size = NativeSize.Small,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf("") }
                     NativeAutoComplete(value = value, onValueChange = { value = it.orEmpty() }, options = emailOptions(value), placeholder = "邮箱", size = NativeSize.Small)
                     NativeAutoComplete(value = value, onValueChange = { value = it.orEmpty() }, options = emailOptions(value), placeholder = "邮箱", size = NativeSize.Medium)
                     NativeAutoComplete(value = value, onValueChange = { value = it.orEmpty() }, options = emailOptions(value), placeholder = "邮箱", size = NativeSize.Large)
                 },
-                autoCompleteCard("成组", "group.demo.vue", "NativeAutoComplete(options = groupedEmailOptions(value))") {
+                autoCompleteCard(
+                    title = "成组",
+                    description = "选项可以按提供方分组展示。",
+                    code = {
+                        """
+                        NativeAutoComplete(
+                            value = value,
+                            onValueChange = { value = it.orEmpty() },
+                            options = groupedEmailOptions(value),
+                            placeholder = "邮箱",
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf("") }
                     NativeAutoComplete(
                         value = value,
@@ -71,7 +115,31 @@ fun AutoCompletePageAdvanced() {
                         placeholder = "邮箱",
                     )
                 },
-                autoCompleteCard("自定义输入元素", "custom-input.demo.vue", "NativeAutoComplete(input = { scope -> NativeTextArea(...) })") {
+                autoCompleteCard(
+                    title = "自定义输入元素",
+                    description = "你可以替换 AutoComplete 默认的输入元素。",
+                    code = {
+                        """
+                        NativeAutoComplete(
+                            value = value,
+                            onValueChange = { value = it.orEmpty() },
+                            options = emailOptions(value),
+                            input = { scope ->
+                                NativeTextArea(
+                                    value = scope.value.orEmpty(),
+                                    onValueChange = scope.handleInput,
+                                    placeholder = "邮箱",
+                                    autosize = true,
+                                    minRows = 2,
+                                    maxRows = 3,
+                                    onFocus = scope.handleFocus,
+                                    onBlur = scope.handleBlur,
+                                )
+                            },
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf("") }
                     NativeAutoComplete(
                         value = value,
@@ -91,7 +159,21 @@ fun AutoCompletePageAdvanced() {
                         },
                     )
                 },
-                autoCompleteCard("选择后的动作", "after-select.demo.vue", "NativeAutoComplete(clearAfterSelect = true / blurAfterSelect = true)") {
+                autoCompleteCard(
+                    title = "选择后的动作",
+                    description = "在选中选项后清除内容，或者选中后直接 Blur。",
+                    code = {
+                        """
+                        NativeAutoComplete(
+                            value = value,
+                            onValueChange = { value = it.orEmpty() },
+                            options = emailOptions(value),
+                            clearAfterSelect = true,
+                            placeholder = "选择后清空",
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf("") }
                     NativeAutoComplete(
                         value = value,
@@ -108,7 +190,21 @@ fun AutoCompletePageAdvanced() {
                         placeholder = "选择后 Blur",
                     )
                 },
-                autoCompleteCard("是否显示菜单", "show-options-by-value.demo.vue", "NativeAutoComplete(getShow = { it == \"a\" })") {
+                autoCompleteCard(
+                    title = "是否显示菜单",
+                    description = "你可以根据输入值来决定是否显示菜单。",
+                    code = {
+                        """
+                        NativeAutoComplete(
+                            value = value,
+                            onValueChange = { value = it.orEmpty() },
+                            options = emailOptions(value),
+                            placeholder = "输入 a 显示菜单",
+                            getShow = { it == "a" },
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf("") }
                     NativeAutoComplete(
                         value = value,
@@ -118,7 +214,26 @@ fun AutoCompletePageAdvanced() {
                         getShow = { it == "a" },
                     )
                 },
-                autoCompleteCard("自定义渲染", "customized-rendering.demo.vue", "NativeAutoComplete(renderLabel = { option, _ -> ... })") {
+                autoCompleteCard(
+                    title = "自定义渲染",
+                    description = "使用 render-label 自定义选项内容。",
+                    code = {
+                        """
+                        NativeAutoComplete(
+                            value = value,
+                            onValueChange = { value = it.orEmpty() },
+                            options = emailOptions(value),
+                            placeholder = "邮箱",
+                            renderLabel = { option, _ ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(option.label)
+                                    AutoCompleteEmailTag()
+                                }
+                            },
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf("") }
                     NativeAutoComplete(
                         value = value,
@@ -133,11 +248,40 @@ fun AutoCompletePageAdvanced() {
                         },
                     )
                 },
-                autoCompleteCard("验证状态", "status.demo.vue", "NativeAutoComplete(status = NativeStatus.Warning / Error)") {
+                autoCompleteCard(
+                    title = "验证状态",
+                    description = "输入的验证状态可以脱离表单使用。",
+                    code = {
+                        """
+                        NativeAutoComplete(
+                            value = "",
+                            onValueChange = {},
+                            options = emptyList(),
+                            status = NativeStatus.Warning,
+                            placeholder = "",
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     NativeAutoComplete(value = "", onValueChange = {}, options = emptyList(), status = NativeStatus.Warning, placeholder = "")
                     NativeAutoComplete(value = "", onValueChange = {}, options = emptyList(), status = NativeStatus.Error, placeholder = "")
                 },
-                autoCompleteCard("追加模式", "append.demo.vue", "NativeAutoComplete(append = true, getShow = { it.endsWith(\"@\") })") {
+                autoCompleteCard(
+                    title = "追加模式",
+                    description = "在选中选项后追加到输入框中，而不是直接覆盖，通常配合 getShow 使用。",
+                    code = {
+                        """
+                        NativeAutoComplete(
+                            value = appendValue,
+                            onValueChange = { appendValue = it.orEmpty() },
+                            options = domainOptions(),
+                            append = true,
+                            getShow = { it.endsWith("@") },
+                            placeholder = "配合 get-show 选择后追加",
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf("") }
                     var appendValue by remember { mutableStateOf("") }
                     NativeAutoComplete(
@@ -172,12 +316,12 @@ fun AutoCompletePageAdvanced() {
             DocApiRow("bordered", "Boolean", "true", "是否显示输入框边框"),
             DocApiRow("clearable", "Boolean", "false", "是否支持清除"),
             DocApiRow("disabled", "Boolean", "false", "是否禁用"),
-            DocApiRow("loading", "Boolean", "false", "是否展示加载状态"),
+            DocApiRow("loading", "Boolean", "false", "是否显示加载状态"),
             DocApiRow("placeholder", "String", "\"请输入\"", "占位文本"),
             DocApiRow("placement", "NativeAutoCompletePlacement", "BottomStart", "弹出位置，覆盖 Naive UI 的 12 个 placement"),
-            DocApiRow("getShow", "((String) -> Boolean)?", "null", "根据输入值决定聚焦时是否展示菜单"),
-            DocApiRow("showEmpty", "Boolean", "false", "无选项时是否展示菜单"),
-            DocApiRow("size", "NativeSize", "Medium", "尺寸；Tiny 是 Compose 侧扩展"),
+            DocApiRow("getShow", "((String) -> Boolean)?", "null", "根据输入值决定聚焦时是否显示菜单"),
+            DocApiRow("showEmpty", "Boolean", "false", "无选项时是否显示菜单"),
+            DocApiRow("size", "NativeSize", "Medium", "尺寸"),
             DocApiRow("status", "NativeStatus", "Default", "验证状态"),
             DocApiRow("menuMaxHeight", "Dp", "320.dp", "菜单最大高度"),
             DocApiRow("renderLabel", "Composable slot", "null", "自定义选项标签"),
@@ -195,9 +339,9 @@ fun AutoCompletePageAdvanced() {
     DocSummarySection(
         summary = "AutoComplete 已接入数据录入组件线，后续 Form 可以直接复用它补齐邮箱、搜索提示等场景。",
         highlights = listOf(
-            "已覆盖 Naive UI 的 9 个 zhCN demo：基础、尺寸、成组、自定义输入、选择后动作、展示条件、自定义渲染、验证状态、追加模式。",
-            "Compose 侧额外支持 NativeAutoCompleteController 和 slot 化输入，便于接入 TextArea 或其它自定义输入组件。",
-            "DOM 属性类 API 没有照搬，已在说明中标注为使用 Modifier / Popup / slot 替代。",
+            "已覆盖 Naive UI 的 9 个 zhCN demo：基础、尺寸、成组、自定义输入、选择后动作、显示条件、自定义渲染、验证状态、追加模式。",
+            "这次顺手补齐了所有卡片的说明和示例代码，不再用 demo 文件名占位。",
+            "Compose 侧额外保留了 slot 化输入能力，方便接入 TextArea 或其他自定义输入组件。",
         ),
     )
 }
@@ -205,8 +349,8 @@ fun AutoCompletePageAdvanced() {
 private fun autoCompleteCard(
     title: String,
     description: String,
-    code: String,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    code: () -> String,
+    content: @Composable ColumnScope.() -> Unit,
 ): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
 
 private fun emailOptions(value: String?): List<NativeAutoCompleteEntry> {

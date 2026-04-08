@@ -79,6 +79,84 @@ fun FormPageAdvanced(
 ) {
     DocPageHeader(
         title = "表单 Form",
+        subtitle = "按 Naive UI Form demo 页的顺序组织场景；仓库里暂时没有的表单组件先保留占位并标注后续优先实现。",
+    )
+
+    DocIntroSection(
+        summary = "这一页优先保证与 Naive UI form demo 的结构和行为接近。当前缺少 DatePicker、TimePicker、Slider、Transfer 等组件，所以在 top / left 场景里会保留占位说明，而不是拿别的组件硬凑。",
+        notes = listOf(
+            "表单 API 命名与 Naive UI 对齐，inline、labelPlacement、labelWidth、rules、validateMessages、feedback、validationStatus 等保持一致。",
+            "Compose 额外能力保留在最后一个扩展卡片里，不影响前面的 Naive UI 对照场景。",
+            "需要提示结果的示例统一接入消息组件视口，不再只改卡片内文案。",
+        ),
+    )
+
+    NativeSection(title = "组件示例", subtitle = "顺序与 Naive UI form demo 一致") {
+        DocCardColumn {
+            listOf(
+                card("行内表单", "一个行内表单的例子。", inlineCode()) { InlineFormDemo(onPushMessage) },
+                card("自定义规则", "有时内置的 trigger 无法满足验证需求，可以设定自定义 trigger 然后手动触发它。", customRuleCode()) { CustomRuleDemo(onPushMessage) },
+                card("异常值警告", "对可能异常的值显示警告，但不希望 validate 方法抛出异常时，可以使用 warning 级规则。", abnormalWarningCode()) { AbnormalWarningDemo(onPushMessage) },
+                card("自定义验证", "需要自定义验证时机和效果时，可以使用 validationStatus 和 feedback 控制表单项状态。", customValidationCode()) { CustomValidationDemo() },
+                card("国际化", "表单规则支持 renderMessage，你可以利用它来完成验证信息的国际化。", i18nCode()) { I18nDemo() },
+                card("标签上置", "使用 grid 和 form-item-gi 可以更轻松地编写复杂表单。", topCode()) { TopPlacementDemo(onPushMessage) },
+                card("标签左置", "传统的左侧标签布局，适合信息密度更高的表单。", leftCode()) { LeftPlacementDemo(onPushMessage) },
+                card("只使用 FormItem", "你可以单独使用 FormItem，而不把它包在 Form 里。", itemOnlyCode()) { ItemOnlyDemo() },
+                card("异步验证", "规则可以返回 Promise，用来处理服务端或异步校验。", asyncCode()) { AsyncValidationDemo(onPushMessage) },
+                card("表单禁用", "整张表单禁用后，内部录入组件都应该进入禁用态。", disabledCode()) { DisabledDemo() },
+                card("显示标签", "如果 FormItem 没有显式设置 showLabel，则会继承 Form 的 showLabel。", showLabelCode()) { ShowLabelDemo() },
+                card("部分规则", "在验证过程中，你可以只应用一部分规则，而不是每次都验证整张表单。", partialRulesCode()) { PartialRulesDemo(onPushMessage) },
+                card("自定义验证消息", "你可以自定义 async-validator 的默认验证消息。", customMessagesCode()) { CustomMessagesDemo(onPushMessage) },
+                card("动态表单", "动态增加和删除表单项。", dynamicCode()) { DynamicFormDemo(onPushMessage) },
+                card("反馈样式", "使用 feedbackStyle 可以自定义反馈信息的显示样式。", feedbackStyleCode()) { FeedbackStyleDemo() },
+                card("自定义反馈", "通过 renderFeedback 自定义 FormItem 的反馈渲染方式。", renderFeedbackCode()) { RenderFeedbackDemo() },
+                card("Compose 扩展", "补充一个不在 Naive UI 原始 demo 中的 Compose 扩展示例。", composeCode()) { ComposeExtensionDemo(onPushMessage) },
+            )
+        }
+    }
+
+    DocApiSection(
+        title = "Form API",
+        rows = listOf(
+            DocApiRow("inline", "Boolean", "false", "是否使用行内表单布局。"),
+            DocApiRow("labelWidth", "NativeFormLabelWidth?", "null", "支持 Fixed(...) 和 Auto。"),
+            DocApiRow("labelPlacement", "NativeFormLabelPlacement", "Top", "标签位置：左侧或上方。"),
+            DocApiRow("model", "Any?", "null", "path 对应的数据源，推荐 Map / List。"),
+            DocApiRow("rules", "NativeFormRules", "emptyMap()", "支持 path 平铺或嵌套 Map。"),
+            DocApiRow("validateMessages", "NativeFormValidateMessages", "默认值", "自定义默认校验文案。"),
+            DocApiRow("showFeedback", "Boolean", "true", "是否显示校验反馈。"),
+            DocApiRow("showLabel", "Boolean", "true", "是否显示标签。"),
+            DocApiRow("showRequireMark", "Boolean", "true", "是否显示必填星号。"),
+            DocApiRow("requireMarkPlacement", "NativeFormRequireMarkPlacement", "Right", "必填星号位置。"),
+            DocApiRow("disabled", "Boolean", "false", "表单整体禁用。"),
+            DocApiRow("size", "NativeSize", "Medium", "表单尺寸。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "FormItem API",
+        rows = listOf(
+            DocApiRow("label", "String?", "null", "表单项标签。"),
+            DocApiRow("path", "String?", "null", "从 model 读取值并映射 rules。"),
+            DocApiRow("rule", "NativeFormRule / List<NativeFormRule>", "emptyList()", "表单项自身规则。"),
+            DocApiRow("feedback", "String?", "null", "手动覆盖反馈文案。"),
+            DocApiRow("validationStatus", "NativeFormValidationStatus?", "null", "手动覆盖状态。"),
+            DocApiRow("first", "Boolean", "false", "只保留首条命中的反馈。"),
+            DocApiRow("ignorePathChange", "Boolean", "false", "path 变化时是否保留反馈。"),
+            DocApiRow("showFeedback", "Boolean?", "null", "覆盖 form 的反馈显示。"),
+            DocApiRow("showLabel", "Boolean?", "null", "覆盖 form 的标签显示。"),
+            DocApiRow("controller", "NativeFormItemController?", "null", "单项 validate / restoreValidation。"),
+            DocApiRow("content state", "NativeFormItemState", "-", "Compose 扩展：暴露 inputStatus / disabled / requestValidation / clearValidation。"),
+        ),
+    )
+}
+
+@Composable
+fun LegacyFormPageAdvanced(
+    onPushMessage: ((NativeMessageItem) -> Unit)? = null,
+) {
+    DocPageHeader(
+        title = "表单 Form",
         subtitle = "按 Naive UI Form demo 页的顺序组织场景；仓库里暂时没有的表单组件先保留空位并标注后续优先实现。",
     )
 

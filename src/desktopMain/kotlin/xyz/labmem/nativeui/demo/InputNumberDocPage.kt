@@ -42,26 +42,54 @@ fun InputNumberPageAdvanced(
 ) {
     DocPageHeader(
         title = "数字输入 Input Number",
-        subtitle = "输入数字就用它。实现对齐 Naive UI InputNumber 的核心 API、按钮布局、解析格式化和校验行为。",
+        subtitle = "输入数字就用它，文档页按 Naive UI input-number 的 zhCN demo 顺序组织。",
     )
 
     DocIntroSection(
-        summary = "NativeInputNumber 是独立的数据录入组件，不再作为 Input 页面的补充示例。它基于 NativeTextField 的受控输入能力实现，并额外处理数字解析、格式化、步进、边界、精度与键盘交互。",
+        summary = "NativeInputNumber 是独立的数据录入组件，不再作为 Input 页面里的补充示例。它基于受控输入实现，并额外处理数字解析、格式化、步进、边界、精度与键盘交互。",
         notes = listOf(
-            "主 API 使用 Double? 对齐 Naive UI 的 number | null；保留 Int? 重载以兼容已有 Form demo。",
-            "parse / format / precision 会和 Naive UI 一样让 updateValueOnInput 在输入过程中失效，直到 blur 或 Enter 再提交。",
-            "buttonPlacement 支持 Right 与 Both；prefix / suffix / addIcon / minusIcon 都支持 Compose slot。",
+            "主 API 使用 Double? 对齐 Naive UI 的 number | null，同时保留 Int? 重载兼容现有场景。",
+            "parse / format / precision 会像 Naive UI 一样让 updateValueOnInput 在输入过程中失效，直到 blur 或 Enter 再提交。",
+            "buttonPlacement 支持 Right 和 Both；prefix / suffix / addIcon / minusIcon 都支持 Compose slot。",
         ),
     )
 
     NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI input-number zhCN demo") {
         DocCardGrid {
             listOf(
-                inputNumberCard("基础用法", "basic.demo.vue", "NativeInputNumber(value = value, onValueChange = { value = it }, clearable = true)") {
+                inputNumberCard(
+                    title = "基础用法",
+                    description = "最基础的数字输入示例。",
+                    code = {
+                        """
+                        var value by remember { mutableStateOf<Double?>(0.0) }
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            clearable = true,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     NativeInputNumber(value = value, onValueChange = { value = it }, clearable = true)
                 },
-                inputNumberCard("禁用", "disabled.demo.vue", "NativeInputNumber(value = value, onValueChange = { value = it }, disabled = disabled)") {
+                inputNumberCard(
+                    title = "禁用",
+                    description = "可以通过外部开关控制禁用状态。",
+                    code = {
+                        """
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            NativeSwitch(value = disabled, onValueChange = { disabled = it as Boolean })
+                            NativeInputNumber(
+                                value = value,
+                                onValueChange = { value = it },
+                                disabled = disabled,
+                            )
+                        }
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     var disabled by remember { mutableStateOf(true) }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -69,31 +97,63 @@ fun InputNumberPageAdvanced(
                         NativeInputNumber(value = value, onValueChange = { value = it }, disabled = disabled)
                     }
                 },
-                inputNumberCard("自定义解析", "parse.demo.vue", "NativeInputNumber(value = value, onValueChange = { value = it }, parse = ..., format = ...)") {
-                    var value1 by remember { mutableStateOf<Double?>(1075.0) }
-                    var value2 by remember { mutableStateOf<Double?>(1075.0) }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                inputNumberCard(
+                    title = "自定义解析",
+                    description = "你可以使用 parse 和 format 自定义解析与展示内容，例如增加千位分隔符。",
+                    code = {
+                        """
                         NativeInputNumber(
                             value = value1,
                             onValueChange = { value1 = it },
                             parse = ::parseCommaNumber,
                             format = ::formatCommaNumber,
                         )
-                        NativeInputNumber(
-                            value = value2,
-                            onValueChange = { value2 = it },
-                            parse = ::parseCurrencyNumber,
-                            format = ::formatCurrencyNumber,
-                        )
+                        """.trimIndent()
+                    },
+                ) {
+                    var value1 by remember { mutableStateOf<Double?>(1075.0) }
+                    var value2 by remember { mutableStateOf<Double?>(1075.0) }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NativeInputNumber(value = value1, onValueChange = { value1 = it }, parse = ::parseCommaNumber, format = ::formatCommaNumber)
+                        NativeInputNumber(value = value2, onValueChange = { value2 = it }, parse = ::parseCurrencyNumber, format = ::formatCurrencyNumber)
                     }
                 },
-                inputNumberCard("精度", "precision.demo.vue", "NativeInputNumber(value = value, onValueChange = { value = it }, precision = 2)") {
+                inputNumberCard(
+                    title = "精度",
+                    description = "设置 precision 可以控制数值精度。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            clearable = true,
+                            precision = 2,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value1 by remember { mutableStateOf<Double?>(null) }
                     var value2 by remember { mutableStateOf<Double?>(null) }
                     NativeInputNumber(value = value1, onValueChange = { value1 = it }, clearable = true, precision = 2)
                     NativeInputNumber(value = value2, onValueChange = { value2 = it }, clearable = true, precision = 0)
                 },
-                inputNumberCard("事件", "event.demo.vue", "NativeInputNumber(onValueChange = { message.info(\"update:value(\$it)\") })") {
+                inputNumberCard(
+                    title = "事件",
+                    description = "展示 update:value、focus 和 blur 事件。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = {
+                                value = it
+                                pushInputNumberMessage(onPushMessage, "update:value(${'$'}{formatDemoNumber(it)}")
+                            },
+                            onFocus = { pushInputNumberMessage(onPushMessage, "focus") },
+                            onBlur = { pushInputNumberMessage(onPushMessage, "blur") },
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     NativeInputNumber(
                         value = value,
@@ -105,54 +165,150 @@ fun InputNumberPageAdvanced(
                         onBlur = { pushInputNumberMessage(onPushMessage, "blur") },
                     )
                 },
-                inputNumberCard("前缀 & 后缀", "icon.demo.vue", "NativeInputNumber(prefix = { Text(\"￥\") }, suffix = { Text(\"%\") })") {
+                inputNumberCard(
+                    title = "前缀 & 后缀",
+                    description = "在前缀和后缀区域添加内容。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            prefix = { InputNumberAffix("￥") },
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     NativeInputNumber(value = value, onValueChange = { value = it }, prefix = { InputNumberAffix("￥") })
                     NativeInputNumber(value = value, onValueChange = { value = it }, suffix = { InputNumberAffix("%") })
                     NativeInputNumber(value = value, onValueChange = { value = it }, showButton = false, suffix = { InputNumberAffix("%") })
                 },
-                inputNumberCard("按钮位置", "button-placement.demo.vue", "NativeInputNumber(buttonPlacement = NativeInputNumberButtonPlacement.Both)") {
+                inputNumberCard(
+                    title = "按钮位置",
+                    description = "按钮可以被放在两侧。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            buttonPlacement = NativeInputNumberButtonPlacement.Both,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     NativeInputNumber(value = value, onValueChange = { value = it }, buttonPlacement = NativeInputNumberButtonPlacement.Both)
-                    NativeInputNumber(value = value, onValueChange = { value = it }, buttonPlacement = NativeInputNumberButtonPlacement.Both, prefix = { InputNumberAffix("\$") })
-                    NativeInputNumber(value = value, onValueChange = { value = it }, buttonPlacement = NativeInputNumberButtonPlacement.Both, suffix = { InputNumberAffix("฿") })
+                    NativeInputNumber(value = value, onValueChange = { value = it }, buttonPlacement = NativeInputNumberButtonPlacement.Both, prefix = { InputNumberAffix("$") })
+                    NativeInputNumber(value = value, onValueChange = { value = it }, buttonPlacement = NativeInputNumberButtonPlacement.Both, suffix = { InputNumberAffix("喔") })
                 },
-                inputNumberCard("加载状态", "loading.demo.vue", "NativeInputNumber(clearable = true, loading = loading)") {
+                inputNumberCard(
+                    title = "加载状态",
+                    description = "加载状态可以和开关组合使用。",
+                    code = {
+                        """
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            NativeSwitch(value = loading, onValueChange = { loading = it as Boolean })
+                            NativeInputNumber(
+                                value = value,
+                                onValueChange = { value = it },
+                                clearable = true,
+                                loading = loading,
+                            )
+                        }
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(null) }
                     var loading by remember { mutableStateOf(true) }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         NativeSwitch(value = loading, onValueChange = { loading = it as Boolean })
+                        NativeInputNumber(value = value, onValueChange = { value = it }, modifier = Modifier.weight(1f), clearable = true, loading = loading)
+                    }
+                },
+                inputNumberCard(
+                    title = "最小值 & 最大值",
+                    description = "你可以设定最小值和最大值。",
+                    code = {
+                        """
                         NativeInputNumber(
                             value = value,
                             onValueChange = { value = it },
-                            modifier = Modifier.weight(1f),
-                            clearable = true,
-                            loading = loading,
+                            placeholder = "最小值",
+                            min = -3.0,
+                            max = 5.0,
                         )
-                    }
-                },
-                inputNumberCard("最小值 & 最大值", "min-max.demo.vue", "NativeInputNumber(min = -3.0, max = 5.0)") {
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(null) }
                     NativeInputNumber(value = value, onValueChange = { value = it }, placeholder = "最小值", min = -3.0, max = 5.0)
                     NativeInputNumber(value = value, onValueChange = { value = it }, placeholder = "最大值", min = -5.0, max = 3.0)
                 },
-                inputNumberCard("尺寸", "size.demo.vue", "NativeInputNumber(size = NativeSize.Tiny / Small / Medium / Large)") {
+                inputNumberCard(
+                    title = "尺寸",
+                    description = "支持 tiny、small、medium 和 large 四种尺寸。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            size = NativeSize.Tiny,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     NativeInputNumber(value = value, onValueChange = { value = it }, size = NativeSize.Tiny)
                     NativeInputNumber(value = value, onValueChange = { value = it }, size = NativeSize.Small)
                     NativeInputNumber(value = value, onValueChange = { value = it }, size = NativeSize.Medium)
                     NativeInputNumber(value = value, onValueChange = { value = it }, size = NativeSize.Large)
                 },
-                inputNumberCard("间隔", "step.demo.vue", "NativeInputNumber(step = 2.0)") {
+                inputNumberCard(
+                    title = "间隔",
+                    description = "通过 step 控制每次增减的步长。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            step = 2.0,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     NativeInputNumber(value = value, onValueChange = { value = it }, step = 2.0)
                 },
-                inputNumberCard("自定义验证", "validator.demo.vue", "NativeInputNumber(validator = { it > 0 })") {
+                inputNumberCard(
+                    title = "自定义验证",
+                    description = "你可以通过 validator 自定义数值是否合法。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            validator = { it > 0 },
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     NativeInputNumber(value = value, onValueChange = { value = it }, validator = { it > 0 })
                     Text("仅允许大于 0 的值，非法时输入内容会进入错误态。", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
                 },
-                inputNumberCard("隐藏按钮", "show-button.demo.vue", "NativeInputNumber(showButton = showButton)") {
+                inputNumberCard(
+                    title = "隐藏按钮",
+                    description = "使用 showButton 控制是否显示按钮。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            showButton = showButton,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     var showButton by remember { mutableStateOf(true) }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,27 +321,75 @@ fun InputNumberPageAdvanced(
                         )
                     }
                 },
-                inputNumberCard("禁用键盘上下", "disable-keyboard.demo.vue", "NativeInputNumber(keyboard = NativeInputNumberKeyboard(arrowUp = false, arrowDown = false))") {
+                inputNumberCard(
+                    title = "禁用键盘上下",
+                    description = "设定 keyboard 来禁用键盘上下键。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            keyboard = NativeInputNumberKeyboard(arrowUp = false, arrowDown = false),
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(null) }
-                    NativeInputNumber(
-                        value = value,
-                        onValueChange = { value = it },
-                        keyboard = NativeInputNumberKeyboard(arrowUp = false, arrowDown = false),
-                    )
+                    NativeInputNumber(value = value, onValueChange = { value = it }, keyboard = NativeInputNumberKeyboard(arrowUp = false, arrowDown = false))
                 },
-                inputNumberCard("改变值的时机", "change-timing.demo.vue", "NativeInputNumber(updateValueOnInput = false, min = 20.0, max = 50.0)") {
+                inputNumberCard(
+                    title = "改变值的时机",
+                    description = "把 updateValueOnInput 设为 false，则在输入过程中不会立即改变值。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            updateValueOnInput = false,
+                            min = 20.0,
+                            max = 50.0,
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(35.0) }
                     NativeInputNumber(value = value, onValueChange = { value = it }, updateValueOnInput = false, placeholder = "", min = 20.0, max = 50.0)
                     NativeInputNumber(value = value, onValueChange = { value = it }, placeholder = "", min = 20.0, max = 50.0)
                     Text(formatDemoNumber(value), color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
                 },
-                inputNumberCard("验证状态", "status.demo.vue", "NativeInputNumber(status = NativeStatus.Warning / Error)") {
+                inputNumberCard(
+                    title = "验证状态",
+                    description = "输入的验证状态可以脱离表单使用。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = warning,
+                            onValueChange = { warning = it },
+                            status = NativeStatus.Warning,
+                            placeholder = "",
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var warning by remember { mutableStateOf<Double?>(null) }
                     var error by remember { mutableStateOf<Double?>(null) }
                     NativeInputNumber(value = warning, onValueChange = { warning = it }, status = NativeStatus.Warning, placeholder = "")
                     NativeInputNumber(value = error, onValueChange = { error = it }, status = NativeStatus.Error, placeholder = "")
                 },
-                inputNumberCard("自定义图标", "custom-icon.demo.vue", "NativeInputNumber(minusIcon = { ... }, addIcon = { ... })") {
+                inputNumberCard(
+                    title = "自定义图标",
+                    description = "使用自定义插槽替换默认加减图标。",
+                    code = {
+                        """
+                        NativeInputNumber(
+                            value = value,
+                            onValueChange = { value = it },
+                            minusIcon = { InputNumberSvgIcon(Res.drawable.input_number_arrow_down_circle) },
+                            addIcon = { InputNumberSvgIcon(Res.drawable.input_number_arrow_up_circle) },
+                        )
+                        """.trimIndent()
+                    },
+                ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     NativeInputNumber(
                         value = value,
@@ -219,12 +423,12 @@ fun InputNumberPageAdvanced(
             DocApiRow("disabled / readOnly", "Boolean", "false", "禁用与只读"),
             DocApiRow("round", "Boolean", "false", "圆角输入框"),
             DocApiRow("size", "NativeSize", "Medium", "尺寸：Tiny / Small / Medium / Large"),
-            DocApiRow("status", "NativeStatus", "Default", "验证状态：Success / Warning / Error"),
+            DocApiRow("status", "NativeStatus", "Default", "验证状态"),
             DocApiRow("prefix / suffix", "Composable slot", "null", "前后缀插槽"),
             DocApiRow("addIcon / minusIcon", "Composable slot", "null", "自定义加减图标"),
             DocApiRow("controller", "NativeInputController?", "null", "focus / blur / select 等实例操作"),
             DocApiRow("Int? 重载", "value: Int?", "-", "兼容已有整型输入场景"),
-            DocApiRow("未搬运项", "defaultValue / inputProps", "-", "Compose 以受控状态和 Modifier 为主，不照搬 DOM 非受控/原生属性"),
+            DocApiRow("未搬运项", "defaultValue / inputProps", "-", "Compose 以受控状态和 Modifier 为主，不照搬 DOM 非受控属性"),
         ),
         eventRows = listOf(
             DocApiRow("onFocus / onBlur", "(() -> Unit)?", "null", "焦点事件"),
@@ -235,9 +439,9 @@ fun InputNumberPageAdvanced(
     DocSummarySection(
         summary = "InputNumber 已从 Input 的补充示例升级为独立数据录入组件。",
         highlights = listOf(
-            "核心 API 对齐 Naive UI，并补了 Compose slot 形式的 prefix / suffix / addIcon / minusIcon。",
-            "精度、解析格式化、边界与自定义 validator 会共同决定按钮可用性和输入错误态。",
-            "Form 页面后续可以直接使用这个独立组件替换占位。",
+            "卡片说明和示例代码已全部补齐，不再用 demo 文件名或一行占位代码代替。",
+            "主线能力已经覆盖 Naive UI demo：解析格式化、精度、边界、步进、按钮位置、加载、状态、自定义图标等。",
+            "后续 Form 页面可以直接复用这个独立组件，不需要再用文本输入临时代替。",
         ),
     )
 }
@@ -245,7 +449,7 @@ fun InputNumberPageAdvanced(
 private fun inputNumberCard(
     title: String,
     description: String,
-    code: String,
+    code: () -> String,
     content: @Composable ColumnScope.() -> Unit,
 ): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
 
@@ -287,7 +491,7 @@ private fun formatCommaNumber(value: Double?): String {
 }
 
 private fun parseCurrencyNumber(input: String): Double? {
-    val nums = input.replace(",", "").replace("¥", "").trim()
+    val nums = input.replace(",", "").replace("楼", "").trim()
     return when {
         nums.isEmpty() -> null
         Regex("^\\d+(\\.(\\d+)?)?$").matches(nums) -> nums.toDouble()
@@ -297,7 +501,7 @@ private fun parseCurrencyNumber(input: String): Double? {
 
 private fun formatCurrencyNumber(value: Double?): String {
     if (value == null) return ""
-    return "${NumberFormat.getNumberInstance(Locale.US).format(value)} ¥"
+    return "${NumberFormat.getNumberInstance(Locale.US).format(value)} 楼"
 }
 
 private fun formatDemoNumber(value: Double?): String {
