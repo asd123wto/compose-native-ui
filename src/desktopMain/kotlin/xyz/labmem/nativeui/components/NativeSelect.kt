@@ -90,7 +90,7 @@ import kotlin.math.max
 private val NaiveSelectEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private val NaiveSelectEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 private val NaiveSelectEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
-private const val NativeSelectDismissGuardNanos = 650_000_000L
+private const val NativeSelectDismissGuardNanos = 180_000_000L
 
 private fun isSelectSubmitKey(event: KeyEvent): Boolean {
     return event.key == Key.Enter || event.key == Key.NumPadEnter
@@ -250,6 +250,7 @@ fun NativeSelect(
     var innerShow by remember { mutableStateOf(false) }
     var requestInputFocusSignal by remember { mutableStateOf(0) }
     var lastDismissNanos by remember { mutableLongStateOf(0L) }
+    var suppressNextToggle by remember { mutableStateOf(false) }
     val expanded = show ?: innerShow
     val created = remember { mutableStateListOf<NativeSelectOption>() }
 
@@ -447,7 +448,7 @@ fun NativeSelect(
                 .onPointerEvent(PointerEventType.Exit) { hovered = false }
                 .onPointerEvent(PointerEventType.Press) {
                     if (!disabled && expanded && !filterable) {
-                        lastDismissNanos = System.nanoTime()
+                        suppressNextToggle = true
                         setExpanded(false)
                     }
                 }
@@ -460,6 +461,10 @@ fun NativeSelect(
                     indication = null,
                     interactionSource = triggerClickInteraction,
                 ) {
+                    if (suppressNextToggle) {
+                        suppressNextToggle = false
+                        return@clickable
+                    }
                     val now = System.nanoTime()
                     if (!expanded && now - lastDismissNanos < NativeSelectDismissGuardNanos) return@clickable
                     setExpanded(!expanded)
@@ -613,10 +618,10 @@ fun NativeSelect(
                                 initialScale = 0.98f,
                                 transformOrigin = transformOrigin,
                             ),
-                        exit = fadeOut(tween(100, easing = NaiveSelectEaseIn)) +
+                        exit = fadeOut(tween(130, easing = NaiveSelectEaseIn)) +
                             scaleOut(
-                                animationSpec = tween(100, easing = NaiveSelectEaseIn),
-                                targetScale = 0.98f,
+                                animationSpec = tween(140, easing = NaiveSelectEaseIn),
+                                targetScale = 0.94f,
                                 transformOrigin = transformOrigin,
                             ),
                     ) {
