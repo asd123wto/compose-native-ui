@@ -67,6 +67,7 @@ private const val PAGE_BUTTON = "button"
 private const val PAGE_INPUT = "input"
 private const val PAGE_INPUT_NUMBER = "input-number"
 private const val PAGE_AUTO_COMPLETE = "auto-complete"
+private const val PAGE_CASCADER = "cascader"
 private const val PAGE_FORM = "form"
 private const val PAGE_SELECT = "select"
 private const val PAGE_SWITCH = "switch"
@@ -107,6 +108,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_INPUT, "Input 输入框"),
             sidebarMenuItem(PAGE_INPUT_NUMBER, "Input Number 数字输入"),
             sidebarMenuItem(PAGE_AUTO_COMPLETE, "Auto Complete 自动填充"),
+            sidebarMenuItem(PAGE_CASCADER, "Cascader 联级选择"),
             sidebarMenuItem(PAGE_FORM, "Form 表单"),
             sidebarMenuItem(PAGE_SELECT, "Select 选择器"),
             sidebarMenuItem(PAGE_SWITCH, "Switch 开关"),
@@ -392,6 +394,7 @@ private fun RenderDocPage(
         PAGE_INPUT -> InputPageAdvanced()
         PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
         PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()
+        PAGE_CASCADER -> CascaderPageAdvanced()
         PAGE_FORM -> FormPageAdvanced(onPushMessage = onPushMessage)
         PAGE_SELECT -> SelectPageAdvanced()
         PAGE_SWITCH -> SwitchPageAdvanced()

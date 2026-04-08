@@ -1,0 +1,1567 @@
+﻿package xyz.labmem.nativeui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import xyz.labmem.nativeui.components.NativeLoadingSpinner
+import xyz.labmem.nativeui.core.NativeSize
+import xyz.labmem.nativeui.core.NativeStatus
+import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import kotlin.math.max
+
+private val NativeCascaderEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val NativeCascaderEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+private val NativeCascaderEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private const val NativeCascaderDismissGuardNanos = 180_000_000L
+private val NativeCascaderColumnWidth = 180.dp
+
+private enum class NativeCascaderSelectionState { Unchecked, Indeterminate, Checked }
+
+data class NativeCascaderOption(
+    val label: String,
+    val value: Any = label,
+    val disabled: Boolean = false,
+    val children: List<NativeCascaderOption>? = null,
+    val isLeaf: Boolean? = null,
+)
+
+enum class NativeCascaderExpandTrigger { Click, Hover }
+
+enum class NativeCascaderCheckStrategy { All, Parent, Child }
+
+@Stable
+class NativeCascaderController {
+    internal var clearAction: (() -> Unit)? = null
+    internal var focusAction: (() -> Unit)? = null
+    internal var blurAction: (() -> Unit)? = null
+    internal var openAction: (() -> Unit)? = null
+    internal var closeAction: (() -> Unit)? = null
+    fun clear() = clearAction?.invoke()
+    fun focus() = focusAction?.invoke()
+    fun blur() = blurAction?.invoke()
+    fun open() = openAction?.invoke()
+    fun close() = closeAction?.invoke()
+}
+@Composable
+fun rememberNativeCascaderController(): NativeCascaderController = remember { NativeCascaderController() }
+
+fun nativeCascaderOptionsFromMaps(
+    rawOptions: List<Map<String, Any?>>,
+    labelField: String = "label",
+    valueField: String = "value",
+    childrenField: String = "children",
+    disabledField: String = "disabled",
+): List<NativeCascaderOption> = rawOptions.map { item ->
+    val rawChildren = item[childrenField] as? List<*>
+    NativeCascaderOption(
+        label = item[labelField]?.toString().orEmpty(),
+        value = item[valueField] ?: item[labelField]?.toString().orEmpty(),
+        disabled = item[disabledField] as? Boolean ?: false,
+        children = rawChildren
+            ?.filterIsInstance<Map<String, Any?>>()
+            ?.let { nativeCascaderOptionsFromMaps(it, labelField, valueField, childrenField, disabledField) },
+        isLeaf = if (rawChildren == null) null else rawChildren.isEmpty(),
+    )
+}
+
+private data class NativeCascaderPath(val nodes: List<NativeCascaderOption>) {
+    val last: NativeCascaderOption get() = nodes.last()
+    val value: Any get() = last.value
+    fun text(separator: String): String = nodes.joinToString(separator) { it.label }
+}
+
+private data class NativeCascaderCompression(
+    val allSelected: Boolean,
+    val hasSelectable: Boolean,
+    val display: List<NativeCascaderPath>,
+)
+
+private data class NativeCascaderPopupPositionProvider(
+    val placement: NativeSelectPlacement,
+    val gapPx: Int,
+    val marginPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val x = when (placement) {
+            NativeSelectPlacement.BottomStart, NativeSelectPlacement.TopStart -> anchorBounds.left
+            NativeSelectPlacement.BottomEnd, NativeSelectPlacement.TopEnd -> anchorBounds.right - popupContentSize.width
+        }.coerceIn(marginPx, (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx))
+        val preferTop = placement == NativeSelectPlacement.TopStart || placement == NativeSelectPlacement.TopEnd
+        val bottomY = anchorBounds.bottom + gapPx
+        val topY = anchorBounds.top - popupContentSize.height - gapPx
+        val y = if (preferTop) {
+            if (topY >= marginPx) topY else bottomY
+        } else {
+            val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+            if (bottomY <= maxY) bottomY else topY.coerceAtLeast(marginPx)
+        }
+        return IntOffset(x, y)
+    }
+}
+
+private fun nativeCascaderMenuTransformOrigin(placement: NativeSelectPlacement): TransformOrigin {
+    return when (placement) {
+        NativeSelectPlacement.BottomStart -> TransformOrigin(0f, 0f)
+        NativeSelectPlacement.BottomEnd -> TransformOrigin(1f, 0f)
+        NativeSelectPlacement.TopStart -> TransformOrigin(0f, 1f)
+        NativeSelectPlacement.TopEnd -> TransformOrigin(1f, 1f)
+    }
+}
+
+private fun nativeCascaderFindPath(
+    options: List<NativeCascaderOption>,
+    targetValue: Any,
+    prefix: List<NativeCascaderOption> = emptyList(),
+): NativeCascaderPath? {
+    options.forEach { option ->
+        val path = NativeCascaderPath(prefix + option)
+        if (option.value == targetValue) return path
+        option.children?.let { nativeCascaderFindPath(it, targetValue, path.nodes) }?.let { return it }
+    }
+    return null
+}
+
+private fun nativeCascaderCollectLeafPaths(
+    options: List<NativeCascaderOption>,
+    prefix: List<NativeCascaderOption>,
+): List<NativeCascaderPath> {
+    val result = mutableListOf<NativeCascaderPath>()
+    options.forEach { option ->
+        val path = NativeCascaderPath(prefix + option)
+        if (option.children.isNullOrEmpty()) {
+            if (option.isLeaf != false) result += path
+        } else {
+            result += nativeCascaderCollectLeafPaths(option.children, path.nodes)
+        }
+    }
+    return result
+}
+
+private fun nativeCascaderCollectTogglePaths(
+    path: NativeCascaderPath,
+    cascade: Boolean,
+): List<NativeCascaderPath> {
+    if (!cascade) return listOf(path)
+    if (path.last.children.isNullOrEmpty()) return listOf(path)
+    val leafPaths = nativeCascaderCollectLeafPaths(path.last.children.orEmpty(), path.nodes)
+    return if (leafPaths.isEmpty()) listOf(path) else leafPaths
+}
+
+private fun nativeCascaderCollectSelectableLeafPaths(
+    path: NativeCascaderPath,
+    allowCheckingNotLoaded: Boolean = false,
+): List<NativeCascaderPath> {
+    val option = path.last
+    if (option.disabled) return emptyList()
+    val children = option.children.orEmpty()
+    if (children.isEmpty()) {
+        return if (option.isLeaf != false || allowCheckingNotLoaded) listOf(path) else emptyList()
+    }
+    val result = mutableListOf<NativeCascaderPath>()
+    children.forEach { child ->
+        result += nativeCascaderCollectSelectableLeafPaths(
+            path = NativeCascaderPath(path.nodes + child),
+            allowCheckingNotLoaded = allowCheckingNotLoaded,
+        )
+    }
+    return result
+}
+
+private fun nativeCascaderExpandMultipleValues(
+    options: List<NativeCascaderOption>,
+    values: List<Any>,
+    cascade: Boolean,
+    allowCheckingNotLoaded: Boolean = false,
+): Set<Any> {
+    if (!cascade) return values.toSet()
+    return buildSet {
+        values.forEach { raw ->
+            val path = nativeCascaderFindPath(options, raw) ?: return@forEach
+            val selectableLeaves = nativeCascaderCollectSelectableLeafPaths(path, allowCheckingNotLoaded)
+            if (selectableLeaves.isEmpty()) {
+                if (path.last.children.isNullOrEmpty() && path.last.isLeaf != false) add(path.value)
+            } else {
+                selectableLeaves.forEach { add(it.value) }
+            }
+        }
+    }
+}
+
+private fun nativeCascaderSelectionState(
+    path: NativeCascaderPath,
+    selectedLeafValues: Set<Any>,
+    allowCheckingNotLoaded: Boolean = false,
+): NativeCascaderSelectionState {
+    val selectableLeaves = nativeCascaderCollectSelectableLeafPaths(path, allowCheckingNotLoaded)
+    if (selectableLeaves.isEmpty()) {
+        return if (path.last.children.isNullOrEmpty() && path.last.isLeaf != false && path.value in selectedLeafValues) {
+            NativeCascaderSelectionState.Checked
+        } else {
+            NativeCascaderSelectionState.Unchecked
+        }
+    }
+    val selectedCount = selectableLeaves.count { it.value in selectedLeafValues }
+    return when {
+        selectedCount == 0 -> NativeCascaderSelectionState.Unchecked
+        selectedCount == selectableLeaves.size -> NativeCascaderSelectionState.Checked
+        else -> NativeCascaderSelectionState.Indeterminate
+    }
+}
+
+private fun nativeCascaderCollectChildStrategyPaths(
+    options: List<NativeCascaderOption>,
+    prefix: List<NativeCascaderOption>,
+    selectedLeafValues: Set<Any>,
+    allowCheckingNotLoaded: Boolean = false,
+): List<NativeCascaderPath> {
+    val result = mutableListOf<NativeCascaderPath>()
+    options.forEach { option ->
+        val path = NativeCascaderPath(prefix + option)
+        when {
+            option.children.isNullOrEmpty() && (option.isLeaf != false || allowCheckingNotLoaded) && option.value in selectedLeafValues -> result += path
+            !option.children.isNullOrEmpty() -> result += nativeCascaderCollectChildStrategyPaths(
+                option.children,
+                path.nodes,
+                selectedLeafValues,
+                allowCheckingNotLoaded,
+            )
+        }
+    }
+    return result
+}
+
+private fun nativeCascaderCollectParentStrategyPaths(
+    options: List<NativeCascaderOption>,
+    prefix: List<NativeCascaderOption>,
+    selectedLeafValues: Set<Any>,
+    allowCheckingNotLoaded: Boolean = false,
+): List<NativeCascaderPath> {
+    val result = mutableListOf<NativeCascaderPath>()
+    options.forEach { option ->
+        val path = NativeCascaderPath(prefix + option)
+        when (nativeCascaderSelectionState(path, selectedLeafValues, allowCheckingNotLoaded)) {
+            NativeCascaderSelectionState.Checked -> result += path
+            NativeCascaderSelectionState.Indeterminate -> {
+                if (!option.children.isNullOrEmpty()) {
+                    result += nativeCascaderCollectParentStrategyPaths(
+                        option.children,
+                        path.nodes,
+                        selectedLeafValues,
+                        allowCheckingNotLoaded,
+                    )
+                }
+            }
+            NativeCascaderSelectionState.Unchecked -> Unit
+        }
+    }
+    return result
+}
+
+private fun nativeCascaderCollectAllStrategyPaths(
+    options: List<NativeCascaderOption>,
+    prefix: List<NativeCascaderOption>,
+    selectedLeafValues: Set<Any>,
+    allowCheckingNotLoaded: Boolean = false,
+): List<NativeCascaderPath> {
+    val result = mutableListOf<NativeCascaderPath>()
+    options.forEach { option ->
+        val path = NativeCascaderPath(prefix + option)
+        when (nativeCascaderSelectionState(path, selectedLeafValues, allowCheckingNotLoaded)) {
+            NativeCascaderSelectionState.Checked -> {
+                result += path
+                if (!option.children.isNullOrEmpty()) {
+                    result += nativeCascaderCollectAllStrategyPaths(
+                        option.children,
+                        path.nodes,
+                        selectedLeafValues,
+                        allowCheckingNotLoaded,
+                    )
+                }
+            }
+            NativeCascaderSelectionState.Indeterminate -> {
+                if (!option.children.isNullOrEmpty()) {
+                    result += nativeCascaderCollectAllStrategyPaths(
+                        option.children,
+                        path.nodes,
+                        selectedLeafValues,
+                        allowCheckingNotLoaded,
+                    )
+                }
+            }
+            NativeCascaderSelectionState.Unchecked -> Unit
+        }
+    }
+    return result
+}
+
+private fun nativeCascaderCollectStrategyPaths(
+    options: List<NativeCascaderOption>,
+    selectedLeafValues: Set<Any>,
+    checkStrategy: NativeCascaderCheckStrategy,
+    allowCheckingNotLoaded: Boolean = false,
+): List<NativeCascaderPath> {
+    return when (checkStrategy) {
+        NativeCascaderCheckStrategy.All -> nativeCascaderCollectAllStrategyPaths(options, emptyList(), selectedLeafValues, allowCheckingNotLoaded)
+        NativeCascaderCheckStrategy.Parent -> nativeCascaderCollectParentStrategyPaths(options, emptyList(), selectedLeafValues, allowCheckingNotLoaded)
+        NativeCascaderCheckStrategy.Child -> nativeCascaderCollectChildStrategyPaths(options, emptyList(), selectedLeafValues, allowCheckingNotLoaded)
+    }
+}
+
+private fun nativeCascaderCollectSearchPaths(
+    options: List<NativeCascaderOption>,
+    prefix: List<NativeCascaderOption>,
+    multiple: Boolean,
+    checkStrategy: NativeCascaderCheckStrategy,
+): List<NativeCascaderPath> {
+    val result = mutableListOf<NativeCascaderPath>()
+    options.forEach { option ->
+        val path = NativeCascaderPath(prefix + option)
+        val selectable = when {
+            multiple -> true
+            checkStrategy == NativeCascaderCheckStrategy.Child -> option.children.isNullOrEmpty() && option.isLeaf != false
+            else -> true
+        }
+        if (selectable) result += path
+        option.children?.let { result += nativeCascaderCollectSearchPaths(it, path.nodes, multiple, checkStrategy) }
+    }
+    return result
+}
+
+private fun nativeCascaderCompressSelection(
+    options: List<NativeCascaderOption>,
+    prefix: List<NativeCascaderOption>,
+    selectedValues: Set<Any>,
+): NativeCascaderCompression {
+    val display = mutableListOf<NativeCascaderPath>()
+    var allSelected = true
+    var hasSelectable = false
+    options.forEach { option ->
+        val path = NativeCascaderPath(prefix + option)
+        if (option.children.isNullOrEmpty()) {
+            val selected = option.isLeaf != false && option.value in selectedValues
+            allSelected = allSelected && selected
+            hasSelectable = hasSelectable || option.isLeaf != false
+            if (selected) display += path
+        } else {
+            val child = nativeCascaderCompressSelection(option.children, path.nodes, selectedValues)
+            allSelected = allSelected && child.allSelected
+            hasSelectable = hasSelectable || child.hasSelectable
+            if (child.allSelected && child.hasSelectable) display += path else display += child.display
+        }
+    }
+    return NativeCascaderCompression(
+        allSelected = hasSelectable && allSelected,
+        hasSelectable = hasSelectable,
+        display = display,
+    )
+}
+
+private fun nativeCascaderResolvePathForDepth(
+    rootOptions: List<NativeCascaderOption>,
+    expandedPathKeys: List<String>,
+    depth: Int,
+    option: NativeCascaderOption,
+): NativeCascaderPath {
+    var current = rootOptions
+    val prefix = mutableListOf<NativeCascaderOption>()
+    repeat(depth) { index ->
+        val matched = current.firstOrNull { it.value.toString() == expandedPathKeys.getOrNull(index) } ?: return@repeat
+        prefix += matched
+        current = matched.children.orEmpty()
+    }
+    return NativeCascaderPath(prefix + option)
+}
+
+private fun nativeCascaderBuildMenuColumns(
+    rootOptions: List<NativeCascaderOption>,
+    hoveredPath: NativeCascaderPath?,
+): List<List<NativeCascaderOption>> {
+    if (hoveredPath == null) return listOf(rootOptions)
+    val columns = mutableListOf<List<NativeCascaderOption>>()
+    var siblings = rootOptions
+    hoveredPath.nodes.forEachIndexed { index, node ->
+        columns += siblings
+        val children = node.children.orEmpty()
+        if (index == hoveredPath.nodes.lastIndex) {
+            if (children.isNotEmpty()) {
+                columns += children
+            }
+        } else {
+            siblings = children
+        }
+    }
+    return columns.ifEmpty { listOf(rootOptions) }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun NativeCascader(
+    options: List<NativeCascaderOption>,
+    value: Any?,
+    onValueChange: (Any?) -> Unit,
+    modifier: Modifier = Modifier,
+    allowCheckingNotLoaded: Boolean = false,
+    values: List<Any> = emptyList(),
+    onValuesChange: ((List<Any>) -> Unit)? = null,
+    multiple: Boolean = false,
+    bordered: Boolean = true,
+    cascade: Boolean = true,
+    checkStrategy: NativeCascaderCheckStrategy = NativeCascaderCheckStrategy.All,
+    clearable: Boolean = false,
+    clearFilterAfterSelect: Boolean = true,
+    disabled: Boolean = false,
+    expandTrigger: NativeCascaderExpandTrigger = NativeCascaderExpandTrigger.Click,
+    filterable: Boolean = false,
+    loading: Boolean = false,
+    menuMaxHeight: Dp = 320.dp,
+    placeholder: String = "请选择",
+    placement: NativeSelectPlacement = NativeSelectPlacement.BottomStart,
+    separator: String = " / ",
+    show: Boolean? = null,
+    showPath: Boolean = true,
+    size: NativeSize = NativeSize.Medium,
+    status: NativeStatus = NativeStatus.Default,
+    virtualScroll: Boolean = true,
+    maxTagCountResponsive: Boolean = false,
+    onFocus: (() -> Unit)? = null,
+    onBlur: (() -> Unit)? = null,
+    onLoad: (suspend (List<NativeCascaderOption>, NativeCascaderOption) -> Unit)? = null,
+    onShowChange: ((Boolean) -> Unit)? = null,
+    renderPrefix: (@Composable (NativeCascaderOption, Boolean) -> Unit)? = null,
+    renderLabel: (@Composable (NativeCascaderOption, Boolean) -> Unit)? = null,
+    renderSuffix: (@Composable (NativeCascaderOption, Boolean) -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null,
+    arrow: (@Composable (Boolean) -> Unit)? = null,
+    empty: (@Composable () -> Unit)? = null,
+    notFound: (@Composable () -> Unit)? = null,
+    controller: NativeCascaderController? = null,
+) {
+    val palette = NativeThemeDefaults.palette
+    val metrics = NativeThemeDefaults.metrics
+    val motion = NativeThemeDefaults.motion
+    val tokens = NativeThemeDefaults.semantic.select
+    val inputTokens = NativeThemeDefaults.semantic.input
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val triggerFocusRequester = remember { FocusRequester() }
+    val queryFocusRequester = remember { FocusRequester() }
+    val triggerInteraction = remember { MutableInteractionSource() }
+    var widthPx by remember { mutableIntStateOf(0) }
+    var hovered by remember { mutableStateOf(false) }
+    var innerShow by remember { mutableStateOf(false) }
+    var triggerFocused by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    var hoverKey by remember { mutableStateOf<String?>(null) }
+    var requestQueryFocusSignal by remember { mutableIntStateOf(0) }
+    var requestTriggerFocusSignal by remember { mutableIntStateOf(0) }
+    var lastDismissNanos by remember { mutableLongStateOf(0L) }
+    var suppressNextToggle by remember { mutableStateOf(false) }
+    val loadingKeys = remember { mutableStateListOf<String>() }
+    val expanded = show ?: innerShow
+    val selectedValueSet = remember(values) { values.toSet() }
+    val canonicalMultipleValues = remember(options, values, multiple, cascade, allowCheckingNotLoaded) {
+        if (!multiple) emptySet() else nativeCascaderExpandMultipleValues(options, values, cascade, allowCheckingNotLoaded)
+    }
+    fun optionKey(option: NativeCascaderOption): String = option.value.toString()
+    fun requestQueryFocus() {
+        if (!disabled && filterable) requestQueryFocusSignal += 1
+    }
+    fun focusTrigger() {
+        if (!disabled) requestTriggerFocusSignal += 1
+    }
+    fun setExpanded(next: Boolean, returnFocus: Boolean = false) {
+        if (next == expanded) return
+        if (!next) {
+            query = ""
+            focusManager.clearFocus(force = true)
+            if (returnFocus && !disabled && !filterable) focusTrigger()
+        } else if (filterable) {
+            requestQueryFocus()
+        }
+        if (show == null) innerShow = next
+        onShowChange?.invoke(next)
+        if (next) onFocus?.invoke() else onBlur?.invoke()
+    }
+    fun openMenu() {
+        if (!disabled) {
+            query = ""
+            setExpanded(true)
+        }
+    }
+    fun closeMenu(returnFocus: Boolean = false) {
+        setExpanded(false, returnFocus = returnFocus)
+    }
+    fun clearSelection() {
+        query = ""
+        if (multiple) onValuesChange?.invoke(emptyList()) else onValueChange(null)
+    }
+    LaunchedEffect(controller, disabled) {
+        controller?.clearAction = { if (!disabled) clearSelection() }
+        controller?.focusAction = {
+            if (!disabled) {
+                triggerFocused = true
+                if (filterable && expanded) {
+                    requestQueryFocus()
+                } else {
+                    focusTrigger()
+                }
+            }
+        }
+        controller?.blurAction = {
+            triggerFocused = false
+            focusManager.clearFocus(force = true)
+            closeMenu()
+        }
+        controller?.openAction = { if (!disabled) openMenu() }
+        controller?.closeAction = { closeMenu() }
+    }
+    LaunchedEffect(expanded, filterable, requestQueryFocusSignal, disabled) {
+        if (expanded && filterable && !disabled) {
+            withFrameNanos { }
+            val first = runCatching { queryFocusRequester.requestFocus() }.isSuccess
+            if (!first) {
+                delay(16)
+                runCatching { queryFocusRequester.requestFocus() }
+            }
+        }
+    }
+    val selectedSinglePath = remember(options, value) { if (value == null) null else nativeCascaderFindPath(options, value) }
+    val displayPaths = remember(options, values, multiple, checkStrategy, selectedSinglePath, canonicalMultipleValues, cascade, allowCheckingNotLoaded) {
+        when {
+            !multiple -> listOfNotNull(selectedSinglePath)
+            !cascade -> values.mapNotNull { nativeCascaderFindPath(options, it) }
+            else -> nativeCascaderCollectStrategyPaths(options, canonicalMultipleValues, checkStrategy, allowCheckingNotLoaded)
+        }
+    }
+    val showCheckbox = remember(multiple, cascade, checkStrategy) {
+        (multiple && cascade) || checkStrategy != NativeCascaderCheckStrategy.Child
+    }
+    val hoveredPath = remember(options, hoverKey) {
+        hoverKey?.let { nativeCascaderFindPath(options, it) }
+    }
+    val hoverPathKeys = remember(hoveredPath) {
+        hoveredPath?.nodes?.map(::optionKey).orEmpty()
+    }
+    val summaryText = remember(displayPaths, multiple, showPath, separator) {
+        if (displayPaths.isEmpty()) ""
+        else if (!multiple) {
+            if (showPath) displayPaths.first().text(separator) else displayPaths.first().last.label
+        } else {
+            buildString {
+                append(displayPaths.take(3).joinToString(", ") { if (showPath) it.text(separator) else it.last.label })
+                val rest = displayPaths.size - 3
+                if (rest > 0) append(" +$rest")
+            }
+        }
+    }
+    LaunchedEffect(requestTriggerFocusSignal, disabled) {
+        if (!disabled && requestTriggerFocusSignal > 0) {
+            withFrameNanos { }
+            val first = runCatching { triggerFocusRequester.requestFocus() }.isSuccess
+            if (!first) {
+                delay(16)
+                runCatching { triggerFocusRequester.requestFocus() }
+            }
+        }
+    }
+    val tagLabels = remember(displayPaths, showPath, separator) {
+        displayPaths.associateWith { path -> if (showPath) path.text(separator) else path.last.label }
+    }
+    val visibleTagPaths = remember(displayPaths, tagLabels, maxTagCountResponsive, widthPx) {
+        if (!multiple || !maxTagCountResponsive || widthPx <= 0) {
+            displayPaths
+        } else {
+            val reserveWidth = 104
+            val availableWidth = (widthPx - reserveWidth).coerceAtLeast(56)
+            var usedWidth = 0
+            val visible = mutableListOf<NativeCascaderPath>()
+            displayPaths.forEachIndexed { index, path ->
+                val label = tagLabels[path].orEmpty()
+                val estimatedTagWidth = 26 + (label.length * 8)
+                val remaining = displayPaths.size - index - 1
+                val overflowWidth = if (remaining > 0) 34 else 0
+                if (visible.isEmpty() || usedWidth + estimatedTagWidth + overflowWidth <= availableWidth) {
+                    visible += path
+                    usedWidth += estimatedTagWidth
+                }
+            }
+            if (visible.isEmpty() && displayPaths.isNotEmpty()) listOf(displayPaths.first()) else visible
+        }
+    }
+    val overflowTagCount = (displayPaths.size - visibleTagPaths.size).coerceAtLeast(0)
+    val searchPaths = remember(options, query, multiple, separator, checkStrategy) {
+        if (query.isBlank()) emptyList()
+        else nativeCascaderCollectSearchPaths(options, emptyList(), multiple, checkStrategy).filter {
+            it.text(separator).contains(query, ignoreCase = true) || it.last.label.contains(query, ignoreCase = true)
+        }
+    }
+    val columns = remember(options, hoveredPath) {
+        nativeCascaderBuildMenuColumns(options, hoveredPath)
+    }
+    val columnMenuWidth = (NativeCascaderColumnWidth * columns.size.coerceAtLeast(1)) +
+        (columns.size.coerceAtLeast(1) - 1).dp
+    LaunchedEffect(expanded, selectedSinglePath?.value, multiple) {
+        if (!expanded) return@LaunchedEffect
+        hoverKey = when {
+            !multiple && selectedSinglePath != null -> selectedSinglePath.value.toString()
+            else -> null
+        }
+    }
+    fun isSelectable(option: NativeCascaderOption): Boolean = when {
+        multiple -> true
+        checkStrategy == NativeCascaderCheckStrategy.Child -> option.children.isNullOrEmpty() && option.isLeaf != false
+        else -> true
+    }
+    fun selectionState(path: NativeCascaderPath): NativeCascaderSelectionState {
+        if (!multiple) {
+            return if (selectedSinglePath?.value == path.value) NativeCascaderSelectionState.Checked else NativeCascaderSelectionState.Unchecked
+        }
+        if (!cascade) {
+            return if (path.value in selectedValueSet) NativeCascaderSelectionState.Checked else NativeCascaderSelectionState.Unchecked
+        }
+        return nativeCascaderSelectionState(path, canonicalMultipleValues, allowCheckingNotLoaded)
+    }
+    fun emitMultipleSelection(selectedLeaves: Set<Any>) {
+        val nextValues = if (!cascade) selectedLeaves.toList()
+        else nativeCascaderCollectStrategyPaths(options, selectedLeaves, checkStrategy, allowCheckingNotLoaded).map { it.value }
+        onValuesChange?.invoke(nextValues)
+    }
+    fun requestLoad(path: NativeCascaderPath) {
+        val key = optionKey(path.last)
+        if (onLoad == null || key in loadingKeys || path.last.isLeaf != false || !path.last.children.isNullOrEmpty()) return
+        loadingKeys += key
+        scope.launch {
+            runCatching { onLoad(path.nodes, path.last) }
+            loadingKeys.remove(key)
+        }
+    }
+    fun hasChildren(option: NativeCascaderOption): Boolean = !option.children.isNullOrEmpty() || option.isLeaf == false
+    fun togglePathSelection(path: NativeCascaderPath) {
+        val option = path.last
+        if (!isSelectable(option)) return
+        if (multiple) {
+            if (!cascade) {
+                val next = values.toMutableList()
+                if (path.value in next) next.removeAll { it == path.value } else next += path.value
+                onValuesChange?.invoke(next.distinct())
+            } else {
+                val nextLeaves = canonicalMultipleValues.toMutableSet()
+                val targetLeaves = nativeCascaderCollectSelectableLeafPaths(path, allowCheckingNotLoaded).map { it.value }.toSet()
+                if (targetLeaves.isEmpty()) return
+                val allSelected = targetLeaves.all { it in canonicalMultipleValues }
+                if (allSelected) nextLeaves.removeAll(targetLeaves) else nextLeaves.addAll(targetLeaves)
+                emitMultipleSelection(nextLeaves)
+            }
+            if (expanded && filterable) requestQueryFocus()
+        } else {
+            onValueChange(path.value)
+            closeMenu(returnFocus = true)
+        }
+        if (clearFilterAfterSelect) query = ""
+    }
+    fun updateHoverPath(path: NativeCascaderPath, loadChildren: Boolean = true) {
+        hoverKey = optionKey(path.last)
+        if (loadChildren && hasChildren(path.last)) {
+            requestLoad(path)
+        }
+    }
+    fun handlePath(path: NativeCascaderPath) {
+        val option = path.last
+        if (option.disabled) return
+        updateHoverPath(path)
+        if (!hasChildren(option)) {
+            togglePathSelection(path)
+        }
+    }
+    fun handleCheckboxClick(path: NativeCascaderPath) {
+        val option = path.last
+        if (option.disabled) return
+        updateHoverPath(path)
+        togglePathSelection(path)
+    }
+    fun handleSearchPath(path: NativeCascaderPath) {
+        val option = path.last
+        if (option.disabled) return
+        updateHoverPath(path)
+        if (isSelectable(option)) {
+            togglePathSelection(path)
+        }
+    }
+    fun removeSelectedPath(path: NativeCascaderPath) {
+        if (!multiple) return
+        if (!cascade) {
+            onValuesChange?.invoke(values.filterNot { it == path.value })
+            return
+        }
+        val nextLeaves = canonicalMultipleValues.toMutableSet()
+        val removalLeaves = nativeCascaderCollectSelectableLeafPaths(path, allowCheckingNotLoaded).map { it.value }.toSet()
+        nextLeaves.removeAll(removalLeaves)
+        emitMultipleSelection(nextLeaves)
+    }
+    val statusColor = when (status) {
+        NativeStatus.Default -> inputTokens.border
+        NativeStatus.Success -> palette.success
+        NativeStatus.Warning -> palette.warning
+        NativeStatus.Error -> palette.error
+    }
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            disabled -> inputTokens.borderDisabled
+            expanded || triggerFocused -> palette.primary
+            status != NativeStatus.Default -> statusColor
+            hovered -> inputTokens.borderHover
+            else -> inputTokens.border
+        },
+        animationSpec = tween(motion.durationMid, easing = NativeCascaderEasing),
+        label = "nativeCascaderBorder",
+    )
+    val backgroundColor by animateColorAsState(
+        targetValue = if (disabled) inputTokens.backgroundDisabled else inputTokens.background,
+        animationSpec = tween(motion.durationMid, easing = NativeCascaderEasing),
+        label = "nativeCascaderBackground",
+    )
+    val minHeight = when (size) {
+        NativeSize.Tiny -> metrics.heightTiny
+        NativeSize.Small -> metrics.heightSmall
+        NativeSize.Medium -> metrics.heightMedium
+        NativeSize.Large -> metrics.heightLarge
+    }
+    val horizontalPadding = when (size) {
+        NativeSize.Tiny -> 8.dp
+        NativeSize.Small -> 10.dp
+        NativeSize.Medium -> 12.dp
+        NativeSize.Large -> 14.dp
+    }
+    val verticalPadding = when (size) {
+        NativeSize.Tiny -> 3.dp
+        NativeSize.Small -> 5.dp
+        NativeSize.Medium -> 8.dp
+        NativeSize.Large -> 10.dp
+    }
+    val fontSize = when (size) {
+        NativeSize.Tiny -> 12.sp
+        NativeSize.Small -> 13.sp
+        NativeSize.Medium -> 14.sp
+        NativeSize.Large -> 15.sp
+    }
+    val menuPositionProvider = remember(placement) {
+        NativeCascaderPopupPositionProvider(placement = placement, gapPx = 6, marginPx = 8)
+    }
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { widthPx = it.width }
+                .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .onPointerEvent(PointerEventType.Press) {
+                    if (!disabled && expanded && !filterable) {
+                        suppressNextToggle = true
+                        closeMenu()
+                    }
+                }
+                .focusRequester(triggerFocusRequester)
+                .focusable(enabled = !disabled && !filterable)
+                .onFocusChanged { triggerFocused = it.hasFocus || it.isFocused }
+                .onPreviewKeyEvent { event ->
+                    if (disabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.DirectionDown -> {
+                            openMenu()
+                            true
+                        }
+                        Key.Escape -> {
+                            if (expanded) {
+                                closeMenu(returnFocus = true)
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        Key.Enter, Key.NumPadEnter -> {
+                            if (filterable) {
+                                false
+                            } else {
+                                if (expanded) closeMenu(returnFocus = true) else openMenu()
+                                true
+                            }
+                        }
+                        else -> false
+                    }
+                }
+                .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+                .background(backgroundColor, RoundedCornerShape(metrics.radiusSmall))
+                .then(if (bordered) Modifier.border(1.dp, borderColor, RoundedCornerShape(metrics.radiusSmall)) else Modifier)
+                .defaultMinSize(minHeight = minHeight)
+                .clickable(
+                    enabled = !disabled,
+                    indication = null,
+                    interactionSource = triggerInteraction,
+                ) {
+                    if (suppressNextToggle) {
+                        suppressNextToggle = false
+                        return@clickable
+                    }
+                    val now = System.nanoTime()
+                    if (!expanded && now - lastDismissNanos < NativeCascaderDismissGuardNanos) return@clickable
+                    if (filterable) {
+                        openMenu()
+                    } else if (expanded) {
+                        closeMenu(returnFocus = true)
+                    } else {
+                        openMenu()
+                    }
+                }
+                .padding(horizontal = horizontalPadding, vertical = verticalPadding),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                when {
+                    multiple -> {
+                        NativeCascaderTriggerTags(
+                            paths = visibleTagPaths,
+                            overflowCount = overflowTagCount,
+                            query = query,
+                            onQueryChange = { query = it },
+                            placeholder = placeholder,
+                            filterable = filterable,
+                            editable = expanded,
+                            disabled = disabled,
+                            textColor = if (disabled) palette.textDisabled else palette.text,
+                            placeholderColor = tokens.emptyText,
+                            fontSize = fontSize,
+                            inputFocusRequester = queryFocusRequester,
+                            labelForPath = { path: NativeCascaderPath -> tagLabels[path].orEmpty() },
+                            onRemove = ::removeSelectedPath,
+                        )
+                    }
+                    filterable && expanded -> {
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { next -> query = next },
+                            enabled = !disabled,
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = if (disabled) palette.textDisabled else palette.text,
+                                fontSize = fontSize,
+                            ),
+                            cursorBrush = SolidColor(if (status == NativeStatus.Default) palette.primary else statusColor),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(queryFocusRequester)
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                                        closeMenu(returnFocus = true)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
+                            decorationBox = { inner ->
+                                if (query.isEmpty() && displayPaths.isEmpty()) {
+                                    Text(
+                                        text = placeholder,
+                                        color = tokens.emptyText,
+                                        fontSize = fontSize,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                inner()
+                            },
+                        )
+                    }
+                    displayPaths.isNotEmpty() -> {
+                        val selectedOption = displayPaths.first().last
+                        if (renderLabel != null) {
+                            renderLabel(selectedOption, true)
+                        } else {
+                            Text(
+                                text = summaryText,
+                                color = if (disabled) palette.textDisabled else palette.text,
+                                fontSize = fontSize,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    else -> {
+                        Text(
+                            text = placeholder,
+                            color = tokens.emptyText,
+                            fontSize = fontSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            AnimatedVisibility(visible = clearable && hovered && !disabled && (if (multiple) values.isNotEmpty() else value != null)) {
+                NativeCascaderClearButton { clearSelection() }
+            }
+            if (loading) {
+                NativeCascaderSpinner(color = palette.primary)
+            } else {
+                if (arrow != null) arrow(expanded) else NativeCascaderArrow(expanded = expanded, color = palette.textMuted)
+            }
+        }
+
+        if (expanded && !disabled) {
+            val triggerWidth = with(density) { max(widthPx, 1).toDp() }
+            val popupWidth = if (filterable && query.isNotBlank()) triggerWidth else columnMenuWidth
+            val menuShape = RoundedCornerShape(metrics.radiusLarge)
+            val transformOrigin = nativeCascaderMenuTransformOrigin(placement)
+            key(placement) {
+                Popup(
+                    popupPositionProvider = menuPositionProvider,
+                    onDismissRequest = {
+                        lastDismissNanos = System.nanoTime()
+                        closeMenu()
+                    },
+                    properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = true),
+                ) {
+                    val menuVisibleState = remember { MutableTransitionState(false) }
+                    menuVisibleState.targetState = true
+                    AnimatedVisibility(
+                        visibleState = menuVisibleState,
+                        enter = fadeIn(tween(90, easing = NativeCascaderEaseOut)) +
+                            scaleIn(
+                                animationSpec = tween(160, easing = NativeCascaderEaseOut),
+                                initialScale = 0.98f,
+                                transformOrigin = transformOrigin,
+                            ),
+                        exit = fadeOut(tween(130, easing = NativeCascaderEaseIn)) +
+                            scaleOut(
+                                animationSpec = tween(140, easing = NativeCascaderEaseIn),
+                                targetScale = 0.94f,
+                                transformOrigin = transformOrigin,
+                            ),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .width(popupWidth)
+                                .shadow(7.dp, menuShape, clip = false)
+                                .background(tokens.menuBackground, menuShape)
+                                .border(1.dp, tokens.menuBorder, menuShape),
+                        ) {
+                            when {
+                                filterable && query.isNotBlank() && searchPaths.isEmpty() -> {
+                                    Box(modifier = Modifier.width(triggerWidth).padding(12.dp)) {
+                                        if (notFound != null) notFound() else Text("暂无匹配", color = tokens.emptyText, fontSize = 12.sp)
+                                    }
+                                }
+                                filterable && query.isNotBlank() -> {
+                                    val searchListState = rememberLazyListState()
+                                    Box(modifier = Modifier.width(triggerWidth).heightIn(max = menuMaxHeight)) {
+                                        LazyColumn(
+                                            state = searchListState,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(end = 8.dp),
+                                        ) {
+                                            items(searchPaths, key = { "search-${it.value}" }) { path ->
+                                                NativeCascaderMenuItem(
+                                                    path = path,
+                                                    selectionState = selectionState(path),
+                                                    active = false,
+                                                    showCheckbox = false,
+                                                    loading = path.last.value.toString() in loadingKeys,
+                                                    hasChildren = false,
+                                                    size = size,
+                                                    showPath = true,
+                                                    separator = separator,
+                                                    renderPrefix = renderPrefix,
+                                                    renderLabel = renderLabel,
+                                                    renderSuffix = renderSuffix,
+                                                    arrow = null,
+                                                    onHover = { },
+                                                    onCheckboxClick = null,
+                                                    onClick = { handleSearchPath(path) },
+                                                )
+                                            }
+                                        }
+                                        VerticalScrollbar(
+                                            adapter = rememberScrollbarAdapter(searchListState),
+                                            modifier = Modifier
+                                                .align(Alignment.CenterEnd)
+                                                .fillMaxHeight()
+                                                .padding(vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                columns.firstOrNull().isNullOrEmpty() -> {
+                                    Box(modifier = Modifier.width(196.dp).padding(12.dp)) {
+                                        if (empty != null) empty() else Text("暂无数据", color = tokens.emptyText, fontSize = 12.sp)
+                                    }
+                                }
+                                else -> {
+                                    Row {
+                                        columns.forEachIndexed { depth, columnOptions ->
+                                            if (depth > 0) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(1.dp)
+                                                        .heightIn(min = 180.dp)
+                                                        .background(tokens.menuBorder),
+                                                )
+                                            }
+                                            val columnModifier = Modifier
+                                                .width(NativeCascaderColumnWidth)
+                                                .heightIn(min = 180.dp, max = menuMaxHeight)
+                                            if (virtualScroll) {
+                                                val columnListState = rememberLazyListState()
+                                                Box(modifier = columnModifier) {
+                                                    LazyColumn(
+                                                        state = columnListState,
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .padding(end = 8.dp),
+                                                    ) {
+                                                        items(columnOptions, key = { "column-$depth-${it.value}" }) { option ->
+                                                            val path = nativeCascaderResolvePathForDepth(options, hoverPathKeys, depth, option)
+                                                            NativeCascaderMenuItem(
+                                                                path = path,
+                                                                selectionState = selectionState(path),
+                                                                active = hoverPathKeys.contains(optionKey(option)),
+                                                                showCheckbox = showCheckbox,
+                                                                loading = optionKey(option) in loadingKeys,
+                                                                hasChildren = hasChildren(option),
+                                                                size = size,
+                                                                showPath = false,
+                                                                separator = separator,
+                                                                renderPrefix = renderPrefix,
+                                                                renderLabel = renderLabel,
+                                                                renderSuffix = renderSuffix,
+                                                                arrow = arrow?.let { { it(hoverPathKeys.contains(optionKey(option))) } },
+                                                                onHover = {
+                                                                    if (depth > 0 || expandTrigger == NativeCascaderExpandTrigger.Hover) {
+                                                                        updateHoverPath(
+                                                                            path,
+                                                                            loadChildren = expandTrigger == NativeCascaderExpandTrigger.Hover,
+                                                                        )
+                                                                    }
+                                                                },
+                                                                onCheckboxClick = if (showCheckbox) ({ handleCheckboxClick(path) }) else null,
+                                                                onClick = { handlePath(path) },
+                                                            )
+                                                        }
+                                                    }
+                                                    VerticalScrollbar(
+                                                        adapter = rememberScrollbarAdapter(columnListState),
+                                                        modifier = Modifier
+                                                            .align(Alignment.CenterEnd)
+                                                            .fillMaxHeight()
+                                                            .padding(vertical = 2.dp),
+                                                    )
+                                                }
+                                            } else {
+                                                val columnScrollState = rememberScrollState()
+                                                Box(modifier = columnModifier) {
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .verticalScroll(columnScrollState)
+                                                            .padding(end = 8.dp),
+                                                    ) {
+                                                        columnOptions.forEach { option ->
+                                                            val path = nativeCascaderResolvePathForDepth(options, hoverPathKeys, depth, option)
+                                                            NativeCascaderMenuItem(
+                                                                path = path,
+                                                                selectionState = selectionState(path),
+                                                                active = hoverPathKeys.contains(optionKey(option)),
+                                                                showCheckbox = showCheckbox,
+                                                                loading = optionKey(option) in loadingKeys,
+                                                                hasChildren = hasChildren(option),
+                                                                size = size,
+                                                                showPath = false,
+                                                                separator = separator,
+                                                                renderPrefix = renderPrefix,
+                                                                renderLabel = renderLabel,
+                                                                renderSuffix = renderSuffix,
+                                                                arrow = arrow?.let { { it(hoverPathKeys.contains(optionKey(option))) } },
+                                                                onHover = {
+                                                                    if (depth > 0 || expandTrigger == NativeCascaderExpandTrigger.Hover) {
+                                                                        updateHoverPath(
+                                                                            path,
+                                                                            loadChildren = expandTrigger == NativeCascaderExpandTrigger.Hover,
+                                                                        )
+                                                                    }
+                                                                },
+                                                                onCheckboxClick = if (showCheckbox) ({ handleCheckboxClick(path) }) else null,
+                                                                onClick = { handlePath(path) },
+                                                            )
+                                                        }
+                                                    }
+                                                    VerticalScrollbar(
+                                                        adapter = rememberScrollbarAdapter(columnScrollState),
+                                                        modifier = Modifier
+                                                            .align(Alignment.CenterEnd)
+                                                            .fillMaxHeight()
+                                                            .padding(vertical = 2.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            action?.let {
+                                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) { it() }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun NativeCascaderTriggerTags(
+    paths: List<NativeCascaderPath>,
+    overflowCount: Int,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    filterable: Boolean,
+    editable: Boolean,
+    disabled: Boolean,
+    textColor: Color,
+    placeholderColor: Color,
+    fontSize: TextUnit,
+    inputFocusRequester: FocusRequester,
+    labelForPath: (NativeCascaderPath) -> String,
+    onRemove: (NativeCascaderPath) -> Unit,
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        paths.forEach { path ->
+            NativeCascaderTag(
+                label = labelForPath(path),
+                onClose = if (disabled) null else ({ onRemove(path) }),
+            )
+        }
+        if (overflowCount > 0) {
+            NativeCascaderTag(
+                label = "+$overflowCount",
+                onClose = null,
+            )
+        }
+        if (filterable && editable) {
+            BasicTextField(
+                value = query,
+                onValueChange = { if (!disabled) onQueryChange(it) },
+                enabled = !disabled,
+                singleLine = true,
+                textStyle = TextStyle(color = textColor, fontSize = fontSize),
+                cursorBrush = SolidColor(textColor),
+                modifier = Modifier
+                    .widthIn(min = 48.dp, max = 140.dp)
+                    .focusRequester(inputFocusRequester),
+                decorationBox = { inner ->
+                    if (paths.isEmpty() && query.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            color = placeholderColor,
+                            fontSize = fontSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                },
+            )
+        } else if (paths.isEmpty()) {
+            Text(
+                text = placeholder,
+                color = placeholderColor,
+                fontSize = fontSize,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun NativeCascaderTag(
+    label: String,
+    onClose: (() -> Unit)?,
+) {
+    val tokens = NativeThemeDefaults.semantic.select
+    val palette = NativeThemeDefaults.palette
+    Row(
+        modifier = Modifier
+            .background(tokens.tagBackground, RoundedCornerShape(4.dp))
+            .border(1.dp, tokens.tagBorder, RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            color = tokens.tagText,
+            fontSize = 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (onClose != null) {
+            Box(
+                modifier = Modifier
+                    .size(12.dp)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onClose() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.size(9.dp)) {
+                    drawLine(
+                        color = palette.textMuted,
+                        start = androidx.compose.ui.geometry.Offset(1.4f, 1.4f),
+                        end = androidx.compose.ui.geometry.Offset(size.width - 1.4f, size.height - 1.4f),
+                        strokeWidth = 1.4f,
+                    )
+                    drawLine(
+                        color = palette.textMuted,
+                        start = androidx.compose.ui.geometry.Offset(size.width - 1.4f, 1.4f),
+                        end = androidx.compose.ui.geometry.Offset(1.4f, size.height - 1.4f),
+                        strokeWidth = 1.4f,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeCascaderClearButton(
+    onClick: () -> Unit,
+) {
+    val palette = NativeThemeDefaults.palette
+    Box(
+        modifier = Modifier
+            .size(16.dp)
+            .background(palette.textMuted.copy(alpha = if (palette.isDark) 0.24f else 0.12f), RoundedCornerShape(999.dp))
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(10.dp)) {
+            drawLine(
+                color = palette.textMuted,
+                start = androidx.compose.ui.geometry.Offset(1.6f, 1.6f),
+                end = androidx.compose.ui.geometry.Offset(size.width - 1.6f, size.height - 1.6f),
+                strokeWidth = 1.4f,
+            )
+            drawLine(
+                color = palette.textMuted,
+                start = androidx.compose.ui.geometry.Offset(size.width - 1.6f, 1.6f),
+                end = androidx.compose.ui.geometry.Offset(1.6f, size.height - 1.6f),
+                strokeWidth = 1.4f,
+            )
+        }
+    }
+}
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun NativeCascaderMenuItem(
+    path: NativeCascaderPath,
+    selectionState: NativeCascaderSelectionState,
+    active: Boolean,
+    showCheckbox: Boolean,
+    loading: Boolean,
+    hasChildren: Boolean,
+    size: NativeSize,
+    showPath: Boolean,
+    separator: String,
+    renderPrefix: (@Composable (NativeCascaderOption, Boolean) -> Unit)?,
+    renderLabel: (@Composable (NativeCascaderOption, Boolean) -> Unit)?,
+    renderSuffix: (@Composable (NativeCascaderOption, Boolean) -> Unit)?,
+    arrow: (@Composable () -> Unit)?,
+    onHover: () -> Unit,
+    onCheckboxClick: (() -> Unit)?,
+    onClick: () -> Unit,
+) {
+    val palette = NativeThemeDefaults.palette
+    val option = path.last
+    val checked = selectionState == NativeCascaderSelectionState.Checked
+    val indeterminate = selectionState == NativeCascaderSelectionState.Indeterminate
+    val highlighted = active || checked || indeterminate
+    var hovered by remember { mutableStateOf(false) }
+    val fontSize = when (size) {
+        NativeSize.Tiny, NativeSize.Small -> 12.sp
+        NativeSize.Medium -> 13.sp
+        NativeSize.Large -> 14.sp
+    }
+    val itemHeight = when (size) {
+        NativeSize.Tiny -> 30.dp
+        NativeSize.Small -> 32.dp
+        NativeSize.Medium -> 34.dp
+        NativeSize.Large -> 38.dp
+    }
+    val background = when {
+        option.disabled -> Color.Transparent
+        active -> palette.primary.copy(alpha = if (palette.isDark) 0.18f else 0.12f)
+        checked || indeterminate -> palette.primary.copy(alpha = if (palette.isDark) 0.14f else 0.08f)
+        hovered -> palette.primary.copy(alpha = if (palette.isDark) 0.12f else 0.06f)
+        else -> Color.Transparent
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = itemHeight)
+            .background(background)
+            .clickable(enabled = !option.disabled, onClick = onClick)
+            .onPointerEvent(PointerEventType.Enter) {
+                hovered = true
+                onHover()
+            }
+            .onPointerEvent(PointerEventType.Exit) { hovered = false }
+            .pointerHoverIcon(nativeClickablePointerIcon(!option.disabled))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showCheckbox) {
+            Box(
+                modifier = Modifier
+                    .pointerHoverIcon(nativeClickablePointerIcon(!option.disabled))
+                    .then(
+                        if (onCheckboxClick != null) {
+                            Modifier.clickable(
+                                enabled = !option.disabled,
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() },
+                            ) { onCheckboxClick() }
+                        } else {
+                            Modifier
+                        }
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                NativeCascaderCheckbox(
+                    checked = checked,
+                    indeterminate = indeterminate,
+                    disabled = option.disabled,
+                )
+            }
+        }
+        renderPrefix?.invoke(option, highlighted)
+        Box(modifier = Modifier.weight(1f)) {
+            if (renderLabel != null) {
+                renderLabel(option, highlighted)
+            } else {
+                Text(
+                    text = if (showPath) path.text(separator) else option.label,
+                    color = when {
+                        option.disabled -> palette.textDisabled
+                        highlighted -> palette.primary
+                        else -> palette.text
+                    },
+                    fontSize = fontSize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        renderSuffix?.invoke(option, highlighted)
+        when {
+            loading -> NativeCascaderSpinner(color = palette.primary)
+            !showCheckbox && checked && !hasChildren -> NativeCascaderCheckmark(color = palette.primary)
+            arrow != null -> arrow()
+            hasChildren -> NativeCascaderArrow(expanded = active, color = palette.textMuted)
+        }
+    }
+}
+
+@Composable
+private fun NativeCascaderCheckbox(
+    checked: Boolean,
+    indeterminate: Boolean,
+    disabled: Boolean,
+) {
+    val palette = NativeThemeDefaults.palette
+    val border = when {
+        disabled -> palette.border
+        checked || indeterminate -> palette.primary
+        else -> palette.border
+    }
+    Box(
+        modifier = Modifier
+            .size(14.dp)
+            .background(if (checked || indeterminate) palette.primary else Color.Transparent, RoundedCornerShape(4.dp))
+            .border(1.dp, border, RoundedCornerShape(4.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            Canvas(modifier = Modifier.size(10.dp)) {
+                drawLine(
+                    Color.White,
+                    androidx.compose.ui.geometry.Offset(size.width * 0.22f, size.height * 0.56f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height * 0.76f),
+                    1.6.dp.toPx(),
+                )
+                drawLine(
+                    Color.White,
+                    androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height * 0.76f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.8f, size.height * 0.24f),
+                    1.6.dp.toPx(),
+                )
+            }
+        } else if (indeterminate) {
+            Canvas(modifier = Modifier.size(10.dp)) {
+                drawLine(
+                    Color.White,
+                    androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.5f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.5f),
+                    1.6.dp.toPx(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeCascaderArrow(
+    expanded: Boolean,
+    color: Color,
+) {
+    Canvas(modifier = Modifier.size(12.dp)) {
+        val y = if (expanded) size.height * 0.4f else size.height * 0.6f
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(size.width * 0.26f, size.height * 0.32f),
+            androidx.compose.ui.geometry.Offset(size.width * 0.5f, y),
+            1.6.dp.toPx(),
+        )
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(size.width * 0.5f, y),
+            androidx.compose.ui.geometry.Offset(size.width * 0.74f, size.height * 0.32f),
+            1.6.dp.toPx(),
+        )
+    }
+}
+
+@Composable
+private fun NativeCascaderCheckmark(
+    color: Color,
+) {
+    Canvas(modifier = Modifier.size(12.dp)) {
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(size.width * 0.18f, size.height * 0.56f),
+            androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height * 0.78f),
+            1.6.dp.toPx(),
+        )
+        drawLine(
+            color,
+            androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height * 0.78f),
+            androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.2f),
+            1.6.dp.toPx(),
+        )
+    }
+}
+
+@Composable
+private fun NativeCascaderSpinner(color: Color) {
+    NativeLoadingSpinner(
+        size = 12.dp,
+        color = color,
+        strokeWidth = 1.8f,
+    )
+}
