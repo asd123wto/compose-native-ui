@@ -68,6 +68,7 @@ private const val PAGE_INPUT = "input"
 private const val PAGE_INPUT_NUMBER = "input-number"
 private const val PAGE_AUTO_COMPLETE = "auto-complete"
 private const val PAGE_CASCADER = "cascader"
+private const val PAGE_COLOR_PICKER = "color-picker"
 private const val PAGE_FORM = "form"
 private const val PAGE_SELECT = "select"
 private const val PAGE_SWITCH = "switch"
@@ -109,6 +110,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_INPUT_NUMBER, "Input Number 数字输入"),
             sidebarMenuItem(PAGE_AUTO_COMPLETE, "Auto Complete 自动填充"),
             sidebarMenuItem(PAGE_CASCADER, "Cascader 联级选择"),
+            sidebarMenuItem(PAGE_COLOR_PICKER, "Color Picker 颜色选择器"),
             sidebarMenuItem(PAGE_FORM, "Form 表单"),
             sidebarMenuItem(PAGE_SELECT, "Select 选择器"),
             sidebarMenuItem(PAGE_SWITCH, "Switch 开关"),
@@ -395,6 +397,7 @@ private fun RenderDocPage(
         PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
         PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()
         PAGE_CASCADER -> CascaderPageAdvanced()
+        PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)
         PAGE_FORM -> FormPageAdvanced(onPushMessage = onPushMessage)
         PAGE_SELECT -> SelectPageAdvanced()
         PAGE_SWITCH -> SwitchPageAdvanced()
@@ -493,7 +496,7 @@ private fun OverviewPage() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
                 Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
-                Text("3. 当前已完整覆盖：Layout、Space、Grid、Flex、Split、Button、Input、Input Number、Auto Complete、Form、Select、Switch、Checkbox、Radio、Tabs、Menu、Dropdown、Message、Notification、Dialog。", color = palette.text)
+                Text("3. 当前已完整覆盖：Layout、Space、Grid、Flex、Split、Button、Input、Input Number、Auto Complete、Cascader、Color Picker、Form、Select、Switch、Checkbox、Radio、Tabs、Menu、Dropdown、Message、Notification、Dialog。", color = palette.text)
             }
         }
     }
