@@ -20,7 +20,7 @@ enum class ThemeMode { Light, Dark, System }
 
 fun main() = application {
     var themeMode by remember { mutableStateOf(ThemeMode.System) }
-    val windowState = rememberWindowState(size = DpSize(1220.dp, 820.dp))
+    val windowState = rememberWindowState(size = DpSize(1440.dp, 1000.dp))
     val systemDark = isSystemInDarkTheme()
     val useDarkTheme = when (themeMode) {
         ThemeMode.Light -> false

@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -450,16 +451,16 @@ fun NativeButton(
         NativeSize.Large -> 18.dp
     }
     val verticalPadding = when (resolvedSize) {
-        NativeSize.Tiny -> 3.dp
-        NativeSize.Small -> 5.dp
-        NativeSize.Medium -> 8.dp
-        NativeSize.Large -> 10.dp
+        NativeSize.Tiny -> 0.dp
+        NativeSize.Small -> 0.dp
+        NativeSize.Medium -> 0.dp
+        NativeSize.Large -> 0.dp
     }
     val contentGap = when (resolvedSize) {
         NativeSize.Tiny -> 6.dp
-        NativeSize.Small -> 7.dp
-        NativeSize.Medium -> 8.dp
-        NativeSize.Large -> 8.dp
+        NativeSize.Small -> 6.dp
+        NativeSize.Medium -> 6.dp
+        NativeSize.Large -> 6.dp
     }
     val labelFontSize = when (resolvedSize) {
         NativeSize.Tiny -> 12.sp
@@ -751,6 +752,8 @@ fun NativeButton(
                         fontWeight = FontWeight.Medium,
                         fontSize = labelFontSize,
                         textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                         trailing != null -> trailing()
                     }
@@ -817,6 +820,8 @@ fun NativeButton(
                             color = foreground,
                             fontWeight = FontWeight.Medium,
                             fontSize = labelFontSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (!loading) {

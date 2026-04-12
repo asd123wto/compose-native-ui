@@ -921,68 +921,7 @@ private fun NativePairSeparator(separator: String, color: Color) {
 
 @Composable
 private fun ClearButton(tokens: NativeInputTokens, visible: Boolean, onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    val background by animateColorAsState(
-        targetValue = when {
-            pressed -> tokens.clearBackground.pressed
-            hovered -> tokens.clearBackground.hover
-            else -> tokens.clearBackground.rest
-        },
-        animationSpec = tween(180, easing = NaiveInputEasing),
-        label = "clearButtonBackground",
-    )
-
-    val iconColor by animateColorAsState(
-        targetValue = when {
-            pressed -> tokens.clearIcon.pressed
-            hovered -> tokens.clearIcon.hover
-            else -> tokens.clearIcon.rest
-        },
-        animationSpec = tween(180, easing = NaiveInputEasing),
-        label = "clearButtonIcon",
-    )
-
-    Box(
-        modifier = Modifier
-            .size(16.dp)
-            .then(
-                if (visible) {
-                    Modifier
-                        .background(background, RoundedCornerShape(999.dp))
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = onClick,
-                        )
-                        .pointerHoverIcon(PointerIcon.Hand)
-                } else {
-                    Modifier
-                },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (visible) {
-            Canvas(modifier = Modifier.size(10.dp)) {
-                drawLine(
-                    color = iconColor,
-                    start = Offset(2f, 2f),
-                    end = Offset(size.width - 2f, size.height - 2f),
-                    strokeWidth = 1.7f,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = iconColor,
-                    start = Offset(size.width - 2f, 2f),
-                    end = Offset(2f, size.height - 2f),
-                    strokeWidth = 1.7f,
-                    cap = StrokeCap.Round,
-                )
-            }
-        }
-    }
+    NativeFieldClearButton(tokens = tokens, visible = visible, onClick = onClick)
 }
 
 @Composable

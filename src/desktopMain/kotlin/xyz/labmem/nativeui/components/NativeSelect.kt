@@ -578,15 +578,15 @@ fun NativeSelect(
                 }
             }
 
-            AnimatedVisibility(visible = clearable && hasSelection && !disabled) {
-                SelectClearButton(
-                    tokens = NativeThemeDefaults.semantic.input,
-                    onClick = { clearSelected() },
-                )
-            }
-            if (loading) {
+            val showClear = clearable && hasSelection && !disabled && (hovered || expanded)
+            NativeFieldClearButton(
+                tokens = NativeThemeDefaults.semantic.input,
+                visible = showClear,
+                onClick = { clearSelected() },
+            )
+            if (!showClear && loading) {
                 SelectLoadingGlyph(color = palette.primary)
-            } else if (showArrow) {
+            } else if (!showClear && showArrow) {
                 if (arrow != null) arrow(expanded) else SelectArrowGlyph(expanded, palette.textMuted)
             }
         }
@@ -1109,56 +1109,7 @@ private fun SelectClearButton(
     tokens: xyz.labmem.nativeui.theme.NativeInputTokens,
     onClick: () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    val background by animateColorAsState(
-        targetValue = when {
-            pressed -> tokens.clearBackground.pressed
-            hovered -> tokens.clearBackground.hover
-            else -> tokens.clearBackground.rest
-        },
-        animationSpec = tween(180, easing = NaiveSelectEasing),
-        label = "nativeSelectClearBackground",
-    )
-    val iconColor by animateColorAsState(
-        targetValue = when {
-            pressed -> tokens.clearIcon.pressed
-            hovered -> tokens.clearIcon.hover
-            else -> tokens.clearIcon.rest
-        },
-        animationSpec = tween(180, easing = NaiveSelectEasing),
-        label = "nativeSelectClearIcon",
-    )
-    Box(
-        modifier = Modifier
-            .size(16.dp)
-            .background(background, RoundedCornerShape(999.dp))
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(
-                indication = null,
-                interactionSource = interactionSource,
-            ) { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.size(10.dp)) {
-            drawLine(
-                color = iconColor,
-                start = androidx.compose.ui.geometry.Offset(1.5f, 1.5f),
-                end = androidx.compose.ui.geometry.Offset(size.width - 1.5f, size.height - 1.5f),
-                strokeWidth = 1.7f,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = iconColor,
-                start = androidx.compose.ui.geometry.Offset(size.width - 1.5f, 1.5f),
-                end = androidx.compose.ui.geometry.Offset(1.5f, size.height - 1.5f),
-                strokeWidth = 1.7f,
-                cap = StrokeCap.Round,
-            )
-        }
-    }
+    NativeFieldClearButton(tokens = tokens, visible = true, onClick = onClick)
 }
 
 @Composable

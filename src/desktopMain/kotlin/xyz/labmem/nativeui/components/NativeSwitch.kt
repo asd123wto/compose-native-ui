@@ -293,12 +293,14 @@ fun NativeSwitch(
         val iconHorizontalPadding = 6.dp
         val baseKnobSizePx = with(density) { spec.knobSize.roundToPx() }
         val knobDrivenMinTrackPx = with(density) { (spec.inset * 2f).roundToPx() } + baseKnobSizePx
+        val oppositeTextPadding = spec.contentPadding + 4.dp
         val checkedMeasureWidth = if (checkedContent != null) {
             subcompose("switch-measure-checked") {
                 ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
                     Row {
-                        Box(modifier = Modifier.width(sidePlaceholderWidth))
+                        Box(modifier = Modifier.width(oppositeTextPadding))
                         checkedContent()
+                        Box(modifier = Modifier.width(sidePlaceholderWidth))
                     }
                 }
             }.maxOfOrNull { it.measure(loose).width } ?: 0
@@ -311,6 +313,7 @@ fun NativeSwitch(
                     Row {
                         Box(modifier = Modifier.width(sidePlaceholderWidth))
                         uncheckedContent()
+                        Box(modifier = Modifier.width(oppositeTextPadding))
                     }
                 }
             }.maxOfOrNull { it.measure(loose).width } ?: 0
@@ -398,34 +401,32 @@ fun NativeSwitch(
 
                 if (checkedContent != null || uncheckedContent != null) {
                     val sidePadding = spec.knobSize + spec.inset + spec.contentPadding
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = sidePadding),
-                    ) {
-                        if (uncheckedContent != null) {
-                            CompositionLocalProvider(LocalContentColor provides uncheckedTextColor) {
-                                ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.CenterStart)
-                                            .alpha(uncheckedTextAlpha),
-                                    ) {
-                                        uncheckedContent()
-                                    }
+                    if (uncheckedContent != null) {
+                        CompositionLocalProvider(LocalContentColor provides uncheckedTextColor) {
+                            ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(start = sidePadding, end = oppositeTextPadding)
+                                        .alpha(uncheckedTextAlpha),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    uncheckedContent()
                                 }
                             }
                         }
-                        if (checkedContent != null) {
-                            CompositionLocalProvider(LocalContentColor provides checkedTextColor) {
-                                ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .alpha(checkedTextAlpha),
-                                    ) {
-                                        checkedContent()
-                                    }
+                    }
+                    if (checkedContent != null) {
+                        CompositionLocalProvider(LocalContentColor provides checkedTextColor) {
+                            ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(start = oppositeTextPadding, end = sidePadding)
+                                        .alpha(checkedTextAlpha),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    checkedContent()
                                 }
                             }
                         }

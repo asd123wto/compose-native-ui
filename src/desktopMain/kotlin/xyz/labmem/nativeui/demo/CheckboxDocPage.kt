@@ -2,402 +2,521 @@ package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeCheckbox
+import xyz.labmem.nativeui.components.NativeCheckboxController
 import xyz.labmem.nativeui.components.NativeCheckboxGroup
-import xyz.labmem.nativeui.components.rememberNativeCheckboxController
+import xyz.labmem.nativeui.components.NativeGrid
+import xyz.labmem.nativeui.components.NativeGridItem
+import xyz.labmem.nativeui.components.NativeMessageItem
+import xyz.labmem.nativeui.components.NativeMessageType
 import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeSwitch
+import xyz.labmem.nativeui.components.NativeSwitchSize
+import xyz.labmem.nativeui.components.rememberNativeCheckboxController
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import androidx.compose.material3.Text
 
 @Composable
-fun CheckboxPageAdvanced() {
-    val palette = NativeThemeDefaults.palette
+fun CheckboxPageAdvanced(
+    onPushMessage: ((NativeMessageItem) -> Unit)? = null,
+) {
+    var basicValue by remember { mutableStateOf(false) }
+    var basicDisabled by remember { mutableStateOf(true) }
 
-    var basicChecked by remember { mutableStateOf(false) }
-    var tinyChecked by remember { mutableStateOf(true) }
-    var smallChecked by remember { mutableStateOf(false) }
-    var mediumChecked by remember { mutableStateOf(true) }
-    var largeChecked by remember { mutableStateOf(false) }
-    var disabledChecked by remember { mutableStateOf(true) }
-    var groupValues by remember { mutableStateOf(listOf<Any>("杭州", "成都")) }
-    var groupMetaText by remember { mutableStateOf("暂无操作") }
-    var gridValues by remember { mutableStateOf(listOf<Any>("杭州", "南京")) }
-    var childValues by remember { mutableStateOf(listOf<Any>("西湖")) }
-    var controlledChecked by remember { mutableStateOf<Any>("off") }
-    var customValue by remember { mutableStateOf<Any>("night") }
-    var eventText by remember { mutableStateOf("false") }
+    var smallSizeChecked by remember { mutableStateOf(false) }
+    var mediumSizeChecked by remember { mutableStateOf(false) }
+    var largeSizeChecked by remember { mutableStateOf(false) }
+
+    var groupCities by remember { mutableStateOf<List<Any>?>(null) }
+    var eventChecked by remember { mutableStateOf(false) }
+    var eventCities by remember { mutableStateOf<List<Any>?>(null) }
+
+    var indeterminateChecked by remember { mutableStateOf(false) }
+    var indeterminate by remember { mutableStateOf(false) }
+
+    var controlledValue by remember { mutableStateOf(false) }
+    var customValue by remember { mutableStateOf<Any>("周末支持一个") }
+
     val focusController = rememberNativeCheckboxController()
-    var focusChecked by remember { mutableStateOf(false) }
+    var focusNonce by remember { mutableIntStateOf(0) }
 
-    val allChildren = listOf("西湖", "灵隐", "钱塘江")
-    val allChecked = childValues.size == allChildren.size
-    val indeterminate = childValues.isNotEmpty() && !allChecked
+    var rtlValue by remember { mutableStateOf(false) }
+    var rtlEnabled by remember { mutableStateOf(false) }
 
     DocPageHeader(
         title = "复选框 Checkbox",
-        subtitle = "在一组可选项中进行多选，支持不确定态、自定义值、分组约束与焦点控制。",
+        subtitle = "在一组选项中进行多选，文档页按 Naive UI checkbox 的 zhCN demo 顺序组织，并补齐卡片说明、示例代码和 API。",
     )
 
     DocIntroSection(
-        summary = "Checkbox 适合承载“多项可并存”的勾选交互。当前实现覆盖 Naive UI Checkbox 常用能力，并保持和现有组件统一的 API 风格。",
+        summary = "NativeCheckbox 对齐了 Naive UI Checkbox 的主线交互：基础勾选、分组、栅格、部分选中、受控状态、自定义值以及手动 focus / blur。",
         notes = listOf(
-            "单个 Checkbox 同时支持受控与非受控模式；默认值使用 defaultChecked。",
-            "Group 支持 min / max 约束，并通过 meta 返回本次是勾选还是取消。",
-            "支持 indeterminate（不确定态）和 checkedValue / uncheckedValue 自定义值模式。",
+            "文档页主示例严格按 Naive UI demo 顺序组织：basic、size、group、grid、indeterminate、controlled、event、customize-value、focus、rtl-debug。",
+            "组件额外支持 Tiny 尺寸、Group 的 min / max 约束和 content 插槽，这些属于当前项目扩展能力，不放进 Naive UI 主线 demo 卡片里。",
+            "事件型示例统一接入项目里的消息组件，不再用临时文本替代反馈。",
         ),
     )
 
-    NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
-        DocCardGrid(
-            cards = { listOf(
-                DocDemoCardSpec(
+    LaunchedEffect(focusNonce) {
+        if (focusNonce == 0) return@LaunchedEffect
+        delay(1000)
+        focusController.blur()
+    }
+
+    NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI checkbox zhCN demo") {
+        DocCardGrid {
+            listOf(
+                checkboxCard(
                     title = "基础用法",
-                    description = "最常见的受控勾选与禁用态。",
-                    code = { """
-                        var basicChecked by remember { mutableStateOf(false) }
-                        NativeCheckbox(
-                            checked = basicChecked,
-                            onCheckedChange = { basicChecked = it },
-                            label = "默认复选框"
-                        )
-                    """.trimIndent() },
+                    description = "最基础的复选框用法，同时包含无标签模式和禁用状态切换。",
+                    code = {
+                        """
+                        var value by remember { mutableStateOf(false) }
+                        var disabled by remember { mutableStateOf(true) }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            NativeCheckbox(
+                                checked = value,
+                                onCheckedChange = { value = it },
+                                label = "复选框",
+                            )
+                            NativeCheckbox(
+                                checked = value,
+                                onCheckedChange = { value = it },
+                            )
+                            NativeCheckbox(
+                                checked = value,
+                                onCheckedChange = { value = it },
+                                disabled = disabled,
+                                label = "复选框",
+                            )
+                            NativeButton(text = "禁用", onClick = { disabled = !disabled })
+                        }
+                        """.trimIndent()
+                    },
                 ) {
                     DocDemoRow {
                         NativeCheckbox(
-                            checked = basicChecked,
-                            onCheckedChange = { basicChecked = it },
-                            label = "默认复选框",
+                            checked = basicValue,
+                            onCheckedChange = { basicValue = it },
+                            label = "复选框",
                         )
                         NativeCheckbox(
-                            checked = disabledChecked,
-                            disabled = true,
-                            label = "禁用且选中",
+                            checked = basicValue,
+                            onCheckedChange = { basicValue = it },
+                        )
+                        NativeCheckbox(
+                            checked = basicValue,
+                            onCheckedChange = { basicValue = it },
+                            disabled = basicDisabled,
+                            label = "复选框",
+                        )
+                        NativeButton(
+                            text = "禁用",
+                            size = NativeSize.Small,
+                            level = NativeButtonLevel.Secondary,
+                            onClick = { basicDisabled = !basicDisabled },
                         )
                     }
                 },
-                DocDemoCardSpec(
+                checkboxCard(
                     title = "尺寸",
-                    description = "支持 Tiny / Small / Medium / Large。",
-                    code = { """
-                        NativeCheckbox(size = NativeSize.Tiny, label = "Tiny")
-                        NativeCheckbox(size = NativeSize.Small, label = "Small")
-                        NativeCheckbox(size = NativeSize.Medium, label = "Medium")
-                        NativeCheckbox(size = NativeSize.Large, label = "Large")
-                    """.trimIndent() },
+                    description = "支持 small、medium、large 三种尺寸。",
+                    code = {
+                        """
+                        NativeCheckbox(label = "小", size = NativeSize.Small)
+                        NativeCheckbox(label = "中", size = NativeSize.Medium)
+                        NativeCheckbox(label = "大", size = NativeSize.Large)
+                        """.trimIndent()
+                    },
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NativeCheckbox(checked = tinyChecked, onCheckedChange = { tinyChecked = it }, size = NativeSize.Tiny, label = "Tiny")
-                        NativeCheckbox(checked = smallChecked, onCheckedChange = { smallChecked = it }, size = NativeSize.Small, label = "Small")
-                        NativeCheckbox(checked = mediumChecked, onCheckedChange = { mediumChecked = it }, size = NativeSize.Medium, label = "Medium")
-                        NativeCheckbox(checked = largeChecked, onCheckedChange = { largeChecked = it }, size = NativeSize.Large, label = "Large")
+                    DocDemoRow {
+                        NativeCheckbox(
+                            checked = smallSizeChecked,
+                            onCheckedChange = { smallSizeChecked = it },
+                            size = NativeSize.Small,
+                            label = "小",
+                        )
+                        NativeCheckbox(
+                            checked = mediumSizeChecked,
+                            onCheckedChange = { mediumSizeChecked = it },
+                            size = NativeSize.Medium,
+                            label = "中",
+                        )
+                        NativeCheckbox(
+                            checked = largeSizeChecked,
+                            onCheckedChange = { largeSizeChecked = it },
+                            size = NativeSize.Large,
+                            label = "大",
+                        )
                     }
                 },
-                DocDemoCardSpec(
-                    title = "分组与约束",
-                    description = "min=1、max=3，超限项会自动不可点。",
-                    code = { """
-                        var groupValues by remember { mutableStateOf(listOf<Any>("杭州", "成都")) }
-                        NativeCheckboxGroup(
-                            value = groupValues,
-                            min = 1,
-                            max = 3,
-                            onUpdateValue = { next, _ -> groupValues = next }
-                        ) {
-                            NativeCheckbox(value = "上海", label = "上海")
-                            NativeCheckbox(value = "杭州", label = "杭州")
-                            NativeCheckbox(value = "成都", label = "成都")
-                            NativeCheckbox(value = "深圳", label = "深圳")
-                        }
-                    """.trimIndent() },
-                ) {
-                    NativeCheckboxGroup(
-                        value = groupValues,
-                        min = 1,
-                        max = 3,
-                        onUpdateValue = { next, meta ->
-                            groupValues = next
-                            groupMetaText = "${meta.actionType} -> ${meta.value}"
-                        },
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            NativeCheckbox(value = "上海", label = "上海")
-                            NativeCheckbox(value = "杭州", label = "杭州")
-                            NativeCheckbox(value = "成都", label = "成都")
-                            NativeCheckbox(value = "深圳", label = "深圳")
-                        }
-                    }
-                    Text(
-                        text = "当前值：${groupValues.joinToString("、")}",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                    Text(
-                        text = "最近操作：$groupMetaText",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                },
-                DocDemoCardSpec(
-                    title = "栅格布局",
-                    description = "按两列栅格排布分组复选框。",
-                    code = { """
-                        NativeCheckboxGroup(value = gridValues, onUpdateValue = { next, _ -> gridValues = next }) {
-                            Row { NativeCheckbox(value = "上海", label = "上海"); NativeCheckbox(value = "杭州", label = "杭州") }
-                            Row { NativeCheckbox(value = "南京", label = "南京"); NativeCheckbox(value = "苏州", label = "苏州") }
-                        }
-                    """.trimIndent() },
-                ) {
-                    NativeCheckboxGroup(
-                        value = gridValues,
-                        onUpdateValue = { next, _ -> gridValues = next },
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                NativeCheckbox(value = "上海", label = "上海", modifier = Modifier.weight(1f))
-                                NativeCheckbox(value = "杭州", label = "杭州", modifier = Modifier.weight(1f))
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                NativeCheckbox(value = "南京", label = "南京", modifier = Modifier.weight(1f))
-                                NativeCheckbox(value = "苏州", label = "苏州", modifier = Modifier.weight(1f))
-                            }
-                        }
-                    }
-                },
-                DocDemoCardSpec(
-                    title = "不确定态",
-                    description = "常用于“全选”场景，父项展示 indeterminate。",
-                    code = { """
-                        val allChildren = listOf("西湖", "灵隐", "钱塘江")
-                        val allChecked = childValues.size == allChildren.size
-                        val indeterminate = childValues.isNotEmpty() && !allChecked
+                checkboxCard(
+                    title = "选项组",
+                    description = "复选框可以和 Checkbox Group 一起使用。",
+                    code = {
+                        """
+                        var cities by remember { mutableStateOf<List<Any>?>(null) }
 
-                        NativeCheckbox(
-                            checked = allChecked,
-                            indeterminate = indeterminate,
-                            label = "全选"
-                        )
-                    """.trimIndent() },
+                        NativeCheckboxGroup(
+                            value = cities,
+                            onUpdateValue = { next, _ -> cities = next },
+                        ) {
+                            NativeCheckbox(value = "Beijing", label = "北京")
+                            NativeCheckbox(value = "Shanghai", label = "上海")
+                            NativeCheckbox(value = "Guangzhou", label = "广州")
+                            NativeCheckbox(value = "Shenzhen", label = "深圳")
+                        }
+                        """.trimIndent()
+                    },
                 ) {
-                    NativeCheckbox(
-                        checked = allChecked,
-                        indeterminate = indeterminate,
-                        onCheckedChange = { next ->
-                            childValues = if (next) allChildren else emptyList()
-                        },
-                        label = "全选",
-                    )
                     NativeCheckboxGroup(
-                        value = childValues,
-                        onUpdateValue = { next, _ -> childValues = next },
-                        modifier = Modifier.padding(start = 26.dp),
+                        value = groupCities,
+                        onUpdateValue = { next, _ -> groupCities = next },
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            allChildren.forEach { place ->
-                                NativeCheckbox(value = place, label = place)
+                        DocDemoRow {
+                            NativeCheckbox(value = "Beijing", label = "北京")
+                            NativeCheckbox(value = "Shanghai", label = "上海")
+                            NativeCheckbox(value = "Guangzhou", label = "广州")
+                            NativeCheckbox(value = "Shenzhen", label = "深圳")
+                        }
+                    }
+                },
+                checkboxCard(
+                    title = "栅格",
+                    description = "和栅格一起使用。",
+                    code = {
+                        """
+                        NativeCheckboxGroup {
+                            NativeGrid(cols = 2, yGap = 8.dp) {
+                                NativeGridItem { NativeCheckbox(value = "Pushes Open", label = "推开") }
+                                NativeGridItem { NativeCheckbox(value = "The Window", label = "窗户") }
+                                NativeGridItem { NativeCheckbox(value = "And Raises", label = "举起") }
+                                NativeGridItem { NativeCheckbox(value = "The Spyglass", label = "望远镜") }
+                            }
+                        }
+                        """.trimIndent()
+                    },
+                ) {
+                    NativeCheckboxGroup {
+                        NativeGrid(cols = 2, yGap = 8.dp) {
+                            NativeGridItem { NativeCheckbox(value = "Pushes Open", label = "推开") }
+                            NativeGridItem { NativeCheckbox(value = "The Window", label = "窗户") }
+                            NativeGridItem { NativeCheckbox(value = "And Raises", label = "举起") }
+                            NativeGridItem { NativeCheckbox(value = "The Spyglass", label = "望远镜") }
+                        }
+                    }
+                },
+                checkboxCard(
+                    title = "部分选中",
+                    description = "通过 indeterminate 表示部分选中状态。",
+                    code = {
+                        """
+                        var checked by remember { mutableStateOf(false) }
+                        var indeterminate by remember { mutableStateOf(false) }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            NativeCheckbox(
+                                checked = checked,
+                                indeterminate = indeterminate,
+                                onCheckedChange = { checked = it },
+                                label = "复选框",
+                            )
+                            NativeCheckbox(
+                                checked = checked,
+                                indeterminate = indeterminate,
+                                onCheckedChange = { checked = it },
+                            )
+                            NativeCheckbox(
+                                checked = checked,
+                                indeterminate = indeterminate,
+                                disabled = true,
+                            )
+                        }
+                        """.trimIndent()
+                    },
+                ) {
+                    DocDemoRow {
+                        NativeCheckbox(
+                            checked = indeterminateChecked,
+                            indeterminate = indeterminate,
+                            onCheckedChange = { indeterminateChecked = it },
+                            label = "复选框",
+                        )
+                        NativeCheckbox(
+                            checked = indeterminateChecked,
+                            indeterminate = indeterminate,
+                            onCheckedChange = { indeterminateChecked = it },
+                        )
+                        NativeCheckbox(
+                            checked = indeterminateChecked,
+                            indeterminate = indeterminate,
+                            disabled = true,
+                        )
+                        NativeSwitch(
+                            value = indeterminateChecked,
+                            onValueChange = { indeterminateChecked = it as Boolean },
+                            size = NativeSwitchSize.Small,
+                            checkedContent = { Text("选中") },
+                            uncheckedContent = { Text("没选中") },
+                        )
+                        NativeSwitch(
+                            value = indeterminate,
+                            onValueChange = { indeterminate = it as Boolean },
+                            size = NativeSwitchSize.Small,
+                            checkedContent = { Text("部分选中") },
+                            uncheckedContent = { Text("非部分选中") },
+                        )
+                    }
+                },
+                checkboxCard(
+                    title = "受控状态",
+                    description = "通过外部状态完全控制 Checkbox 的勾选结果。",
+                    code = {
+                        """
+                        var value by remember { mutableStateOf(false) }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            NativeCheckbox(checked = value, label = "复选框")
+                            NativeSwitch(value = value, onValueChange = { value = it as Boolean })
+                        }
+                        """.trimIndent()
+                    },
+                ) {
+                    DocDemoRow {
+                        NativeCheckbox(checked = controlledValue, label = "复选框")
+                        NativeSwitch(
+                            value = controlledValue,
+                            onValueChange = { controlledValue = it as Boolean },
+                        )
+                    }
+                },
+                checkboxCard(
+                    title = "事件",
+                    description = "演示单个 Checkbox 的 update:checked 和 Checkbox Group 的 update:value 事件。",
+                    code = {
+                        """
+                        NativeCheckbox(
+                            checked = checked,
+                            label = "事件",
+                            onCheckedChange = { checked = it },
+                        )
+
+                        NativeCheckboxGroup(
+                            value = cities,
+                            onUpdateValue = { next, _ -> cities = next },
+                        ) {
+                            NativeCheckbox(value = "Beijing", label = "北京")
+                            NativeCheckbox(value = "Shanghai", label = "上海")
+                            NativeCheckbox(value = "Guangzhou", label = "广州")
+                            NativeCheckbox(value = "Shenzhen", label = "深圳")
+                        }
+                        """.trimIndent()
+                    },
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        NativeCheckbox(
+                            checked = eventChecked,
+                            label = "事件",
+                            onCheckedChange = {
+                                eventChecked = it
+                                pushCheckboxMessage(onPushMessage, it.toString())
+                            },
+                        )
+                        NativeCheckboxGroup(
+                            value = eventCities,
+                            onUpdateValue = { next, _ ->
+                                eventCities = next
+                                pushCheckboxMessage(onPushMessage, next.toString())
+                            },
+                        ) {
+                            DocDemoRow {
+                                NativeCheckbox(value = "Beijing", label = "北京")
+                                NativeCheckbox(value = "Shanghai", label = "上海")
+                                NativeCheckbox(value = "Guangzhou", label = "广州")
+                                NativeCheckbox(value = "Shenzhen", label = "深圳")
                             }
                         }
                     }
                 },
-                DocDemoCardSpec(
-                    title = "受控模式",
-                    description = "checked 与 onUpdateChecked 组合管理外部状态。",
-                    code = { """
-                        var controlledChecked by remember { mutableStateOf<Any>("off") }
+                checkboxCard(
+                    title = "自定义选中的值",
+                    description = "使用 checked-value 和 unchecked-value 指定选中时的业务值。",
+                    code = {
+                        """
                         NativeCheckbox(
-                            checked = controlledChecked,
-                            checkedValue = "on",
-                            uncheckedValue = "off",
-                            onUpdateChecked = { controlledChecked = it },
-                            label = "受控值"
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeCheckbox(
-                        checked = controlledChecked,
-                        checkedValue = "on",
-                        uncheckedValue = "off",
-                        onUpdateChecked = { controlledChecked = it },
-                        label = "受控值（on/off）",
-                    )
-                    Text(
-                        text = "当前值：$controlledChecked",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                },
-                DocDemoCardSpec(
-                    title = "事件",
-                    description = "onCheckedChange + onUpdateChecked 同时返回。",
-                    code = { """
-                        NativeCheckbox(
-                            checked = basicChecked,
-                            onCheckedChange = { checked -> eventText = checked.toString() },
-                            onUpdateChecked = { raw -> println(raw) },
-                            label = "监听变化"
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeCheckbox(
-                        checked = basicChecked,
-                        onCheckedChange = { checked ->
-                            basicChecked = checked
-                            eventText = checked.toString()
-                        },
-                        onUpdateChecked = { raw ->
-                            eventText = "$eventText / raw=$raw"
-                        },
-                        label = "监听变化",
-                    )
-                    Text(
-                        text = "最近回调：$eventText",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                },
-                DocDemoCardSpec(
-                    title = "自定义值",
-                    description = "checkedValue / uncheckedValue 可绑定业务值。",
-                    code = { """
-                        var customValue by remember { mutableStateOf<Any>("night") }
-                        NativeCheckbox(
-                            checked = customValue,
-                            checkedValue = "day",
-                            uncheckedValue = "night",
-                            onUpdateChecked = { customValue = it },
-                            label = "白天模式"
-                        )
-                    """.trimIndent() },
+                            checked = value,
+                            checkedValue = "周末加班",
+                            uncheckedValue = "周末支持一个",
+                            onUpdateChecked = { value = it },
+                        ) {
+                            Text("抉择时刻")
+                        }
+                        """.trimIndent()
+                    },
                 ) {
                     NativeCheckbox(
                         checked = customValue,
-                        checkedValue = "day",
-                        uncheckedValue = "night",
-                        onUpdateChecked = { customValue = it },
-                        label = "白天模式",
-                    )
-                    Text(
-                        text = "业务值：$customValue",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                },
-                DocDemoCardSpec(
-                    title = "焦点控制",
-                    description = "通过 controller 手动 focus / blur。",
-                    code = { """
-                        val controller = rememberNativeCheckboxController()
-                        NativeCheckbox(controller = controller, label = "可聚焦复选框")
-                        controller.focus()
-                        controller.blur()
-                    """.trimIndent() },
-                ) {
-                    DocDemoRow {
-                        NativeCheckbox(
-                            checked = focusChecked,
-                            onCheckedChange = { focusChecked = it },
-                            controller = focusController,
-                            label = "可聚焦复选框",
-                        )
-                        NativeButton(
-                            text = "聚焦",
-                            size = NativeSize.Small,
-                            level = NativeButtonLevel.Secondary,
-                            onClick = { focusController.focus() },
-                        )
-                        NativeButton(
-                            text = "失焦",
-                            size = NativeSize.Small,
-                            level = NativeButtonLevel.Secondary,
-                            onClick = { focusController.blur() },
+                        checkedValue = "周末加班",
+                        uncheckedValue = "周末支持一个",
+                        onUpdateChecked = {
+                            customValue = it
+                            pushCheckboxMessage(onPushMessage, it.toString())
+                        },
+                    ) {
+                        Text(
+                            text = "抉择时刻",
+                            color = NativeThemeDefaults.palette.text,
+                            fontSize = 14.sp,
                         )
                     }
                 },
-                DocDemoCardSpec(
-                    title = "自定义标签内容",
-                    description = "content 插槽可完全自定义右侧文本。",
-                    code = { """
-                        NativeCheckbox(checked = true) {
+                checkboxCard(
+                    title = "手动 focus & blur",
+                    description = "通过实例方法手动让 Checkbox 聚焦，并在一秒后失焦。",
+                    code = {
+                        """
+                        val controller = rememberNativeCheckboxController()
+
+                        NativeButton(
+                            text = "聚焦，一秒后失效",
+                            onClick = {
+                                controller.focus()
+                            },
+                        )
+                        NativeCheckbox(controller = controller)
+                        """.trimIndent()
+                    },
+                ) {
+                    DocDemoRow {
+                        NativeButton(
+                            text = "聚焦，一秒后失效",
+                            size = NativeSize.Small,
+                            level = NativeButtonLevel.Secondary,
+                            onClick = {
+                                focusController.focus()
+                                focusNonce += 1
+                            },
+                        )
+                        NativeCheckbox(controller = focusController)
+                    }
+                },
+                checkboxCard(
+                    title = "Rtl Debug",
+                    description = "用于检查 RTL 布局下的排列和焦点表现。",
+                    code = {
+                        """
+                        var rtlEnabled by remember { mutableStateOf(false) }
+
+                        Column {
+                            Row {
+                                NativeSwitch(
+                                    value = rtlEnabled,
+                                    onValueChange = { rtlEnabled = it as Boolean },
+                                )
+                                Text("Rtl")
+                            }
+                            CompositionLocalProvider(
+                                LocalLayoutDirection provides if (rtlEnabled) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                            ) {
+                                NativeCheckbox(checked = value, onCheckedChange = { value = it }) {
+                                    Text("复选框")
+                                }
+                            }
+                        }
+                        """.trimIndent()
+                    },
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DocDemoRow {
+                            NativeSwitch(
+                                value = rtlEnabled,
+                                onValueChange = { rtlEnabled = it as Boolean },
+                                size = NativeSwitchSize.Small,
+                            )
                             Text(
-                                text = "高优先级任务",
-                                color = palette.error,
-                                fontWeight = FontWeight.SemiBold
+                                text = "Rtl",
+                                color = NativeThemeDefaults.palette.text,
+                                fontSize = 14.sp,
                             )
                         }
-                    """.trimIndent() },
-                ) {
-                    NativeCheckbox(
-                        checked = true,
-                        content = {
-                            Text(
-                                text = "高优先级任务",
-                                color = palette.error,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        },
-                    )
+                        CompositionLocalProvider(
+                            LocalLayoutDirection provides if (rtlEnabled) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                        ) {
+                            Row {
+                                NativeCheckbox(
+                                    checked = rtlValue,
+                                    onCheckedChange = { rtlValue = it },
+                                    label = "复选框",
+                                )
+                            }
+                        }
+                    }
                 },
-            ) },
-        )
+            )
+        }
     }
 
     DocApiSection(
         title = "NativeCheckbox API",
         rows = listOf(
-            DocApiRow("checked", "Any?", "null", "受控值；null 时使用内部状态"),
-            DocApiRow("defaultChecked", "Any", "false", "非受控默认值"),
-            DocApiRow("checkedValue", "Any", "true", "选中值"),
-            DocApiRow("uncheckedValue", "Any", "false", "未选中值"),
-            DocApiRow("value", "Any?", "null", "Group 模式下当前项的值"),
-            DocApiRow("disabled", "Boolean", "false", "禁用状态"),
-            DocApiRow("focusable", "Boolean", "true", "是否可被键盘聚焦"),
-            DocApiRow("indeterminate", "Boolean", "false", "不确定态"),
-            DocApiRow("label", "String?", "null", "文本标签"),
-            DocApiRow("size", "NativeSize", "Medium", "尺寸（Tiny/Small/Medium/Large）"),
-            DocApiRow("controller", "NativeCheckboxController?", "null", "实例控制器"),
-            DocApiRow("content", "@Composable (() -> Unit)?", "null", "标签内容插槽（优先于 label）"),
-            DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
+            DocApiRow("checked", "Any?", "null", "受控值；为了兼容 checkedValue / uncheckedValue，这里使用泛型值。"),
+            DocApiRow("defaultChecked", "Any", "false", "非受控默认值。"),
+            DocApiRow("checkedValue", "Any", "true", "选中时对应的值。"),
+            DocApiRow("uncheckedValue", "Any", "false", "未选中时对应的值。"),
+            DocApiRow("disabled", "Boolean", "false", "是否禁用。"),
+            DocApiRow("focusable", "Boolean", "true", "是否允许键盘 focus。"),
+            DocApiRow("indeterminate", "Boolean", "false", "是否部分选中。"),
+            DocApiRow("label", "String?", "null", "Checkbox 标签文本。"),
+            DocApiRow("size", "NativeSize", "Medium", "尺寸；Naive UI 对齐项是 Small / Medium / Large，项目额外支持 Tiny。"),
+            DocApiRow("value", "Any?", "null", "在 Checkbox Group 中使用的选项值。"),
+            DocApiRow("controller", "NativeCheckboxController?", "null", "实例方法控制器，支持 focus / blur。"),
+            DocApiRow("content", "@Composable (() -> Unit)?", "null", "默认插槽内容；优先于 label。"),
         ),
         eventRows = listOf(
-            DocApiRow("onUpdateChecked", "((Any) -> Unit)?", "null", "对齐 Naive UI 命名的更新回调"),
-            DocApiRow("onCheckedChange", "((Boolean) -> Unit)?", "null", "布尔态变化回调"),
+            DocApiRow("onUpdateChecked", "((Any) -> Unit)?", "null", "对齐 Naive UI 的更新回调。"),
+            DocApiRow("onCheckedChange", "((Boolean) -> Unit)?", "null", "布尔态变化回调。"),
         ),
     )
 
     DocApiSection(
         title = "NativeCheckboxGroup API",
         rows = listOf(
-            DocApiRow("value", "List<Any>?", "null", "受控组选中值"),
-            DocApiRow("defaultValue", "List<Any>", "emptyList()", "非受控默认组选中值"),
-            DocApiRow("disabled", "Boolean", "false", "整组禁用"),
-            DocApiRow("min", "Int?", "null", "最少选中数量约束"),
-            DocApiRow("max", "Int?", "null", "最多选中数量约束"),
-            DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
-            DocApiRow("content", "@Composable () -> Unit", "-", "组内容"),
+            DocApiRow("value", "List<Any>?", "null", "受控组选中值。"),
+            DocApiRow("defaultValue", "List<Any>", "emptyList()", "非受控默认选中值。"),
+            DocApiRow("disabled", "Boolean", "false", "整组是否禁用。"),
+            DocApiRow("min", "Int?", "null", "项目扩展：最少勾选数量。"),
+            DocApiRow("max", "Int?", "null", "项目扩展：最多勾选数量。"),
+            DocApiRow("content", "@Composable () -> Unit", "-", "组选项内容。"),
         ),
         eventRows = listOf(
             DocApiRow(
                 "onUpdateValue",
                 "((List<Any>, NativeCheckboxGroupMeta) -> Unit)?",
                 "null",
-                "组选中变化回调（含 actionType + value）",
+                "组选中值变化回调，包含本次 actionType 和 value。",
             ),
         ),
     )
@@ -405,20 +524,39 @@ fun CheckboxPageAdvanced() {
     DocApiSection(
         title = "辅助类型 API",
         rows = listOf(
-            DocApiRow("NativeCheckboxController.focus()", "() -> Unit", "-", "聚焦当前复选框"),
-            DocApiRow("NativeCheckboxController.blur()", "() -> Unit", "-", "取消焦点"),
-            DocApiRow("NativeCheckboxGroupMeta.actionType", "NativeCheckboxGroupActionType", "-", "动作类型：Check / Uncheck"),
-            DocApiRow("NativeCheckboxGroupMeta.value", "Any", "-", "本次变更的选项值"),
-            DocApiRow("NativeCheckboxGroupActionType", "enum", "-", "Check / Uncheck"),
+            DocApiRow("NativeCheckboxController.focus()", "() -> Unit", "-", "聚焦当前复选框。"),
+            DocApiRow("NativeCheckboxController.blur()", "() -> Unit", "-", "移除当前复选框焦点。"),
+            DocApiRow("NativeCheckboxGroupMeta.actionType", "Check / Uncheck", "-", "本次组操作的类型。"),
+            DocApiRow("NativeCheckboxGroupMeta.value", "Any", "-", "本次变更的选项值。"),
         ),
     )
 
     DocSummarySection(
-        summary = "Checkbox 已按当前项目组件规范接入：主题 token、交互动画、完整示例与 API 文档同步到位。",
+        summary = "Checkbox 文档页已经回到 Naive UI 的 demo 结构上，说明、示例代码和 API 也统一补齐了。",
         highlights = listOf(
-            "覆盖基础、尺寸、分组、栅格、不确定态、受控/非受控、自定义值、焦点控制。",
-            "Group 的 min/max 约束与 meta 回调可直接支撑业务表单校验场景。",
-            "接口命名延续 Naive UI 语义，同时保持与现有 Compose 组件一致的使用体验。",
+            "主示例顺序和主题与 Naive UI 对齐，不再混入无关扩展示例。",
+            "事件类 demo 已统一接入消息组件，便于和其它数据录入组件保持一致。",
+            "项目扩展能力仍然保留，但只在 API 描述中标注，不打乱 Naive UI 主线 demo。",
+        ),
+    )
+}
+
+private fun checkboxCard(
+    title: String,
+    description: String,
+    code: () -> String,
+    content: @Composable ColumnScope.() -> Unit,
+): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
+
+private fun pushCheckboxMessage(
+    onPushMessage: ((NativeMessageItem) -> Unit)?,
+    content: String,
+) {
+    onPushMessage?.invoke(
+        NativeMessageItem(
+            id = 0L,
+            content = content,
+            type = NativeMessageType.Info,
         ),
     )
 }
