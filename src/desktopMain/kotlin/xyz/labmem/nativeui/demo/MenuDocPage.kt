@@ -850,8 +850,8 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         collapsed = collapsed,
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp,
-                        renderLabel = { node -> ... },
-                        renderIcon = { option -> ... },
+                        renderLabel = { node -> Text(node.label, fontWeight = FontWeight.Medium) },
+                        renderIcon = { option -> option.icon?.invoke() },
                         expandIcon = { _, expanded -> MenuExpandGlyph(expanded) }
                     )
                 }

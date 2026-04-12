@@ -144,14 +144,22 @@ fun GridPageAdvanced() {
                         NativeGrid(
                             cols = 2,
                             colsResponsive = NativeResponsiveInt(xs = 2, s = 3, m = 4, l = 6),
-                            responsive = NativeGridResponsiveMode.Self
-                        ) { ... }
+                            responsive = NativeGridResponsiveMode.Self,
+                        ) {
+                            repeat(12) { index ->
+                                NativeGridItem { GridBlock(label = "${'$'}{index + 1}", toneIndex = index, height = 84.dp) }
+                            }
+                        }
 
                         NativeGrid(
                             cols = 2,
                             colsResponsive = NativeResponsiveInt(xs = 2, s = 3, m = 4, l = 5, xl = 6, xxl = 7),
-                            responsive = NativeGridResponsiveMode.Screen
-                        ) { ... }
+                            responsive = NativeGridResponsiveMode.Screen,
+                        ) {
+                            repeat(7) { index ->
+                                NativeGridItem { GridBlock(label = "${'$'}{index + 1}", toneIndex = index, height = 84.dp) }
+                            }
+                        }
                     """.trimIndent() },
                 ) {
                     Text("Self 响应式", color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
@@ -223,9 +231,13 @@ fun GridPageAdvanced() {
                         NativeGrid(cols = 4, itemResponsive = true, responsive = NativeGridResponsiveMode.Self) {
                             NativeGridItem(
                                 span = 1,
-                                spanResponsive = NativeResponsiveInt(xs = 0, s = 1, m = 2, l = 3)
-                            ) { ... }
-                            NativeGridItem { ... }
+                                spanResponsive = NativeResponsiveInt(xs = 0, s = 1, m = 2, l = 3),
+                            ) {
+                                GridInfoBlock(line1 = "xs：隐藏（span=0）", line2 = "s 占 1 列，m 占 2 列，l+ 占 3 列")
+                            }
+                            NativeGridItem {
+                                GridBlock(label = "固定项 2", toneIndex = 1, height = 140.dp)
+                            }
                         }
                     """.trimIndent() },
                 ) {
@@ -310,12 +322,12 @@ fun GridPageAdvanced() {
                         NativeGrid(
                             cols = 5,
                             collapsed = collapseEnabled,
-                            collapsedRows = collapseRows
+                            collapsedRows = collapseRows,
                         ) {
                             repeat(collapseItemCount) { index ->
-                                NativeGridItem { ... }
+                                NativeGridItem { GridBlock(label = "项 ${'$'}{index + 1}", toneIndex = index) }
                             }
-                            NativeGridItem(suffix = true) { ... }
+                            NativeGridItem(suffix = true) { GridInfoBlock(line1 = "suffix", line2 = "尾部操作区") }
                         }
                     """.trimIndent() },
                 ) {
@@ -389,11 +401,16 @@ fun GridPageAdvanced() {
                     title = "避免 Layout Shift（layout-shift-disabled）",
                     description = "开启后会关闭所有响应式行为，并禁用 `suffix` 与 `offset`，用于稳定布局场景。",
                     code = { """
+                        // 关闭响应式位移，避免容器宽度变化时发生跳动。
                         NativeGrid(
                             cols = 4,
                             itemResponsive = true,
-                            layoutShiftDisabled = disableLayoutShift
-                        ) { ... }
+                            layoutShiftDisabled = disableLayoutShift,
+                        ) {
+                            NativeGridItem(span = 1) { GridBlock("A", toneIndex = 0) }
+                            NativeGridItem(span = 2, offset = 1) { GridBlock("B", toneIndex = 1) }
+                            NativeGridItem(suffix = true) { GridBlock("C", toneIndex = 2) }
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -472,13 +489,18 @@ fun GridPageAdvanced() {
                     title = "Grid Basic Debug（扩展调试）",
                     description = "对齐官方 debug 思路：混合 span、offset、span=0 与 suffix 按钮。",
                     code = { """
+                        // 混合 span / offset / suffix，观察栅格调试行为。
                         NativeGrid(
                             cols = 3,
                             colsResponsive = NativeResponsiveInt(xs = 3, s = 4, m = 5, l = 6, xl = 7),
                             itemResponsive = true,
                             collapsed = debugCollapsed,
-                            collapsedRows = 3
-                        ) { ... }
+                            collapsedRows = 3,
+                        ) {
+                            NativeGridItem(span = 2) { GridBlock("主内容", toneIndex = 0) }
+                            NativeGridItem(offset = 1) { GridBlock("偏移", toneIndex = 1) }
+                            NativeGridItem(suffix = true) { GridBlock("后缀", toneIndex = 2) }
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {

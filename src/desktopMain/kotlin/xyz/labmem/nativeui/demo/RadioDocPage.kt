@@ -38,7 +38,7 @@ fun RadioPageAdvanced() {
             RadioSong("shakermaker", "Shakermaker"),
             RadioSong("live forever", "Live Forever"),
             RadioSong("up in the sky", "Up in the Sky"),
-            RadioSong("...", "..."),
+            RadioSong("married with children", "Married With Children"),
         )
     }
 
@@ -215,8 +215,12 @@ fun RadioPageAdvanced() {
                     title = "尺寸",
                     description = "按钮组支持 Small / Medium / Large（官方使用 medium 与 large）。",
                     code = { """
-                        NativeRadioGroup(value = sizeValue, size = NativeSize.Medium) { ... }
-                        NativeRadioGroup(value = sizeValue, size = NativeSize.Large) { ... }
+                        NativeRadioGroup(value = sizeValue, size = NativeSize.Medium, onUpdateValue = { sizeValue = it }) {
+                            songs.forEach { song -> NativeRadioButton(value = song.value) { Text(song.label) } }
+                        }
+                        NativeRadioGroup(value = sizeValue, size = NativeSize.Large, onUpdateValue = { sizeValue = it }) {
+                            songs.forEach { song -> NativeRadioButton(value = song.value) { Text(song.label) } }
+                        }
                     """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

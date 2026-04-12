@@ -161,7 +161,7 @@ fun LayoutPageAdvanced() {
                                             .padding(24.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        repeat(8) { Text("... 不推荐", color = palette.textMuted) }
+                                        repeat(8) { Text("长文本示例（不推荐）", color = palette.textMuted) }
                                     }
                                 }
                                 NativeLayoutContent {
@@ -193,7 +193,9 @@ fun LayoutPageAdvanced() {
                     description = "背景更暗，用来突出内容卡片。",
                     code = { """
                         NativeLayout(embedded = true) {
-                            NativeLayoutContent(embedded = true) { ... }
+                            NativeLayoutContent(embedded = true) {
+                                Text("在内容层处理 padding（推荐）")
+                            }
                         }
                     """.trimIndent() },
                 ) {
@@ -215,9 +217,9 @@ fun LayoutPageAdvanced() {
                     title = "使用边框（border）",
                     description = "sider、header、footer 均可单独设置 bordered。",
                     code = { """
-                        NativeLayoutSider(bordered = true) { ... }
-                        NativeLayoutHeader(bordered = true) { ... }
-                        NativeLayoutFooter(bordered = true) { ... }
+                        NativeLayoutSider(bordered = true) { Text("海淀桥") }
+                        NativeLayoutHeader(bordered = true) { Text("颐和园路") }
+                        NativeLayoutFooter(bordered = true) { Text("成府路") }
                     """.trimIndent() },
                 ) {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
@@ -240,7 +242,10 @@ fun LayoutPageAdvanced() {
                     description = "Layout 组件支持 absolute，适合固定容器内滚动场景。",
                     code = { """
                         Box(Modifier.height(360.dp)) {
-                            NativeLayout(position = NativeLayoutPosition.Absolute) { ... }
+                            NativeLayout(position = NativeLayoutPosition.Absolute) {
+                                NativeLayoutHeader { Text("Header") }
+                                NativeLayoutContent { Text("Content") }
+                            }
                         }
                     """.trimIndent() },
                 ) {
@@ -276,8 +281,8 @@ fun LayoutPageAdvanced() {
                     title = "使用内置滚动条（scrollbar）",
                     description = "sider 与 content 同时开启滚动，展示内置滚动条行为。",
                     code = { """
-                        NativeLayoutSider(scrollable = true) { ... }
-                        NativeLayoutContent(scrollable = true) { ... }
+                        NativeLayoutSider(scrollable = true) { LayoutLongTextColumn("海淀桥", 12) }
+                        NativeLayoutContent(scrollable = true) { LayoutLongTextColumn("平山道", 12) }
                     """.trimIndent() },
                 ) {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(360.dp), bordered = true) {
@@ -299,12 +304,15 @@ fun LayoutPageAdvanced() {
                     title = "折叠侧边栏（collapse）",
                     description = "展示 width 与 transform 两种折叠模式。",
                     code = { """
+                        // 支持 width 与 transform 两种折叠模式。
                         NativeLayoutSider(
                             collapseMode = NativeLayoutSiderCollapseMode.Width,
                             collapsedWidth = 120.dp,
                             width = 240.dp,
-                            showTrigger = NativeLayoutSiderTrigger.ArrowCircle
-                        ) { ... }
+                            showTrigger = NativeLayoutSiderTrigger.ArrowCircle,
+                        ) {
+                            LayoutLongTextColumn("导航项", 5)
+                        }
                     """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -342,8 +350,12 @@ fun LayoutPageAdvanced() {
                     title = "折叠侧边栏的位置（collapse-right）",
                     description = "侧边栏放在右侧，分别演示 width 与 transform 模式。",
                     code = { """
-                        NativeLayout(hasSider = true, siderPlacement = Right) { ... }
-                        NativeLayoutSider(position = Right, showTrigger = ArrowCircle/Bar) { ... }
+                        NativeLayout(hasSider = true, siderPlacement = NativeLayoutSiderPosition.Right) {
+                            NativeLayoutContent { Text("内容") }
+                        }
+                        NativeLayoutSider(position = NativeLayoutSiderPosition.Right, showTrigger = NativeLayoutSiderTrigger.ArrowCircle) {
+                            Text("右侧边栏")
+                        }
                     """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -397,9 +409,9 @@ fun LayoutPageAdvanced() {
                     title = "反转（inverted）",
                     description = "header / sider / footer 可统一反转风格。",
                     code = { """
-                        NativeSwitch(value = inverted) { ... }
-                        NativeLayoutHeader(inverted = inverted) { ... }
-                        NativeLayoutSider(inverted = inverted) { ... }
+                        NativeSwitch(value = inverted, onValueChange = { inverted = it as Boolean })
+                        NativeLayoutHeader(inverted = inverted) { Text("Header") }
+                        NativeLayoutSider(inverted = inverted) { Text("Sider") }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -439,8 +451,8 @@ fun LayoutPageAdvanced() {
                     code = { """
                         NativeLayoutSider(
                             showCollapsedContent = false,
-                            showTrigger = NativeLayoutSiderTrigger.ArrowCircle
-                        ) { ... }
+                            showTrigger = NativeLayoutSiderTrigger.ArrowCircle,
+                        ) { LayoutLongTextColumn("海淀桥", 5) }
                     """.trimIndent() },
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -532,8 +544,8 @@ fun LayoutPageAdvanced() {
                             minWidth = 160.dp,
                             maxWidth = 360.dp,
                             resizable = true,
-                            onUpdateWidth = { resizableSiderWidth = it }
-                        ) { ... }
+                            onUpdateWidth = { resizableSiderWidth = it },
+                        ) { LayoutLongTextColumn("可拖拽边栏", 8) }
                     """.trimIndent() },
                 ) {
                     Text(
@@ -566,8 +578,8 @@ fun LayoutPageAdvanced() {
                     code = { """
                         NativeLayoutSider(
                             breakpointWidth = 760.dp,
-                            defaultCollapsed = false
-                        ) { ... }
+                            defaultCollapsed = false,
+                        ) { LayoutBreakpointSiderContent() }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -621,8 +633,8 @@ fun LayoutPageAdvanced() {
                     code = { """
                         NativeLayoutContent(
                             scrollable = true,
-                            scrollbarMode = scrollbarMode
-                        ) { ... }
+                            scrollbarMode = scrollbarMode,
+                        ) { LayoutLongTextColumn("内容滚动", 10) }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -669,8 +681,8 @@ fun LayoutPageAdvanced() {
                     description = "通过 NativeLayoutState 统一管理折叠状态与滚动位置。",
                     code = { """
                         val state = rememberNativeLayoutState()
-                        NativeLayoutSider(state = state, stateKey = "demo-sider") { ... }
-                        NativeLayoutContent(state = state, stateKey = "demo-content") { ... }
+                        NativeLayoutSider(state = state, stateKey = "demo-sider") { LayoutLongTextColumn("状态边栏", 8) }
+                        NativeLayoutContent(state = state, stateKey = "demo-content") { LayoutLongTextColumn("状态内容", 12) }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -716,10 +728,8 @@ fun LayoutPageAdvanced() {
                     code = { """
                         NativeLayoutSider(
                             showTrigger = NativeLayoutSiderTrigger.ArrowCircle,
-                            triggerContent = { collapsed ->
-                                Text(if (collapsed) "展开" else "收起")
-                            }
-                        ) { ... }
+                            triggerContent = { collapsed -> Text(if (collapsed) "展开" else "收起") },
+                        ) { LayoutLongTextColumn("自定义触发器", 6) }
                     """.trimIndent() },
                 ) {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
@@ -751,8 +761,8 @@ fun LayoutPageAdvanced() {
                     description = "可外置折叠动画时长，用于匹配整站动效节奏。",
                     code = { """
                         NativeLayoutSider(
-                            animationDurationMs = animationDuration
-                        ) { ... }
+                            animationDurationMs = animationDuration,
+                        ) { LayoutLongTextColumn("动画侧栏", 6) }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {

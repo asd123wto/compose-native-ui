@@ -167,7 +167,7 @@ fun SwitchPageAdvanced() {
                         )
                     }
                     Text(
-                        text = if (loading) "异步更新中..." else "当前值：$loadingValue",
+                text = if (loading) "异步更新中，请稍候" else "当前值：$loadingValue",
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )

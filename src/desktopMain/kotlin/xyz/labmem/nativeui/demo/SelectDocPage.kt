@@ -420,9 +420,9 @@ fun SelectPageAdvanced() {
                             multiple = true,
                             values = renderValues,
                             onValuesChange = { renderValues = it },
-                            renderOption = { option, selected, _ -> ... },
-                            renderTag = { option, onClose -> ... },
-                            renderLabel = { option, _ -> ... }
+                            renderOption = { option, selected, _ -> Row { Text(option.label); if (selected) Text(" 已选") } },
+                            renderTag = { option, onClose -> DemoRenderTag(option.label, onClose) },
+                            renderLabel = { option, _ -> Text("已选 ${'$'}{option.label}") },
                         )
                     """.trimIndent() },
                 ) {

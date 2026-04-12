@@ -119,7 +119,7 @@ fun FormPageAdvanced(
         title = "Form API",
         rows = listOf(
             DocApiRow("inline", "Boolean", "false", "是否使用行内表单布局。"),
-            DocApiRow("labelWidth", "NativeFormLabelWidth?", "null", "支持 Fixed(...) 和 Auto。"),
+            DocApiRow("labelWidth", "NativeFormLabelWidth?", "null", "支持 Fixed(80.dp) 这类固定宽度与 Auto。"),
             DocApiRow("labelPlacement", "NativeFormLabelPlacement", "Top", "标签位置：左侧或上方。"),
             DocApiRow("model", "Any?", "null", "path 对应的数据源，推荐 Map / List。"),
             DocApiRow("rules", "NativeFormRules", "emptyMap()", "支持 path 平铺或嵌套 Map。"),
@@ -172,23 +172,23 @@ fun LegacyFormPageAdvanced(
     NativeSection(title = "组件示例", subtitle = "顺序与 Naive UI form demo 一致") {
         DocCardColumn {
             listOf(
-                card("行内表单", "inline.demo.vue", inlineCode()) { InlineFormDemo(onPushMessage) },
-                card("自定义规则", "custom-rule.demo.vue", customRuleCode()) { CustomRuleDemo(onPushMessage) },
-                card("异常值警告", "abnormal-warning.demo.vue", abnormalWarningCode()) { AbnormalWarningDemo(onPushMessage) },
-                card("自定义验证", "custom-validation.demo.vue", customValidationCode()) { CustomValidationDemo() },
-                card("国际化", "i18n.demo.vue", i18nCode()) { I18nDemo() },
-                card("标签上置", "top.demo.vue", topCode()) { TopPlacementDemo(onPushMessage) },
-                card("标签左置", "left.demo.vue", leftCode()) { LeftPlacementDemo(onPushMessage) },
-                card("只使用 FormItem", "item-only.demo.vue", itemOnlyCode()) { ItemOnlyDemo() },
-                card("异步验证", "async.demo.vue", asyncCode()) { AsyncValidationDemo(onPushMessage) },
-                card("表单禁用", "disabled.demo.vue", disabledCode()) { DisabledDemo() },
-                card("显示标签", "show-label.demo.vue", showLabelCode()) { ShowLabelDemo() },
-                card("部分规则", "partially-apply-rules.demo.vue", partialRulesCode()) { PartialRulesDemo(onPushMessage) },
-                card("自定义验证消息", "custom-messages.demo.vue", customMessagesCode()) { CustomMessagesDemo(onPushMessage) },
-                card("动态表单", "dynamic.demo.vue", dynamicCode()) { DynamicFormDemo(onPushMessage) },
-                card("反馈样式", "feedback-style.demo.vue", feedbackStyleCode()) { FeedbackStyleDemo() },
-                card("自定义反馈", "render-feedback.demo.vue", renderFeedbackCode()) { RenderFeedbackDemo() },
-                card("Compose 扩展", "额外补充", composeCode()) { ComposeExtensionDemo(onPushMessage) },
+                card("行内表单", "将多个表单项横向排列，适合紧凑筛选与工具栏输入场景。", inlineCode()) { InlineFormDemo(onPushMessage) },
+                card("自定义规则", "在单个 FormItem 上直接编写自定义规则，处理跨字段或特殊校验逻辑。", customRuleCode()) { CustomRuleDemo(onPushMessage) },
+                card("异常值警告", "使用 warning 状态提示可疑输入，允许用户继续提交。", abnormalWarningCode()) { AbnormalWarningDemo(onPushMessage) },
+                card("自定义验证", "通过 validationStatus 与 feedback 直接控制校验结果展示。", customValidationCode()) { CustomValidationDemo() },
+                card("国际化", "根据当前语言动态生成校验文案。", i18nCode()) { I18nDemo() },
+                card("标签上置", "将标签放到输入控件上方，适合窄宽度布局。", topCode()) { TopPlacementDemo(onPushMessage) },
+                card("标签左置", "将标签放到输入控件左侧，并自动计算标签宽度。", leftCode()) { LeftPlacementDemo(onPushMessage) },
+                card("只使用 FormItem", "不包裹 Form 时，也可以单独使用 FormItem 展示校验反馈。", itemOnlyCode()) { ItemOnlyDemo() },
+                card("异步验证", "通过 asyncValidator 模拟远程接口或延迟校验。", asyncCode()) { AsyncValidationDemo(onPushMessage) },
+                card("表单禁用", "统一禁用整个表单，内部组件状态同步切换。", disabledCode()) { DisabledDemo() },
+                card("显示标签", "分别控制表单级与表单项级标签显隐。", showLabelCode()) { ShowLabelDemo() },
+                card("部分规则", "仅对满足条件的规则执行 validate，适合分步提交。", partialRulesCode()) { PartialRulesDemo(onPushMessage) },
+                card("自定义验证消息", "覆盖默认 required 等验证消息，统一调整提示文案。", customMessagesCode()) { CustomMessagesDemo(onPushMessage) },
+                card("动态表单", "动态增删表单项，并按路径维护每一项的校验状态。", dynamicCode()) { DynamicFormDemo(onPushMessage) },
+                card("反馈样式", "自定义反馈文本对齐与展示样式。", feedbackStyleCode()) { FeedbackStyleDemo() },
+                card("自定义反馈", "通过 renderFeedback 完全接管反馈区渲染。", renderFeedbackCode()) { RenderFeedbackDemo() },
+                card("Compose 扩展", "演示手动请求校验与清空反馈等 Compose 扩展能力。", composeCode()) { ComposeExtensionDemo(onPushMessage) },
             )
         }
     }
@@ -197,7 +197,7 @@ fun LegacyFormPageAdvanced(
         title = "Form API",
         rows = listOf(
             DocApiRow("inline", "Boolean", "false", "是否使用行内表单布局。"),
-            DocApiRow("labelWidth", "NativeFormLabelWidth?", "null", "支持 Fixed(...) 与 Auto。"),
+            DocApiRow("labelWidth", "NativeFormLabelWidth?", "null", "支持 Fixed(80.dp) 这类固定宽度与 Auto。"),
             DocApiRow("labelPlacement", "NativeFormLabelPlacement", "Top", "标签位置：左侧或上方。"),
             DocApiRow("model", "Any?", "null", "path 对应的数据源，推荐 Map / List。"),
             DocApiRow("rules", "NativeFormRules", "emptyMap()", "支持 path 平铺或嵌套 Map。"),
@@ -1014,20 +1014,145 @@ private fun prettyPrintValue(value: Any?, indent: String = ""): String {
     }
 }
 
-private fun inlineCode(): String = """NativeForm(inline = true, labelWidth = NativeFormLabelWidth.Fixed(80.dp)) { ... }"""
-private fun customRuleCode(): String = """NativeFormItem(first = true, controller = repeatedController, rule = listOf(...)) { ... }"""
-private fun abnormalWarningCode(): String = """NativeInputNumber(value = count, onValueChange = { count = it })"""
-private fun customValidationCode(): String = """NativeFormItem(validationStatus = ..., feedback = ...) { ... }"""
-private fun i18nCode(): String = """NativeFormRule(renderMessage = { if (locale == "语言 1") "..." else "..." })"""
-private fun topCode(): String = """NativeForm(labelPlacement = NativeFormLabelPlacement.Top) { NativeGrid(...) { ... } }"""
-private fun leftCode(): String = """NativeForm(labelPlacement = NativeFormLabelPlacement.Left, labelWidth = NativeFormLabelWidth.Auto) { ... }"""
-private fun itemOnlyCode(): String = """NativeFormItem(rule = NativeFormRule(trigger = setOf("input", "blur"))) { ... }"""
-private fun asyncCode(): String = """NativeFormRule(asyncValidator = { _, _ -> delay(500); ... })"""
-private fun disabledCode(): String = """NativeForm(disabled = disabled) { ... }"""
-private fun showLabelCode(): String = """NativeForm(showLabel = formShowLabel) { NativeFormItem(showLabel = itemShowLabel) { ... } }"""
-private fun partialRulesCode(): String = """controller.validate { rule -> rule.key == "a" }"""
-private fun customMessagesCode(): String = """NativeForm(validateMessages = NativeFormValidateMessages(required = "我们非常需要 %s")) { ... }"""
-private fun dynamicCode(): String = """hobbies.forEachIndexed { index, hobby -> NativeFormItem(path = "hobbies[${'$'}index].hobby") { ... } }"""
-private fun feedbackStyleCode(): String = """NativeFormItem(feedbackTextAlign = TextAlign.Center, rule = NativeFormRule(...)) { ... }"""
-private fun renderFeedbackCode(): String = """NativeFormItem(renderFeedback = { raw, _ -> CustomFeedbackBox(...) }) { ... }"""
-private fun composeCode(): String = """state.requestValidation("input") / state.clearValidation()"""
+private fun inlineCode(): String = """
+    NativeForm(inline = true, labelWidth = NativeFormLabelWidth.Fixed(80.dp), model = model, controller = controller) {
+        NativeFormItem(label = "姓名", path = "user.name", rule = nameRule) { state ->
+            DemoTextField(value = name, onValueChange = { name = it }, state = state, placeholder = "输入姓名")
+        }
+        NativeFormItem(label = "年龄", path = "user.age", rule = ageRule) { state ->
+            DemoTextField(value = age, onValueChange = { age = it }, state = state, placeholder = "输入年龄")
+        }
+    }
+""".trimIndent()
+private fun customRuleCode(): String = """
+    NativeFormItem(
+        label = "重复密码",
+        path = "reenteredPassword",
+        first = true,
+        controller = repeatedController,
+        rule = listOf(
+            NativeFormRule(required = true, message = "请再次输入密码"),
+            NativeFormRule(validator = { _, value -> value == password }, message = "两次输入不一致"),
+        ),
+    ) { state ->
+        DemoTextField(value = repeatedPassword, onValueChange = { repeatedPassword = it }, state = state)
+    }
+""".trimIndent()
+private fun abnormalWarningCode(): String = """
+    NativeFormItem(
+        label = "茴香豆的茴有几种写法？",
+        value = count,
+        rule = listOf(
+            NativeFormRule(required = true, type = "number", message = "请作答"),
+            NativeFormRule(level = NativeFormRuleLevel.Warning, validator = { _, value -> (value as? Int) == 4 }, message = "建议重新检查答案"),
+        ),
+    ) { state ->
+        NativeInputNumber(value = count, onValueChange = { count = it ?: 0 }, status = state.inputStatus)
+    }
+""".trimIndent()
+private fun customValidationCode(): String = """
+    NativeFormItem(label = "飞机场的", validationStatus = createClockStatus(inputValue), feedback = createClockFeedback(inputValue)) { state ->
+        DemoTextField(value = inputValue, onValueChange = { inputValue = it }, state = state, placeholder = "请输入时间")
+    }
+""".trimIndent()
+private fun i18nCode(): String = """
+    // 根据当前语言动态返回校验提示。
+    val rule = NativeFormRule(
+        required = true,
+        renderMessage = {
+            if (locale == "语言 1") "请输入用户名" else "Please input username"
+        },
+    )
+""".trimIndent()
+private fun topCode(): String = """
+    NativeForm(labelPlacement = NativeFormLabelPlacement.Top, size = size, controller = controller) {
+        NativeGrid(cols = 24, xGap = 24.dp, yGap = 14.dp) {
+            NativeGridItem(span = 12) {
+                NativeFormItem(label = "Input", value = inputValue, rule = requiredInputRule("请输入 Input")) { state ->
+                    DemoTextField(inputValue, { inputValue = it }, state, size, "Input")
+                }
+            }
+        }
+    }
+""".trimIndent()
+private fun leftCode(): String = """
+    NativeForm(labelPlacement = NativeFormLabelPlacement.Left, labelWidth = NativeFormLabelWidth.Auto, size = size, controller = controller) {
+        NativeFormItem(label = "Input", value = inputValue, rule = requiredInputRule("请输入 Input")) { state ->
+            DemoTextField(inputValue, { inputValue = it }, state, size, "Input")
+        }
+    }
+""".trimIndent()
+private fun itemOnlyCode(): String = """
+    NativeFormItem(
+        label = "年龄",
+        path = "age",
+        value = age,
+        rule = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur), message = "请输入年龄"),
+    ) { state ->
+        DemoTextField(value = age, onValueChange = { age = it }, state = state)
+    }
+""".trimIndent()
+private fun asyncCode(): String = """
+    NativeFormRule(
+        required = true,
+        asyncValidator = { _, value -> delay(500); (value as? String)?.length ?: 0 >= 4 },
+        message = "至少输入 4 个字符",
+    )
+""".trimIndent()
+private fun disabledCode(): String = """
+    NativeForm(disabled = disabled) {
+        NativeFormItem(label = "Input", value = inputValue) { state ->
+            DemoTextField(inputValue, { inputValue = it }, state, placeholder = "Input")
+        }
+    }
+""".trimIndent()
+private fun showLabelCode(): String = """
+    NativeForm(showLabel = formShowLabel) {
+        NativeFormItem(label = "Input", value = inputValue, showLabel = itemShowLabel) { state ->
+            DemoTextField(inputValue, { inputValue = it }, state, placeholder = "Input")
+        }
+    }
+""".trimIndent()
+private fun partialRulesCode(): String = """
+    controller.validate { rule -> rule.key == "a" }
+""".trimIndent()
+private fun customMessagesCode(): String = """
+    // 统一覆盖默认 required 提示文案。
+    NativeForm(
+        validateMessages = NativeFormValidateMessages(required = "我们非常需要 %s"),
+    ) {
+        NativeFormItem(label = "Input", value = inputValue) { state ->
+            DemoTextField(inputValue, { inputValue = it }, state, placeholder = "Input")
+        }
+    }
+""".trimIndent()
+private fun dynamicCode(): String = """
+    hobbies.forEachIndexed { index, hobby ->
+        NativeFormItem(
+            label = "爱好 ${'$'}{index + 1}",
+            path = "hobbies[${'$'}index].hobby",
+            value = hobby.hobby,
+            rule = NativeFormRule(required = true, message = "请输入爱好"),
+        ) { state ->
+            DemoTextField(hobby.hobby, { next -> hobbies = hobbies.update(index, hobby.copy(hobby = next)) }, state)
+        }
+    }
+""".trimIndent()
+private fun feedbackStyleCode(): String = """
+    NativeFormItem(
+        label = "飞机场的",
+        feedbackTextAlign = TextAlign.Center,
+        rule = NativeFormRule(required = true, message = "请输入时间"),
+    ) { state ->
+        DemoTextField(value = inputValue, onValueChange = { inputValue = it }, state = state)
+    }
+""".trimIndent()
+private fun renderFeedbackCode(): String = """
+    NativeFormItem(renderFeedback = { raw, status -> CustomFeedbackBox(text = raw.orEmpty(), status = status) }) { state ->
+        DemoTextField(value = inputValue, onValueChange = { inputValue = it }, state = state)
+    }
+""".trimIndent()
+private fun composeCode(): String = """
+    state.requestValidation("input")
+    state.clearValidation()
+""".trimIndent()

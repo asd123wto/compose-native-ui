@@ -158,8 +158,12 @@ fun DropdownPageAdvanced() {
                     code = { """
                         NativeDropdown(
                             options = basicOptions,
-                            trigger = NativeDropdownTrigger.Click
-                        ) { ... }
+                            trigger = NativeDropdownTrigger.Click,
+                            controller = controller,
+                            onSelect = { _, option -> selectedLabel = option.label },
+                        ) {
+                            NativeButton(text = "当前触发：Click", onClick = {})
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -204,12 +208,17 @@ fun DropdownPageAdvanced() {
                     title = "位置与偏移",
                     description = "placement + xOffset/yOffset。",
                     code = { """
+                        // 调整弹层位置与偏移量。
+                        var placement by remember { mutableStateOf(NativeDropdownPlacement.TopStart) }
+                        var customOffset by remember { mutableStateOf(8.dp) }
                         NativeDropdown(
                             options = basicOptions,
-                            placement = NativeDropdownPlacement.TopStart,
-                            xOffset = 8.dp,
-                            yOffset = 4.dp
-                        ) { ... }
+                            placement = placement,
+                            xOffset = customOffset,
+                            yOffset = customOffset / 2,
+                        ) {
+                            NativeButton(text = "位置 ${'$'}{placement.name}", onClick = {})
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -244,10 +253,13 @@ fun DropdownPageAdvanced() {
                     title = "尺寸",
                     description = "Small / Medium / Large / Huge。",
                     code = { """
+                        // 通过 size 切换菜单与触发器尺寸。
                         NativeDropdown(
                             options = basicOptions,
-                            size = NativeDropdownSize.Large
-                        ) { ... }
+                            size = NativeDropdownSize.Large,
+                        ) {
+                            NativeButton(text = "Large", onClick = {})
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -269,8 +281,11 @@ fun DropdownPageAdvanced() {
                     description = "多层 children 级联展开。",
                     code = { """
                         NativeDropdown(
-                            options = cascadeOptions
-                        ) { ... }
+                            options = cascadeOptions,
+                            onSelect = { _, option -> selectedLabel = option.label },
+                        ) {
+                            NativeButton(text = "悬浮打开级联菜单", onClick = {})
+                        }
                     """.trimIndent() },
                 ) {
                     NativeDropdown(
@@ -285,9 +300,11 @@ fun DropdownPageAdvanced() {
                     description = "group、divider 与 render 节点。",
                     code = { """
                         val options = listOf(
-                            NativeDropdownGroupOption(...),
-                            NativeDropdownDividerOption(...),
-                            NativeDropdownRenderOption(...)
+                            NativeDropdownGroupOption(key = "book-group", label = "书籍", children = groupedOptions),
+                            NativeDropdownDividerOption(key = "divider-1"),
+                            NativeDropdownRenderOption(key = "render-footer") {
+                                Text("更多配置…")
+                            },
                         )
                     """.trimIndent() },
                 ) {
@@ -316,11 +333,14 @@ fun DropdownPageAdvanced() {
                     title = "箭头与反白",
                     description = "arrow + inverted 视觉。",
                     code = { """
+                        // 同时开启箭头与反色风格。
                         NativeDropdown(
                             options = basicOptions,
                             arrow = true,
-                            inverted = true
-                        ) { ... }
+                            inverted = true,
+                        ) {
+                            NativeButton(text = "查看反色菜单", onClick = {})
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -347,10 +367,17 @@ fun DropdownPageAdvanced() {
                     code = { """
                         NativeDropdown(
                             options = basicOptions,
-                            renderIcon = { ... },
-                            renderLabel = { ... },
-                            renderOption = { scope -> ... }
-                        ) { ... }
+                            renderIcon = { _ -> DropdownTagGlyph(color = palette.primary) },
+                            renderLabel = { option -> Text(option.label, fontWeight = FontWeight.Medium) },
+                            renderOption = { scope ->
+                                Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(scope.option.label)
+                                    Text("Enter", fontSize = 11.sp)
+                                }
+                            },
+                        ) {
+                            NativeButton(text = "查看自定义渲染", onClick = {})
+                        }
                     """.trimIndent() },
                 ) {
                     NativeDropdown(
@@ -381,8 +408,11 @@ fun DropdownPageAdvanced() {
                         NativeDropdown(
                             options = showOptions,
                             show = controlledShow,
-                            onShowChange = { controlledShow = it }
-                        ) { ... }
+                            onShowChange = { controlledShow = it },
+                            onSelect = { _, option -> selectedLabel = option.label },
+                        ) {
+                            NativeButton(text = "受控显隐菜单", onClick = {})
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -419,8 +449,11 @@ fun DropdownPageAdvanced() {
                         NativeDropdown(
                             options = manyOptions,
                             menuWidth = 260.dp,
-                            maxHeight = 220.dp
-                        ) { ... }
+                            maxHeight = 220.dp,
+                            onSelect = { _, option -> selectedLabel = option.label },
+                        ) {
+                            NativeButton(text = "查看长列表菜单", onClick = {})
+                        }
                     """.trimIndent() },
                 ) {
                     val longOptions = remember {

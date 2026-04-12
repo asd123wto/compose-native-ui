@@ -219,7 +219,9 @@ fun SplitPageAdvanced() {
                                     Text("⇆", color = palette.card)
                                 }
                             },
-                        ) { ... }
+                            first = { SplitPane("面板一", "支持自定义分隔条") },
+                            second = { SplitPane("面板二", "根据 hovered / dragging 渲染不同状态") },
+                        )
                     """.trimIndent() },
                 ) {
                     SplitPanelLane {
@@ -271,7 +273,9 @@ fun SplitPageAdvanced() {
                                 controlledSize = next
                                 controlledInput = splitValueToInput(next)
                             },
-                        ) { ... }
+                            first = { SplitPane("面板一", "受控值：${'$'}controlledInput") },
+                            second = { SplitPane("面板二", "拖拽会反向更新输入框") },
+                        )
                     """.trimIndent() },
                 ) {
                     NativeTextField(

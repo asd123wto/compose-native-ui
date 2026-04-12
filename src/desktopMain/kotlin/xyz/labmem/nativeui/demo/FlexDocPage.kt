@@ -109,8 +109,12 @@ fun FlexPageAdvanced() {
                         NativeFlex(
                             modifier = Modifier.fillMaxWidth(),
                             justify = "end",
-                            wrap = false
-                        ) { ... }
+                            wrap = false,
+                        ) {
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                        }
                     """.trimIndent() },
                 ) {
                     FlexLane {
@@ -132,8 +136,12 @@ fun FlexPageAdvanced() {
                         NativeFlex(
                             modifier = Modifier.fillMaxWidth(),
                             justify = "space-between",
-                            wrap = false
-                        ) { ... }
+                            wrap = false,
+                        ) {
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                        }
                     """.trimIndent() },
                 ) {
                     FlexLane {
@@ -156,8 +164,12 @@ fun FlexPageAdvanced() {
                             modifier = Modifier.fillMaxWidth(),
                             justify = "space-around",
                             size = NativeFlexSize.Large,
-                            wrap = false
-                        ) { ... }
+                            wrap = false,
+                        ) {
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                        }
                     """.trimIndent() },
                 ) {
                     FlexLane {
@@ -180,8 +192,12 @@ fun FlexPageAdvanced() {
                         NativeFlex(
                             modifier = Modifier.fillMaxWidth(),
                             justify = "center",
-                            wrap = false
-                        ) { ... }
+                            wrap = false,
+                        ) {
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                        }
                     """.trimIndent() },
                 ) {
                     FlexLane {
@@ -257,8 +273,12 @@ fun FlexPageAdvanced() {
                         NativeFlex(
                             align = alignMode,
                             wrap = wrapEnabled,
-                            size = sizeMode
-                        ) { ... }
+                            size = sizeMode,
+                        ) {
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Long! Long! Cross the line!")
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {

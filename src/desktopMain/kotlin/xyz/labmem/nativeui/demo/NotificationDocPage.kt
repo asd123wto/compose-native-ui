@@ -571,7 +571,7 @@ fun NotificationPageAdvanced(
         rows = listOf(
             DocApiRow("items", "List<NativeNotificationItem>", "-", "当前通知列表"),
             DocApiRow("create(item)", "(NativeNotificationItem) -> Long", "-", "创建通知并返回 id"),
-            DocApiRow("open(...)", "Long", "-", "按参数创建通知"),
+            DocApiRow("open(params)", "Long", "-", "按参数创建通知"),
             DocApiRow("info/success/warning/error/loading", "Long", "-", "类型快捷方法"),
             DocApiRow("update(id, transform)", "Boolean", "-", "更新指定通知"),
             DocApiRow("destroy(id)", "Unit", "-", "销毁单条通知"),

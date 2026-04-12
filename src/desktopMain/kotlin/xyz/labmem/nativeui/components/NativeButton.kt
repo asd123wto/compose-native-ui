@@ -738,7 +738,9 @@ fun NativeButton(
                 .padding(
                     horizontal = if (effectiveCircle) 0.dp else horizontalPadding,
                     vertical = if (effectiveCircle) 0.dp else verticalPadding,
-                ),
+                )
+                .defaultMinSize(minHeight = minHeight),
+            contentAlignment = Alignment.Center,
         ) {
             if (effectiveCircle) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -760,7 +762,9 @@ fun NativeButton(
                 }
             } else {
                 Row(
-                    modifier = Modifier.then(if (block) Modifier.fillMaxWidth() else Modifier),
+                    modifier = Modifier
+                        .then(if (block) Modifier.fillMaxWidth() else Modifier)
+                        .defaultMinSize(minHeight = minHeight),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(contentGap, Alignment.CenterHorizontally),
                 ) {

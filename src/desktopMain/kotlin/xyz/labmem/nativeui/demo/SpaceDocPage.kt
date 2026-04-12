@@ -103,11 +103,11 @@ fun SpacePageAdvanced() {
                     title = "从尾部（from-end）",
                     description = "justify = End，内容靠主轴末端对齐。",
                     code = { """
-                        NativeSpace(
-                            modifier = Modifier.fillMaxWidth(),
-                            justify = NativeSpaceJustify.End,
-                            wrap = false
-                        ) { ... }
+                        NativeSpace(modifier = Modifier.fillMaxWidth(), justify = NativeSpaceJustify.End, wrap = false) {
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                        }
                     """.trimIndent() },
                 ) {
                     SpaceLane {
@@ -126,11 +126,11 @@ fun SpacePageAdvanced() {
                     title = "间隙分布（space-between）",
                     description = "justify = SpaceBetween，首尾贴边，中间均分。",
                     code = { """
-                        NativeSpace(
-                            modifier = Modifier.fillMaxWidth(),
-                            justify = NativeSpaceJustify.SpaceBetween,
-                            wrap = false
-                        ) { ... }
+                        NativeSpace(modifier = Modifier.fillMaxWidth(), justify = NativeSpaceJustify.SpaceBetween, wrap = false) {
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                        }
                     """.trimIndent() },
                 ) {
                     SpaceLane {
@@ -149,12 +149,11 @@ fun SpacePageAdvanced() {
                     title = "空间围绕（space-around）",
                     description = "justify = SpaceAround，常配合 large 尺寸使用。",
                     code = { """
-                        NativeSpace(
-                            modifier = Modifier.fillMaxWidth(),
-                            justify = NativeSpaceJustify.SpaceAround,
-                            preset = NativeSpacePreset.Large,
-                            wrap = false
-                        ) { ... }
+                        NativeSpace(modifier = Modifier.fillMaxWidth(), justify = NativeSpaceJustify.SpaceAround, preset = NativeSpacePreset.Large, wrap = false) {
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                        }
                     """.trimIndent() },
                 ) {
                     SpaceLane {
@@ -174,11 +173,11 @@ fun SpacePageAdvanced() {
                     title = "从中间（center）",
                     description = "justify = Center，内容整体居中。",
                     code = { """
-                        NativeSpace(
-                            modifier = Modifier.fillMaxWidth(),
-                            justify = NativeSpaceJustify.Center,
-                            wrap = false
-                        ) { ... }
+                        NativeSpace(modifier = Modifier.fillMaxWidth(), justify = NativeSpaceJustify.Center, wrap = false) {
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                        }
                     """.trimIndent() },
                 ) {
                     SpaceLane {
@@ -261,8 +260,12 @@ fun SpacePageAdvanced() {
                             preset = preset,
                             horizontalSize = horizontalSize.dp,
                             verticalSize = verticalSize.dp,
-                            align = alignMode
-                        ) { ... }
+                            align = alignMode,
+                        ) {
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Oops!")
+                            SpaceDemoButton("Long! Long! Cross the line!")
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
