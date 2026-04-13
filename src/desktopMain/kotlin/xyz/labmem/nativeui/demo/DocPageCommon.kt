@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -305,6 +306,7 @@ private fun rememberProgressiveCardCount(
     return revealCount
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun DocDemoCard(spec: DocDemoCardSpec) {
     val palette = NativeThemeDefaults.palette
@@ -312,7 +314,6 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
     val cardShape = RoundedCornerShape(metrics.radiusLarge)
     val codeShape = RoundedCornerShape(metrics.radiusMedium)
     var showCode by remember(spec.title) { mutableStateOf(false) }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -340,7 +341,11 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
             color = palette.textMuted,
             fontSize = 12.sp,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = spec.content)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = spec.content,
+        )
         AnimatedVisibility(visible = showCode) {
             val codeText = remember(spec) { spec.code() }
             SelectionContainer {

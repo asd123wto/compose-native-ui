@@ -509,7 +509,12 @@ fun NativeTextField(
 
                             Box(modifier = Modifier.weight(1f), contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {
                                 if (fieldValue.text.isEmpty() && placeholder.isNotEmpty()) {
-                                    Text(text = placeholder, color = palette.textDisabled)
+                                    Text(
+                                        text = placeholder,
+                                        color = palette.textDisabled,
+                                        fontSize = textFontSize,
+                                        lineHeight = lineHeight.value.sp,
+                                    )
                                 }
                                 inner()
                             }
@@ -823,7 +828,12 @@ fun NativePairInput(
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (startValue.isEmpty() && placeholderStart.isNotEmpty()) {
-                            Text(text = placeholderStart, color = palette.textDisabled)
+                            Text(
+                                text = placeholderStart,
+                                color = palette.textDisabled,
+                                fontSize = textFontSize,
+                                lineHeight = lineHeight.value.sp,
+                            )
                         }
                         inner()
                     }
@@ -860,7 +870,12 @@ fun NativePairInput(
                 decorationBox = { inner ->
                     Box(contentAlignment = Alignment.CenterStart) {
                         if (endValue.isEmpty() && placeholderEnd.isNotEmpty()) {
-                            Text(text = placeholderEnd, color = palette.textDisabled)
+                            Text(
+                                text = placeholderEnd,
+                                color = palette.textDisabled,
+                                fontSize = textFontSize,
+                                lineHeight = lineHeight.value.sp,
+                            )
                         }
                         inner()
                     }

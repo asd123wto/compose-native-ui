@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,6 +71,7 @@ private const val PAGE_AUTO_COMPLETE = "auto-complete"
 private const val PAGE_CASCADER = "cascader"
 private const val PAGE_COLOR_PICKER = "color-picker"
 private const val PAGE_DATE_PICKER = "date-picker"
+private const val PAGE_DYNAMIC_TAGS = "dynamic-tags"
 private const val PAGE_FORM = "form"
 private const val PAGE_SELECT = "select"
 private const val PAGE_SWITCH = "switch"
@@ -113,6 +115,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_CASCADER, "Cascader 联级选择"),
             sidebarMenuItem(PAGE_COLOR_PICKER, "Color Picker 颜色选择器"),
             sidebarMenuItem(PAGE_DATE_PICKER, "Date Picker 日期选择器"),
+            sidebarMenuItem(PAGE_DYNAMIC_TAGS, "Dynamic Tags 动态标签"),
             sidebarMenuItem(PAGE_FORM, "Form 表单"),
             sidebarMenuItem(PAGE_SELECT, "Select 选择器"),
             sidebarMenuItem(PAGE_SWITCH, "Switch 开关"),
@@ -152,6 +155,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
 
 private val menuItemLabelMap = buildSidebarLabelMap(sidebarMenuOptions)
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun RebuiltApp(
     themeMode: ThemeMode,
@@ -207,7 +211,9 @@ fun RebuiltApp(
             )
 
             NativeSurface(modifier = Modifier.weight(1f), padded = false) {
-                Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                     if (isLazyDocPage(renderedKey)) {
                         RenderDocPage(
                             pageKey = renderedKey,
@@ -401,6 +407,7 @@ private fun RenderDocPage(
         PAGE_CASCADER -> CascaderPageAdvanced()
         PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)
         PAGE_DATE_PICKER -> DatePickerPageAdvanced(onPushMessage = onPushMessage)
+        PAGE_DYNAMIC_TAGS -> DynamicTagsPageAdvanced()
         PAGE_FORM -> FormPageAdvanced(onPushMessage = onPushMessage)
         PAGE_SELECT -> SelectPageAdvanced()
         PAGE_SWITCH -> SwitchPageAdvanced()
