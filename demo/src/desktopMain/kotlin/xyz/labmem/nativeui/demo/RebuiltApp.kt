@@ -615,7 +615,7 @@ private fun RenderDocPage(
         PAGE_DATE_PICKER -> DatePickerPageAdvanced(onPushMessage = onPushMessage)
         PAGE_DYNAMIC_TAGS -> DynamicTagsPageAdvanced()
         PAGE_MENTION -> MentionPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_RATE -> RatePageAdvanced()
+        PAGE_RATE -> RatePageAdvanced(onPushMessage = onPushMessage)
         PAGE_FORM -> FormPageAdvanced(onPushMessage = onPushMessage)
         PAGE_SELECT -> SelectPageAdvanced()
         PAGE_SWITCH -> SwitchPageAdvanced()

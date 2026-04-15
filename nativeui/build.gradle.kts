@@ -34,3 +34,7 @@ compose.resources {
     publicResClass = true
     packageOfResClass = "try_compose_desktop.generated.resources"
 }
+
+tasks.matching { it.name == "desktopRun" }.configureEach {
+    enabled = false
+}

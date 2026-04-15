@@ -195,7 +195,7 @@ fun NativeSwitch(
             hovered -> tokens.railActive.hover
             else -> tokens.railActive.rest
         },
-        animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
+        animationSpec = tween(durationMillis = 0),
         label = "nativeSwitchRailActive",
     )
     val railBorder by animateColorAsState(
@@ -211,11 +211,6 @@ fun NativeSwitch(
         targetValue = if (focused && !disabled) 1f else 0f,
         animationSpec = tween(motion.durationFast, easing = NativeSwitchEasing),
         label = "nativeSwitchFocusAlpha",
-    )
-    val activeRailProgress by animateFloatAsState(
-        targetValue = if (checked) 0f else -1f,
-        animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
-        label = "nativeSwitchRailProgress",
     )
     val checkedTextAlpha by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
@@ -359,7 +354,7 @@ fun NativeSwitch(
                 } else {
                     spec.inset
                 },
-                animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
+                animationSpec = tween(motion.durationFast, easing = NativeSwitchEasing),
                 label = "nativeSwitchKnobOffset",
             )
             Box(
@@ -370,20 +365,8 @@ fun NativeSwitch(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(trackShape)
-                        .background(railInactiveColor),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .offset {
-                                IntOffset(
-                                    x = (activeRailProgress * resolvedTrackWidthPx).roundToInt(),
-                                    y = 0,
-                                )
-                            }
-                            .background(railActiveColor),
-                    )
-                }
+                        .background(if (checked) railActiveColor else railInactiveColor),
+                )
 
                 Box(
                     modifier = Modifier

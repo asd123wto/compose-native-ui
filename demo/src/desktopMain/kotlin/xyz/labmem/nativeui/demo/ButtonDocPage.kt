@@ -10,6 +10,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
+import java.awt.Desktop
+import java.net.URI
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.components.NativeButton
@@ -27,6 +29,7 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 fun ButtonPageAdvanced() {
     val palette = NativeThemeDefaults.palette
     val scope = rememberCoroutineScope()
+    val externalLink = remember { URI("https://www.naiveui.com/zh-CN/os-theme/components/button") }
 
     var clickCount by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
@@ -182,7 +185,13 @@ fun ButtonPageAdvanced() {
                             text = "那车头依然吐着烟",
                             textMode = true,
                             icon = { SparkGlyph(palette.textMuted) },
-                        ) {}
+                        ) {
+                            runCatching {
+                                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                                    Desktop.getDesktop().browse(externalLink)
+                                }
+                            }
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -203,7 +212,13 @@ fun ButtonPageAdvanced() {
                             textMode = true,
                             tagName = "a",
                             attrType = NativeButtonAttrType.Button,
-                        ) {}
+                        ) {
+                            runCatching {
+                                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                                    Desktop.getDesktop().browse(externalLink)
+                                }
+                            }
+                        }
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
@@ -213,7 +228,13 @@ fun ButtonPageAdvanced() {
                             textMode = true,
                             tagName = "a",
                             attrType = NativeButtonAttrType.Button,
-                        ) {}
+                        ) {
+                            runCatching {
+                                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                                    Desktop.getDesktop().browse(externalLink)
+                                }
+                            }
+                        }
                         NativeButton(
                             text = "提交",
                             type = NativeButtonType.Primary,

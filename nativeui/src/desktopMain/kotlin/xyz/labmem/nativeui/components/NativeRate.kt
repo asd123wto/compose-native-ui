@@ -5,31 +5,38 @@ package xyz.labmem.nativeui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -37,6 +44,7 @@ import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
 import try_compose_desktop.generated.resources.rate_star
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import kotlin.math.abs
 
 sealed interface NativeRateSize {
     data object Small : NativeRateSize
@@ -72,7 +80,12 @@ fun NativeRate(
     var hoverValue by remember { mutableStateOf<Float?>(null) }
     var hoveredIndex by remember { mutableIntStateOf(-1) }
     var pressedIndex by remember { mutableIntStateOf(-1) }
-    val displayValue = (hoverValue ?: mergedValue ?: 0f).coerceIn(0f, countValue.toFloat())
+    var cleared by remember { mutableStateOf(false) }
+    var committedValue by remember { mutableStateOf(mergedValue) }
+    LaunchedEffect(mergedValue) {
+        committedValue = mergedValue
+    }
+    val displayValue = (if (cleared) 0f else (hoverValue ?: mergedValue ?: 0f)).coerceIn(0f, countValue.toFloat())
 
     fun deriveValue(index: Int, pointerX: Float): Float {
         if (!allowHalf) return index + 1f
@@ -81,7 +94,29 @@ fun NativeRate(
 
     fun updateValue(next: Float?) {
         if (value == null) uncontrolledValue = next
+        committedValue = next
         onUpdateValue?.invoke(next)
+    }
+
+    fun commitDerived(index: Int, derived: Float) {
+        val currentValue = committedValue
+        val shouldClear =
+            clearable &&
+                currentValue != null &&
+                abs(derived - currentValue) < 0.01f
+
+        hoveredIndex = index
+        hoverValue = derived
+        if (shouldClear) {
+            cleared = true
+            onClear?.invoke()
+            updateValue(null)
+            hoverValue = null
+            hoveredIndex = -1
+        } else {
+            cleared = false
+            updateValue(derived)
+        }
     }
 
     Row(
@@ -95,7 +130,8 @@ fun NativeRate(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(countValue) { index ->
-            val fillFraction = (displayValue - index).coerceIn(0f, 1f)
+            val fullActive = displayValue >= index + 1f - 0.001f
+            val halfActive = !fullActive && allowHalf && displayValue >= index + 0.5f - 0.001f
             val hovered = index == hoveredIndex
             val pressed = index == pressedIndex
             val scale by animateFloatAsState(
@@ -118,49 +154,101 @@ fun NativeRate(
                     .then(if (readonly) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand))
                     .onPointerEvent(PointerEventType.Enter) {
                         if (readonly) return@onPointerEvent
+                        cleared = false
                         hoveredIndex = index
                     }
                     .onPointerEvent(PointerEventType.Move) { event ->
                         if (readonly) return@onPointerEvent
+                        if (cleared) return@onPointerEvent
                         hoveredIndex = index
                         val pointerX = event.changes.firstOrNull()?.position?.x ?: itemSizePx
                         hoverValue = deriveValue(index, pointerX)
                     }
-                    .onPointerEvent(PointerEventType.Press) {
-                        if (readonly) return@onPointerEvent
-                        pressedIndex = index
-                    }
-                    .onPointerEvent(PointerEventType.Release) { event ->
-                        if (readonly) return@onPointerEvent
-                        val pointerX = event.changes.firstOrNull()?.position?.x ?: itemSizePx
-                        val derived = deriveValue(index, pointerX)
-                        pressedIndex = -1
-                        hoveredIndex = index
-                        hoverValue = derived
-                        if (clearable && mergedValue != null && derived == mergedValue) {
-                            onClear?.invoke()
-                            updateValue(null)
-                            hoverValue = null
-                            hoveredIndex = -1
+                    .then(
+                        if (!readonly && !allowHalf) {
+                            Modifier.pointerInput(index, clearable, mergedValue) {
+                                detectTapGestures(
+                                    onPress = { offset ->
+                                        cleared = false
+                                        pressedIndex = index
+                                        hoveredIndex = index
+                                        hoverValue = deriveValue(index, offset.x)
+                                        val released = tryAwaitRelease()
+                                        pressedIndex = -1
+                                        if (!released) return@detectTapGestures
+                                    },
+                                    onTap = { commitDerived(index, index + 1f) },
+                                )
+                            }
                         } else {
-                            updateValue(derived)
+                            Modifier
                         }
-                    },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
+                if (!readonly && allowHalf) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .pointerInput(index, clearable, mergedValue) {
+                                    detectTapGestures(
+                                        onPress = {
+                                            cleared = false
+                                            pressedIndex = index
+                                            hoveredIndex = index
+                                            hoverValue = index + 0.5f
+                                            val released = tryAwaitRelease()
+                                            pressedIndex = -1
+                                            if (!released) return@detectTapGestures
+                                        },
+                                        onTap = { commitDerived(index, index + 0.5f) },
+                                    )
+                                },
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .pointerInput(index, clearable, mergedValue) {
+                                    detectTapGestures(
+                                        onPress = {
+                                            cleared = false
+                                            pressedIndex = index
+                                            hoveredIndex = index
+                                            hoverValue = index + 1f
+                                            val released = tryAwaitRelease()
+                                            pressedIndex = -1
+                                            if (!released) return@detectTapGestures
+                                        },
+                                        onTap = { commitDerived(index, index + 1f) },
+                                    )
+                                },
+                        )
+                    }
+                }
                 CompositionLocalProvider(LocalContentColor provides inactiveColor) {
                     NativeRateItemIcon(index = index, icon = icon)
                 }
-                if (fillFraction > 0f) {
+                if (fullActive) {
+                    CompositionLocalProvider(LocalContentColor provides activeColor) {
+                        NativeRateItemIcon(index = index, icon = icon)
+                    }
+                } else if (halfActive) {
                     Box(
                         modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(fillFraction)
-                            .clipToBounds(),
-                        contentAlignment = Alignment.CenterStart,
+                            .fillMaxSize()
+                            .drawWithContent {
+                                clipRect(right = this.size.width / 2f) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            },
                     ) {
-                        CompositionLocalProvider(LocalContentColor provides activeColor) {
-                            NativeRateItemIcon(index = index, icon = icon)
+                        Box(modifier = Modifier.requiredSize(itemSize), contentAlignment = Alignment.Center) {
+                            CompositionLocalProvider(LocalContentColor provides activeColor) {
+                                NativeRateItemIcon(index = index, icon = icon)
+                            }
                         }
                     }
                 }
@@ -181,9 +269,7 @@ private fun NativeRateItemIcon(
             painter = painterResource(Res.drawable.rate_star),
             contentDescription = null,
             tint = LocalContentColor.current,
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(),
+            modifier = Modifier.fillMaxSize(),
         )
     }
 }

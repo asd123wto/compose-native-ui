@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -167,32 +169,44 @@ private fun NativeColorPalette(
     onCompleteHsva: (NativeHsva) -> Unit,
 ) {
     var paletteSize by remember { mutableStateOf(IntSize.Zero) }
+    fun positionToHsva(offset: Offset): NativeHsva {
+        val width = paletteSize.width.coerceAtLeast(1).toFloat()
+        val height = paletteSize.height.coerceAtLeast(1).toFloat()
+        return hsva.copy(
+            s = clampPercent((offset.x.coerceIn(0f, width) / width) * 100f),
+            v = clampPercent((1f - offset.y.coerceIn(0f, height) / height) * 100f),
+        )
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(180.dp)
             .onSizeChanged { paletteSize = it }
             .pointerHoverIcon(PointerIcon.Crosshair)
-            .pointerInput(hsva, paletteSize) {
+            .pointerInput(paletteSize) {
+                detectTapGestures { offset ->
+                    val next = positionToHsva(offset)
+                    onUpdateHsva(next)
+                    onCompleteHsva(next)
+                }
+            }
+            .pointerInput(paletteSize) {
+                var lastCommitted = hsva
                 detectDragGestures(
                     onDragStart = { offset ->
-                        val next = hsva.copy(
-                            s = clampPercent((offset.x / paletteSize.width.coerceAtLeast(1)) * 100f),
-                            v = clampPercent((1f - offset.y / paletteSize.height.coerceAtLeast(1)) * 100f),
-                        )
+                        val next = positionToHsva(offset)
+                        lastCommitted = next
                         onUpdateHsva(next)
                     },
                     onDragEnd = {
-                        onCompleteHsva(hsva)
+                        onCompleteHsva(lastCommitted)
                     },
                     onDragCancel = {
-                        onCompleteHsva(hsva)
+                        onCompleteHsva(lastCommitted)
                     },
                 ) { change, _ ->
-                    val next = hsva.copy(
-                        s = clampPercent((change.position.x / paletteSize.width.coerceAtLeast(1)) * 100f),
-                        v = clampPercent((1f - change.position.y / paletteSize.height.coerceAtLeast(1)) * 100f),
-                    )
+                    val next = positionToHsva(change.position)
+                    lastCommitted = next
                     onUpdateHsva(next)
                     change.consume()
                 }
@@ -215,8 +229,10 @@ private fun NativeColorPalette(
         )
         BoxWithConstraints(modifier = Modifier.matchParentSize()) {
             val handleSize = 12.dp
-            val offsetX = (maxWidth - handleSize) * (hsva.s / 100f).coerceIn(0f, 1f)
-            val offsetY = (maxHeight - handleSize) * (1f - (hsva.v / 100f).coerceIn(0f, 1f))
+            val offsetX = ((maxWidth * (hsva.s / 100f).coerceIn(0f, 1f)) - (handleSize / 2))
+                .coerceIn(0.dp, maxWidth - handleSize)
+            val offsetY = ((maxHeight * (1f - (hsva.v / 100f).coerceIn(0f, 1f))) - (handleSize / 2))
+                .coerceIn(0.dp, maxHeight - handleSize)
             Box(
                 modifier = Modifier
                     .padding(start = offsetX, top = offsetY)
@@ -499,6 +515,8 @@ private fun rgbaFromHsla(hsla: NativeHsla): NativeRgba {
 }
 
 private fun hexChannel(value: Int): String = value.coerceIn(0, 255).toString(16).padStart(2, '0').uppercase()
+private fun paddedUnit(value: Int, digits: Int = 3): String = value.coerceAtLeast(0).toString().padStart(digits, '0')
+private fun alphaPercentString(alpha: Float): String = "${(alpha * 100f).roundToInt().coerceIn(0, 100)}%"
 
 private fun formatColor(
     rgba: NativeRgba,
@@ -1005,40 +1023,77 @@ private fun NativeColorPickerPanel(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
 ) {
+    var draftHsva by remember { mutableStateOf(hsva) }
+    var gestureActive by remember { mutableStateOf(false) }
+    LaunchedEffect(hsva, gestureActive) {
+        if (!gestureActive) {
+            draftHsva = hsva
+        }
+    }
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
+    val displayedHsva = draftHsva
+    val displayedRgba = rgbaFromHsva(displayedHsva)
     Column(
         modifier = Modifier
             .width(240.dp)
             .shadow(8.dp, shape, clip = false)
             .background(palette.card, shape)
-            .border(1.dp, palette.border, shape),
+        .border(1.dp, palette.border, shape),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             NativeColorPalette(
-                hsva = hsva,
-                onUpdateHsva = { onUpdateRgba(rgbaFromHsva(it)) },
-                onCompleteHsva = { onCompleteRgba(rgbaFromHsva(it)) },
+                hsva = displayedHsva,
+                onUpdateHsva = {
+                    gestureActive = true
+                    draftHsva = it
+                    onUpdateRgba(rgbaFromHsva(it))
+                },
+                onCompleteHsva = {
+                    draftHsva = it
+                    gestureActive = false
+                    onCompleteRgba(rgbaFromHsva(it))
+                },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NativeHueSlider(
-                        hue = hsva.h,
-                        onUpdateHue = { hue -> onUpdateRgba(rgbaFromHsva(hsva.copy(h = hue))) },
-                        onCompleteHue = { hue -> onCompleteRgba(rgbaFromHsva(hsva.copy(h = hue))) },
+                        hue = displayedHsva.h,
+                        onUpdateHue = { hue ->
+                            val next = displayedHsva.copy(h = hue)
+                            gestureActive = true
+                            draftHsva = next
+                            onUpdateRgba(rgbaFromHsva(next))
+                        },
+                        onCompleteHue = { hue ->
+                            val next = displayedHsva.copy(h = hue)
+                            draftHsva = next
+                            gestureActive = false
+                            onCompleteRgba(rgbaFromHsva(next))
+                        },
                     )
                     if (showAlpha) {
                         NativeAlphaSlider(
-                            rgba = rgba,
-                            alpha = hsva.a,
-                            onUpdateAlpha = { alpha -> onUpdateRgba(rgba.copy(a = alpha)) },
-                            onCompleteAlpha = { alpha -> onCompleteRgba(rgba.copy(a = alpha)) },
+                            rgba = displayedRgba,
+                            alpha = displayedHsva.a,
+                            onUpdateAlpha = { alpha ->
+                                val next = displayedHsva.copy(a = alpha)
+                                gestureActive = true
+                                draftHsva = next
+                                onUpdateRgba(rgbaFromHsva(next))
+                            },
+                            onCompleteAlpha = { alpha ->
+                                val next = displayedHsva.copy(a = alpha)
+                                draftHsva = next
+                                gestureActive = false
+                                onCompleteRgba(rgbaFromHsva(next))
+                            },
                         )
                     }
                 }
                 if (showPreview) {
-                    NativeColorPreview(rgba = rgba, onClick = onPreviewPick)
+                    NativeColorPreview(rgba = displayedRgba, onClick = onPreviewPick)
                 }
             }
             NativeColorInput(
@@ -1046,11 +1101,13 @@ private fun NativeColorPickerPanel(
                 modes = modes,
                 showAlpha = showAlpha,
                 value = value,
-                rgba = rgba,
+                rgba = displayedRgba,
                 onRequestModeChange = onRequestModeChange,
                 onCommitValue = { next ->
                     val parsed = parseColor(next)
                     val nextRgba = parsed.rgba ?: return@NativeColorInput
+                    gestureActive = false
+                    draftHsva = rgbaToHsva(nextRgba)
                     onCompleteRgba(nextRgba)
                 },
             )
@@ -1094,6 +1151,10 @@ private fun NativeHueSlider(
 ) {
     var sliderSize by remember { mutableStateOf(IntSize.Zero) }
     val handleColor = rgbaFromHsva(NativeHsva(hue, 100f, 100f, 1f)).toComposeColor()
+    fun positionToHue(x: Float): Float {
+        val width = sliderSize.width.coerceAtLeast(1).toFloat()
+        return clampHue((x.coerceIn(0f, width) / width) * 359f)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1114,15 +1175,25 @@ private fun NativeHueSlider(
             )
             .onSizeChanged { sliderSize = it }
             .pointerInput(sliderSize) {
+                detectTapGestures { offset ->
+                    val next = positionToHue(offset.x)
+                    onUpdateHue(next)
+                    onCompleteHue(next)
+                }
+            }
+            .pointerInput(sliderSize) {
+                var lastHue = hue
                 detectDragGestures(
                     onDragStart = { offset ->
-                        val next = clampHue((offset.x / sliderSize.width.coerceAtLeast(1)) * 359f)
+                        val next = positionToHue(offset.x)
+                        lastHue = next
                         onUpdateHue(next)
                     },
-                    onDragEnd = { onCompleteHue(hue) },
-                    onDragCancel = { onCompleteHue(hue) },
+                    onDragEnd = { onCompleteHue(lastHue) },
+                    onDragCancel = { onCompleteHue(lastHue) },
                 ) { change, _ ->
-                    val next = clampHue((change.position.x / sliderSize.width.coerceAtLeast(1)) * 359f)
+                    val next = positionToHue(change.position.x)
+                    lastHue = next
                     onUpdateHue(next)
                     change.consume()
                 }
@@ -1144,6 +1215,10 @@ private fun NativeAlphaSlider(
     onCompleteAlpha: (Float) -> Unit,
 ) {
     var sliderSize by remember { mutableStateOf(IntSize.Zero) }
+    fun positionToAlpha(x: Float): Float {
+        val width = sliderSize.width.coerceAtLeast(1).toFloat()
+        return clamp01(x.coerceIn(0f, width) / width)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1151,15 +1226,25 @@ private fun NativeAlphaSlider(
             .clip(RoundedCornerShape(6.dp))
             .onSizeChanged { sliderSize = it }
             .pointerInput(sliderSize) {
+                detectTapGestures { offset ->
+                    val next = positionToAlpha(offset.x)
+                    onUpdateAlpha(next)
+                    onCompleteAlpha(next)
+                }
+            }
+            .pointerInput(sliderSize) {
+                var lastAlpha = alpha
                 detectDragGestures(
                     onDragStart = { offset ->
-                        val next = clamp01(offset.x / sliderSize.width.coerceAtLeast(1))
+                        val next = positionToAlpha(offset.x)
+                        lastAlpha = next
                         onUpdateAlpha(next)
                     },
-                    onDragEnd = { onCompleteAlpha(alpha) },
-                    onDragCancel = { onCompleteAlpha(alpha) },
+                    onDragEnd = { onCompleteAlpha(lastAlpha) },
+                    onDragCancel = { onCompleteAlpha(lastAlpha) },
                 ) { change, _ ->
-                    val next = clamp01(change.position.x / sliderSize.width.coerceAtLeast(1))
+                    val next = positionToAlpha(change.position.x)
+                    lastAlpha = next
                     onUpdateAlpha(next)
                     change.consume()
                 }
@@ -1208,7 +1293,8 @@ private fun ColorSliderHandle(
             .padding(horizontal = 0.dp),
     ) {
         val handleSize = 12.dp
-        val offsetX = (maxWidth - handleSize) * fraction.coerceIn(0f, 1f)
+        val offsetX = ((maxWidth * fraction.coerceIn(0f, 1f)) - (handleSize / 2))
+            .coerceIn(0.dp, maxWidth - handleSize)
         Box(
             modifier = Modifier
                 .padding(start = offsetX)
@@ -1254,45 +1340,45 @@ private fun NativeColorInput(
 ) {
     val units = remember(mode, showAlpha, rgba, value) {
         when (mode) {
-            NativeColorPickerMode.Hex -> listOf("HEX" to (value ?: formatColor(rgba, NativeColorPickerMode.Hex, showAlpha)))
+            NativeColorPickerMode.Hex -> listOf("HEX" to formatColor(rgba, NativeColorPickerMode.Hex, showAlpha))
             NativeColorPickerMode.Rgb -> buildList {
-                add("R" to rgba.r.toString())
-                add("G" to rgba.g.toString())
-                add("B" to rgba.b.toString())
-                if (showAlpha) add("A" to "${(rgba.a * 100f).roundToInt()}%")
+                add("R" to paddedUnit(rgba.r))
+                add("G" to paddedUnit(rgba.g))
+                add("B" to paddedUnit(rgba.b))
+                if (showAlpha) add("A" to alphaPercentString(rgba.a))
             }
             NativeColorPickerMode.Hsl -> {
                 val hsla = rgbaToHsla(rgba)
                 buildList {
-                    add("H" to hsla.h.roundToInt().toString())
-                    add("S" to "${hsla.s.roundToInt()}%")
-                    add("L" to "${hsla.l.roundToInt()}%")
-                    if (showAlpha) add("A" to "${(hsla.a * 100f).roundToInt()}%")
+                    add("H" to paddedUnit(hsla.h.roundToInt()))
+                    add("S" to paddedUnit(hsla.s.roundToInt()))
+                    add("L" to paddedUnit(hsla.l.roundToInt()))
+                    if (showAlpha) add("A" to alphaPercentString(hsla.a))
                 }
             }
             NativeColorPickerMode.Hsv -> {
                 val hsva = rgbaToHsva(rgba)
                 buildList {
-                    add("H" to hsva.h.roundToInt().toString())
-                    add("S" to "${hsva.s.roundToInt()}%")
-                    add("V" to "${hsva.v.roundToInt()}%")
-                    if (showAlpha) add("A" to "${(hsva.a * 100f).roundToInt()}%")
+                    add("H" to paddedUnit(hsva.h.roundToInt()))
+                    add("S" to paddedUnit(hsva.s.roundToInt()))
+                    add("V" to paddedUnit(hsva.v.roundToInt()))
+                    if (showAlpha) add("A" to alphaPercentString(hsva.a))
                 }
             }
         }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = mode.name.uppercase() + if (showAlpha) "A" else "",
             modifier = Modifier
-                .width(72.dp)
+                .width(40.dp)
                 .clickable(enabled = modes.size > 1, onClick = onRequestModeChange),
             color = NativeThemeDefaults.palette.text,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
         )
-        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             units.forEach { (label, unitValue) ->
                 NativeColorInputUnit(
                     modifier = Modifier.weight(if (label == "A") 1.25f else 1f),
@@ -1321,7 +1407,7 @@ private fun NativeColorInputUnit(
         onValueChange = { draft = it },
         modifier = modifier,
         placeholder = label,
-        size = NativeSize.Small,
+        size = NativeSize.Tiny,
         onBlur = {
             onCommit(draft)
             draft = draft
@@ -1346,7 +1432,7 @@ private fun buildColorFromUnitInput(
         }
         NativeColorPickerMode.Rgb -> {
             val parts = mutableListOf(current.r.toString(), current.g.toString(), current.b.toString())
-            val alpha = "${(current.a * 100f).roundToInt()}%"
+            val alpha = alphaPercentString(current.a)
             when (label) {
                 "R" -> parts[0] = text
                 "G" -> parts[1] = text
@@ -1361,17 +1447,17 @@ private fun buildColorFromUnitInput(
         }
         NativeColorPickerMode.Hsl -> {
             val hsla = rgbaToHsla(current)
-            val h = if (label == "H") text.toIntOrNull() ?: return null else hsla.h.roundToInt()
-            val s = if (label == "S") parsePercent(text)?.roundToInt() ?: return null else hsla.s.roundToInt()
-            val l = if (label == "L") parsePercent(text)?.roundToInt() ?: return null else hsla.l.roundToInt()
+            val h = if (label == "H") text.trim().toIntOrNull() ?: return null else hsla.h.roundToInt()
+            val s = if (label == "S") text.trim().removeSuffix("%").toIntOrNull() ?: return null else hsla.s.roundToInt()
+            val l = if (label == "L") text.trim().removeSuffix("%").toIntOrNull() ?: return null else hsla.l.roundToInt()
             val a = if (label == "A") parsePercentInput(text) ?: return null else hsla.a
             parseColor("hsla($h, ${s}%, ${l}%, ${formatAlpha(a)})").rgba?.let { formatColor(it, NativeColorPickerMode.Hsl, showAlpha) }
         }
         NativeColorPickerMode.Hsv -> {
             val hsva = rgbaToHsva(current)
-            val h = if (label == "H") text.toIntOrNull() ?: return null else hsva.h.roundToInt()
-            val s = if (label == "S") parsePercent(text)?.roundToInt() ?: return null else hsva.s.roundToInt()
-            val v = if (label == "V") parsePercent(text)?.roundToInt() ?: return null else hsva.v.roundToInt()
+            val h = if (label == "H") text.trim().toIntOrNull() ?: return null else hsva.h.roundToInt()
+            val s = if (label == "S") text.trim().removeSuffix("%").toIntOrNull() ?: return null else hsva.s.roundToInt()
+            val v = if (label == "V") text.trim().removeSuffix("%").toIntOrNull() ?: return null else hsva.v.roundToInt()
             val a = if (label == "A") parsePercentInput(text) ?: return null else hsva.a
             parseColor("hsva($h, ${s}%, ${v}%, ${formatAlpha(a)})").rgba?.let { formatColor(it, NativeColorPickerMode.Hsv, showAlpha) }
         }

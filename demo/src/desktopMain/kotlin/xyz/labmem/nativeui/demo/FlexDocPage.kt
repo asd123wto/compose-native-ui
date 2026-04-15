@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -60,7 +61,7 @@ fun FlexPageAdvanced() {
 
         item {
             NativeSection(title = "组件示例", subtitle = "单列展示（与布局组件同标准）") {
-        DocCardColumn(
+        DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
                     title = "基础用法（basic）",
@@ -410,7 +411,7 @@ private fun FlexLane(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(height)
+            .heightIn(min = height)
             .background(palette.cardAlt)
             .border(1.dp, palette.border)
             .padding(horizontal = 10.dp, vertical = 8.dp),
