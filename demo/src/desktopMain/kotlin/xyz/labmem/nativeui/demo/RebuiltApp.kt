@@ -2,6 +2,8 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,9 +12,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -31,7 +36,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -51,11 +62,14 @@ import xyz.labmem.nativeui.components.NativeMenuOption
 import xyz.labmem.nativeui.components.NativeNotificationPlacement
 import xyz.labmem.nativeui.components.NativeNotificationViewport
 import xyz.labmem.nativeui.components.rememberNativeNotificationHostState
+import xyz.labmem.nativeui.components.NativeInputType
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSpin
 import xyz.labmem.nativeui.components.NativeSurface
 import xyz.labmem.nativeui.components.NativeTabs
 import xyz.labmem.nativeui.components.NativeTabsType
+import xyz.labmem.nativeui.components.NativeTextField
+import xyz.labmem.nativeui.components.rememberNativeInputController
 import xyz.labmem.nativeui.core.NativeComponentStandards
 import xyz.labmem.nativeui.core.NativeRuleGroup
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
@@ -92,84 +106,170 @@ private const val PAGE_DIALOG = "dialog"
 private const val PAGE_SPIN = "spin"
 
 private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
+    sidebarMenuItem(PAGE_OVERVIEW, "概览 Overview"),
     NativeMenuGroupOption(
         key = "group-general",
-        label = "通用",
+        label = "通用组件 Common Components",
         children = listOf(
-            sidebarMenuItem(PAGE_OVERVIEW, "概览"),
-            sidebarMenuItem(PAGE_BUTTON, "Button 按钮"),
-            sidebarMenuItem(PAGE_ICON, "Icon 图标"),
-        ),
-    ),
-    NativeMenuGroupOption(
-        key = "group-layout",
-        label = "布局",
-        children = listOf(
-            sidebarMenuItem(PAGE_LAYOUT, "Layout 布局"),
-            sidebarMenuItem(PAGE_SPACE, "Space 间距"),
-            sidebarMenuItem(PAGE_GRID, "Grid 栅格"),
-            sidebarMenuItem(PAGE_FLEX, "Flex 弹性布局"),
-            sidebarMenuItem(PAGE_SPLIT, "Split 分割面板"),
-        ),
-    ),
-    NativeMenuGroupOption(
-        key = "group-navigation",
-        label = "导航",
-        children = listOf(
-            sidebarMenuItem(PAGE_DROPDOWN, "Dropdown 下拉菜单"),
-            sidebarMenuItem(PAGE_MENU, "Menu 菜单"),
-            sidebarMenuItem(PAGE_TABS, "Tabs 标签页"),
+            sidebarMenuItem("avatar", "头像 Avatar", available = false),
+            sidebarMenuItem(PAGE_BUTTON, "按钮 Button"),
+            sidebarMenuItem("card", "卡片 Card", available = false),
+            sidebarMenuItem("carousel", "轮播图 Carousel", available = false),
+            sidebarMenuItem("collapse", "折叠面板 Collapse", available = false),
+            sidebarMenuItem("divider", "分割线 Divider", available = false),
+            sidebarMenuItem(PAGE_DROPDOWN, "下拉菜单 Dropdown"),
+            sidebarMenuItem("ellipsis", "文本省略 Ellipsis", available = false),
+            sidebarMenuItem("gradient-text", "渐变文字 Gradient Text", available = false),
+            sidebarMenuItem(PAGE_ICON, "图标 Icon"),
+            sidebarMenuItem("page-header", "页头 PageHeader", available = false),
+            sidebarMenuItem("tag", "标签 Tag", available = false),
+            sidebarMenuItem("typography", "排印 Typography", available = false),
+            sidebarMenuItem("watermark", "水印 Watermark", available = false),
+            sidebarMenuItem("float-button", "悬浮按钮 Float Button", available = false),
         ),
     ),
     NativeMenuGroupOption(
         key = "group-input",
-        label = "数据录入",
+        label = "数据录入组件 Data Input Components",
         children = listOf(
-            sidebarMenuItem(PAGE_AUTO_COMPLETE, "Auto Complete 自动填充"),
-            sidebarMenuItem(PAGE_CASCADER, "Cascader 联级选择"),
-            sidebarMenuItem(PAGE_CHECKBOX, "Checkbox 多选框"),
-            sidebarMenuItem(PAGE_COLOR_PICKER, "Color Picker 颜色选择器"),
-            sidebarMenuItem(PAGE_DATE_PICKER, "Date Picker 日期选择器"),
-            sidebarMenuItem(PAGE_DYNAMIC_TAGS, "Dynamic Tags 动态标签"),
-            sidebarMenuItem(PAGE_FORM, "Form 表单"),
-            sidebarMenuItem(PAGE_INPUT, "Input 输入框"),
-            sidebarMenuItem(PAGE_INPUT_NUMBER, "Input Number 数字输入"),
-            sidebarMenuItem(PAGE_MENTION, "Mention 提及"),
-            sidebarMenuItem(PAGE_RADIO, "Radio 单选框"),
-            sidebarMenuItem(PAGE_RATE, "Rate 评分"),
-            sidebarMenuItem(PAGE_SELECT, "Select 选择器"),
-            sidebarMenuItem(PAGE_SLIDER, "Slider 滑动选择"),
-            sidebarMenuItem(PAGE_SWITCH, "Switch 开关"),
+            sidebarMenuItem(PAGE_AUTO_COMPLETE, "自动填充 Auto Complete"),
+            sidebarMenuItem(PAGE_CASCADER, "级联选择 Cascader"),
+            sidebarMenuItem(PAGE_COLOR_PICKER, "颜色选择器 Color Picker"),
+            sidebarMenuItem(PAGE_CHECKBOX, "复选框 Checkbox"),
+            sidebarMenuItem(PAGE_DATE_PICKER, "日期选择器 Date Picker"),
+            sidebarMenuItem("dynamic-input", "动态输入 Dynamic Input", available = false),
+            sidebarMenuItem(PAGE_DYNAMIC_TAGS, "动态标签 Dynamic Tags"),
+            sidebarMenuItem(PAGE_FORM, "表单 Form"),
+            sidebarMenuItem(PAGE_INPUT, "文本输入 Input"),
+            sidebarMenuItem(PAGE_INPUT_NUMBER, "数字输入 Input Number"),
+            sidebarMenuItem("input-otp", "验证码 Input OTP", available = false),
+            sidebarMenuItem(PAGE_MENTION, "提及 Mention"),
+            sidebarMenuItem(PAGE_RADIO, "单选框 Radio"),
+            sidebarMenuItem(PAGE_RATE, "评分 Rate"),
+            sidebarMenuItem(PAGE_SELECT, "选择器 Select"),
+            sidebarMenuItem(PAGE_SLIDER, "滑动选择 Slider"),
+            sidebarMenuItem(PAGE_SWITCH, "开关 Switch"),
+            sidebarMenuItem("time-picker", "时间选择器 Time Picker", available = false),
+            sidebarMenuItem("transfer", "穿梭框 Transfer", available = false),
+            sidebarMenuItem("tree-select", "树型选择 Tree Select", available = false),
+            sidebarMenuItem("upload", "上传 Upload", available = false),
         ),
     ),
     NativeMenuGroupOption(
         key = "group-display",
-        label = "数据展示",
+        label = "数据展示组件 Data Display Components",
         children = listOf(
-            sidebarMenuItem("card", "Card 卡片", available = false),
-            sidebarMenuItem("table", "Table 表格", available = false),
-            sidebarMenuItem("tag", "Tag 标签", available = false),
+            sidebarMenuItem("calendar", "日历 Calendar", available = false),
+            sidebarMenuItem("countdown", "倒计时 Countdown", available = false),
+            sidebarMenuItem("code", "代码 Code", available = false),
+            sidebarMenuItem("data-table", "数据表格 Data Table", available = false),
+            sidebarMenuItem("descriptions", "描述 Descriptions", available = false),
+            sidebarMenuItem("empty", "空状态 Empty", available = false),
+            sidebarMenuItem("equation", "公式 Equation", available = false),
+            sidebarMenuItem("image", "图像 Image", available = false),
+            sidebarMenuItem("list", "列表 List", available = false),
+            sidebarMenuItem("log", "日志 Log", available = false),
+            sidebarMenuItem("number-animation", "数字动画 Number Animation", available = false),
+            sidebarMenuItem("qr-code", "二维码 QR Code", available = false),
+            sidebarMenuItem("statistic", "统计数据 Statistic", available = false),
+            sidebarMenuItem("table", "表格 Table", available = false),
+            sidebarMenuItem("thing", "东西 Thing", available = false),
+            sidebarMenuItem("time", "时间 Time", available = false),
+            sidebarMenuItem("timeline", "时间线 Timeline", available = false),
+            sidebarMenuItem("tree", "树 Tree", available = false),
+            sidebarMenuItem("infinite-scroll", "无限滚动 Infinite Scroll", available = false),
+            sidebarMenuItem("highlight", "高亮文本 Highlight", available = false),
+            sidebarMenuItem("heatmap", "热力图 Heatmap", available = false),
+        ),
+    ),
+    NativeMenuGroupOption(
+        key = "group-navigation",
+        label = "导航组件 Navigation Components",
+        children = listOf(
+            sidebarMenuItem("affix", "固钉 Affix", available = false),
+            sidebarMenuItem("anchor", "锚点 Anchor", available = false),
+            sidebarMenuItem("back-top", "回到顶部 Back Top", available = false),
+            sidebarMenuItem("breadcrumb", "面包屑 Breadcrumb", available = false),
+            sidebarMenuItem("loading-bar", "加载条 Loading Bar", available = false),
+            sidebarMenuItem(PAGE_MENU, "菜单 Menu"),
+            sidebarMenuItem("pagination", "分页 Pagination", available = false),
+            sidebarMenuItem("steps", "步骤条 Steps", available = false),
+            sidebarMenuItem(PAGE_TABS, "标签页 Tabs"),
         ),
     ),
     NativeMenuGroupOption(
         key = "group-feedback",
-        label = "反馈",
+        label = "反馈组件 Feedback Components",
         children = listOf(
-            sidebarMenuItem(PAGE_DIALOG, "Dialog 对话框"),
-            sidebarMenuItem(PAGE_MESSAGE, "Message 消息"),
-            sidebarMenuItem(PAGE_NOTIFICATION, "Notification 通知"),
-            sidebarMenuItem(PAGE_SPIN, "Spin 加载中"),
+            sidebarMenuItem("alert", "警告 Alert", available = false),
+            sidebarMenuItem("badge", "标记 Badge", available = false),
+            sidebarMenuItem(PAGE_DIALOG, "对话框 Dialog"),
+            sidebarMenuItem("drawer", "抽屉 Drawer", available = false),
+            sidebarMenuItem("marquee", "跑马灯 Marquee", available = false),
+            sidebarMenuItem(PAGE_MESSAGE, "消息 Message"),
+            sidebarMenuItem("modal", "模态框 Modal", available = false),
+            sidebarMenuItem(PAGE_NOTIFICATION, "通知 Notification"),
+            sidebarMenuItem("popconfirm", "弹出确认 Popconfirm", available = false),
+            sidebarMenuItem("popover", "弹出信息 Popover", available = false),
+            sidebarMenuItem("popselect", "弹出选择 Popselect", available = false),
+            sidebarMenuItem("progress", "进度 Progress", available = false),
+            sidebarMenuItem("result", "结果页 Result", available = false),
+            sidebarMenuItem("skeleton", "骨架屏 Skeleton", available = false),
+            sidebarMenuItem(PAGE_SPIN, "加载 Spin"),
+            sidebarMenuItem("tooltip", "文字提示 Tooltip", available = false),
+        ),
+    ),
+    NativeMenuGroupOption(
+        key = "group-layout",
+        label = "布局组件 Layout Components",
+        children = listOf(
+            sidebarMenuItem(PAGE_FLEX, "弹性布局 Flex"),
+            sidebarMenuItem(PAGE_LAYOUT, "布局 Layout"),
+            sidebarMenuItem("legacy-grid", "旧版栅格 Legacy Grid", available = false),
+            sidebarMenuItem(PAGE_GRID, "栅格 Grid"),
+            sidebarMenuItem(PAGE_SPACE, "间距 Space"),
+            sidebarMenuItem(PAGE_SPLIT, "面板分割 Split"),
+        ),
+    ),
+    NativeMenuGroupOption(
+        key = "group-utility",
+        label = "工具组件 Utility Components",
+        children = listOf(
+            sidebarMenuItem("collapse-transition", "折叠过渡 Collapse Transition", available = false),
+            sidebarMenuItem("discrete", "离散 API Discrete API", available = false),
+            sidebarMenuItem("scrollbar", "滚动条 Scrollbar", available = false),
+            sidebarMenuItem("virtual-list", "虚拟列表 Virtual List", available = false),
+        ),
+    ),
+    NativeMenuGroupOption(
+        key = "group-config",
+        label = "配置组件 Config Components",
+        children = listOf(
+            sidebarMenuItem("config-provider", "全局化配置 Config Provider", available = false),
+            sidebarMenuItem("element", "元素 Element", available = false),
+            sidebarMenuItem("global-style", "全局样式 Global Style", available = false),
         ),
     ),
 )
 
 private val menuItemLabelMap = buildSidebarLabelMap(sidebarMenuOptions)
+private val sidebarSearchEntries = buildSidebarSearchEntries(sidebarMenuOptions)
+
+private data class SidebarSearchEntry(
+    val key: String,
+    val label: String,
+    val zhLabel: String,
+    val enLabel: String,
+    val available: Boolean,
+    val order: Int,
+)
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun RebuiltApp(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    searchShortcutSignal: Int = 0,
     startupSplash: StartupSplashHandle,
 ) {
     LaunchedEffect(Unit) {
@@ -188,7 +288,27 @@ fun RebuiltApp(
     var notificationPlacement by remember { mutableStateOf(NativeNotificationPlacement.TopRight) }
     var notificationScrollable by remember { mutableStateOf(false) }
     var notificationMax by remember { mutableIntStateOf(5) }
+    var searchVisible by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var searchHighlightIndex by remember { mutableIntStateOf(0) }
+    val searchInputController = rememberNativeInputController()
+    val searchResults = remember(searchQuery) { filterSidebarSearchEntries(sidebarSearchEntries, searchQuery) }
     val notificationHostState = if (interactiveReady) rememberNativeNotificationHostState() else null
+
+    fun openComponentSearch() {
+        searchVisible = true
+    }
+
+    fun closeComponentSearch() {
+        searchVisible = false
+        searchQuery = ""
+        searchHighlightIndex = 0
+    }
+
+    fun jumpToSearchEntry(entry: SidebarSearchEntry) {
+        selectedKey = entry.key
+        closeComponentSearch()
+    }
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -222,11 +342,39 @@ fun RebuiltApp(
         contentLoading = false
     }
 
+    LaunchedEffect(searchVisible) {
+        if (searchVisible) {
+            withFrameNanos { }
+            searchInputController.focus()
+        }
+    }
+
+    LaunchedEffect(searchShortcutSignal) {
+        if (searchShortcutSignal > 0) {
+            openComponentSearch()
+        }
+    }
+
+    LaunchedEffect(searchResults) {
+        searchHighlightIndex = if (searchResults.isEmpty()) 0 else searchHighlightIndex.coerceIn(0, searchResults.lastIndex)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.body)
-            .padding(16.dp),
+            .padding(16.dp)
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when {
+                    searchVisible && event.key == Key.Escape -> {
+                        closeComponentSearch()
+                        true
+                    }
+
+                    else -> false
+                }
+            },
     ) {
         if (!shellReady) {
             RebuiltAppStartupShell(
@@ -330,6 +478,23 @@ fun RebuiltApp(
                     edgePadding = 24.dp,
                 )
             }
+        }
+
+        if (searchVisible) {
+            ComponentSearchOverlay(
+                query = searchQuery,
+                results = searchResults,
+                highlightedIndex = searchHighlightIndex,
+                selectedKey = selectedKey,
+                onQueryChange = {
+                    searchQuery = it
+                    searchHighlightIndex = 0
+                },
+                onHighlightChange = { searchHighlightIndex = it },
+                onSelect = ::jumpToSearchEntry,
+                onDismiss = ::closeComponentSearch,
+                inputController = searchInputController,
+            )
         }
     }
 }
@@ -514,8 +679,7 @@ private fun DocSidebar(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 18.dp)
-                .verticalScroll(rememberScrollState()),
+                .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
@@ -569,6 +733,9 @@ private fun DocSidebar(
             }
 
             NativeMenu(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
                 options = options,
                 value = selectedKey,
                 mode = NativeMenuMode.Vertical,
@@ -680,6 +847,78 @@ private fun buildSidebarLabelMap(options: List<NativeMenuNode>): Map<String, Str
     return labels
 }
 
+private fun buildSidebarSearchEntries(options: List<NativeMenuNode>): List<SidebarSearchEntry> {
+    val entries = mutableListOf<SidebarSearchEntry>()
+
+    fun collect(nodes: List<NativeMenuNode>) {
+        nodes.forEach { node ->
+            when (node) {
+                is NativeMenuOption -> {
+                    val (zhLabel, enLabel) = splitSidebarMenuLabel(node.label)
+                    entries += SidebarSearchEntry(
+                        key = node.key as String,
+                        label = node.label,
+                        zhLabel = zhLabel,
+                        enLabel = enLabel,
+                        available = node.extra == null,
+                        order = entries.size,
+                    )
+                    collect(node.children)
+                }
+
+                is NativeMenuGroupOption -> collect(node.children)
+                else -> Unit
+            }
+        }
+    }
+
+    collect(options)
+    return entries
+}
+
+private fun splitSidebarMenuLabel(label: String): Pair<String, String> {
+    val englishStart = label.indexOfFirst { it.isAsciiLetter() }
+    if (englishStart == -1) return label.trim() to ""
+    return label.substring(0, englishStart).trim() to label.substring(englishStart).trim()
+}
+
+private fun Char.isAsciiLetter(): Boolean {
+    return (this in 'a'..'z') || (this in 'A'..'Z')
+}
+
+private fun filterSidebarSearchEntries(
+    entries: List<SidebarSearchEntry>,
+    query: String,
+): List<SidebarSearchEntry> {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return entries
+
+    val lower = trimmed.lowercase()
+    val compact = lower.replace(" ", "")
+
+    return entries.mapNotNull { entry ->
+        val zh = entry.zhLabel
+        val en = entry.enLabel.lowercase()
+        val label = entry.label.lowercase()
+        val key = entry.key.lowercase()
+        val compactCandidates = listOf(en, label, key).map { it.replace(" ", "") }
+
+        val score = when {
+            zh == trimmed || en == lower || label == lower || key == lower -> 0
+            zh.startsWith(trimmed) || en.startsWith(lower) || compactCandidates.any { it.startsWith(compact) } -> 1
+            zh.contains(trimmed) || en.contains(lower) || label.contains(lower) || key.contains(lower) || compactCandidates.any { it.contains(compact) } -> 2
+            else -> null
+        }
+
+        score?.let { entry to it }
+    }.sortedWith(
+        compareBy<Pair<SidebarSearchEntry, Int>>(
+            { it.second },
+            { it.first.order },
+        ),
+    ).map { it.first }
+}
+
 @Composable
 private fun SidebarSoonTag() {
     val palette = NativeThemeDefaults.palette
@@ -696,6 +935,200 @@ private fun SidebarSoonTag() {
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
         )
+    }
+}
+
+@Composable
+private fun ComponentSearchOverlay(
+    query: String,
+    results: List<SidebarSearchEntry>,
+    highlightedIndex: Int,
+    selectedKey: String,
+    onQueryChange: (String) -> Unit,
+    onHighlightChange: (Int) -> Unit,
+    onSelect: (SidebarSearchEntry) -> Unit,
+    onDismiss: () -> Unit,
+    inputController: xyz.labmem.nativeui.components.NativeInputController,
+) {
+    val palette = NativeThemeDefaults.palette
+    val metrics = NativeThemeDefaults.metrics
+    val panelShape = RoundedCornerShape(metrics.radiusMedium)
+    val consumeClicks = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NativeThemeDefaults.semantic.dialog.mask)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            ),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        NativeSurface(
+            modifier = Modifier
+                .padding(top = 88.dp)
+                .width(620.dp)
+                .clickable(
+                    interactionSource = consumeClicks,
+                    indication = null,
+                    onClick = {},
+                ),
+            padded = false,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "搜索组件",
+                            color = palette.text,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            text = "支持中文、英文名称查询，回车跳转，Esc 关闭。",
+                            color = palette.textMuted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Text(
+                        text = "Ctrl+F",
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
+                }
+
+                NativeTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = "输入组件名称，例如：滑动选择 / Slider / Color Picker",
+                    type = NativeInputType.Search,
+                    controller = inputController,
+                    onKeyDown = { key ->
+                        when (key) {
+                            Key.DirectionDown -> {
+                                if (results.isNotEmpty()) {
+                                    onHighlightChange((highlightedIndex + 1).coerceAtMost(results.lastIndex))
+                                }
+                                true
+                            }
+
+                            Key.DirectionUp -> {
+                                if (results.isNotEmpty()) {
+                                    onHighlightChange((highlightedIndex - 1).coerceAtLeast(0))
+                                }
+                                true
+                            }
+
+                            Key.Enter,
+                            Key.NumPadEnter -> {
+                                results.getOrNull(highlightedIndex)?.let(onSelect)
+                                true
+                            }
+
+                            Key.Escape -> {
+                                onDismiss()
+                                true
+                            }
+
+                            else -> false
+                        }
+                    },
+                )
+
+                if (results.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(palette.cardAlt, panelShape)
+                            .border(1.dp, palette.border, panelShape)
+                            .padding(horizontal = 16.dp, vertical = 18.dp),
+                    ) {
+                        Text(
+                            text = "没有匹配的组件",
+                            color = palette.textMuted,
+                            fontSize = 13.sp,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 420.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        itemsIndexed(results, key = { _, item -> item.key }) { index, item ->
+                            SearchResultRow(
+                                entry = item,
+                                selected = index == highlightedIndex || item.key == selectedKey,
+                                onClick = { onSelect(item) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchResultRow(
+    entry: SidebarSearchEntry,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = NativeThemeDefaults.palette
+    val rowShape = RoundedCornerShape(10.dp)
+    val rowBackground = if (selected) {
+        if (palette.isDark) palette.primary.copy(alpha = 0.22f) else palette.primary.copy(alpha = 0.10f)
+    } else {
+        palette.cardAlt
+    }
+    val borderColor = if (selected) palette.primary.copy(alpha = 0.36f) else palette.border
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(rowBackground, rowShape)
+            .border(1.dp, borderColor, rowShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = entry.label,
+                color = palette.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = entry.key,
+                color = palette.textMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (!entry.available) {
+            SidebarSoonTag()
+        }
     }
 }
 
