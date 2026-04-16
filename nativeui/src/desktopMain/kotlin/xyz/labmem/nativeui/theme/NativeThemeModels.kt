@@ -179,6 +179,28 @@ data class NativeSwitchTokens(
 )
 
 @Immutable
+data class NativeSliderTokens(
+    val rail: NativeInteractionColors,
+    val railDisabled: Color,
+    val fill: NativeInteractionColors,
+    val fillDisabled: Color,
+    val thumbBackground: Color,
+    val thumbBorder: NativeInteractionColors,
+    val thumbDisabledBackground: Color,
+    val thumbDisabledBorder: Color,
+    val focusRing: Color,
+    val tooltipBackground: Color,
+    val tooltipBorder: Color,
+    val tooltipText: Color,
+    val mark: Color,
+    val markActive: Color,
+    val markDisabled: Color,
+    val markText: Color,
+    val markTextActive: Color,
+    val markTextDisabled: Color,
+)
+
+@Immutable
 data class NativeCheckboxTokens(
     val box: NativeInteractionColors,
     val boxChecked: NativeInteractionColors,
@@ -292,6 +314,7 @@ data class NativeSemanticTokens(
     val dropdown: NativeDropdownTokens,
     val menu: NativeMenuTokens,
     val switch: NativeSwitchTokens,
+    val slider: NativeSliderTokens,
     val checkbox: NativeCheckboxTokens,
     val radio: NativeRadioTokens,
     val tabs: NativeTabsTokens,

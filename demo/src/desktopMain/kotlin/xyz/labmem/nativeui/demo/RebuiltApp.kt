@@ -70,6 +70,7 @@ private const val PAGE_SPLIT = "split"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_INPUT = "input"
 private const val PAGE_INPUT_NUMBER = "input-number"
+private const val PAGE_SLIDER = "slider"
 private const val PAGE_AUTO_COMPLETE = "auto-complete"
 private const val PAGE_CASCADER = "cascader"
 private const val PAGE_COLOR_PICKER = "color-picker"
@@ -96,6 +97,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         label = "通用",
         children = listOf(
             sidebarMenuItem(PAGE_OVERVIEW, "概览"),
+            sidebarMenuItem(PAGE_BUTTON, "Button 按钮"),
             sidebarMenuItem(PAGE_ICON, "Icon 图标"),
         ),
     ),
@@ -111,52 +113,52 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         ),
     ),
     NativeMenuGroupOption(
-        key = "group-input",
-        label = "数据录入",
-        children = listOf(
-            sidebarMenuItem(PAGE_BUTTON, "Button 按钮"),
-            sidebarMenuItem(PAGE_INPUT, "Input 输入框"),
-            sidebarMenuItem(PAGE_INPUT_NUMBER, "Input Number 数字输入"),
-            sidebarMenuItem(PAGE_AUTO_COMPLETE, "Auto Complete 自动填充"),
-            sidebarMenuItem(PAGE_CASCADER, "Cascader 联级选择"),
-            sidebarMenuItem(PAGE_COLOR_PICKER, "Color Picker 颜色选择器"),
-            sidebarMenuItem(PAGE_DATE_PICKER, "Date Picker 日期选择器"),
-            sidebarMenuItem(PAGE_DYNAMIC_TAGS, "Dynamic Tags 动态标签"),
-            sidebarMenuItem(PAGE_MENTION, "Mention 提及"),
-            sidebarMenuItem(PAGE_RATE, "Rate 评分"),
-            sidebarMenuItem(PAGE_FORM, "Form 表单"),
-            sidebarMenuItem(PAGE_SELECT, "Select 选择器"),
-            sidebarMenuItem(PAGE_SWITCH, "Switch 开关"),
-            sidebarMenuItem(PAGE_CHECKBOX, "Checkbox 多选框"),
-            sidebarMenuItem(PAGE_RADIO, "Radio 单选框"),
-        ),
-    ),
-    NativeMenuGroupOption(
         key = "group-navigation",
         label = "导航",
         children = listOf(
-            sidebarMenuItem(PAGE_TABS, "Tabs 标签页"),
-            sidebarMenuItem(PAGE_MENU, "Menu 菜单"),
             sidebarMenuItem(PAGE_DROPDOWN, "Dropdown 下拉菜单"),
+            sidebarMenuItem(PAGE_MENU, "Menu 菜单"),
+            sidebarMenuItem(PAGE_TABS, "Tabs 标签页"),
         ),
     ),
     NativeMenuGroupOption(
-        key = "group-feedback",
-        label = "反馈",
+        key = "group-input",
+        label = "数据录入",
         children = listOf(
-            sidebarMenuItem(PAGE_MESSAGE, "Message 消息"),
-            sidebarMenuItem(PAGE_NOTIFICATION, "Notification 通知"),
-            sidebarMenuItem(PAGE_DIALOG, "Dialog 对话框"),
-            sidebarMenuItem(PAGE_SPIN, "Spin 加载中"),
+            sidebarMenuItem(PAGE_AUTO_COMPLETE, "Auto Complete 自动填充"),
+            sidebarMenuItem(PAGE_CASCADER, "Cascader 联级选择"),
+            sidebarMenuItem(PAGE_CHECKBOX, "Checkbox 多选框"),
+            sidebarMenuItem(PAGE_COLOR_PICKER, "Color Picker 颜色选择器"),
+            sidebarMenuItem(PAGE_DATE_PICKER, "Date Picker 日期选择器"),
+            sidebarMenuItem(PAGE_DYNAMIC_TAGS, "Dynamic Tags 动态标签"),
+            sidebarMenuItem(PAGE_FORM, "Form 表单"),
+            sidebarMenuItem(PAGE_INPUT, "Input 输入框"),
+            sidebarMenuItem(PAGE_INPUT_NUMBER, "Input Number 数字输入"),
+            sidebarMenuItem(PAGE_MENTION, "Mention 提及"),
+            sidebarMenuItem(PAGE_RADIO, "Radio 单选框"),
+            sidebarMenuItem(PAGE_RATE, "Rate 评分"),
+            sidebarMenuItem(PAGE_SELECT, "Select 选择器"),
+            sidebarMenuItem(PAGE_SLIDER, "Slider 滑动选择"),
+            sidebarMenuItem(PAGE_SWITCH, "Switch 开关"),
         ),
     ),
     NativeMenuGroupOption(
         key = "group-display",
         label = "数据展示",
         children = listOf(
-            sidebarMenuItem("tag", "Tag 标签", available = false),
-            sidebarMenuItem("table", "Table 表格", available = false),
             sidebarMenuItem("card", "Card 卡片", available = false),
+            sidebarMenuItem("table", "Table 表格", available = false),
+            sidebarMenuItem("tag", "Tag 标签", available = false),
+        ),
+    ),
+    NativeMenuGroupOption(
+        key = "group-feedback",
+        label = "反馈",
+        children = listOf(
+            sidebarMenuItem(PAGE_DIALOG, "Dialog 对话框"),
+            sidebarMenuItem(PAGE_MESSAGE, "Message 消息"),
+            sidebarMenuItem(PAGE_NOTIFICATION, "Notification 通知"),
+            sidebarMenuItem(PAGE_SPIN, "Spin 加载中"),
         ),
     ),
 )
@@ -609,6 +611,7 @@ private fun RenderDocPage(
         PAGE_BUTTON -> ButtonPageAdvanced()
         PAGE_INPUT -> InputPageAdvanced()
         PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
+        PAGE_SLIDER -> SliderPageAdvanced(onPushMessage = onPushMessage)
         PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()
         PAGE_CASCADER -> CascaderPageAdvanced()
         PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)
@@ -714,7 +717,7 @@ private fun OverviewPage() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
                 Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
-                Text("3. 当前已完整覆盖：Layout、Space、Grid、Flex、Split、Button、Input、Input Number、Auto Complete、Cascader、Color Picker、Form、Select、Switch、Checkbox、Radio、Tabs、Menu、Dropdown、Message、Notification、Dialog。", color = palette.text)
+                Text("3. 当前已完整覆盖：Button、Icon、Layout、Space、Grid、Flex、Split、Dropdown、Menu、Tabs、Auto Complete、Cascader、Checkbox、Color Picker、Date Picker、Dynamic Tags、Form、Input、Input Number、Mention、Radio、Rate、Select、Slider、Switch、Dialog、Message、Notification、Spin。", color = palette.text)
             }
         }
     }

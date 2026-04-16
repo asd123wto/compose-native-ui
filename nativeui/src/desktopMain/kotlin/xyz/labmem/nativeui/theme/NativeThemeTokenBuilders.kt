@@ -364,6 +364,41 @@ internal fun buildRadioTokens(palette: NativePalette): NativeRadioTokens {
     )
 }
 
+internal fun buildSliderTokens(palette: NativePalette): NativeSliderTokens {
+    return NativeSliderTokens(
+        rail = NativeInteractionColors(
+            rest = if (palette.isDark) Color(0x24FFFFFF) else Color(0x14000000),
+            hover = if (palette.isDark) Color(0x24FFFFFF) else Color(0x14000000),
+            pressed = if (palette.isDark) Color(0x1FFFFFFF) else Color(0x18000000),
+        ),
+        railDisabled = if (palette.isDark) Color(0x14FFFFFF) else Color(0x12000000),
+        fill = NativeInteractionColors(
+            rest = if (palette.isDark) palette.primarySuppl else palette.primary,
+            hover = if (palette.isDark) palette.primarySuppl else palette.primary,
+            pressed = palette.primaryPressed,
+        ),
+        fillDisabled = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.42f) else palette.primary.copy(alpha = 0.36f),
+        thumbBackground = Color(0xFFFFFFFF),
+        thumbBorder = NativeInteractionColors(
+            rest = if (palette.isDark) Color(0x24FFFFFF) else Color(0x24000000),
+            hover = if (palette.isDark) Color(0x24FFFFFF) else Color(0x24000000),
+            pressed = if (palette.isDark) Color(0x38FFFFFF) else Color(0x38000000),
+        ),
+        thumbDisabledBackground = if (palette.isDark) Color(0xFFD6D6DB) else Color(0xFFF4F5F7),
+        thumbDisabledBorder = palette.border,
+        focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.30f else 0.22f),
+        tooltipBackground = if (palette.isDark) Color(0xFF48484E) else Color(0xFF1F1F23),
+        tooltipBorder = if (palette.isDark) Color(0x2BFFFFFF) else Color.Transparent,
+        tooltipText = Color.White,
+        mark = if (palette.isDark) Color(0x52FFFFFF) else Color(0x33000000),
+        markActive = if (palette.isDark) palette.primaryHover else palette.primary,
+        markDisabled = palette.textDisabled,
+        markText = palette.textMuted,
+        markTextActive = if (palette.isDark) palette.text else palette.primaryPressed,
+        markTextDisabled = palette.textDisabled,
+    )
+}
+
 internal fun buildMessageTypeTokens(palette: NativePalette, accent: Color): NativeMessageTypeTokens {
     return NativeMessageTypeTokens(
         border = accent.copy(alpha = if (palette.isDark) 0.64f else 0.42f),
@@ -454,6 +489,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         dropdown = buildDropdownTokens(palette),
         menu = buildMenuTokens(palette),
         switch = buildSwitchTokens(palette),
+        slider = buildSliderTokens(palette),
         checkbox = buildCheckboxTokens(palette),
         radio = buildRadioTokens(palette),
         tabs = buildTabsTokens(palette),

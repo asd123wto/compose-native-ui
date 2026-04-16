@@ -93,6 +93,7 @@ fun NativeInputNumber(
     val inputController = controller ?: rememberNativeInputController()
     var displayedValue by remember { mutableStateOf(formatInputNumber(value, precision, format)) }
     var focused by remember { mutableStateOf(false) }
+    var editedSinceFocus by remember { mutableStateOf(false) }
     val safeStep = remember(step) { parseInputNumberStep(step) }
     val inputStatus = if (isDisplayedInputNumberInvalid(displayedValue, parse, min, max, precision, validator)) {
         NativeStatus.Error
@@ -101,7 +102,7 @@ fun NativeInputNumber(
     }
 
     LaunchedEffect(value, precision, format) {
-        if (!focused) {
+        if (!focused || !editedSinceFocus) {
             displayedValue = formatInputNumber(value, precision, format)
         }
     }
@@ -116,6 +117,7 @@ fun NativeInputNumber(
     fun updateValue(next: Double?) {
         onValueChange(next)
         displayedValue = formatInputNumber(next, precision, format)
+        editedSinceFocus = false
     }
 
     fun deriveDisplayedValue(
@@ -220,6 +222,7 @@ fun NativeInputNumber(
         value = displayedValue,
         onValueChange = { next ->
             displayedValue = next
+            editedSinceFocus = true
             if (updateValueOnInput && parse == null && format == null && precision == null) {
                 deriveDisplayedValue(
                     offset = 0.0,
@@ -243,21 +246,29 @@ fun NativeInputNumber(
         textDecoration = if (inputStatus == NativeStatus.Error && status != NativeStatus.Error) TextDecoration.LineThrough else null,
         onEnter = {
             commitDisplayedValue()
+            editedSinceFocus = false
             inputController.blur()
         },
         onFocus = {
             focused = true
+            editedSinceFocus = false
             onFocus?.invoke()
         },
         onBlur = {
             focused = false
-            commitDisplayedValue()
+            if (editedSinceFocus) {
+                commitDisplayedValue()
+            } else {
+                updateDisplayedFromValue()
+            }
+            editedSinceFocus = false
             onBlur?.invoke()
         },
         onClear = {
             onClear?.invoke()
             onValueChange(null)
             displayedValue = ""
+            editedSinceFocus = false
         },
         onKeyDown = { key ->
             when {
