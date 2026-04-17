@@ -152,7 +152,7 @@ private data class NativeMentionPopupPositionProvider(
             right = anchorBounds.left + max(anchorRect.left + 1, anchorRect.right),
             bottom = anchorBounds.top + max(anchorRect.top + 1, anchorRect.bottom),
         )
-        val horizontal = when (placement) {
+        val preferredHorizontal = when (placement) {
             NativeMentionPlacement.TopStart,
             NativeMentionPlacement.BottomStart -> virtualAnchor.left
             NativeMentionPlacement.Top,
@@ -166,7 +166,7 @@ private data class NativeMentionPopupPositionProvider(
             NativeMentionPlacement.Left,
             NativeMentionPlacement.LeftEnd -> virtualAnchor.left - popupContentSize.width - gapPx
         }
-        val vertical = when (placement) {
+        val preferredVertical = when (placement) {
             NativeMentionPlacement.TopStart,
             NativeMentionPlacement.Top,
             NativeMentionPlacement.TopEnd -> virtualAnchor.top - popupContentSize.height - gapPx
@@ -180,6 +180,30 @@ private data class NativeMentionPopupPositionProvider(
             NativeMentionPlacement.LeftEnd,
             NativeMentionPlacement.RightEnd -> virtualAnchor.bottom - popupContentSize.height
         }
+        val flippedVertical = when (placement) {
+            NativeMentionPlacement.TopStart,
+            NativeMentionPlacement.Top,
+            NativeMentionPlacement.TopEnd -> virtualAnchor.bottom + gapPx
+            NativeMentionPlacement.BottomStart,
+            NativeMentionPlacement.Bottom,
+            NativeMentionPlacement.BottomEnd -> virtualAnchor.top - popupContentSize.height - gapPx
+            else -> preferredVertical
+        }
+        val flippedHorizontal = when (placement) {
+            NativeMentionPlacement.LeftStart,
+            NativeMentionPlacement.Left,
+            NativeMentionPlacement.LeftEnd -> virtualAnchor.right + gapPx
+            NativeMentionPlacement.RightStart,
+            NativeMentionPlacement.Right,
+            NativeMentionPlacement.RightEnd -> virtualAnchor.left - popupContentSize.width - gapPx
+            else -> preferredHorizontal
+        }
+        val horizontalFits = preferredHorizontal >= marginPx &&
+            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
+        val verticalFits = preferredVertical >= marginPx &&
+            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
+        val horizontal = if (horizontalFits) preferredHorizontal else flippedHorizontal
+        val vertical = if (verticalFits) preferredVertical else flippedVertical
         val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
         val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
         return IntOffset(horizontal.coerceIn(marginPx, maxX), vertical.coerceIn(marginPx, maxY))
@@ -314,10 +338,10 @@ fun NativeMention(
         NativeSize.Large -> 11.dp
     }
     val textFontSize = when (size) {
-        NativeSize.Tiny -> 13.sp
+        NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
-        NativeSize.Large -> 14.sp
+        NativeSize.Large -> 15.sp
     }
     val shape = RoundedCornerShape(metrics.radiusSmall)
     val menuShape = RoundedCornerShape(metrics.radiusLarge)

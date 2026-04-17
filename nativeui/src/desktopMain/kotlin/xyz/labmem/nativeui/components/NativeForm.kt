@@ -518,7 +518,7 @@ fun NativeFormItem(
     val requireMarkVisible = itemShowRequireMark && effectiveRules.any { it.required }
     val labelFontSize = when (itemSize) {
         NativeSize.Tiny -> 12.sp
-        NativeSize.Small -> 13.sp
+        NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
         NativeSize.Large -> 15.sp
     }

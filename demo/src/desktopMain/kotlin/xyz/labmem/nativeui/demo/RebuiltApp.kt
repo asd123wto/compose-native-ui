@@ -89,6 +89,7 @@ private const val PAGE_AUTO_COMPLETE = "auto-complete"
 private const val PAGE_CASCADER = "cascader"
 private const val PAGE_COLOR_PICKER = "color-picker"
 private const val PAGE_DATE_PICKER = "date-picker"
+private const val PAGE_TIME_PICKER = "time-picker"
 private const val PAGE_DYNAMIC_TAGS = "dynamic-tags"
 private const val PAGE_MENTION = "mention"
 private const val PAGE_RATE = "rate"
@@ -149,7 +150,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_SELECT, "选择器 Select"),
             sidebarMenuItem(PAGE_SLIDER, "滑动选择 Slider"),
             sidebarMenuItem(PAGE_SWITCH, "开关 Switch"),
-            sidebarMenuItem("time-picker", "时间选择器 Time Picker", available = false),
+            sidebarMenuItem(PAGE_TIME_PICKER, "时间选择器 Time Picker"),
             sidebarMenuItem("transfer", "穿梭框 Transfer", available = false),
             sidebarMenuItem("tree-select", "树型选择 Tree Select", available = false),
             sidebarMenuItem("upload", "上传 Upload", available = false),
@@ -783,6 +784,7 @@ private fun RenderDocPage(
         PAGE_CASCADER -> CascaderPageAdvanced()
         PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)
         PAGE_DATE_PICKER -> DatePickerPageAdvanced(onPushMessage = onPushMessage)
+        PAGE_TIME_PICKER -> TimePickerPageAdvanced()
         PAGE_DYNAMIC_TAGS -> DynamicTagsPageAdvanced()
         PAGE_MENTION -> MentionPageAdvanced(onPushMessage = onPushMessage)
         PAGE_RATE -> RatePageAdvanced(onPushMessage = onPushMessage)

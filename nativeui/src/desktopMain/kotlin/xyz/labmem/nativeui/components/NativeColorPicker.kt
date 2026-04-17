@@ -280,7 +280,7 @@ private data class NativeColorPickerPopupPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val horizontal = when (placement) {
+        val preferredHorizontal = when (placement) {
             NativeColorPickerPlacement.TopStart,
             NativeColorPickerPlacement.BottomStart -> anchorBounds.left
             NativeColorPickerPlacement.Top,
@@ -294,7 +294,7 @@ private data class NativeColorPickerPopupPositionProvider(
             NativeColorPickerPlacement.Left,
             NativeColorPickerPlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
         }
-        val vertical = when (placement) {
+        val preferredVertical = when (placement) {
             NativeColorPickerPlacement.TopStart,
             NativeColorPickerPlacement.Top,
             NativeColorPickerPlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
@@ -308,6 +308,30 @@ private data class NativeColorPickerPopupPositionProvider(
             NativeColorPickerPlacement.LeftEnd,
             NativeColorPickerPlacement.RightEnd -> anchorBounds.bottom - popupContentSize.height
         }
+        val flippedVertical = when (placement) {
+            NativeColorPickerPlacement.TopStart,
+            NativeColorPickerPlacement.Top,
+            NativeColorPickerPlacement.TopEnd -> anchorBounds.bottom + gapPx
+            NativeColorPickerPlacement.BottomStart,
+            NativeColorPickerPlacement.Bottom,
+            NativeColorPickerPlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx
+            else -> preferredVertical
+        }
+        val flippedHorizontal = when (placement) {
+            NativeColorPickerPlacement.LeftStart,
+            NativeColorPickerPlacement.Left,
+            NativeColorPickerPlacement.LeftEnd -> anchorBounds.right + gapPx
+            NativeColorPickerPlacement.RightStart,
+            NativeColorPickerPlacement.Right,
+            NativeColorPickerPlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx
+            else -> preferredHorizontal
+        }
+        val horizontalFits = preferredHorizontal >= marginPx &&
+            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
+        val verticalFits = preferredVertical >= marginPx &&
+            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
+        val horizontal = if (horizontalFits) preferredHorizontal else flippedHorizontal
+        val vertical = if (verticalFits) preferredVertical else flippedVertical
         val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
         val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
         return IntOffset(horizontal.coerceIn(marginPx, maxX), vertical.coerceIn(marginPx, maxY))

@@ -169,22 +169,60 @@ private data class NativeDatePickerPopupPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val preferred = when (placement) {
-            NativeDatePickerPlacement.BottomStart -> IntOffset(anchorBounds.left, anchorBounds.bottom + gapPx)
-            NativeDatePickerPlacement.Bottom -> IntOffset(anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2, anchorBounds.bottom + gapPx)
-            NativeDatePickerPlacement.BottomEnd -> IntOffset(anchorBounds.right - popupContentSize.width, anchorBounds.bottom + gapPx)
-            NativeDatePickerPlacement.TopStart -> IntOffset(anchorBounds.left, anchorBounds.top - popupContentSize.height - gapPx)
-            NativeDatePickerPlacement.Top -> IntOffset(anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2, anchorBounds.top - popupContentSize.height - gapPx)
-            NativeDatePickerPlacement.TopEnd -> IntOffset(anchorBounds.right - popupContentSize.width, anchorBounds.top - popupContentSize.height - gapPx)
-            NativeDatePickerPlacement.RightStart -> IntOffset(anchorBounds.right + gapPx, anchorBounds.top)
-            NativeDatePickerPlacement.Right -> IntOffset(anchorBounds.right + gapPx, anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2)
-            NativeDatePickerPlacement.RightEnd -> IntOffset(anchorBounds.right + gapPx, anchorBounds.bottom - popupContentSize.height)
-            NativeDatePickerPlacement.LeftStart -> IntOffset(anchorBounds.left - popupContentSize.width - gapPx, anchorBounds.top)
-            NativeDatePickerPlacement.Left -> IntOffset(anchorBounds.left - popupContentSize.width - gapPx, anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2)
-            NativeDatePickerPlacement.LeftEnd -> IntOffset(anchorBounds.left - popupContentSize.width - gapPx, anchorBounds.bottom - popupContentSize.height)
+        val preferredHorizontal = when (placement) {
+            NativeDatePickerPlacement.BottomStart,
+            NativeDatePickerPlacement.TopStart -> anchorBounds.left
+            NativeDatePickerPlacement.Bottom,
+            NativeDatePickerPlacement.Top -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
+            NativeDatePickerPlacement.BottomEnd,
+            NativeDatePickerPlacement.TopEnd -> anchorBounds.right - popupContentSize.width
+            NativeDatePickerPlacement.RightStart,
+            NativeDatePickerPlacement.Right,
+            NativeDatePickerPlacement.RightEnd -> anchorBounds.right + gapPx
+            NativeDatePickerPlacement.LeftStart,
+            NativeDatePickerPlacement.Left,
+            NativeDatePickerPlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
         }
-        val x = preferred.x.coerceIn(marginPx, (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx))
-        val y = preferred.y.coerceIn(marginPx, (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx))
+        val preferredVertical = when (placement) {
+            NativeDatePickerPlacement.BottomStart,
+            NativeDatePickerPlacement.Bottom,
+            NativeDatePickerPlacement.BottomEnd -> anchorBounds.bottom + gapPx
+            NativeDatePickerPlacement.TopStart,
+            NativeDatePickerPlacement.Top,
+            NativeDatePickerPlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
+            NativeDatePickerPlacement.RightStart,
+            NativeDatePickerPlacement.LeftStart -> anchorBounds.top
+            NativeDatePickerPlacement.Right,
+            NativeDatePickerPlacement.Left -> anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2
+            NativeDatePickerPlacement.RightEnd,
+            NativeDatePickerPlacement.LeftEnd -> anchorBounds.bottom - popupContentSize.height
+        }
+        val flippedVertical = when (placement) {
+            NativeDatePickerPlacement.TopStart,
+            NativeDatePickerPlacement.Top,
+            NativeDatePickerPlacement.TopEnd -> anchorBounds.bottom + gapPx
+            NativeDatePickerPlacement.BottomStart,
+            NativeDatePickerPlacement.Bottom,
+            NativeDatePickerPlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx
+            else -> preferredVertical
+        }
+        val flippedHorizontal = when (placement) {
+            NativeDatePickerPlacement.LeftStart,
+            NativeDatePickerPlacement.Left,
+            NativeDatePickerPlacement.LeftEnd -> anchorBounds.right + gapPx
+            NativeDatePickerPlacement.RightStart,
+            NativeDatePickerPlacement.Right,
+            NativeDatePickerPlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx
+            else -> preferredHorizontal
+        }
+        val horizontalFits = preferredHorizontal >= marginPx &&
+            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
+        val verticalFits = preferredVertical >= marginPx &&
+            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
+        val x = (if (horizontalFits) preferredHorizontal else flippedHorizontal)
+            .coerceIn(marginPx, (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx))
+        val y = (if (verticalFits) preferredVertical else flippedVertical)
+            .coerceIn(marginPx, (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx))
         return IntOffset(x, y)
     }
 }
@@ -2364,13 +2402,18 @@ private fun NativeTimeDropdownRow(
     onChange: (Int, Int, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    NativeInlineTimePickerField(
-        hour = hour,
-        minute = minute,
-        second = second,
+    NativeTimeFieldCore(
+        value = NativeTimeValue(hour, minute, second),
+        onValueChange = { next ->
+            if (next != null) onChange(next.hour, next.minute, next.second)
+        },
         disabledTime = disabledTime,
-        onChange = onChange,
         modifier = modifier,
+        size = NativeSize.Small,
+        format = "HH:mm:ss",
+        showIcon = false,
+        clearable = false,
+        actions = listOf(NativeTimePickerAction.Now, NativeTimePickerAction.Confirm),
     )
 }
 
@@ -2628,12 +2671,17 @@ private fun NativeTimeEditor(
     val current = toDateTime(timestamp)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
-        NativeInlineTimePickerField(
-            hour = current.hour,
-            minute = current.minute,
-            second = current.second,
+        NativeTimeFieldCore(
+            value = NativeTimeValue(current.hour, current.minute, current.second),
+            onValueChange = { next ->
+                if (next != null) onChange(next.hour, next.minute, next.second)
+            },
             disabledTime = disabledTime,
-            onChange = onChange,
+            size = NativeSize.Small,
+            format = "HH:mm:ss",
+            showIcon = false,
+            clearable = false,
+            actions = listOf(NativeTimePickerAction.Now, NativeTimePickerAction.Confirm),
         )
     }
 }

@@ -464,7 +464,7 @@ fun NativeButton(
     }
     val labelFontSize = when (resolvedSize) {
         NativeSize.Tiny -> 12.sp
-        NativeSize.Small -> 13.sp
+        NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
         NativeSize.Large -> 15.sp
     }

@@ -71,7 +71,7 @@ private fun nativeCheckboxSpec(size: NativeSize): NativeCheckboxSpec {
         NativeSize.Small -> NativeCheckboxSpec(
             boxSize = 16.dp,
             iconStroke = 1.9f,
-            labelSizeSp = 13,
+            labelSizeSp = 14,
         )
 
         NativeSize.Medium -> NativeCheckboxSpec(

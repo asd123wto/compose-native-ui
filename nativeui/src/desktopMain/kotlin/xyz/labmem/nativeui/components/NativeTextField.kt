@@ -276,10 +276,10 @@ fun NativeTextField(
         NativeSize.Large -> 11.dp
     }
     val textFontSize = when (size) {
-        NativeSize.Tiny -> 13.sp
+        NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
-        NativeSize.Large -> 14.sp
+        NativeSize.Large -> 15.sp
     }
 
     val prefixSlot = when {
@@ -742,10 +742,10 @@ fun NativePairInput(
         NativeSize.Large -> 11.dp
     }
     val textFontSize = when (size) {
-        NativeSize.Tiny -> 13.sp
+        NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
-        NativeSize.Large -> 14.sp
+        NativeSize.Large -> 15.sp
     }
 
     val shape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)

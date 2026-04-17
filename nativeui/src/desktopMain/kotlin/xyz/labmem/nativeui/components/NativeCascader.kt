@@ -832,7 +832,7 @@ fun NativeCascader(
     }
     val fontSize = when (size) {
         NativeSize.Tiny -> 12.sp
-        NativeSize.Small -> 13.sp
+        NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
         NativeSize.Large -> 15.sp
     }
@@ -1383,9 +1383,7 @@ private fun NativeCascaderMenuItem(
     val highlighted = active || checked || indeterminate
     var hovered by remember { mutableStateOf(false) }
     val fontSize = when (size) {
-        NativeSize.Tiny, NativeSize.Small -> 12.sp
-        NativeSize.Medium -> 13.sp
-        NativeSize.Large -> 14.sp
+        NativeSize.Tiny, NativeSize.Small, NativeSize.Medium, NativeSize.Large -> 14.sp
     }
     val itemHeight = when (size) {
         NativeSize.Tiny -> 30.dp

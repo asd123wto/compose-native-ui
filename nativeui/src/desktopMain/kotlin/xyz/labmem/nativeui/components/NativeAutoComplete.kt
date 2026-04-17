@@ -148,7 +148,7 @@ private data class NativeAutoCompletePopupPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val horizontal = when (placement) {
+        val preferredHorizontal = when (placement) {
             NativeAutoCompletePlacement.TopStart,
             NativeAutoCompletePlacement.BottomStart -> anchorBounds.left
             NativeAutoCompletePlacement.Top,
@@ -162,7 +162,7 @@ private data class NativeAutoCompletePopupPositionProvider(
             NativeAutoCompletePlacement.Left,
             NativeAutoCompletePlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
         }
-        val vertical = when (placement) {
+        val preferredVertical = when (placement) {
             NativeAutoCompletePlacement.TopStart,
             NativeAutoCompletePlacement.Top,
             NativeAutoCompletePlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
@@ -176,6 +176,30 @@ private data class NativeAutoCompletePopupPositionProvider(
             NativeAutoCompletePlacement.LeftEnd,
             NativeAutoCompletePlacement.RightEnd -> anchorBounds.bottom - popupContentSize.height
         }
+        val flippedVertical = when (placement) {
+            NativeAutoCompletePlacement.TopStart,
+            NativeAutoCompletePlacement.Top,
+            NativeAutoCompletePlacement.TopEnd -> anchorBounds.bottom + gapPx
+            NativeAutoCompletePlacement.BottomStart,
+            NativeAutoCompletePlacement.Bottom,
+            NativeAutoCompletePlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx
+            else -> preferredVertical
+        }
+        val flippedHorizontal = when (placement) {
+            NativeAutoCompletePlacement.LeftStart,
+            NativeAutoCompletePlacement.Left,
+            NativeAutoCompletePlacement.LeftEnd -> anchorBounds.right + gapPx
+            NativeAutoCompletePlacement.RightStart,
+            NativeAutoCompletePlacement.Right,
+            NativeAutoCompletePlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx
+            else -> preferredHorizontal
+        }
+        val horizontalFits = preferredHorizontal >= marginPx &&
+            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
+        val verticalFits = preferredVertical >= marginPx &&
+            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
+        val horizontal = if (horizontalFits) preferredHorizontal else flippedHorizontal
+        val vertical = if (verticalFits) preferredVertical else flippedVertical
         val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
         val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
         return IntOffset(

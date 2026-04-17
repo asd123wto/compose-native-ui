@@ -82,7 +82,7 @@ private fun nativeRadioSpec(size: NativeSize): NativeRadioSpec {
         NativeSize.Small -> NativeRadioSpec(
             dotSize = 16.dp,
             innerDotSize = 7.dp,
-            textSizeSp = 13,
+            textSizeSp = 14,
             buttonHeight = 28.dp,
             buttonHorizontalPadding = 12.dp,
             buttonRadius = 3.dp,

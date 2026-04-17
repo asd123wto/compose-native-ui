@@ -143,9 +143,9 @@ fun NativeTag(
         NativeSize.Large -> metrics.heightMedium
     }
     val fontSize = when (size) {
-        NativeSize.Tiny -> 11.sp
+        NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 12.sp
-        NativeSize.Medium -> 12.sp
+        NativeSize.Medium -> 14.sp
         NativeSize.Large -> 14.sp
     }
     val closeSize = when (size) {

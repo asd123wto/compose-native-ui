@@ -266,7 +266,7 @@ private data class NativeDropdownPopupPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val x = when (placement) {
+        val preferredX = when (placement) {
             NativeDropdownPlacement.TopStart,
             NativeDropdownPlacement.BottomStart -> anchorBounds.left
             NativeDropdownPlacement.Top,
@@ -281,7 +281,7 @@ private data class NativeDropdownPopupPositionProvider(
             NativeDropdownPlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
         } + offsetXPx
 
-        val y = when (placement) {
+        val preferredY = when (placement) {
             NativeDropdownPlacement.TopStart,
             NativeDropdownPlacement.Top,
             NativeDropdownPlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
@@ -295,6 +295,32 @@ private data class NativeDropdownPopupPositionProvider(
             NativeDropdownPlacement.LeftEnd,
             NativeDropdownPlacement.RightEnd -> anchorBounds.bottom - popupContentSize.height
         } + offsetYPx
+
+        val flippedY = when (placement) {
+            NativeDropdownPlacement.TopStart,
+            NativeDropdownPlacement.Top,
+            NativeDropdownPlacement.TopEnd -> anchorBounds.bottom + gapPx + offsetYPx
+            NativeDropdownPlacement.BottomStart,
+            NativeDropdownPlacement.Bottom,
+            NativeDropdownPlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx + offsetYPx
+            else -> preferredY
+        }
+        val flippedX = when (placement) {
+            NativeDropdownPlacement.LeftStart,
+            NativeDropdownPlacement.Left,
+            NativeDropdownPlacement.LeftEnd -> anchorBounds.right + gapPx + offsetXPx
+            NativeDropdownPlacement.RightStart,
+            NativeDropdownPlacement.Right,
+            NativeDropdownPlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx + offsetXPx
+            else -> preferredX
+        }
+
+        val horizontalFits = preferredX >= marginPx &&
+            preferredX + popupContentSize.width <= windowSize.width - marginPx
+        val verticalFits = preferredY >= marginPx &&
+            preferredY + popupContentSize.height <= windowSize.height - marginPx
+        val x = if (horizontalFits) preferredX else flippedX
+        val y = if (verticalFits) preferredY else flippedY
 
         val clampedX = x.coerceIn(
             marginPx,
