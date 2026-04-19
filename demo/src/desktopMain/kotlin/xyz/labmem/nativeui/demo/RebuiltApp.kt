@@ -105,6 +105,7 @@ private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
 private const val PAGE_SPIN = "spin"
+private const val PAGE_TREE = "tree"
 
 private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     sidebarMenuItem(PAGE_OVERVIEW, "概览 Overview"),
@@ -177,7 +178,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("thing", "东西 Thing", available = false),
             sidebarMenuItem("time", "时间 Time", available = false),
             sidebarMenuItem("timeline", "时间线 Timeline", available = false),
-            sidebarMenuItem("tree", "树 Tree", available = false),
+            sidebarMenuItem(PAGE_TREE, "树 Tree"),
             sidebarMenuItem("infinite-scroll", "无限滚动 Infinite Scroll", available = false),
             sidebarMenuItem("highlight", "高亮文本 Highlight", available = false),
             sidebarMenuItem("heatmap", "热力图 Heatmap", available = false),
@@ -812,6 +813,7 @@ private fun RenderDocPage(
         )
         PAGE_DIALOG -> DialogPageAdvanced()
         PAGE_SPIN -> SpinPageAdvanced()
+        PAGE_TREE -> TreePageAdvanced(onPushMessage = onPushMessage)
         else -> ComingSoonPage(menuItemLabelMap[pageKey] ?: "组件")
     }
 }

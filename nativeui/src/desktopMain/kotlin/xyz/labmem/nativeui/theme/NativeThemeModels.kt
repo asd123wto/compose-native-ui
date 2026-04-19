@@ -307,6 +307,19 @@ data class NativeSplitTokens(
 )
 
 @Immutable
+data class NativeTreeTokens(
+    val nodeHover: Color,
+    val nodePressed: Color,
+    val nodeActive: Color,
+    val arrow: Color,
+    val text: Color,
+    val textDisabled: Color,
+    val loading: Color,
+    val dropMark: Color,
+    val line: Color,
+)
+
+@Immutable
 data class NativeSemanticTokens(
     val button: NativeButtonTokens,
     val input: NativeInputTokens,
@@ -322,5 +335,6 @@ data class NativeSemanticTokens(
     val notification: NativeNotificationTokens,
     val dialog: NativeDialogTokens,
     val split: NativeSplitTokens,
+    val tree: NativeTreeTokens,
 )
 

@@ -481,6 +481,20 @@ internal fun buildSplitTokens(palette: NativePalette): NativeSplitTokens {
     )
 }
 
+internal fun buildTreeTokens(palette: NativePalette): NativeTreeTokens {
+    return NativeTreeTokens(
+        nodeHover = if (palette.isDark) Color(0x14FFFFFF) else Color(0xFFF3F3F5),
+        nodePressed = if (palette.isDark) Color(0x1AFFFFFF) else Color(0xFFECECF1),
+        nodeActive = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.18f) else palette.primary.copy(alpha = 0.10f),
+        arrow = palette.textMuted,
+        text = palette.text,
+        textDisabled = palette.textDisabled,
+        loading = palette.primary,
+        dropMark = palette.primary,
+        line = palette.border,
+    )
+}
+
 internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
     return NativeSemanticTokens(
         button = buildButtonTokens(palette),
@@ -497,6 +511,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         notification = buildNotificationTokens(palette),
         dialog = buildDialogTokens(palette),
         split = buildSplitTokens(palette),
+        tree = buildTreeTokens(palette),
     )
 }
 
