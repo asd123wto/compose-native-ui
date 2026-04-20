@@ -7,6 +7,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,24 +19,32 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -49,9 +58,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -59,6 +73,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -67,6 +82,7 @@ import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.max
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeDropdownEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -79,6 +95,7 @@ data class NativeDropdownOption(
     val disabled: Boolean = false,
     val icon: (@Composable () -> Unit)? = null,
     val show: Boolean = true,
+    val props: NativeDropdownNodeProps? = null,
     val children: List<NativeDropdownNode> = emptyList(),
 ) : NativeDropdownNode
 
@@ -100,6 +117,21 @@ data class NativeDropdownRenderOption(
     val show: Boolean = true,
     val render: @Composable () -> Unit,
 ) : NativeDropdownNode
+
+@Immutable
+data class NativeDropdownNodeProps(
+    val modifier: Modifier = Modifier,
+    val onClick: (() -> Unit)? = null,
+    val onPress: (() -> Unit)? = null,
+    val onSecondaryClick: ((Offset) -> Unit)? = null,
+)
+
+@Immutable
+data class NativeDropdownMenuProps(
+    val modifier: Modifier = Modifier,
+    val width: Dp? = null,
+    val maxHeight: Dp? = null,
+)
 
 enum class NativeDropdownTrigger {
     Hover,
@@ -131,60 +163,76 @@ enum class NativeDropdownSize {
 
 private data class NativeDropdownSizeSpec(
     val itemMinHeight: Dp,
-    val itemPaddingHorizontal: Dp,
-    val itemPaddingVertical: Dp,
     val groupPaddingHorizontal: Dp,
     val textSize: Int,
     val iconSize: Dp,
-    val panelPadding: Dp,
+    val panelPaddingHorizontal: Dp,
+    val panelPaddingVertical: Dp,
+    val optionPrefixWidth: Dp,
+    val optionIconPrefixWidth: Dp,
+    val optionSuffixWidth: Dp,
+    val optionIconSuffixWidth: Dp,
 )
 
 private fun dropdownSizeSpec(size: NativeDropdownSize): NativeDropdownSizeSpec {
     return when (size) {
         NativeDropdownSize.Small -> NativeDropdownSizeSpec(
             itemMinHeight = 30.dp,
-            itemPaddingHorizontal = 9.dp,
-            itemPaddingVertical = 6.dp,
             groupPaddingHorizontal = 10.dp,
             textSize = 12,
             iconSize = 14.dp,
-            panelPadding = 6.dp,
+            panelPaddingHorizontal = 0.dp,
+            panelPaddingVertical = 4.dp,
+            optionPrefixWidth = 14.dp,
+            optionIconPrefixWidth = 36.dp,
+            optionSuffixWidth = 14.dp,
+            optionIconSuffixWidth = 32.dp,
         )
 
         NativeDropdownSize.Medium -> NativeDropdownSizeSpec(
             itemMinHeight = 34.dp,
-            itemPaddingHorizontal = 10.dp,
-            itemPaddingVertical = 8.dp,
             groupPaddingHorizontal = 10.dp,
             textSize = 13,
             iconSize = 16.dp,
-            panelPadding = 6.dp,
+            panelPaddingHorizontal = 0.dp,
+            panelPaddingVertical = 4.dp,
+            optionPrefixWidth = 14.dp,
+            optionIconPrefixWidth = 36.dp,
+            optionSuffixWidth = 14.dp,
+            optionIconSuffixWidth = 32.dp,
         )
 
         NativeDropdownSize.Large -> NativeDropdownSizeSpec(
             itemMinHeight = 40.dp,
-            itemPaddingHorizontal = 12.dp,
-            itemPaddingVertical = 10.dp,
             groupPaddingHorizontal = 12.dp,
             textSize = 14,
             iconSize = 18.dp,
-            panelPadding = 8.dp,
+            panelPaddingHorizontal = 0.dp,
+            panelPaddingVertical = 4.dp,
+            optionPrefixWidth = 16.dp,
+            optionIconPrefixWidth = 40.dp,
+            optionSuffixWidth = 16.dp,
+            optionIconSuffixWidth = 36.dp,
         )
 
         NativeDropdownSize.Huge -> NativeDropdownSizeSpec(
             itemMinHeight = 46.dp,
-            itemPaddingHorizontal = 14.dp,
-            itemPaddingVertical = 12.dp,
             groupPaddingHorizontal = 14.dp,
             textSize = 15,
             iconSize = 19.dp,
-            panelPadding = 8.dp,
+            panelPaddingHorizontal = 0.dp,
+            panelPaddingVertical = 4.dp,
+            optionPrefixWidth = 16.dp,
+            optionIconPrefixWidth = 40.dp,
+            optionSuffixWidth = 16.dp,
+            optionIconSuffixWidth = 36.dp,
         )
     }
 }
 
 data class NativeDropdownRenderScope(
     val option: NativeDropdownOption,
+    val node: @Composable () -> Unit,
     val onSelect: () -> Unit,
 )
 
@@ -213,6 +261,15 @@ private sealed interface NativeDropdownListItem {
         val render: NativeDropdownRenderOption,
     ) : NativeDropdownListItem {
         override val key: Any = render.key
+    }
+}
+
+private fun dropdownMaxLabelChars(size: NativeDropdownSize): Int {
+    return when (size) {
+        NativeDropdownSize.Small -> 12
+        NativeDropdownSize.Medium -> 13
+        NativeDropdownSize.Large -> 14
+        NativeDropdownSize.Huge -> 15
     }
 }
 
@@ -253,6 +310,152 @@ private fun dropdownListItemKey(item: NativeDropdownListItem): String {
     }
 }
 
+private fun estimateDropdownLabelWidthPx(
+    options: List<NativeDropdownNode>,
+    textMeasurer: androidx.compose.ui.text.TextMeasurer,
+    textStyle: TextStyle,
+): Int {
+    var maxWidth = 0
+    flattenDropdownItems(options).forEach { item ->
+        when (item) {
+            is NativeDropdownListItem.OptionEntry -> {
+                maxWidth = max(
+                    maxWidth,
+                    textMeasurer.measure(AnnotatedString(item.option.label), style = textStyle).size.width,
+                )
+            }
+
+            is NativeDropdownListItem.GroupHeaderEntry -> {
+                maxWidth = max(
+                    maxWidth,
+                    textMeasurer.measure(
+                        AnnotatedString(item.group.label),
+                        style = textStyle.copy(fontWeight = FontWeight.Medium),
+                    ).size.width,
+                )
+            }
+
+            is NativeDropdownListItem.DividerEntry,
+            is NativeDropdownListItem.RenderEntry -> Unit
+        }
+    }
+    return maxWidth
+}
+
+private fun estimateDropdownLabelMaxChars(
+    options: List<NativeDropdownNode>,
+): Int {
+    var maxChars = 0
+    flattenDropdownItems(options).forEach { item ->
+        when (item) {
+            is NativeDropdownListItem.OptionEntry -> {
+                maxChars = max(maxChars, item.option.label.length)
+            }
+
+            is NativeDropdownListItem.GroupHeaderEntry -> {
+                maxChars = max(maxChars, item.group.label.length)
+            }
+
+            is NativeDropdownListItem.DividerEntry,
+            is NativeDropdownListItem.RenderEntry -> Unit
+        }
+    }
+    return maxChars
+}
+
+private fun menuShowsIcon(
+    options: List<NativeDropdownNode>,
+    renderIcon: (@Composable (NativeDropdownOption) -> Unit)?,
+): Boolean {
+    return options.any { node ->
+        when (node) {
+            is NativeDropdownOption -> renderIcon != null || node.icon != null
+            is NativeDropdownGroupOption -> node.children.any { renderIcon != null || it.icon != null }
+            is NativeDropdownDividerOption,
+            is NativeDropdownRenderOption -> false
+        }
+    }
+}
+
+private fun menuHasSubmenu(options: List<NativeDropdownNode>): Boolean {
+    return options.any { node ->
+        when (node) {
+            is NativeDropdownOption -> node.children.any {
+                when (it) {
+                    is NativeDropdownOption -> it.show
+                    is NativeDropdownGroupOption -> it.show
+                    is NativeDropdownDividerOption -> it.show
+                    is NativeDropdownRenderOption -> it.show
+                }
+            }
+            is NativeDropdownGroupOption -> node.children.any { it.children.isNotEmpty() }
+            is NativeDropdownDividerOption,
+            is NativeDropdownRenderOption -> false
+        }
+    }
+}
+
+private fun findDropdownActivePath(
+    options: List<NativeDropdownNode>,
+    value: Any?,
+): List<Any> {
+    if (value == null) return emptyList()
+    options.forEach { node ->
+        when (node) {
+            is NativeDropdownOption -> {
+                if (node.key == value) return listOf(node.key)
+                val childPath = findDropdownActivePath(node.children, value)
+                if (childPath.isNotEmpty()) {
+                    return listOf(node.key) + childPath
+                }
+            }
+
+            is NativeDropdownGroupOption -> {
+                val childPath = findDropdownActivePath(node.children, value)
+                if (childPath.isNotEmpty()) return childPath
+            }
+
+            is NativeDropdownDividerOption,
+            is NativeDropdownRenderOption -> Unit
+        }
+    }
+    return emptyList()
+}
+
+private fun mergeDropdownNodeProps(
+    base: NativeDropdownNodeProps?,
+    override: NativeDropdownNodeProps?,
+): NativeDropdownNodeProps? {
+    if (base == null && override == null) return null
+    return NativeDropdownNodeProps(
+        modifier = (base?.modifier ?: Modifier).then(override?.modifier ?: Modifier),
+        onClick = when {
+            base?.onClick != null && override?.onClick != null -> ({
+                base.onClick.invoke()
+                override.onClick.invoke()
+            })
+            override?.onClick != null -> override.onClick
+            else -> base?.onClick
+        },
+        onPress = when {
+            base?.onPress != null && override?.onPress != null -> ({
+                base.onPress.invoke()
+                override.onPress.invoke()
+            })
+            override?.onPress != null -> override.onPress
+            else -> base?.onPress
+        },
+        onSecondaryClick = when {
+            base?.onSecondaryClick != null && override?.onSecondaryClick != null -> ({ offset ->
+                base.onSecondaryClick.invoke(offset)
+                override.onSecondaryClick.invoke(offset)
+            })
+            override?.onSecondaryClick != null -> override.onSecondaryClick
+            else -> base?.onSecondaryClick
+        },
+    )
+}
+
 private data class NativeDropdownPopupPositionProvider(
     val placement: NativeDropdownPlacement,
     val gapPx: Int,
@@ -266,13 +469,14 @@ private data class NativeDropdownPopupPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
+        val visualStartOffset = 2
         val preferredX = when (placement) {
             NativeDropdownPlacement.TopStart,
-            NativeDropdownPlacement.BottomStart -> anchorBounds.left
+            NativeDropdownPlacement.BottomStart -> anchorBounds.left + visualStartOffset
             NativeDropdownPlacement.Top,
             NativeDropdownPlacement.Bottom -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
             NativeDropdownPlacement.TopEnd,
-            NativeDropdownPlacement.BottomEnd -> anchorBounds.right - popupContentSize.width
+            NativeDropdownPlacement.BottomEnd -> anchorBounds.right - popupContentSize.width - visualStartOffset
             NativeDropdownPlacement.RightStart,
             NativeDropdownPlacement.Right,
             NativeDropdownPlacement.RightEnd -> anchorBounds.right + gapPx
@@ -421,31 +625,93 @@ private fun NativeDropdownPopupHost(
     }
 }
 
+private data class NativeDropdownManualPositionProvider(
+    val placement: NativeDropdownPlacement,
+    val xPx: Int,
+    val yPx: Int,
+    val gapPx: Int,
+    val marginPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val preferredX = when (placement) {
+            NativeDropdownPlacement.TopStart,
+            NativeDropdownPlacement.BottomStart,
+            NativeDropdownPlacement.RightStart -> xPx
+            NativeDropdownPlacement.Top,
+            NativeDropdownPlacement.Bottom,
+            NativeDropdownPlacement.Right,
+            NativeDropdownPlacement.Left -> xPx - popupContentSize.width / 2
+            NativeDropdownPlacement.TopEnd,
+            NativeDropdownPlacement.BottomEnd,
+            NativeDropdownPlacement.LeftStart -> xPx - popupContentSize.width
+            NativeDropdownPlacement.RightEnd -> xPx
+            NativeDropdownPlacement.LeftEnd -> xPx - popupContentSize.width
+        }
+        val preferredY = when (placement) {
+            NativeDropdownPlacement.TopStart,
+            NativeDropdownPlacement.Top,
+            NativeDropdownPlacement.TopEnd -> yPx - popupContentSize.height - gapPx
+            NativeDropdownPlacement.BottomStart,
+            NativeDropdownPlacement.Bottom,
+            NativeDropdownPlacement.BottomEnd -> yPx + gapPx
+            NativeDropdownPlacement.LeftStart,
+            NativeDropdownPlacement.RightStart -> yPx
+            NativeDropdownPlacement.Left,
+            NativeDropdownPlacement.Right -> yPx - popupContentSize.height / 2
+            NativeDropdownPlacement.LeftEnd,
+            NativeDropdownPlacement.RightEnd -> yPx - popupContentSize.height
+        }
+        val clampedX = preferredX.coerceIn(
+            marginPx,
+            (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx),
+        )
+        val clampedY = preferredY.coerceIn(
+            marginPx,
+            (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx),
+        )
+        return IntOffset(clampedX, clampedY)
+    }
+}
+
 @Composable
 fun NativeDropdown(
     options: List<NativeDropdownNode>,
     modifier: Modifier = Modifier,
     disabled: Boolean = false,
     trigger: NativeDropdownTrigger = NativeDropdownTrigger.Hover,
-    placement: NativeDropdownPlacement = NativeDropdownPlacement.BottomStart,
+    placement: NativeDropdownPlacement = NativeDropdownPlacement.Bottom,
     size: NativeDropdownSize = NativeDropdownSize.Medium,
+    value: Any? = null,
     show: Boolean? = null,
     onShowChange: ((Boolean) -> Unit)? = null,
     animated: Boolean = true,
     keyboard: Boolean = true,
     inverted: Boolean = false,
     arrow: Boolean = false,
+    x: Int? = null,
+    y: Int? = null,
     xOffset: Dp = 0.dp,
     yOffset: Dp = 0.dp,
     maxHeight: Dp = 320.dp,
     menuWidth: Dp? = null,
+    minMenuWidth: Dp? = null,
+    maxMenuWidth: Dp? = null,
+    scrollable: Boolean = false,
     renderIcon: (@Composable (NativeDropdownOption) -> Unit)? = null,
-    renderLabel: (@Composable (NativeDropdownOption) -> Unit)? = null,
+    renderLabel: (@Composable (NativeDropdownNode) -> Unit)? = null,
     renderOption: (@Composable (NativeDropdownRenderScope) -> Unit)? = null,
+    nodeProps: ((NativeDropdownOption) -> NativeDropdownNodeProps)? = null,
+    menuProps: ((option: NativeDropdownOption?, options: List<NativeDropdownNode>) -> NativeDropdownMenuProps)? = null,
     controller: NativeDropdownController? = null,
+    dismissOnClickOutside: Boolean = true,
     onClickOutside: (() -> Unit)? = null,
     onSelect: ((key: Any, option: NativeDropdownOption) -> Unit)? = null,
-    content: @Composable () -> Unit,
+    content: @Composable () -> Unit = {},
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     var innerShow by remember { mutableStateOf(false) }
@@ -458,6 +724,7 @@ fun NativeDropdown(
     var closeJob by remember { mutableStateOf<Job?>(null) }
     val mergedShow = show ?: innerShow
     val menuHovered = menuPanelHovered || menuHoverCount > 0
+    val activeKeyPath = remember(options, value) { findDropdownActivePath(options, value) }
 
     fun armHoverKeepAlive(extraMs: Long = 220L) {
         if (trigger == NativeDropdownTrigger.Hover) {
@@ -516,14 +783,32 @@ fun NativeDropdown(
         }
     }
 
-    val provider = remember(placement, trigger, xOffset, yOffset, density) {
-        NativeDropdownPopupPositionProvider(
-            placement = placement,
-            gapPx = with(density) { (if (trigger == NativeDropdownTrigger.Hover) 0.dp else 6.dp).roundToPx() },
-            marginPx = with(density) { 8.dp.roundToPx() },
-            offsetXPx = with(density) { xOffset.roundToPx() },
-            offsetYPx = with(density) { yOffset.roundToPx() },
-        )
+    val provider = remember(placement, trigger, x, y, xOffset, yOffset, density) {
+        val gapPx = with(density) {
+            when {
+                arrow -> 2.dp.roundToPx()
+                trigger == NativeDropdownTrigger.Hover -> 0.dp.roundToPx()
+                else -> 6.dp.roundToPx()
+            }
+        }
+        val marginPx = with(density) { 8.dp.roundToPx() }
+        if (trigger == NativeDropdownTrigger.Manual && x != null && y != null) {
+            NativeDropdownManualPositionProvider(
+                placement = placement,
+                xPx = x,
+                yPx = y,
+                gapPx = gapPx,
+                marginPx = marginPx,
+            )
+        } else {
+            NativeDropdownPopupPositionProvider(
+                placement = placement,
+                gapPx = gapPx,
+                marginPx = marginPx,
+                offsetXPx = with(density) { xOffset.roundToPx() },
+                offsetYPx = with(density) { yOffset.roundToPx() },
+            )
+        }
     }
 
     Box(
@@ -561,9 +846,9 @@ fun NativeDropdown(
             animated = animated,
             popupPositionProvider = provider,
             properties = PopupProperties(
-                focusable = trigger != NativeDropdownTrigger.Hover,
-                dismissOnBackPress = keyboard && trigger != NativeDropdownTrigger.Hover,
-                dismissOnClickOutside = true,
+                focusable = trigger == NativeDropdownTrigger.Click,
+                dismissOnBackPress = keyboard && trigger == NativeDropdownTrigger.Click,
+                dismissOnClickOutside = dismissOnClickOutside,
             ),
             onDismissRequest = {
                 onClickOutside?.invoke()
@@ -579,9 +864,15 @@ fun NativeDropdown(
                 arrow = arrow,
                 maxHeight = maxHeight,
                 menuWidth = menuWidth,
+                minMenuWidth = minMenuWidth,
+                maxMenuWidth = maxMenuWidth,
+                scrollable = scrollable,
+                activeKeyPath = activeKeyPath,
                 renderIcon = renderIcon,
                 renderLabel = renderLabel,
                 renderOption = renderOption,
+                nodeProps = nodeProps,
+                menuProps = menuProps,
                 onPointerEnter = {
                     menuPanelHovered = true
                     armHoverKeepAlive()
@@ -615,6 +906,7 @@ fun NativeDropdown(
                     onSelect?.invoke(key, option)
                     setShow(false)
                 },
+                parentOption = null,
             )
         }
     }
@@ -630,20 +922,36 @@ private fun NativeDropdownPopupMenu(
     arrow: Boolean,
     maxHeight: Dp,
     menuWidth: Dp?,
+    minMenuWidth: Dp?,
+    maxMenuWidth: Dp?,
+    scrollable: Boolean,
+    activeKeyPath: List<Any>,
     renderIcon: (@Composable (NativeDropdownOption) -> Unit)?,
-    renderLabel: (@Composable (NativeDropdownOption) -> Unit)?,
+    renderLabel: (@Composable (NativeDropdownNode) -> Unit)?,
     renderOption: (@Composable (NativeDropdownRenderScope) -> Unit)?,
+    nodeProps: ((NativeDropdownOption) -> NativeDropdownNodeProps)?,
+    menuProps: ((option: NativeDropdownOption?, options: List<NativeDropdownNode>) -> NativeDropdownMenuProps)?,
     onPointerEnter: () -> Unit,
     onPointerExit: () -> Unit,
     onHoverDelta: (Int) -> Unit = {},
     onNestedPopupHoverDelta: (Int) -> Unit = {},
     onSelect: (Any, NativeDropdownOption) -> Unit,
+    parentOption: NativeDropdownOption?,
 ) {
     val tokens = NativeThemeDefaults.semantic.dropdown
     val motion = NativeThemeDefaults.motion
     val metrics = NativeThemeDefaults.metrics
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val windowInfo = LocalWindowInfo.current
     val spec = remember(menuSize) { dropdownSizeSpec(menuSize) }
     val visibleItems = remember(options) { flattenDropdownItems(options) }
+    val resolvedMenuProps = remember(menuProps, parentOption, options) {
+        menuProps?.invoke(parentOption, options) ?: NativeDropdownMenuProps()
+    }
+    val textMeasurer = rememberTextMeasurer()
+    val showIcon = remember(options, renderIcon) { menuShowsIcon(options, renderIcon) }
+    val hasSubmenu = remember(options) { menuHasSubmenu(options) }
+    val hasRenderEntry = remember(options) { options.any { it is NativeDropdownRenderOption && it.show } }
     var expandedChildKey by remember(options) { mutableStateOf<Any?>(null) }
     val panelAlpha by animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -655,14 +963,40 @@ private fun NativeDropdownPopupMenu(
         animationSpec = tween(if (animated) motion.durationMid else 0, easing = NativeDropdownEasing),
         label = "nativeDropdownPanelScale",
     )
-
     val bgColor = if (inverted) tokens.invertedMenuBackground else tokens.menuBackground
     val borderColor = if (inverted) tokens.invertedMenuBorder else tokens.menuBorder
-    val widthModifier = if (menuWidth != null) {
-        Modifier.width(menuWidth)
-    } else {
-        Modifier.widthIn(min = 160.dp, max = 320.dp)
+    var renderEntryMaxWidthPx by remember(options) { mutableStateOf(0) }
+    val measuredMenuWidth = with(density) {
+        val measuredLabelWidth = estimateDropdownLabelWidthPx(
+            options = options,
+            textMeasurer = textMeasurer,
+            textStyle = TextStyle(fontSize = spec.textSize.sp),
+        )
+        val oneCharWidth = textMeasurer.measure(
+            AnnotatedString("字"),
+            style = TextStyle(fontSize = spec.textSize.sp),
+        ).size.width
+        val charBasedWidth = estimateDropdownLabelMaxChars(options) * oneCharWidth
+        val labelWidth = max(measuredLabelWidth, charBasedWidth)
+        val prefixWidth = if (showIcon) spec.optionIconPrefixWidth.roundToPx() else spec.optionPrefixWidth.roundToPx()
+        val suffixWidth = if (hasSubmenu) {
+            spec.optionIconSuffixWidth.roundToPx()
+        } else {
+            spec.optionSuffixWidth.roundToPx()
+        }
+        val horizontalPadding = (spec.panelPaddingHorizontal * 2).roundToPx()
+        val optionOuterInset = with(density) { 6.dp.roundToPx() }
+        val minWidth = minMenuWidth ?: (oneCharWidth + prefixWidth + suffixWidth + horizontalPadding + optionOuterInset).toDp()
+        val maxWidth = maxMenuWidth ?: with(density) { (windowInfo.containerSize.width * 0.8f).toDp() }
+        val optionContentWidth = labelWidth + prefixWidth + suffixWidth + horizontalPadding + optionOuterInset + 8.dp.roundToPx()
+        max(optionContentWidth, renderEntryMaxWidthPx).toDp().coerceIn(minWidth, maxWidth)
     }
+    val resolvedMenuWidth = resolvedMenuProps.width ?: menuWidth ?: measuredMenuWidth
+    val resolvedMaxHeight = resolvedMenuProps.maxHeight ?: maxHeight
+    val widthModifier = Modifier.width(resolvedMenuWidth)
+    val listState = rememberLazyListState()
+
+    val panelShape = RoundedCornerShape(6.dp)
 
     Column(
         modifier = widthModifier
@@ -670,18 +1004,26 @@ private fun NativeDropdownPopupMenu(
                 alpha = panelAlpha
                 scaleX = panelScale
                 scaleY = panelScale
+                shadowElevation = 4.dp.toPx()
+                shape = panelShape
+                clip = false
             }
             .onPointerEvent(PointerEventType.Enter) { onPointerEnter() }
             .onPointerEvent(PointerEventType.Move) { onPointerEnter() }
             .onPointerEvent(PointerEventType.Exit) { onPointerExit() }
-            .background(bgColor, RoundedCornerShape(metrics.radiusLarge))
-            .border(1.dp, borderColor, RoundedCornerShape(metrics.radiusLarge))
-            .padding(spec.panelPadding),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .then(resolvedMenuProps.modifier),
     ) {
         if (arrow) {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Canvas(modifier = Modifier.size(12.dp, 6.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(7.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Canvas(
+                    modifier = Modifier
+                        .size(12.dp, 6.dp),
+                ) {
                     val path = Path().apply {
                         moveTo(0f, size.height)
                         lineTo(size.width / 2f, 0f)
@@ -691,15 +1033,15 @@ private fun NativeDropdownPopupMenu(
                     drawPath(path = path, color = bgColor)
                     drawLine(
                         color = borderColor,
-                        start = Offset(0f, size.height),
-                        end = Offset(size.width / 2f, 0f),
+                        start = Offset(1f, size.height),
+                        end = Offset(size.width / 2f, 1f),
                         strokeWidth = 1f,
                         cap = StrokeCap.Round,
                     )
                     drawLine(
                         color = borderColor,
-                        start = Offset(size.width / 2f, 0f),
-                        end = Offset(size.width, size.height),
+                        start = Offset(size.width / 2f, 1f),
+                        end = Offset(size.width - 1f, size.height),
                         strokeWidth = 1f,
                         cap = StrokeCap.Round,
                     )
@@ -707,66 +1049,103 @@ private fun NativeDropdownPopupMenu(
             }
         }
 
-        LazyColumn(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = maxHeight),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+                .background(bgColor, panelShape)
+                .border(1.dp, borderColor, panelShape)
+                .padding(
+                    horizontal = spec.panelPaddingHorizontal,
+                    vertical = spec.panelPaddingVertical,
+                ),
         ) {
-            items(
-                items = visibleItems,
-                key = ::dropdownListItemKey,
-            ) { item ->
-                when (item) {
-                    is NativeDropdownListItem.OptionEntry -> {
-                        val option = item.option
-                        NativeDropdownOptionRow(
-                            option = option,
-                            optionSize = menuSize,
-                            inverted = inverted,
-                            expanded = expandedChildKey == option.key,
-                            onExpandedChange = { next ->
-                                expandedChildKey = when {
-                                    next -> option.key
-                                    expandedChildKey == option.key -> null
-                                    else -> expandedChildKey
-                                }
-                            },
-                            renderIcon = renderIcon,
-                            renderLabel = renderLabel,
-                            renderOption = renderOption,
-                            onHoverDelta = onHoverDelta,
-                            onNestedPopupHoverDelta = onNestedPopupHoverDelta,
-                            onSelect = onSelect,
-                        )
-                    }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = resolvedMaxHeight)
+                    .padding(end = if (scrollable) 6.dp else 0.dp),
+            ) {
+                items(
+                    items = visibleItems,
+                    key = ::dropdownListItemKey,
+                ) { item ->
+                    when (item) {
+                        is NativeDropdownListItem.OptionEntry -> {
+                            val option = item.option
+                            val activeIndex = activeKeyPath.indexOf(option.key)
+                            NativeDropdownOptionRow(
+                                option = option,
+                                optionSize = menuSize,
+                                inverted = inverted,
+                                active = activeIndex == activeKeyPath.lastIndex && activeIndex != -1,
+                                childActive = activeIndex != -1 && activeIndex < activeKeyPath.lastIndex,
+                                expanded = expandedChildKey == option.key,
+                                onExpandedChange = { next ->
+                                    expandedChildKey = when {
+                                        next -> option.key
+                                        expandedChildKey == option.key -> null
+                                        else -> expandedChildKey
+                                    }
+                                },
+                                renderIcon = renderIcon,
+                                renderLabel = renderLabel,
+                                renderOption = renderOption,
+                                nodeProps = nodeProps,
+                                onHoverDelta = onHoverDelta,
+                                onNestedPopupHoverDelta = onNestedPopupHoverDelta,
+                                onSelect = onSelect,
+                                scrollable = scrollable,
+                                minMenuWidth = minMenuWidth,
+                                maxMenuWidth = maxMenuWidth,
+                                activeKeyPath = activeKeyPath,
+                                menuProps = menuProps,
+                                siblingHasIcon = showIcon,
+                                siblingHasSubmenu = hasSubmenu,
+                            )
+                        }
 
-                    is NativeDropdownListItem.GroupHeaderEntry -> {
-                        NativeDropdownGroupHeaderRow(
-                            group = item.group,
-                            spec = spec,
-                            inverted = inverted,
-                            onHoverDelta = onHoverDelta,
-                        )
-                    }
+                        is NativeDropdownListItem.GroupHeaderEntry -> {
+                            NativeDropdownGroupHeaderRow(
+                                group = item.group,
+                                spec = spec,
+                                inverted = inverted,
+                                renderLabel = renderLabel,
+                                onHoverDelta = onHoverDelta,
+                            )
+                        }
 
-                    is NativeDropdownListItem.DividerEntry -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp, vertical = 4.dp)
-                                .heightIn(min = 1.dp)
-                                .background(if (inverted) tokens.invertedDivider else tokens.divider),
-                        )
-                    }
+                        is NativeDropdownListItem.DividerEntry -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    .heightIn(min = 1.dp)
+                                    .background(if (inverted) tokens.invertedDivider else tokens.divider),
+                            )
+                        }
 
-                    is NativeDropdownListItem.RenderEntry -> {
-                        NativeDropdownRenderRow(
-                            node = item.render,
-                            onHoverDelta = onHoverDelta,
-                        )
+                        is NativeDropdownListItem.RenderEntry -> {
+                            NativeDropdownRenderRow(
+                                node = item.render,
+                                onHoverDelta = onHoverDelta,
+                                onMeasuredWidth = { width ->
+                                    if (width > renderEntryMaxWidthPx) {
+                                        renderEntryMaxWidthPx = width
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
+            }
+            if (scrollable) {
+                VerticalScrollbar(
+                    adapter = rememberScrollbarAdapter(listState),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .heightIn(max = resolvedMaxHeight)
+                        .width(4.dp),
+                )
             }
         }
     }
@@ -777,6 +1156,7 @@ private fun NativeDropdownGroupHeaderRow(
     group: NativeDropdownGroupOption,
     spec: NativeDropdownSizeSpec,
     inverted: Boolean,
+    renderLabel: (@Composable (NativeDropdownNode) -> Unit)?,
     onHoverDelta: (Int) -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.dropdown
@@ -812,16 +1192,20 @@ private fun NativeDropdownGroupHeaderRow(
     ) {
         group.icon?.let { icon ->
             Box(
-                modifier = Modifier.size(spec.iconSize),
+                modifier = Modifier.width(spec.optionIconPrefixWidth / 2),
                 contentAlignment = Alignment.Center,
             ) { icon() }
         }
-        Text(
-            text = group.label,
-            color = if (inverted) tokens.invertedGroupText else tokens.groupText,
-            fontSize = (spec.textSize - 1).sp,
-            fontWeight = FontWeight.Medium,
-        )
+        if (renderLabel != null) {
+            renderLabel(group)
+        } else {
+            Text(
+                text = group.label,
+                color = if (inverted) tokens.invertedGroupText else tokens.groupText,
+                fontSize = (spec.textSize - 1).sp,
+                fontWeight = FontWeight.Medium,
+            )
+        }
     }
 }
 
@@ -829,6 +1213,7 @@ private fun NativeDropdownGroupHeaderRow(
 private fun NativeDropdownRenderRow(
     node: NativeDropdownRenderOption,
     onHoverDelta: (Int) -> Unit,
+    onMeasuredWidth: (Int) -> Unit,
 ) {
     var renderHoverReported by remember(node.key) { mutableStateOf(false) }
 
@@ -850,10 +1235,12 @@ private fun NativeDropdownRenderRow(
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
+            .widthIn(min = 0.dp)
+            .wrapContentWidth(unbounded = true, align = Alignment.Start)
             .onPointerEvent(PointerEventType.Enter) { reportRenderHover(true) }
             .onPointerEvent(PointerEventType.Exit) { reportRenderHover(false) }
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .onSizeChanged { onMeasuredWidth(it.width) }
+            .padding(vertical = 0.dp),
     ) {
         node.render()
     }
@@ -864,14 +1251,24 @@ private fun NativeDropdownOptionRow(
     option: NativeDropdownOption,
     optionSize: NativeDropdownSize,
     inverted: Boolean,
+    active: Boolean,
+    childActive: Boolean,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     renderIcon: (@Composable (NativeDropdownOption) -> Unit)?,
-    renderLabel: (@Composable (NativeDropdownOption) -> Unit)?,
+    renderLabel: (@Composable (NativeDropdownNode) -> Unit)?,
     renderOption: (@Composable (NativeDropdownRenderScope) -> Unit)?,
+    nodeProps: ((NativeDropdownOption) -> NativeDropdownNodeProps)?,
     onHoverDelta: (Int) -> Unit,
     onNestedPopupHoverDelta: (Int) -> Unit,
     onSelect: (Any, NativeDropdownOption) -> Unit,
+    scrollable: Boolean,
+    minMenuWidth: Dp?,
+    maxMenuWidth: Dp?,
+    activeKeyPath: List<Any>,
+    menuProps: ((option: NativeDropdownOption?, options: List<NativeDropdownNode>) -> NativeDropdownMenuProps)?,
+    siblingHasIcon: Boolean,
+    siblingHasSubmenu: Boolean,
 ) {
     val tokens = NativeThemeDefaults.semantic.dropdown
     val motion = NativeThemeDefaults.motion
@@ -895,6 +1292,9 @@ private fun NativeDropdownOptionRow(
     var subMenuCloseJob by remember(option.key) { mutableStateOf<Job?>(null) }
     val subScope = rememberCoroutineScope()
     val subMenuExpanded = hasChildren && expanded
+    val mergedNodeProps = remember(option, nodeProps) {
+        mergeDropdownNodeProps(nodeProps?.invoke(option), option.props)
+    }
 
     fun reportSubMenuHover(hovered: Boolean) {
         if (hovered) {
@@ -978,6 +1378,7 @@ private fun NativeDropdownOptionRow(
     val background by animateColorAsState(
         targetValue = when {
             option.disabled -> idleBackgroundColor
+            active -> if (inverted) tokens.invertedOptionHover else tokens.optionHover
             rowHoverVisible || (hasChildren && (subMenuExpanded || subMenuHovered)) ->
                 hoverBackgroundColor
             else -> idleBackgroundColor
@@ -988,6 +1389,8 @@ private fun NativeDropdownOptionRow(
     val textColor by animateColorAsState(
         targetValue = when {
             option.disabled -> if (inverted) tokens.invertedOptionTextDisabled else tokens.optionTextDisabled
+            active -> if (inverted) tokens.invertedOptionTextActive else tokens.optionTextActive
+            childActive -> if (inverted) tokens.invertedOptionTextChildActive else tokens.optionTextChildActive
             else -> if (inverted) tokens.invertedOptionText else tokens.optionText
         },
         animationSpec = tween(motion.durationFast, easing = NativeDropdownEasing),
@@ -997,8 +1400,16 @@ private fun NativeDropdownOptionRow(
     val rowModifier = Modifier
         .fillMaxWidth()
         .heightIn(min = spec.itemMinHeight)
-        .background(background, RoundedCornerShape(6.dp))
         .pointerHoverIcon(nativeClickablePointerIcon(!option.disabled))
+        .onPointerEvent(PointerEventType.Press) { event ->
+            if (!option.disabled) {
+                if (event.buttons.isSecondaryPressed) {
+                    mergedNodeProps?.onSecondaryClick?.invoke(event.changes.firstOrNull()?.position ?: Offset.Zero)
+                } else {
+                    mergedNodeProps?.onPress?.invoke()
+                }
+            }
+        }
         .onPointerEvent(PointerEventType.Enter) {
             rowHovered = true
             reportRowHover(true)
@@ -1023,6 +1434,7 @@ private fun NativeDropdownOptionRow(
             interactionSource = interactionSource,
             indication = null,
         ) {
+            mergedNodeProps?.onClick?.invoke()
             if (hasChildren) {
                 if (subMenuExpanded) {
                     scheduleSubMenuHide()
@@ -1034,57 +1446,90 @@ private fun NativeDropdownOptionRow(
                 onSelect(option.key, option)
             }
         }
-        .padding(
-            horizontal = spec.itemPaddingHorizontal,
-            vertical = spec.itemPaddingVertical,
-        )
+
+    val optionShape = RoundedCornerShape(4.dp)
 
     Box {
-        Row(
-            modifier = rowModifier,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
+            modifier = rowModifier
+                .padding(horizontal = 3.dp)
+                .then(mergedNodeProps?.modifier ?: Modifier),
         ) {
-            if (renderIcon != null) {
-                Box(
-                    modifier = Modifier.size(spec.iconSize),
-                    contentAlignment = Alignment.Center,
-                ) { renderIcon(option) }
-            } else if (option.icon != null) {
-                Box(
-                    modifier = Modifier.size(spec.iconSize),
-                    contentAlignment = Alignment.Center,
-                ) { option.icon.invoke() }
-            }
-            if (renderOption != null) {
-                Box(modifier = Modifier.weight(1f)) {
-                    renderOption(
-                        NativeDropdownRenderScope(
-                            option = option,
-                            onSelect = { onSelect(option.key, option) },
+            val defaultNode: @Composable () -> Unit = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(spec.itemMinHeight)
+                        .background(background, optionShape),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.width(
+                            if (siblingHasIcon) spec.optionIconPrefixWidth else spec.optionPrefixWidth,
                         ),
-                    )
-                }
-            } else {
-                Box(modifier = Modifier.weight(1f)) {
-                    if (renderLabel != null) {
-                        renderLabel(option)
-                    } else {
-                        Text(
-                            text = option.label,
-                            color = textColor,
-                            fontSize = spec.textSize.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        when {
+                            siblingHasIcon && renderIcon != null -> renderIcon(option)
+                            siblingHasIcon && option.icon != null -> option.icon.invoke()
+                        }
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (renderLabel != null) {
+                            renderLabel(option)
+                        } else {
+                            Text(
+                                text = option.label,
+                                color = textColor,
+                                fontSize = spec.textSize.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier.width(
+                            if (siblingHasSubmenu) {
+                                spec.optionIconSuffixWidth
+                            } else {
+                                spec.optionSuffixWidth
+                            },
+                        ),
+                        contentAlignment = Alignment.CenterEnd,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = if (hasChildren) 8.dp else 0.dp),
+                            contentAlignment = Alignment.CenterEnd,
+                        ) {
+                            if (hasChildren) {
+                                DropdownChevron(
+                                    color = if (active || childActive) {
+                                        if (inverted) tokens.invertedOptionTextActive else tokens.optionTextActive
+                                    } else if (inverted) {
+                                        tokens.invertedChevron
+                                    } else {
+                                        tokens.chevron
+                                    },
+                                    expanded = subMenuExpanded,
+                                )
+                            }
+                        }
                     }
                 }
             }
-            if (hasChildren) {
-                DropdownChevron(
-                    color = if (inverted) tokens.invertedChevron else tokens.chevron,
-                    expanded = subMenuExpanded,
+
+            if (renderOption != null) {
+                renderOption(
+                    NativeDropdownRenderScope(
+                        option = option,
+                        node = defaultNode,
+                        onSelect = { onSelect(option.key, option) },
+                    ),
                 )
+            } else {
+                defaultNode()
             }
         }
 
@@ -1111,9 +1556,15 @@ private fun NativeDropdownOptionRow(
                     arrow = false,
                     maxHeight = 280.dp,
                     menuWidth = null,
+                    minMenuWidth = minMenuWidth,
+                    maxMenuWidth = maxMenuWidth,
+                    scrollable = scrollable,
+                    activeKeyPath = activeKeyPath,
                     renderIcon = renderIcon,
                     renderLabel = renderLabel,
                     renderOption = renderOption,
+                    nodeProps = nodeProps,
+                    menuProps = menuProps,
                     onHoverDelta = onHoverDelta,
                     onNestedPopupHoverDelta = { delta ->
                         subTreeHoverCount = (subTreeHoverCount + delta).coerceAtLeast(0)
@@ -1131,6 +1582,7 @@ private fun NativeDropdownOptionRow(
                         scheduleSubMenuHide()
                     },
                     onSelect = onSelect,
+                    parentOption = option,
                 )
             }
         }

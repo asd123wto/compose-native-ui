@@ -779,21 +779,294 @@ private fun insertTreeNode(
 private fun nextMessageId(): Long = System.currentTimeMillis()
 private fun treeDemoLevelFromKey(key: Any): Int = (5 - key.toString().length / 2).coerceAtLeast(1)
 
-private fun basicTreeCode(): String = """NativeTree(data = createPhilosophyTree(), blockLine = true, defaultExpandedKeys = listOf("40", "41"), expandOnClick = true, checkable = true)""".trimIndent()
-private fun customFieldCode(): String = """NativeTree(data = nativeTreeOptionsFromMaps(rawOptions = createMappedTreeData(), keyField = "whateverKey", labelField = "whateverLabel", childrenField = "whateverChildren"), blockLine = true, defaultExpandedKeys = listOf("40", "41"))""".trimIndent()
-private fun multipleCode(): String = """NativeTree(data = data, blockLine = true, multiple = true) // 受控模式再加 selectedKeys / onUpdateSelectedKeys""".trimIndent()
-private fun cascadeCode(): String = """NativeTree(data = createPhilosophyTree(), blockLine = true, cascade = true, checkable = true, selectable = false, defaultExpandedKeys = listOf("40", "4030", "403020"), defaultCheckedKeys = listOf("40302010"))""".trimIndent()
-private fun filterCode(): String = """NativeTextField + NativeSwitch + NativeTree(pattern = pattern, showIrrelevantNodes = showIrrelevantNodes)""".trimIndent()
-private fun dragDropCode(): String = """NativeTree(data = data, blockLine = true, checkable = true, draggable = true, onDrop = { event -> data = moveTreeNode(data, event) })""".trimIndent()
-private fun virtualCode(): String = """controller.scrollTo(key) / scrollTo(NativeTreeScrollPosition.Bottom) / scrollToIndex(100) / scrollToTop(400)""".trimIndent()
-private fun asyncCode(): String = """NativeTree(onLoad = { option -> delay(1000); data = appendAsyncChildren(data, option.key); true })""".trimIndent()
-private fun disabledCode(): String = """NativeTree(data = createDisabledTree(), blockLine = true, checkable = true, defaultExpandAll = true, cascade = true, defaultCheckedKeys = listOf("1-1"))""".trimIndent()
-private fun batchRenderCode(): String = """NativeTree(renderPrefix = { PrefixSuffixAction("Prefix-${'$'}{treeDemoLevelFromKey(it.option.key)}") }, renderLabel = { Text("${'$'}{it.option.label} :)") }, renderSuffix = { PrefixSuffixAction("Suffix-${'$'}{treeDemoLevelFromKey(it.option.key)}") })""".trimIndent()
-private fun ellipsisCode(): String = """NativeTree(data = createEllipsisTree(), ellipsis = true, selectable = false, defaultExpandedKeys = listOf("40", "41"))""".trimIndent()
-private fun prefixSuffixCode(): String = """NativeTree(data = createPrefixSuffixTree(), blockLine = true, selectable = false, defaultExpandedKeys = listOf("40", "41"))""".trimIndent()
-private fun switcherIconCode(): String = """NativeTree(renderSwitcherIcon = { expanded, _, _ -> NativeIcon { DemoXIcon(...) } })""".trimIndent()
-private fun fileTreeCode(): String = """NativeTree(data = createFileTree(expandedKeys.toSet()), expandOnClick = true, expandedKeys = expandedKeys, onUpdateExpandedKeys = { next, _, _ -> expandedKeys = next })""".trimIndent()
-private fun nodePropsCode(): String = """NativeTree(nodeProps = { option -> NativeTreeNodeProps(onClick = { ... }, onSecondaryClick = { ... }) })""".trimIndent()
-private fun showLineCode(): String = """NativeSwitch(value = showLine); NativeTree(showLine = showLine, checkable = true, expandOnClick = true)""".trimIndent()
-private fun checkboxPlacementCode(): String = """NativeTree(checkable = true, blockNode = true, checkboxPlacement = NativeTreeCheckboxPlacement.Right)""".trimIndent()
-private fun overrideClickCode(): String = """NativeTree(data = createFolderTree(), blockLine = true, overrideDefaultNodeClickBehavior = { option -> if (option.children.isNullOrEmpty()) NativeTreeClickBehavior.Default else NativeTreeClickBehavior.ToggleExpand })""".trimIndent()
+private fun basicTreeCode(): String = """
+val data = createPhilosophyTree()
+
+NativeTree(
+    data = data,
+    blockLine = true,
+    defaultExpandedKeys = listOf("40", "41"),
+    expandOnClick = true,
+    checkable = true,
+)
+""".trimIndent()
+
+private fun customFieldCode(): String = """
+val data = nativeTreeOptionsFromMaps(
+    rawOptions = createMappedTreeData(),
+    keyField = "whateverKey",
+    labelField = "whateverLabel",
+    childrenField = "whateverChildren",
+)
+
+NativeTree(
+    data = data,
+    blockLine = true,
+    defaultExpandedKeys = listOf("40", "41"),
+)
+""".trimIndent()
+
+private fun multipleCode(): String = """
+val data = createPhilosophyTree()
+var selectedKeys by remember { mutableStateOf(listOf<Any>()) }
+
+// 非受控
+NativeTree(
+    data = data,
+    blockLine = true,
+    multiple = true,
+)
+
+// 受控
+NativeTree(
+    data = data,
+    blockLine = true,
+    multiple = true,
+    selectedKeys = selectedKeys,
+    onUpdateSelectedKeys = { next, _, _ ->
+        selectedKeys = next
+    },
+)
+""".trimIndent()
+
+private fun cascadeCode(): String = """
+NativeTree(
+    data = createPhilosophyTree(),
+    blockLine = true,
+    cascade = true,
+    checkable = true,
+    selectable = false,
+    defaultExpandedKeys = listOf("40", "4030", "403020"),
+    defaultCheckedKeys = listOf("40302010"),
+)
+""".trimIndent()
+
+private fun filterCode(): String = """
+var pattern by remember { mutableStateOf("") }
+var showIrrelevantNodes by remember { mutableStateOf(false) }
+
+Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    NativeTextField(
+        value = pattern,
+        onValueChange = { pattern = it },
+        placeholder = "搜索",
+    )
+    NativeSwitch(
+        value = showIrrelevantNodes,
+        onUpdateValue = { showIrrelevantNodes = it as Boolean },
+    )
+    NativeTree(
+        data = createFilterTree(),
+        blockLine = true,
+        pattern = pattern,
+        showIrrelevantNodes = showIrrelevantNodes,
+    )
+}
+""".trimIndent()
+
+private fun dragDropCode(): String = """
+var data by remember { mutableStateOf(createPhilosophyTree()) }
+var expandedKeys by remember { mutableStateOf(listOf<Any>()) }
+var checkedKeys by remember { mutableStateOf(listOf<Any>()) }
+
+NativeTree(
+    data = data,
+    blockLine = true,
+    checkable = true,
+    draggable = true,
+    expandedKeys = expandedKeys,
+    checkedKeys = checkedKeys,
+    onUpdateExpandedKeys = { next, _, _ -> expandedKeys = next },
+    onUpdateCheckedKeys = { next, _, _ -> checkedKeys = next },
+    onDrop = { event ->
+        data = moveTreeNode(data, event)
+    },
+)
+""".trimIndent()
+
+private fun virtualCode(): String = """
+val controller = rememberNativeTreeController()
+
+NativeButton(
+    text = "滚动到指定节点",
+    size = NativeSize.Small,
+    onClick = { controller.scrollTo("45362710") },
+)
+
+NativeTree(
+    data = createLargeTree(),
+    modifier = Modifier.height(320.dp),
+    controller = controller,
+    blockLine = true,
+    defaultExpandAll = true,
+    virtualScroll = true,
+)
+""".trimIndent()
+
+private fun asyncCode(): String = """
+var data by remember { mutableStateOf(createAsyncTree()) }
+var expandedKeys by remember { mutableStateOf(listOf<Any>()) }
+var checkedKeys by remember { mutableStateOf(listOf<Any>()) }
+var checkStrategy by remember { mutableStateOf(NativeTreeCheckStrategy.All) }
+var cascade by remember { mutableStateOf(true) }
+
+NativeTree(
+    data = data,
+    blockLine = true,
+    checkable = true,
+    draggable = true,
+    expandedKeys = expandedKeys,
+    checkedKeys = checkedKeys,
+    checkStrategy = checkStrategy,
+    cascade = cascade,
+    allowCheckingNotLoaded = cascade,
+    expandOnClick = true,
+    onLoad = { option ->
+        delay(1000)
+        data = appendAsyncChildren(data, option.key)
+        true
+    },
+    onDrop = { event ->
+        data = moveTreeNode(data, event)
+    },
+    onUpdateExpandedKeys = { next, _, _ -> expandedKeys = next },
+    onUpdateCheckedKeys = { next, _, _ -> checkedKeys = next },
+)
+""".trimIndent()
+
+private fun disabledCode(): String = """
+NativeTree(
+    data = createDisabledTree(),
+    blockLine = true,
+    checkable = true,
+    defaultExpandAll = true,
+    cascade = true,
+    defaultCheckedKeys = listOf("1-1"),
+)
+""".trimIndent()
+
+private fun batchRenderCode(): String = """
+NativeTree(
+    data = createTreeWithLevel(),
+    blockLine = true,
+    selectable = false,
+    defaultExpandedKeys = listOf("40", "41"),
+    renderPrefix = {
+        PrefixSuffixAction("Prefix-${'$'}{treeDemoLevelFromKey(it.option.key)}")
+    },
+    renderLabel = {
+        Text("${'$'}{it.option.label} :)")
+    },
+    renderSuffix = {
+        PrefixSuffixAction("Suffix-${'$'}{treeDemoLevelFromKey(it.option.key)}")
+    },
+)
+""".trimIndent()
+
+private fun ellipsisCode(): String = """
+NativeTree(
+    data = createEllipsisTree(),
+    ellipsis = true,
+    selectable = false,
+    defaultExpandedKeys = listOf("40", "41"),
+)
+""".trimIndent()
+
+private fun prefixSuffixCode(): String = """
+NativeTree(
+    data = createPrefixSuffixTree(),
+    blockLine = true,
+    selectable = false,
+    defaultExpandedKeys = listOf("40", "41"),
+)
+""".trimIndent()
+
+private fun switcherIconCode(): String = """
+NativeTree(
+    data = createPhilosophyTree(),
+    blockLine = true,
+    defaultExpandedKeys = listOf("40", "41"),
+    renderSwitcherIcon = { expanded, _, _ ->
+        NativeIcon(size = 14.dp) {
+            DemoXIcon(
+                key = if (expanded) "ionicons5:SunnyOutline" else "ionicons5:PlanetOutline",
+                size = 14.dp,
+            )
+        }
+    },
+)
+""".trimIndent()
+
+private fun fileTreeCode(): String = """
+var expandedKeys by remember { mutableStateOf(listOf<Any>()) }
+
+NativeTree(
+    data = createFileTree(expandedKeys.toSet()),
+    blockLine = true,
+    expandOnClick = true,
+    expandedKeys = expandedKeys,
+    onUpdateExpandedKeys = { next, _, _ ->
+        expandedKeys = next
+    },
+)
+""".trimIndent()
+
+private fun nodePropsCode(): String = """
+NativeTree(
+    data = createPhilosophyTree(),
+    blockLine = true,
+    nodeProps = { option ->
+        NativeTreeNodeProps(
+            onClick = {
+                // 点击节点
+            },
+            onSecondaryClick = { absolute ->
+                // 右键打开手动菜单
+            },
+        )
+    },
+)
+""".trimIndent()
+
+private fun showLineCode(): String = """
+var showLine by remember { mutableStateOf(false) }
+
+NativeSwitch(
+    value = showLine,
+    onUpdateValue = { showLine = it as Boolean },
+)
+
+NativeTree(
+    data = createPhilosophyTree(),
+    showLine = showLine,
+    checkable = true,
+    expandOnClick = true,
+    selectable = true,
+    defaultExpandedKeys = listOf("40", "4030", "403020"),
+)
+""".trimIndent()
+
+private fun checkboxPlacementCode(): String = """
+NativeTree(
+    data = createPhilosophyTree(),
+    checkable = true,
+    blockNode = true,
+    checkboxPlacement = NativeTreeCheckboxPlacement.Right,
+    defaultExpandedKeys = listOf("40", "4030", "403020"),
+    defaultCheckedKeys = listOf("40302010"),
+)
+""".trimIndent()
+
+private fun overrideClickCode(): String = """
+NativeTree(
+    data = createFolderTree(),
+    blockLine = true,
+    overrideDefaultNodeClickBehavior = { option ->
+        if (option.children.isNullOrEmpty()) {
+            NativeTreeClickBehavior.Default
+        } else {
+            NativeTreeClickBehavior.ToggleExpand
+        }
+    },
+)
+""".trimIndent()

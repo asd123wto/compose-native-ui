@@ -796,7 +796,7 @@ private fun RenderDocPage(
         PAGE_RADIO -> RadioPageAdvanced()
         PAGE_TABS -> TabsPageAdvanced()
         PAGE_MENU -> MenuPageAdvanced()
-        PAGE_DROPDOWN -> DropdownPageAdvanced()
+        PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
         PAGE_MESSAGE -> MessagePageAdvanced(
             onPushMessage = onPushMessage,
             messagePlacement = messagePlacement,
