@@ -136,7 +136,6 @@ fun CheckboxPageAdvanced(
                         NativeButton(
                             text = "禁用",
                             size = NativeSize.Small,
-                            level = NativeButtonLevel.Secondary,
                             onClick = { basicDisabled = !basicDisabled },
                         )
                     }
@@ -184,10 +183,12 @@ fun CheckboxPageAdvanced(
                             value = cities,
                             onUpdateValue = { next, _ -> cities = next },
                         ) {
-                            NativeCheckbox(value = "Beijing", label = "北京")
-                            NativeCheckbox(value = "Shanghai", label = "上海")
-                            NativeCheckbox(value = "Guangzhou", label = "广州")
-                            NativeCheckbox(value = "Shenzhen", label = "深圳")
+                            DocDemoRow(spacing = 16.dp) {
+                                NativeCheckbox(value = "Beijing", label = "北京")
+                                NativeCheckbox(value = "Shanghai", label = "上海")
+                                NativeCheckbox(value = "Guangzhou", label = "广州")
+                                NativeCheckbox(value = "Shenzhen", label = "深圳")
+                            }
                         }
                         """.trimIndent()
                     },
@@ -196,7 +197,7 @@ fun CheckboxPageAdvanced(
                         value = groupCities,
                         onUpdateValue = { next, _ -> groupCities = next },
                     ) {
-                        DocDemoRow {
+                        DocDemoRow(spacing = 16.dp) {
                             NativeCheckbox(value = "Beijing", label = "北京")
                             NativeCheckbox(value = "Shanghai", label = "上海")
                             NativeCheckbox(value = "Guangzhou", label = "广州")

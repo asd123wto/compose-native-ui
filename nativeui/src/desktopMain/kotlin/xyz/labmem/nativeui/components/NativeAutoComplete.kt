@@ -372,7 +372,7 @@ fun NativeAutoComplete(
 
         if (expanded) {
             val width = with(density) { max(widthPx, 1).toDp() }
-            val menuShape = RoundedCornerShape(metrics.radiusLarge)
+            val menuShape = RoundedCornerShape(metrics.radiusMedium)
             val transformOrigin = autoCompleteMenuTransformOrigin(placement)
             key(placement) {
                 Popup(
@@ -502,7 +502,7 @@ private fun NativeAutoCompleteOptionRow(
             .heightIn(min = 34.dp)
             .onPointerEvent(PointerEventType.Enter) { hovered = true }
             .onPointerEvent(PointerEventType.Exit) { hovered = false }
-            .background(background, RoundedCornerShape(6.dp))
+            .background(background, RoundedCornerShape(4.dp))
             .pointerHoverIcon(if (option.disabled) PointerIcon.Default else PointerIcon.Hand)
             .clickable(
                 enabled = !option.disabled,

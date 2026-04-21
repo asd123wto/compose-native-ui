@@ -14,21 +14,32 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,6 +50,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -50,6 +62,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -59,6 +72,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -66,6 +80,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -92,7 +107,28 @@ data class NativeMentionOption(
     val value: String,
     val label: String = value,
     val disabled: Boolean = false,
-    val render: (@Composable (NativeMentionOption) -> Unit)? = null,
+    val render: (@Composable (NativeMentionRenderState) -> Unit)? = null,
+)
+
+data class NativeMentionAutosize(
+    val minRows: Int? = null,
+    val maxRows: Int? = null,
+)
+
+data class NativeMentionFocusEvent(
+    val value: String,
+    val type: NativeMentionType,
+)
+
+data class NativeMentionRenderState(
+    val option: NativeMentionOption,
+    val highlighted: Boolean,
+    val onSelect: () -> Unit,
+)
+
+data class NativeMentionMenuScrollConfig(
+    val enabled: Boolean = true,
+    val width: Dp = 4.dp,
 )
 
 enum class NativeMentionType {
@@ -214,9 +250,7 @@ private data class NativeMentionPopupPositionProvider(
 fun NativeMention(
     options: List<NativeMentionOption> = emptyList(),
     modifier: Modifier = Modifier,
-    autosize: Boolean = false,
-    minRows: Int = 3,
-    maxRows: Int = 6,
+    autosize: NativeMentionAutosize? = null,
     type: NativeMentionType = NativeMentionType.Text,
     separator: String = " ",
     bordered: Boolean = true,
@@ -224,11 +258,13 @@ fun NativeMention(
     value: String? = null,
     defaultValue: String = "",
     loading: Boolean = false,
-    prefix: List<String> = listOf("@"),
+    prefix: String = "@",
     placeholder: String = "",
     placement: NativeMentionPlacement = NativeMentionPlacement.BottomStart,
+    menuMaxHeight: Dp = 224.dp,
+    menuScrollConfig: NativeMentionMenuScrollConfig = NativeMentionMenuScrollConfig(),
     size: NativeSize = NativeSize.Medium,
-    renderLabel: (@Composable (NativeMentionOption) -> Unit)? = null,
+    renderLabel: (@Composable (NativeMentionRenderState) -> Unit)? = null,
     status: NativeStatus = NativeStatus.Default,
     filter: (pattern: String, option: NativeMentionOption) -> Boolean = { pattern, option ->
         if (pattern.isEmpty()) true else option.label.startsWith(pattern) || option.value.startsWith(pattern)
@@ -237,8 +273,134 @@ fun NativeMention(
     onUpdateValue: ((String) -> Unit)? = null,
     onSearch: ((String, String) -> Unit)? = null,
     onSelect: ((NativeMentionOption, String) -> Unit)? = null,
-    onFocus: (() -> Unit)? = null,
-    onBlur: (() -> Unit)? = null,
+    onFocus: ((NativeMentionFocusEvent) -> Unit)? = null,
+    onBlur: ((NativeMentionFocusEvent) -> Unit)? = null,
+    empty: (@Composable () -> Unit)? = null,
+    controller: NativeMentionController? = null,
+) {
+    NativeMentionImpl(
+        options = options,
+        modifier = modifier,
+        autosize = autosize,
+        type = type,
+        separator = separator,
+        bordered = bordered,
+        disabled = disabled,
+        value = value,
+        defaultValue = defaultValue,
+        loading = loading,
+        prefixes = listOf(prefix),
+        placeholder = placeholder,
+        placement = placement,
+        menuMaxHeight = menuMaxHeight,
+        menuScrollConfig = menuScrollConfig,
+        size = size,
+        renderLabel = renderLabel,
+        status = status,
+        filter = filter,
+        onUpdateShow = onUpdateShow,
+        onUpdateValue = onUpdateValue,
+        onSearch = onSearch,
+        onSelect = onSelect,
+        onFocus = onFocus,
+        onBlur = onBlur,
+        empty = empty,
+        controller = controller,
+    )
+}
+
+@Composable
+fun NativeMention(
+    options: List<NativeMentionOption> = emptyList(),
+    modifier: Modifier = Modifier,
+    autosize: NativeMentionAutosize? = null,
+    type: NativeMentionType = NativeMentionType.Text,
+    separator: String = " ",
+    bordered: Boolean = true,
+    disabled: Boolean = false,
+    value: String? = null,
+    defaultValue: String = "",
+    loading: Boolean = false,
+    prefix: List<String>,
+    placeholder: String = "",
+    placement: NativeMentionPlacement = NativeMentionPlacement.BottomStart,
+    menuMaxHeight: Dp = 224.dp,
+    menuScrollConfig: NativeMentionMenuScrollConfig = NativeMentionMenuScrollConfig(),
+    size: NativeSize = NativeSize.Medium,
+    renderLabel: (@Composable (NativeMentionRenderState) -> Unit)? = null,
+    status: NativeStatus = NativeStatus.Default,
+    filter: (pattern: String, option: NativeMentionOption) -> Boolean = { pattern, option ->
+        if (pattern.isEmpty()) true else option.label.startsWith(pattern) || option.value.startsWith(pattern)
+    },
+    onUpdateShow: ((Boolean) -> Unit)? = null,
+    onUpdateValue: ((String) -> Unit)? = null,
+    onSearch: ((String, String) -> Unit)? = null,
+    onSelect: ((NativeMentionOption, String) -> Unit)? = null,
+    onFocus: ((NativeMentionFocusEvent) -> Unit)? = null,
+    onBlur: ((NativeMentionFocusEvent) -> Unit)? = null,
+    empty: (@Composable () -> Unit)? = null,
+    controller: NativeMentionController? = null,
+) {
+    NativeMentionImpl(
+        options = options,
+        modifier = modifier,
+        autosize = autosize,
+        type = type,
+        separator = separator,
+        bordered = bordered,
+        disabled = disabled,
+        value = value,
+        defaultValue = defaultValue,
+        loading = loading,
+        prefixes = prefix,
+        placeholder = placeholder,
+        placement = placement,
+        menuMaxHeight = menuMaxHeight,
+        menuScrollConfig = menuScrollConfig,
+        size = size,
+        renderLabel = renderLabel,
+        status = status,
+        filter = filter,
+        onUpdateShow = onUpdateShow,
+        onUpdateValue = onUpdateValue,
+        onSearch = onSearch,
+        onSelect = onSelect,
+        onFocus = onFocus,
+        onBlur = onBlur,
+        empty = empty,
+        controller = controller,
+    )
+}
+
+@Composable
+private fun NativeMentionImpl(
+    options: List<NativeMentionOption> = emptyList(),
+    modifier: Modifier = Modifier,
+    autosize: NativeMentionAutosize? = null,
+    type: NativeMentionType = NativeMentionType.Text,
+    separator: String = " ",
+    bordered: Boolean = true,
+    disabled: Boolean = false,
+    value: String? = null,
+    defaultValue: String = "",
+    loading: Boolean = false,
+    prefixes: List<String> = listOf("@"),
+    placeholder: String = "",
+    placement: NativeMentionPlacement = NativeMentionPlacement.BottomStart,
+    menuMaxHeight: Dp = 224.dp,
+    menuScrollConfig: NativeMentionMenuScrollConfig = NativeMentionMenuScrollConfig(),
+    size: NativeSize = NativeSize.Medium,
+    renderLabel: (@Composable (NativeMentionRenderState) -> Unit)? = null,
+    status: NativeStatus = NativeStatus.Default,
+    filter: (pattern: String, option: NativeMentionOption) -> Boolean = { pattern, option ->
+        if (pattern.isEmpty()) true else option.label.startsWith(pattern) || option.value.startsWith(pattern)
+    },
+    onUpdateShow: ((Boolean) -> Unit)? = null,
+    onUpdateValue: ((String) -> Unit)? = null,
+    onSearch: ((String, String) -> Unit)? = null,
+    onSelect: ((NativeMentionOption, String) -> Unit)? = null,
+    onFocus: ((NativeMentionFocusEvent) -> Unit)? = null,
+    onBlur: ((NativeMentionFocusEvent) -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
     controller: NativeMentionController? = null,
 ) {
@@ -249,12 +411,15 @@ fun NativeMention(
     val selectTokens = NativeThemeDefaults.semantic.select
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
+    val textMeasurer = rememberTextMeasurer()
     val interactionSource = remember { MutableInteractionSource() }
     val focusedActual by interactionSource.collectIsFocusedAsState()
     val focusRequester = remember { FocusRequester() }
     var pointerHovered by remember { mutableStateOf(false) }
     var uncontrolledValue by remember { mutableStateOf(defaultValue) }
     val mergedValue = value ?: uncontrolledValue
+    val multilineState = rememberTextFieldState(initialText = mergedValue)
+    var syncingMultilineState by remember { mutableStateOf(false) }
     var fieldValue by remember {
         mutableStateOf(
             TextFieldValue(
@@ -271,8 +436,10 @@ fun NativeMention(
     var anchorRect by remember { mutableStateOf(IntRect.Zero) }
     var wrapperWidthPx by remember { mutableStateOf(0) }
     val sanitizedSeparator = separator.takeIf { it.length == 1 } ?: " "
-    val prefixes = prefix.map { it.take(1) }.ifEmpty { listOf("@") }
+    val sanitizedPrefixes = prefixes.map { it.take(1) }.ifEmpty { listOf("@") }
     val multiline = type == NativeMentionType.Textarea
+    val autosizeEnabled = autosize != null
+    val currentText = if (multiline) multilineState.text.toString() else fieldValue.text
     val focused = !disabled && focusedActual
     val hovered = !disabled && pointerHovered
     val statusColor = when (status) {
@@ -317,11 +484,13 @@ fun NativeMention(
         NativeSize.Medium -> metrics.heightMedium
         NativeSize.Large -> metrics.heightLarge
     }
-    val minRowsValue = minRows.coerceAtLeast(2)
-    val maxRowsValue = maxRows.coerceAtLeast(minRowsValue)
-    val fixedInputHeight = lineHeight * minRowsValue
-    val minInputHeight = if (autosize) lineHeight * minRowsValue else fixedInputHeight
-    val maxInputHeight = if (autosize) lineHeight * maxRowsValue else fixedInputHeight
+    val defaultTextareaRows = 3
+    val autosizeMinRows = 1
+    val minRowsValue = (autosize?.minRows ?: if (autosizeEnabled) autosizeMinRows else defaultTextareaRows).coerceAtLeast(1)
+    val maxRowsValue = autosize?.maxRows?.coerceAtLeast(minRowsValue)
+    val fixedInputHeight = lineHeight * defaultTextareaRows
+    val minInputHeight = if (autosizeEnabled) lineHeight * minRowsValue else fixedInputHeight
+    val maxInputHeight = if (autosizeEnabled) maxRowsValue?.let { lineHeight * it } else fixedInputHeight
     val minHeight = if (multiline) minInputHeight + 20.dp else singleMinHeight
     val horizontalPadding = when (size) {
         NativeSize.Tiny -> 8.dp
@@ -337,14 +506,31 @@ fun NativeMention(
         NativeSize.Medium -> 9.dp
         NativeSize.Large -> 11.dp
     }
+    var resizedHeight by remember(multiline, autosizeEnabled, size) { mutableStateOf<Dp?>(null) }
+    val currentTextareaHeight = if (multiline && !autosizeEnabled) {
+        (resizedHeight ?: minHeight).coerceAtLeast(minHeight)
+    } else {
+        minHeight
+    }
+    val latestTextareaHeight = currentTextareaHeight
+    val textBodyHeight = if (multiline && !autosizeEnabled) {
+        (currentTextareaHeight - verticalPadding * 2).coerceAtLeast(fixedInputHeight)
+    } else {
+        fixedInputHeight
+    }
+    val canResizeTextarea = multiline && !autosizeEnabled && !disabled
     val textFontSize = when (size) {
         NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
         NativeSize.Large -> 15.sp
     }
+    val menuTextStyle = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+    )
     val shape = RoundedCornerShape(metrics.radiusSmall)
-    val menuShape = RoundedCornerShape(metrics.radiusLarge)
+    val menuShape = RoundedCornerShape(6.dp)
     val menuTransformOrigin = mentionMenuTransformOrigin(placement)
     val menuPositionProvider = remember(placement, anchorRect) {
         NativeMentionPopupPositionProvider(placement, anchorRect, gapPx = 6, marginPx = 8)
@@ -352,6 +538,19 @@ fun NativeMention(
     val filteredOptions = remember(options, activeContext?.pattern) {
         val pattern = activeContext?.pattern.orEmpty()
         options.filter { filter(pattern, it) }
+    }
+    val menuWidth = remember(filteredOptions, renderLabel, density) {
+        val longestLabelPx = filteredOptions.maxOfOrNull { option ->
+            textMeasurer.measure(option.label, style = menuTextStyle).size.width
+        } ?: 0
+        val customRenderReservePx = with(density) {
+            if (renderLabel != null || filteredOptions.any { it.render != null }) 84.dp.roundToPx() else 0
+        }
+        with(density) {
+            (longestLabelPx + customRenderReservePx + 28.dp.roundToPx())
+                .coerceIn(146.dp.roundToPx(), 260.dp.roundToPx())
+                .toDp()
+        }
     }
 
     fun setShowMenu(next: Boolean) {
@@ -371,9 +570,11 @@ fun NativeMention(
         onUpdateValue?.invoke(next)
     }
 
+    fun activeSelection(): TextRange = if (multiline) multilineState.selection else fieldValue.selection
+
     fun updateAnchor(selectionEnd: Int) {
         val layout = textLayoutResult ?: return
-        val offset = selectionEnd.coerceIn(0, fieldValue.text.length)
+        val offset = selectionEnd.coerceIn(0, currentText.length)
         val rect = runCatching { layout.getCursorRect(offset) }.getOrNull() ?: return
         val horizontalPaddingPx = with(density) { horizontalPadding.toPx() }
         val verticalPaddingPx = with(density) { verticalPadding.toPx() }
@@ -385,12 +586,12 @@ fun NativeMention(
         )
     }
 
-    fun deriveMenu(nextFieldValue: TextFieldValue = fieldValue) {
-        if (!focusedActual || disabled || !nextFieldValue.selection.collapsed) {
+    fun deriveMenu(text: String = currentText, selection: TextRange = activeSelection()) {
+        if (!focusedActual || disabled || !selection.collapsed) {
             setShowMenu(false)
             return
         }
-        val context = deriveMentionContext(nextFieldValue.text, nextFieldValue.selection.end, sanitizedSeparator, prefixes)
+        val context = deriveMentionContext(text, selection.end, sanitizedSeparator, sanitizedPrefixes)
         if (context == null) {
             setShowMenu(false)
             return
@@ -408,12 +609,21 @@ fun NativeMention(
     fun selectOption(option: NativeMentionOption) {
         val context = activeContext ?: return
         if (option.disabled) return
-        val nextEndPart = fieldValue.text.substring(context.end)
+        val baseText = currentText
+        val nextEndPart = baseText.substring(context.end)
         val alreadySeparated = nextEndPart.startsWith(sanitizedSeparator)
         val middle = option.value + if (alreadySeparated) "" else sanitizedSeparator
-        val nextValue = fieldValue.text.substring(0, context.start) + middle + nextEndPart
+        val nextValue = baseText.substring(0, context.start) + middle + nextEndPart
         val nextSelectionEnd = context.start + middle.length + if (alreadySeparated) 1 else 0
-        fieldValue = TextFieldValue(nextValue, selection = TextRange(nextSelectionEnd))
+        if (multiline) {
+            syncingMultilineState = true
+            multilineState.edit {
+                replace(0, length, nextValue)
+                selection = TextRange(nextSelectionEnd)
+            }
+        } else {
+            fieldValue = TextFieldValue(nextValue, selection = TextRange(nextSelectionEnd))
+        }
         doUpdateValue(nextValue)
         onSelect?.invoke(option, context.prefix)
         focusRequester.requestFocus()
@@ -429,10 +639,34 @@ fun NativeMention(
     }
 
     LaunchedEffect(mergedValue) {
-        if (mergedValue != fieldValue.text) {
+        if (multiline) {
+            if (mergedValue != multilineState.text.toString()) {
+                val cursor = multilineState.selection.end.coerceIn(0, mergedValue.length)
+                syncingMultilineState = true
+                multilineState.edit {
+                    replace(0, length, mergedValue)
+                    selection = TextRange(cursor)
+                }
+                deriveMenu(mergedValue, TextRange(cursor))
+            }
+        } else if (mergedValue != fieldValue.text) {
             val cursor = fieldValue.selection.end.coerceIn(0, mergedValue.length)
             fieldValue = TextFieldValue(mergedValue, selection = TextRange(cursor))
-            deriveMenu(fieldValue)
+            deriveMenu(fieldValue.text, fieldValue.selection)
+        }
+    }
+
+    LaunchedEffect(multiline) {
+        if (!multiline) return@LaunchedEffect
+        snapshotFlow { multilineState.text.toString() to multilineState.selection }.collect { (nextText, nextSelection) ->
+            if (syncingMultilineState) {
+                syncingMultilineState = false
+                return@collect
+            }
+            if (nextText != mergedValue) {
+                doUpdateValue(nextText)
+            }
+            deriveMenu(nextText, nextSelection)
         }
     }
 
@@ -471,7 +705,7 @@ fun NativeMention(
                 .onPointerEvent(PointerEventType.Release) {
                     if (!disabled) {
                         focusRequester.requestFocus()
-                        deriveMenu(fieldValue)
+                        deriveMenu(currentText, activeSelection())
                     }
                 }
                 .drawWithContent {
@@ -496,10 +730,13 @@ fun NativeMention(
                 }
                 .defaultMinSize(minHeight = minHeight)
                 .then(
-                    if (multiline && autosize) {
-                        Modifier.heightIn(min = minHeight, max = maxInputHeight + 20.dp)
+                    if (multiline && autosizeEnabled) {
+                        Modifier.heightIn(
+                            min = minHeight,
+                            max = maxInputHeight?.plus(20.dp) ?: Dp.Unspecified,
+                        )
                     } else if (multiline) {
-                        Modifier.heightIn(min = minHeight, max = minHeight)
+                        Modifier.height(currentTextareaHeight)
                     } else {
                         Modifier
                     }
@@ -508,75 +745,168 @@ fun NativeMention(
             ,
             contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart,
         ) {
-            BasicTextField(
-                value = fieldValue,
-                onValueChange = { next ->
-                    if (disabled) return@BasicTextField
-                    val previousText = fieldValue.text
-                    fieldValue = next
-                    if (next.text != previousText) doUpdateValue(next.text)
-                    deriveMenu(next)
-                },
-                enabled = !disabled,
-                singleLine = !multiline,
-                minLines = if (multiline) minRowsValue else 1,
-                maxLines = if (multiline) maxRowsValue else 1,
-                interactionSource = interactionSource,
-                cursorBrush = SolidColor(caretColor),
-                textStyle = TextStyle(
-                    color = if (disabled) palette.textDisabled else palette.text,
-                    lineHeight = lineHeight.value.sp,
-                    fontSize = textFontSize,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = if (multiline) minInputHeight else 0.dp, max = if (multiline) maxInputHeight else Dp.Unspecified)
-                    .focusRequester(focusRequester)
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (event.key) {
-                            Key.DirectionUp -> movePending(-1)
-                            Key.DirectionDown -> movePending(1)
-                            Key.Enter, Key.NumPadEnter -> {
-                                if (showMenu) {
-                                    filteredOptions.getOrNull(pendingIndex)?.let(::selectOption) ?: setShowMenu(false)
-                                    true
-                                } else {
-                                    false
-                                }
+            if (multiline) {
+                androidx.compose.foundation.text.BasicTextField(
+                    state = multilineState,
+                    enabled = !disabled,
+                    lineLimits = if (autosizeEnabled) {
+                        TextFieldLineLimits.MultiLine(minRowsValue, maxRowsValue ?: Int.MAX_VALUE)
+                    } else {
+                        TextFieldLineLimits.MultiLine(defaultTextareaRows, defaultTextareaRows)
+                    },
+                    interactionSource = interactionSource,
+                    cursorBrush = SolidColor(caretColor),
+                    textStyle = TextStyle(
+                        color = if (disabled) palette.textDisabled else palette.text,
+                        lineHeight = lineHeight.value.sp,
+                        fontSize = textFontSize,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (autosizeEnabled) {
+                                Modifier.heightIn(
+                                    min = minInputHeight,
+                                    max = maxInputHeight ?: Dp.Unspecified,
+                                )
+                            } else {
+                                Modifier.height(textBodyHeight)
                             }
-                            else -> false
+                        )
+                        .focusRequester(focusRequester)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionUp -> movePending(-1)
+                                Key.DirectionDown -> movePending(1)
+                                Key.Enter, Key.NumPadEnter -> {
+                                    if (showMenu) {
+                                        filteredOptions.getOrNull(pendingIndex)?.let(::selectOption) ?: setShowMenu(false)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                else -> false
+                            }
                         }
-                    }
-                    .onPointerEvent(PointerEventType.Release) { deriveMenu(fieldValue) },
-                onTextLayout = {
-                    textLayoutResult = it
-                    updateAnchor(fieldValue.selection.end)
-                },
-                decorationBox = { inner ->
-                    Box(contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart) {
-                        if (fieldValue.text.isEmpty() && placeholder.isNotEmpty()) {
-                            Text(
-                                text = placeholder,
-                                color = palette.textDisabled,
-                                fontSize = textFontSize,
-                                lineHeight = lineHeight.value.sp,
-                            )
+                        .onPointerEvent(PointerEventType.Release) {
+                            deriveMenu(multilineState.text.toString(), multilineState.selection)
+                        },
+                    onTextLayout = {
+                        textLayoutResult = it()
+                        updateAnchor(multilineState.selection.end)
+                    },
+                    decorator = { inner ->
+                        Box(contentAlignment = Alignment.TopStart) {
+                            if (currentText.isEmpty() && placeholder.isNotEmpty()) {
+                                Text(
+                                    text = placeholder,
+                                    color = palette.textDisabled,
+                                    fontSize = textFontSize,
+                                    lineHeight = lineHeight.value.sp,
+                                )
+                            }
+                            inner()
                         }
-                        inner()
-                    }
-                },
-            )
+                    },
+                )
+            } else {
+                BasicTextField(
+                    value = fieldValue,
+                    onValueChange = { next ->
+                        if (disabled) return@BasicTextField
+                        val previousText = fieldValue.text
+                        fieldValue = next
+                        if (next.text != previousText) doUpdateValue(next.text)
+                        deriveMenu(next.text, next.selection)
+                    },
+                    enabled = !disabled,
+                    singleLine = true,
+                    minLines = 1,
+                    maxLines = 1,
+                    interactionSource = interactionSource,
+                    cursorBrush = SolidColor(caretColor),
+                    textStyle = TextStyle(
+                        color = if (disabled) palette.textDisabled else palette.text,
+                        lineHeight = lineHeight.value.sp,
+                        fontSize = textFontSize,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionUp -> movePending(-1)
+                                Key.DirectionDown -> movePending(1)
+                                Key.Enter, Key.NumPadEnter -> {
+                                    if (showMenu) {
+                                        filteredOptions.getOrNull(pendingIndex)?.let(::selectOption) ?: setShowMenu(false)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                else -> false
+                            }
+                        }
+                        .onPointerEvent(PointerEventType.Release) { deriveMenu(fieldValue.text, fieldValue.selection) },
+                    onTextLayout = {
+                        textLayoutResult = it
+                        updateAnchor(fieldValue.selection.end)
+                    },
+                    decorationBox = { inner ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (fieldValue.text.isEmpty() && placeholder.isNotEmpty()) {
+                                Text(
+                                    text = placeholder,
+                                    color = palette.textDisabled,
+                                    fontSize = textFontSize,
+                                    lineHeight = lineHeight.value.sp,
+                                )
+                            }
+                            inner()
+                        }
+                    },
+                )
+            }
         }
 
         LaunchedEffect(focusedActual) {
             if (focusedActual) {
-                onFocus?.invoke()
-                deriveMenu(fieldValue)
+                onFocus?.invoke(NativeMentionFocusEvent(currentText, type))
+                deriveMenu(currentText, activeSelection())
             } else {
-                onBlur?.invoke()
+                onBlur?.invoke(NativeMentionFocusEvent(currentText, type))
                 setShowMenu(false)
             }
+        }
+
+        if (canResizeTextarea) {
+            NativeMentionResizeHandle(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 2.dp, bottom = 2.dp)
+                    .pointerHoverIcon(NativePointerIcons.VerticalResize)
+                    .pointerInput(minHeight) {
+                        var startHeightPx = 0f
+                        var accumulatedDragY = 0f
+                        detectDragGestures(
+                            onDragStart = {
+                                startHeightPx = with(density) { latestTextareaHeight.toPx() }
+                                accumulatedDragY = 0f
+                            },
+                        ) { change, dragAmount ->
+                            change.consume()
+                            accumulatedDragY += dragAmount.y
+                            resizedHeight = with(density) {
+                                (startHeightPx + accumulatedDragY).toDp()
+                            }.coerceAtLeast(minHeight)
+                        }
+                    },
+                color = palette.textDisabled,
+            )
         }
 
         if (showMenu) {
@@ -610,15 +940,14 @@ fun NativeMention(
                         Box(
                             modifier = Modifier
                                 .zIndex(20f)
-                                .widthIn(min = 160.dp, max = max(220, wrapperWidthPx).dp)
                                 .shadow(elevation = 7.dp, shape = menuShape, clip = false),
                         ) {
                             Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .width(menuWidth)
                                     .background(selectTokens.menuBackground, menuShape)
                                     .border(1.dp, selectTokens.menuBorder, menuShape)
-                                    .padding(vertical = 6.dp),
+                                    .padding(vertical = 3.dp),
                             ) {
                                 when {
                                     loading -> {
@@ -637,16 +966,37 @@ fun NativeMention(
                                         }
                                     }
                                     else -> {
-                                        LazyColumn(
-                                            modifier = Modifier.fillMaxWidth().heightIn(max = 224.dp),
+                                        val listState = rememberLazyListState()
+                                        val showMenuScrollbar = menuScrollConfig.enabled &&
+                                            (listState.canScrollBackward || listState.canScrollForward)
+                                        Box(
+                                            modifier = Modifier
+                                                .width(menuWidth)
+                                                .heightIn(max = menuMaxHeight),
                                         ) {
-                                            itemsIndexed(filteredOptions, key = { _, option -> option.value }) { index, option ->
-                                                NativeMentionMenuOption(
-                                                    option = option,
-                                                    pending = index == pendingIndex,
-                                                    tokens = selectTokens,
-                                                    renderLabel = renderLabel,
-                                                    onClick = { selectOption(option) },
+                                            LazyColumn(
+                                                state = listState,
+                                                modifier = Modifier
+                                                    .width(menuWidth)
+                                                    .padding(end = if (showMenuScrollbar) 8.dp else 0.dp),
+                                            ) {
+                                                itemsIndexed(filteredOptions, key = { _, option -> option.value }) { index, option ->
+                                                    NativeMentionMenuOption(
+                                                        option = option,
+                                                        pending = index == pendingIndex,
+                                                        tokens = selectTokens,
+                                                        renderLabel = renderLabel,
+                                                        onClick = { selectOption(option) },
+                                                    )
+                                                }
+                                            }
+                                            if (showMenuScrollbar) {
+                                                VerticalScrollbar(
+                                                    adapter = rememberScrollbarAdapter(listState),
+                                                    modifier = Modifier
+                                                        .align(Alignment.CenterEnd)
+                                                        .width(menuScrollConfig.width)
+                                                        .fillMaxHeight(),
                                                 )
                                             }
                                         }
@@ -666,25 +1016,31 @@ private fun NativeMentionMenuOption(
     option: NativeMentionOption,
     pending: Boolean,
     tokens: xyz.labmem.nativeui.theme.NativeSelectTokens,
-    renderLabel: (@Composable (NativeMentionOption) -> Unit)?,
+    renderLabel: (@Composable (NativeMentionRenderState) -> Unit)?,
     onClick: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
     var hovered by remember { mutableStateOf(false) }
     val textColor = when {
         option.disabled -> tokens.optionDisabledText
-        pending -> tokens.optionSelectedText
         else -> palette.text
     }
     val backgroundColor = when {
-        pending -> tokens.optionSelectedBackground
+        pending -> Color(0xFFF3F3F5)
         hovered && !option.disabled -> tokens.optionHover
         else -> Color.Transparent
+    }
+    val renderState = remember(option, pending, onClick) {
+        NativeMentionRenderState(
+            option = option,
+            highlighted = pending,
+            onSelect = onClick,
+        )
     }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(backgroundColor)
+            .padding(horizontal = 3.dp, vertical = 1.dp)
             .then(
                 if (option.disabled) Modifier else Modifier
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
@@ -692,13 +1048,41 @@ private fun NativeMentionMenuOption(
                     .onPointerEvent(PointerEventType.Enter) { hovered = true }
                     .onPointerEvent(PointerEventType.Exit) { hovered = false }
             )
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .background(backgroundColor, RoundedCornerShape(4.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
         when {
-            renderLabel != null -> renderLabel(option)
-            option.render != null -> option.render.invoke(option)
+            renderLabel != null -> renderLabel(renderState)
+            option.render != null -> option.render.invoke(renderState)
             else -> Text(option.label, color = textColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+@Composable
+private fun NativeMentionResizeHandle(
+    modifier: Modifier = Modifier,
+    color: Color,
+) {
+    Canvas(modifier = modifier.width(14.dp).height(14.dp)) {
+        val lineColor = color.copy(alpha = 0.72f)
+        val stroke = 1.1f
+        val right = size.width - 2f
+        val bottom = size.height - 2f
+        drawLine(
+            color = lineColor,
+            start = androidx.compose.ui.geometry.Offset(right - 4f, bottom),
+            end = androidx.compose.ui.geometry.Offset(right, bottom - 4f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
+        drawLine(
+            color = lineColor,
+            start = androidx.compose.ui.geometry.Offset(right - 8f, bottom),
+            end = androidx.compose.ui.geometry.Offset(right, bottom - 8f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round,
+        )
     }
 }
 

@@ -986,7 +986,7 @@ private fun NativeColorPickerTrigger(
 ) {
     val palette = NativeThemeDefaults.palette
     Box(modifier = modifier.background(if (disabled) palette.cardAlt else palette.card)) {
-        CheckerboardBackground()
+        CheckerboardBackground(modifier = Modifier.matchParentSize(), block = 4.dp)
         rgba?.let {
             Box(modifier = Modifier.matchParentSize().background(it.toComposeColor()))
         }

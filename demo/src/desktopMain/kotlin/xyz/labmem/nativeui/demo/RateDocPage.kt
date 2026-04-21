@@ -5,15 +5,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import xyz.labmem.nativeui.components.NativeMessageItem
-import xyz.labmem.nativeui.components.NativeMessageType
 import xyz.labmem.nativeui.components.NativeRate
 import xyz.labmem.nativeui.components.NativeRateSize
 import xyz.labmem.nativeui.components.NativeSection
@@ -25,176 +21,123 @@ fun RatePageAdvanced(
 ) {
     DocPageHeader(
         title = "评分 Rate",
-        subtitle = "对齐 Naive UI rate 的常用能力，覆盖基础评分、尺寸、颜色、图标、半星、只读与可清空。",
+        subtitle = "没有把握的话不要给星星换颜色，那会是个灾难。",
     )
 
     DocIntroSection(
-        summary = "NativeRate 目前支持受控与非受控、half rating、只读、可清空、自定义颜色与自定义图标，作为通用 UI 组件可以直接使用。",
+        summary = "本页按 naive-ui-ref/src/rate/demos/zhCN 的顺序整理：basic、size、color、icon、allow-half、readonly、clearable。",
         notes = listOf(
-            "默认激活色保持与 Naive UI 一致的金黄色 #FFCC33。",
-            "size 使用 NativeRateSize.Small / Medium / Large，对应 number 尺寸时可用 NativeRateSize.Custom(dp)。",
-            "value 与 defaultValue 都支持 0.5 递增；clearable 模式下再次点击当前值可回到 null。",
+            "NativeRate 的默认激活色是 #FFCC33，对齐 Naive UI Rate light theme。",
+            "size 默认跟随 NativeFormItem 的尺寸；不在表单内时使用 medium。",
+            "Naive UI 的 number size 在 Compose 中用 NativeRateSize.Custom(dp) 表达。",
+            "需要受控空值时使用 value = null 与 controlled = true，避免和非受控模式混淆。",
         ),
     )
 
-    NativeSection(title = "组件示例", subtitle = "示例顺序与 API 说明面向直接接入使用") {
+    NativeSection(title = "演示", subtitle = "示例顺序与 Naive UI Rate 文档一致") {
         DocCardGrid {
             listOf(
                 rateCard(
                     title = "基础用法",
-                    description = "最基础的受控评分组件。",
+                    description = "最基础的评分。",
                     code = basicRateCode(),
                 ) {
-                    var value by remember { mutableStateOf<Float?>(null) }
-                    NativeRate(
-                        value = value,
-                        onUpdateValue = {
-                            value = it
-                            pushRateMessage(onPushMessage, it)
-                        },
-                        onClear = { pushRateMessage(onPushMessage, null) },
-                    )
+                    NativeRate()
                 },
                 rateCard(
                     title = "尺寸",
-                    description = "支持 small / medium / large 与自定义 dp 尺寸。",
+                    description = "有 small、medium 和 large 尺寸。",
                     code = sizeRateCode(),
                 ) {
-                    var smallValue by remember { mutableStateOf<Float?>(2f) }
-                    var mediumValue by remember { mutableStateOf<Float?>(3f) }
-                    var largeValue by remember { mutableStateOf<Float?>(4f) }
-                    var customValue by remember { mutableStateOf<Float?>(2f) }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        NativeRate(
-                            value = smallValue,
-                            size = NativeRateSize.Small,
-                            onUpdateValue = { smallValue = it },
-                        )
-                        NativeRate(
-                            value = mediumValue,
-                            size = NativeRateSize.Medium,
-                            onUpdateValue = { mediumValue = it },
-                        )
-                        NativeRate(
-                            value = largeValue,
-                            size = NativeRateSize.Large,
-                            onUpdateValue = { largeValue = it },
-                        )
-                        NativeRate(
-                            value = customValue,
-                            size = NativeRateSize.Custom(28.dp),
-                            count = 3,
-                            onUpdateValue = { customValue = it },
-                        )
+                        NativeRate(size = NativeRateSize.Small)
+                        NativeRate(size = NativeRateSize.Medium)
+                        NativeRate(size = NativeRateSize.Large)
                     }
                 },
                 rateCard(
                     title = "颜色",
-                    description = "支持自定义激活态颜色。",
+                    description = "灾难就是这么发生的。",
                     code = colorRateCode(),
                 ) {
-                    var value by remember { mutableStateOf<Float?>(3f) }
-                    NativeRate(
-                        value = value,
-                        color = Color(0xFF4FB233),
-                        onUpdateValue = {
-                            value = it
-                            pushRateMessage(onPushMessage, it)
-                        },
-                    )
+                    NativeRate(color = Color(0xFF4FB233))
                 },
                 rateCard(
                     title = "图标",
-                    description = "icon 插槽可替换默认星形图标。",
+                    description = "默认插槽的内容会被用作图标。",
                     code = iconRateCode(),
                 ) {
                     val cashIcon = remember { requireDemoXIcon("ionicons5:CashOutline") }
-                    var value by remember { mutableStateOf<Float?>(null) }
-                    NativeRate(
-                        value = value,
-                        onUpdateValue = {
-                            value = it
-                            pushRateMessage(onPushMessage, it)
-                        },
-                    ) { _ ->
-                        NativeXIcon(icon = cashIcon, size = 18.dp, tint = LocalContentColor.current)
+                    NativeRate { _ ->
+                        NativeXIcon(
+                            icon = cashIcon,
+                            size = 20.dp,
+                            tint = LocalContentColor.current,
+                        )
                     }
                 },
                 rateCard(
-                    title = "允许半星",
-                    description = "支持 0.5 递增评分。",
+                    title = "允许半颗",
+                    description = "允许只激活一半图标。",
                     code = allowHalfRateCode(),
                 ) {
-                    var value by remember { mutableStateOf<Float?>(2.5f) }
-                    NativeRate(
-                        value = value,
-                        allowHalf = true,
-                        onUpdateValue = {
-                            value = it
-                            pushRateMessage(onPushMessage, it)
-                        },
-                    )
+                    NativeRate(allowHalf = true)
                 },
                 rateCard(
                     title = "只读",
-                    description = "只读状态下不响应 hover / click。",
+                    description = "只读状态下交互失效。",
                     code = readonlyRateCode(),
                 ) {
                     NativeRate(readonly = true, defaultValue = 3f)
                 },
                 rateCard(
                     title = "可清空",
-                    description = "再次点击当前评分会回到 null。",
+                    description = "设定 clearable 后，点击当前值对应的图标会把值设为 null。",
                     code = clearableRateCode(),
                 ) {
-                    var value by remember { mutableStateOf<Float?>(null) }
-                    NativeRate(
-                        value = value,
-                        onUpdateValue = {
-                            value = it
-                            pushRateMessage(onPushMessage, it)
-                        },
-                        onClear = {
-                            value = null
-                            pushRateMessage(onPushMessage, null)
-                        },
-                        clearable = true,
-                        allowHalf = true,
-                    )
+                    NativeRate(clearable = true, allowHalf = true)
                 },
             )
         }
     }
 
     DocApiSection(
-        title = "NativeRate API",
+        title = "NativeRate Props",
         rows = listOf(
-            DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
-            DocApiRow("allowHalf", "Boolean", "false", "是否允许半星评分"),
+            DocApiRow("allowHalf", "Boolean", "false", "允许只激活一半图标，对应 allow-half"),
+            DocApiRow("clearable", "Boolean", "false", "是否可清空；点击当前值对应图标后值会被设为 null"),
+            DocApiRow("color", "Color?", "null", "已激活图标颜色；Naive UI 是 CSS color string，Compose 侧使用 Color"),
+            DocApiRow("controlled", "Boolean", "false", "显式受控模式；用于表达 value = null 这种受控空值"),
             DocApiRow("count", "Int", "5", "图标个数"),
-            DocApiRow("value", "Float?", "null", "受控值，支持 0.5 递增"),
-            DocApiRow("defaultValue", "Float?", "null", "非受控默认值"),
+            DocApiRow("defaultValue", "Float?", "null", "默认已激活图标个数，对应 default-value"),
+            DocApiRow("icon", "@Composable ((Int) -> Unit)?", "null", "自定义评分图标；也可以用尾随 lambda 写成 slot 形式"),
             DocApiRow("readonly", "Boolean", "false", "只读，交互失效"),
-            DocApiRow("size", "NativeRateSize", "Medium", "Small / Medium / Large / Custom(dp)"),
-            DocApiRow("clearable", "Boolean", "false", "再次点击当前值时可清空为 null"),
-            DocApiRow("color", "Color?", "null", "激活态图标颜色，默认 #FFCC33"),
-            DocApiRow("icon", "@Composable (index: Int) -> Unit", "null", "自定义评分图标"),
+            DocApiRow("size", "NativeRateSize?", "null", "Small / Medium / Large / Custom(dp)；null 时跟随 FormItem 或 medium"),
+            DocApiRow("value", "Float?", "null", "受控值；Naive UI 类型是 number | null"),
+            DocApiRow("modifier", "Modifier", "Modifier", "Compose 布局修饰符"),
         ),
         eventRows = listOf(
-            DocApiRow("onClear", "(() -> Unit)?", "null", "清空当前值时触发"),
-            DocApiRow("onUpdateValue", "((Float?) -> Unit)?", "null", "评分值变化时触发"),
+            DocApiRow("onClear", "(() -> Unit)?", "null", "清除当前值时触发，对应 on-clear"),
+            DocApiRow("onUpdateValue", "((Float?) -> Unit)?", "null", "值变化时触发，对应 on-update:value"),
+        ),
+    )
+
+    DocApiSection(
+        title = "NativeRate Slots",
+        rows = listOf(
+            DocApiRow("default", "@Composable (index: Int) -> Unit", "null", "评分图标插槽；index 从 0 开始，与 Naive UI slot info.index 对齐"),
         ),
     )
 
     DocSummarySection(
-        summary = "这轮把 Rate 的 API 又过了一遍。组件层没有发现像 Slider 那种会误导调用方的公开参数问题，重点补的是文档示例：现在 count、defaultValue、size.Custom、onClear 与 icon slot 都有实际代码可对照。",
+        summary = "Rate 已按 Naive UI 的 7 个官方示例补齐示例代码和 API。组件层同步修正了受控 null、FormItem 校验触发、FormItem 尺寸继承和颜色过渡。",
         highlights = listOf(
-            "作为通用 UI 组件，可以直接按受控或非受控两种方式接入。",
-            "count、half rating、clearable、readonly 与自定义 icon 都能直接组合使用。",
-            "示例代码现在不再只有最小调用，而是补成了可直接抄用的版本。",
+            "已对齐：demo 顺序、默认颜色、small/medium/large 尺寸、半颗、只读、可清空、自定义图标、默认 StarIcon SVG。",
+            "Compose 化差异：color 使用 Color，不是 CSS color string；number size 使用 NativeRateSize.Custom(dp)。",
+            "仍不直接照搬：Naive UI 的 ConfigProvider 默认组件 props 属于 Web 全局配置机制，当前项目暂无对应全局组件 props 注入。",
         ),
     )
 }
@@ -214,119 +157,72 @@ private fun rateCard(
 }
 
 private fun basicRateCode(): String = """
-    var value by remember { mutableStateOf<Float?>(null) }
+    // 对齐 Naive UI: <n-rate />
+    // 不传 value 时为非受控模式，组件内部维护当前评分。
+    NativeRate()
 
-    // 受控模式：value 由外层状态驱动
+    // 受控模式：
+    var value by remember { mutableStateOf<Float?>(null) }
     NativeRate(
         value = value,
+        controlled = true,
         onUpdateValue = { value = it },
-        onClear = { value = null },
     )
 """.trimIndent()
 
 private fun sizeRateCode(): String = """
-    var smallValue by remember { mutableStateOf<Float?>(2f) }
-    var mediumValue by remember { mutableStateOf<Float?>(3f) }
-    var largeValue by remember { mutableStateOf<Float?>(4f) }
-    var customValue by remember { mutableStateOf<Float?>(2f) }
-
     Row(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NativeRate(
-            value = smallValue,
-            size = NativeRateSize.Small,
-            onUpdateValue = { smallValue = it },
-        )
-        NativeRate(
-            value = mediumValue,
-            size = NativeRateSize.Medium,
-            onUpdateValue = { mediumValue = it },
-        )
-        NativeRate(
-            value = largeValue,
-            size = NativeRateSize.Large,
-            onUpdateValue = { largeValue = it },
-        )
+        // 对齐 Naive UI: size="small"
+        NativeRate(size = NativeRateSize.Small)
 
-        // Custom(dp) 对齐 Naive UI 的 number 尺寸
-        NativeRate(
-            value = customValue,
-            size = NativeRateSize.Custom(28.dp),
-            count = 3,
-            onUpdateValue = { customValue = it },
-        )
+        // 对齐 Naive UI: size="medium"
+        NativeRate(size = NativeRateSize.Medium)
+
+        // 对齐 Naive UI: size="large"
+        NativeRate(size = NativeRateSize.Large)
     }
 """.trimIndent()
 
 private fun colorRateCode(): String = """
-    var value by remember { mutableStateOf<Float?>(3f) }
-
-    // color 只覆盖激活态图标颜色
-    NativeRate(
-        value = value,
-        color = Color(0xFF4FB233),
-        onUpdateValue = { value = it },
-    )
+    // 对齐 Naive UI: <n-rate color="#4fb233" />
+    // Compose 侧使用 Color，而不是 CSS color string。
+    NativeRate(color = Color(0xFF4FB233))
 """.trimIndent()
 
 private fun iconRateCode(): String = """
     val cashIcon = remember { requireDemoXIcon("ionicons5:CashOutline") }
-    var value by remember { mutableStateOf<Float?>(null) }
 
-    NativeRate(
-        value = value,
-        onUpdateValue = { value = it },
-    ) { index ->
-        // index 可用于按位置切不同图标或颜色
+    NativeRate { index ->
+        // 默认 slot 会作为每一项的评分图标。
+        // index 从 0 开始，可用于按位置切换图标。
         NativeXIcon(
             icon = cashIcon,
-            size = 18.dp,
+            size = 20.dp,
             tint = LocalContentColor.current,
         )
     }
 """.trimIndent()
 
 private fun allowHalfRateCode(): String = """
-    var value by remember { mutableStateOf<Float?>(2.5f) }
-
-    // allowHalf = true 时支持 0.5 递增
-    NativeRate(
-        value = value,
-        allowHalf = true,
-        onUpdateValue = { value = it },
-    )
+    // allowHalf = true 时，鼠标落在图标左半区会得到 n + 0.5。
+    NativeRate(allowHalf = true)
 """.trimIndent()
 
 private fun readonlyRateCode(): String = """
-    // 非受控只读：直接展示默认值
+    // 对齐 Naive UI: <n-rate readonly :default-value="3" />
     NativeRate(
         readonly = true,
         defaultValue = 3f,
-        count = 5,
     )
 """.trimIndent()
 
 private fun clearableRateCode(): String = """
-    var value by remember { mutableStateOf<Float?>(null) }
-
-    // clearable: 再次点击当前值时回到 null
+    // clearable: 再次点击当前值对应图标时清空为 null。
     NativeRate(
-        value = value,
-        onUpdateValue = { value = it },
-        onClear = { value = null },
         clearable = true,
         allowHalf = true,
     )
 """.trimIndent()
-
-private fun pushRateMessage(
-    onPushMessage: ((NativeMessageItem) -> Unit)?,
-    value: Float?,
-    prefix: String? = null,
-) {
-    val head = prefix?.let { "$it: " } ?: ""
-    val content = if (value == null) "${head}当前值 = null" else "${head}当前值 = $value"
-    onPushMessage?.invoke(NativeMessageItem(0L, content, type = NativeMessageType.Info))
-}

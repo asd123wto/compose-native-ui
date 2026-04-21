@@ -198,7 +198,7 @@ fun NativeSelect(
     values: List<String> = emptyList(),
     onValuesChange: ((List<String>) -> Unit)? = null,
     multiple: Boolean = false,
-    placeholder: String = "璇烽€夋嫨",
+    placeholder: String = "请选择",
     disabled: Boolean = false,
     clearable: Boolean = false,
     filterable: Boolean = false,
@@ -645,7 +645,7 @@ fun NativeSelect(
                                 }
                                 if (nodes.isEmpty() && !loading) {
                                     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp)) {
-                                        if (empty != null) empty() else Text("鏆傛棤鏁版嵁", color = tokens.emptyText, fontSize = 12.sp)
+                                        if (empty != null) empty() else Text("暂无数据", color = tokens.emptyText, fontSize = 12.sp)
                                     }
                                 } else {
                                     SelectMenu(
@@ -1007,39 +1007,7 @@ private fun SelectCreateRow(
     onCreateSelect: (String) -> Unit,
 ) {
     SelectCreateRowFixed(label = label, onCreateSelect = onCreateSelect)
-    return
-    val palette = NativeThemeDefaults.palette
-    val tokens = NativeThemeDefaults.semantic.select
-    val interactionSource = remember { MutableInteractionSource() }
-    var hovered by remember { mutableStateOf(false) }
-    val background = if (hovered) tokens.optionHover else Color.Transparent
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-            .onPointerEvent(PointerEventType.Enter) { hovered = true }
-            .onPointerEvent(PointerEventType.Exit) { hovered = false }
-            .background(background, RoundedCornerShape(6.dp))
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(indication = null, interactionSource = interactionSource) {
-                onCreateSelect(label)
-            }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-    ) {
-        Text(
-            text = "鍒涘缓閫夐」锛?label",
-            color = palette.primary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            )
-        }
-        Text(
-            text = "鍒涘缓閫夐」锛?label",
-            color = palette.primary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
+}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -1067,7 +1035,7 @@ private fun SelectCreateRowFixed(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "鍒涘缓閫夐」锛?label",
+            text = "创建选项：$label",
             color = palette.primary,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,

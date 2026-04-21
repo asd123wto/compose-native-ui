@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
 import try_compose_desktop.generated.resources.rate_star
+import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import kotlin.math.abs
 
@@ -59,9 +61,10 @@ fun NativeRate(
     allowHalf: Boolean = false,
     count: Int = 5,
     value: Float? = null,
+    controlled: Boolean = false,
     defaultValue: Float? = null,
     readonly: Boolean = false,
-    size: NativeRateSize = NativeRateSize.Medium,
+    size: NativeRateSize? = null,
     clearable: Boolean = false,
     color: Color? = null,
     onClear: (() -> Unit)? = null,
@@ -70,13 +73,16 @@ fun NativeRate(
 ) {
     val palette = NativeThemeDefaults.palette
     val density = LocalDensity.current
-    val itemSize = remember(size) { size.toDp() }
+    val formItemState = LocalNativeFormItemState.current
+    val controlledMode = controlled || value != null
+    val resolvedSize = size ?: formItemState?.size?.toRateSize() ?: NativeRateSize.Medium
+    val itemSize = remember(resolvedSize) { resolvedSize.toDp() }
     val itemSizePx = with(density) { itemSize.toPx() }
     val countValue = count.coerceAtLeast(0)
     val inactiveColor = palette.border
     val activeColor = color ?: Color(0xFFFFCC33)
     var uncontrolledValue by remember { mutableStateOf(defaultValue) }
-    val mergedValue = value ?: uncontrolledValue
+    val mergedValue = if (controlledMode) value else value ?: uncontrolledValue
     var hoverValue by remember { mutableStateOf<Float?>(null) }
     var hoveredIndex by remember { mutableIntStateOf(-1) }
     var pressedIndex by remember { mutableIntStateOf(-1) }
@@ -93,9 +99,11 @@ fun NativeRate(
     }
 
     fun updateValue(next: Float?) {
-        if (value == null) uncontrolledValue = next
+        if (!controlledMode) uncontrolledValue = next
         committedValue = next
         onUpdateValue?.invoke(next)
+        formItemState?.requestValidation?.invoke("change")
+        formItemState?.requestValidation?.invoke("input")
     }
 
     fun commitDerived(index: Int, derived: Float) {
@@ -134,6 +142,16 @@ fun NativeRate(
             val halfActive = !fullActive && allowHalf && displayValue >= index + 0.5f - 0.001f
             val hovered = index == hoveredIndex
             val pressed = index == pressedIndex
+            val fullActiveAlpha by animateFloatAsState(
+                targetValue = if (fullActive) 1f else 0f,
+                animationSpec = tween(durationMillis = 300),
+                label = "nativeRateFullActiveAlpha$index",
+            )
+            val halfActiveAlpha by animateFloatAsState(
+                targetValue = if (halfActive) 1f else 0f,
+                animationSpec = tween(durationMillis = 300),
+                label = "nativeRateHalfActiveAlpha$index",
+            )
             val scale by animateFloatAsState(
                 targetValue = when {
                     readonly -> 1f
@@ -231,14 +249,18 @@ fun NativeRate(
                 CompositionLocalProvider(LocalContentColor provides inactiveColor) {
                     NativeRateItemIcon(index = index, icon = icon)
                 }
-                if (fullActive) {
+                if (fullActive || fullActiveAlpha > 0.001f) {
                     CompositionLocalProvider(LocalContentColor provides activeColor) {
-                        NativeRateItemIcon(index = index, icon = icon)
+                        Box(modifier = Modifier.alpha(fullActiveAlpha)) {
+                            NativeRateItemIcon(index = index, icon = icon)
+                        }
                     }
-                } else if (halfActive) {
+                }
+                if (halfActive || halfActiveAlpha > 0.001f) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
+                            .alpha(halfActiveAlpha)
                             .drawWithContent {
                                 clipRect(right = this.size.width / 2f) {
                                     this@drawWithContent.drawContent()
@@ -271,6 +293,15 @@ private fun NativeRateItemIcon(
             tint = LocalContentColor.current,
             modifier = Modifier.fillMaxSize(),
         )
+    }
+}
+
+private fun NativeSize.toRateSize(): NativeRateSize {
+    return when (this) {
+        NativeSize.Tiny -> NativeRateSize.Small
+        NativeSize.Small -> NativeRateSize.Small
+        NativeSize.Medium -> NativeRateSize.Medium
+        NativeSize.Large -> NativeRateSize.Large
     }
 }
 

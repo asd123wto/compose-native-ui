@@ -135,7 +135,10 @@ data class NativeFormItemState(
     val disabled: Boolean,
     val requestValidation: (String?) -> Unit,
     val clearValidation: () -> Unit,
+    val size: NativeSize = NativeSize.Medium,
 )
+
+internal val LocalNativeFormItemState = staticCompositionLocalOf<NativeFormItemState?> { null }
 
 @Stable
 class NativeFormController {
@@ -534,6 +537,7 @@ fun NativeFormItem(
         disabled = itemDisabled,
         requestValidation = ::requestValidation,
         clearValidation = ::clearValidation,
+        size = itemSize,
     )
 
     val itemModifier = if (formContext?.inline == true) modifier.widthIn(min = 0.dp) else modifier.fillMaxWidth()
@@ -567,7 +571,9 @@ fun NativeFormItem(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    content(state)
+                    CompositionLocalProvider(LocalNativeFormItemState provides state) {
+                        content(state)
+                    }
                     if (itemShowFeedback && !mergedFeedback.isNullOrBlank()) {
                         FormItemFeedback(
                             feedback = mergedFeedback,
@@ -594,7 +600,9 @@ fun NativeFormItem(
                     },
                 )
             }
-            content(state)
+            CompositionLocalProvider(LocalNativeFormItemState provides state) {
+                content(state)
+            }
             if (itemShowFeedback && !mergedFeedback.isNullOrBlank()) {
                 FormItemFeedback(
                     feedback = mergedFeedback,

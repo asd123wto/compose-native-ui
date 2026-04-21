@@ -24,6 +24,10 @@ internal object NativePointerIcons {
     val Disabled: PointerIcon by lazy {
         resolveSystemDisabledCursor() ?: PointerIcon(Cursor.getDefaultCursor())
     }
+
+    val VerticalResize: PointerIcon by lazy {
+        PointerIcon(Cursor.getPredefinedCursor(Cursor.S_RESIZE_CURSOR))
+    }
 }
 
 internal fun nativeClickablePointerIcon(interactive: Boolean): PointerIcon {

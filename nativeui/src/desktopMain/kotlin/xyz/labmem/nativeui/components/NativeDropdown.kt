@@ -34,6 +34,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1242,7 +1243,9 @@ private fun NativeDropdownRenderRow(
             .onSizeChanged { onMeasuredWidth(it.width) }
             .padding(vertical = 0.dp),
     ) {
-        node.render()
+        SelectionContainer {
+            node.render()
+        }
     }
 }
 

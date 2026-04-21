@@ -3,25 +3,25 @@ package xyz.labmem.nativeui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.painterResource
+import try_compose_desktop.generated.resources.Res
+import try_compose_desktop.generated.resources.input_clear
 import xyz.labmem.nativeui.theme.NativeInputTokens
 
 private val NativeFieldClearEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -30,29 +30,22 @@ private val NativeFieldClearEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 internal fun NativeFieldClearButton(
     tokens: NativeInputTokens,
     visible: Boolean,
+    icon: (@Composable () -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val pressed by interactionSource.collectIsPressedAsState()
 
-    val background by animateColorAsState(
+    val clearColor by animateColorAsState(
         targetValue = when {
             pressed -> tokens.clearBackground.pressed
             hovered -> tokens.clearBackground.hover
             else -> tokens.clearBackground.rest
         },
         animationSpec = tween(180, easing = NativeFieldClearEasing),
-        label = "nativeFieldClearButtonBackground",
-    )
-    val iconColor by animateColorAsState(
-        targetValue = when {
-            pressed -> tokens.clearIcon.pressed
-            hovered -> tokens.clearIcon.hover
-            else -> tokens.clearIcon.rest
-        },
-        animationSpec = tween(180, easing = NativeFieldClearEasing),
-        label = "nativeFieldClearButtonIcon",
+        label = "nativeFieldClearButtonColor",
     )
 
     Box(
@@ -61,7 +54,6 @@ internal fun NativeFieldClearButton(
             .then(
                 if (visible) {
                     Modifier
-                        .background(background, RoundedCornerShape(999.dp))
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
@@ -75,21 +67,21 @@ internal fun NativeFieldClearButton(
         contentAlignment = Alignment.Center,
     ) {
         if (visible) {
-            Canvas(modifier = Modifier.size(10.dp)) {
-                drawLine(
-                    color = iconColor,
-                    start = Offset(2f, 2f),
-                    end = Offset(size.width - 2f, size.height - 2f),
-                    strokeWidth = 1.7f,
-                    cap = StrokeCap.Round,
+            if (icon != null) {
+                Box(modifier = Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                    icon()
+                }
+            } else {
+                Image(
+                    painter = painterResource(Res.drawable.input_clear),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(clearColor),
+                    modifier = Modifier.size(16.dp),
                 )
-                drawLine(
-                    color = iconColor,
-                    start = Offset(size.width - 2f, 2f),
-                    end = Offset(2f, size.height - 2f),
-                    strokeWidth = 1.7f,
-                    cap = StrokeCap.Round,
-                )
+            }
+        } else if (placeholder != null) {
+            Box(modifier = Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                placeholder()
             }
         }
     }

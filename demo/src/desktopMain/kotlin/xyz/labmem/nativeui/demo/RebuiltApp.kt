@@ -778,7 +778,7 @@ private fun RenderDocPage(
         PAGE_FLEX -> FlexPageAdvanced()
         PAGE_SPLIT -> SplitPageAdvanced()
         PAGE_BUTTON -> ButtonPageAdvanced()
-        PAGE_INPUT -> InputPageAdvanced()
+        PAGE_INPUT -> InputPageAdvanced(onPushMessage = onPushMessage)
         PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
         PAGE_SLIDER -> SliderPageAdvanced(onPushMessage = onPushMessage)
         PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()

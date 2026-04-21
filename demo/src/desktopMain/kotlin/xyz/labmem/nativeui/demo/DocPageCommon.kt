@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.min
@@ -370,9 +371,12 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
 }
 
 @Composable
-fun DocDemoRow(content: @Composable RowScope.() -> Unit) {
+fun DocDemoRow(
+    spacing: Dp = 10.dp,
+    content: @Composable RowScope.() -> Unit,
+) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )

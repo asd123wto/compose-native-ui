@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -504,7 +506,7 @@ fun NativeCascader(
     expandTrigger: NativeCascaderExpandTrigger = NativeCascaderExpandTrigger.Click,
     filterable: Boolean = false,
     loading: Boolean = false,
-    menuMaxHeight: Dp = 320.dp,
+    menuMaxHeight: Dp = 224.dp,
     placeholder: String = "请选择",
     placement: NativeSelectPlacement = NativeSelectPlacement.BottomStart,
     separator: String = " / ",
@@ -625,9 +627,7 @@ fun NativeCascader(
             else -> nativeCascaderCollectStrategyPaths(options, canonicalMultipleValues, checkStrategy, allowCheckingNotLoaded)
         }
     }
-    val showCheckbox = remember(multiple, cascade, checkStrategy) {
-        (multiple && cascade) || checkStrategy != NativeCascaderCheckStrategy.Child
-    }
+    val showCheckbox = multiple
     val hoveredPath = remember(options, hoverKey) {
         hoverKey?.let { nativeCascaderFindPath(options, it) }
     }
@@ -1002,7 +1002,7 @@ fun NativeCascader(
         if (expanded && !disabled) {
             val triggerWidth = with(density) { max(widthPx, 1).toDp() }
             val popupWidth = if (filterable && query.isNotBlank()) triggerWidth else columnMenuWidth
-            val menuShape = RoundedCornerShape(metrics.radiusLarge)
+            val menuShape = RoundedCornerShape(metrics.radiusMedium)
             val transformOrigin = nativeCascaderMenuTransformOrigin(placement)
             key(placement) {
                 Popup(
@@ -1045,12 +1045,13 @@ fun NativeCascader(
                                 }
                                 filterable && query.isNotBlank() -> {
                                     val searchListState = rememberLazyListState()
+                                    val showSearchScrollbar = searchListState.canScrollBackward || searchListState.canScrollForward
                                     Box(modifier = Modifier.width(triggerWidth).heightIn(max = menuMaxHeight)) {
                                         LazyColumn(
                                             state = searchListState,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(end = 8.dp),
+                                                .padding(end = if (showSearchScrollbar) 8.dp else 0.dp),
                                         ) {
                                             items(searchPaths, key = { "search-${it.value}" }) { path ->
                                                 NativeCascaderMenuItem(
@@ -1073,13 +1074,16 @@ fun NativeCascader(
                                                 )
                                             }
                                         }
-                                        VerticalScrollbar(
-                                            adapter = rememberScrollbarAdapter(searchListState),
-                                            modifier = Modifier
-                                                .align(Alignment.CenterEnd)
-                                                .fillMaxHeight()
-                                                .padding(vertical = 2.dp),
-                                        )
+                                        if (showSearchScrollbar) {
+                                            VerticalScrollbar(
+                                                adapter = rememberScrollbarAdapter(searchListState),
+                                                modifier = Modifier
+                                                    .align(Alignment.CenterEnd)
+                                                    .width(4.dp)
+                                                    .fillMaxHeight()
+                                                    .padding(vertical = 2.dp),
+                                            )
+                                        }
                                     }
                                 }
                                 columns.firstOrNull().isNullOrEmpty() -> {
@@ -1103,12 +1107,14 @@ fun NativeCascader(
                                                 .heightIn(min = 180.dp, max = menuMaxHeight)
                                             if (virtualScroll) {
                                                 val columnListState = rememberLazyListState()
+                                                val showColumnScrollbar =
+                                                    columnListState.canScrollBackward || columnListState.canScrollForward
                                                 Box(modifier = columnModifier) {
                                                     LazyColumn(
                                                         state = columnListState,
                                                         modifier = Modifier
                                                             .fillMaxSize()
-                                                            .padding(end = 8.dp),
+                                                            .padding(end = if (showColumnScrollbar) 8.dp else 0.dp),
                                                     ) {
                                                         items(columnOptions, key = { "column-$depth-${it.value}" }) { option ->
                                                             val path = nativeCascaderResolvePathForDepth(options, hoverPathKeys, depth, option)
@@ -1125,9 +1131,9 @@ fun NativeCascader(
                                                                 renderPrefix = renderPrefix,
                                                                 renderLabel = renderLabel,
                                                                 renderSuffix = renderSuffix,
-                                                                arrow = arrow?.let { { it(hoverPathKeys.contains(optionKey(option))) } },
+                                                                arrow = null,
                                                                 onHover = {
-                                                                    if (depth > 0 || expandTrigger == NativeCascaderExpandTrigger.Hover) {
+                                                                    if (expandTrigger == NativeCascaderExpandTrigger.Hover) {
                                                                         updateHoverPath(
                                                                             path,
                                                                             loadChildren = expandTrigger == NativeCascaderExpandTrigger.Hover,
@@ -1139,22 +1145,27 @@ fun NativeCascader(
                                                             )
                                                         }
                                                     }
-                                                    VerticalScrollbar(
-                                                        adapter = rememberScrollbarAdapter(columnListState),
-                                                        modifier = Modifier
-                                                            .align(Alignment.CenterEnd)
-                                                            .fillMaxHeight()
-                                                            .padding(vertical = 2.dp),
-                                                    )
+                                                    if (showColumnScrollbar) {
+                                                        VerticalScrollbar(
+                                                            adapter = rememberScrollbarAdapter(columnListState),
+                                                            modifier = Modifier
+                                                                .align(Alignment.CenterEnd)
+                                                                .width(4.dp)
+                                                                .fillMaxHeight()
+                                                                .padding(vertical = 2.dp),
+                                                        )
+                                                    }
                                                 }
                                             } else {
                                                 val columnScrollState = rememberScrollState()
+                                                val showColumnScrollbar =
+                                                    columnScrollState.canScrollBackward || columnScrollState.canScrollForward
                                                 Box(modifier = columnModifier) {
                                                     Column(
                                                         modifier = Modifier
                                                             .fillMaxSize()
                                                             .verticalScroll(columnScrollState)
-                                                            .padding(end = 8.dp),
+                                                            .padding(end = if (showColumnScrollbar) 8.dp else 0.dp),
                                                     ) {
                                                         columnOptions.forEach { option ->
                                                             val path = nativeCascaderResolvePathForDepth(options, hoverPathKeys, depth, option)
@@ -1171,9 +1182,9 @@ fun NativeCascader(
                                                                 renderPrefix = renderPrefix,
                                                                 renderLabel = renderLabel,
                                                                 renderSuffix = renderSuffix,
-                                                                arrow = arrow?.let { { it(hoverPathKeys.contains(optionKey(option))) } },
+                                                                arrow = null,
                                                                 onHover = {
-                                                                    if (depth > 0 || expandTrigger == NativeCascaderExpandTrigger.Hover) {
+                                                                    if (expandTrigger == NativeCascaderExpandTrigger.Hover) {
                                                                         updateHoverPath(
                                                                             path,
                                                                             loadChildren = expandTrigger == NativeCascaderExpandTrigger.Hover,
@@ -1185,13 +1196,16 @@ fun NativeCascader(
                                                             )
                                                         }
                                                     }
-                                                    VerticalScrollbar(
-                                                        adapter = rememberScrollbarAdapter(columnScrollState),
-                                                        modifier = Modifier
-                                                            .align(Alignment.CenterEnd)
-                                                            .fillMaxHeight()
-                                                            .padding(vertical = 2.dp),
-                                                    )
+                                                    if (showColumnScrollbar) {
+                                                        VerticalScrollbar(
+                                                            adapter = rememberScrollbarAdapter(columnScrollState),
+                                                            modifier = Modifier
+                                                                .align(Alignment.CenterEnd)
+                                                                .width(4.dp)
+                                                                .fillMaxHeight()
+                                                                .padding(vertical = 2.dp),
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -1199,7 +1213,23 @@ fun NativeCascader(
                                 }
                             }
                             action?.let {
-                                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) { it() }
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(0.dp, Color.Transparent),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(1.dp)
+                                            .background(tokens.menuBorder),
+                                    )
+                                    Box(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+                                        SelectionContainer {
+                                            it()
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -1385,12 +1415,7 @@ private fun NativeCascaderMenuItem(
     val fontSize = when (size) {
         NativeSize.Tiny, NativeSize.Small, NativeSize.Medium, NativeSize.Large -> 14.sp
     }
-    val itemHeight = when (size) {
-        NativeSize.Tiny -> 30.dp
-        NativeSize.Small -> 32.dp
-        NativeSize.Medium -> 34.dp
-        NativeSize.Large -> 38.dp
-    }
+    val itemHeight = NativeThemeDefaults.metrics.heightMedium
     val background = when {
         option.disabled -> Color.Transparent
         active -> palette.primary.copy(alpha = if (palette.isDark) 0.18f else 0.12f)
@@ -1401,7 +1426,7 @@ private fun NativeCascaderMenuItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = itemHeight)
+            .height(itemHeight)
             .background(background)
             .clickable(enabled = !option.disabled, onClick = onClick)
             .onPointerEvent(PointerEventType.Enter) {
@@ -1410,7 +1435,7 @@ private fun NativeCascaderMenuItem(
             }
             .onPointerEvent(PointerEventType.Exit) { hovered = false }
             .pointerHoverIcon(nativeClickablePointerIcon(!option.disabled))
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

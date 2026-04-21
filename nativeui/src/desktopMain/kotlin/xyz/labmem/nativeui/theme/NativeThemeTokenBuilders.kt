@@ -315,9 +315,9 @@ internal fun buildRadioTokens(palette: NativePalette): NativeRadioTokens {
             pressed = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFEDEDF1),
         ),
         dotBackgroundChecked = NativeInteractionColors(
-            rest = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.28f) else palette.primary.copy(alpha = 0.14f),
-            hover = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.34f) else palette.primary.copy(alpha = 0.18f),
-            pressed = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.24f) else palette.primary.copy(alpha = 0.12f),
+            rest = if (palette.isDark) Color.Transparent else palette.card,
+            hover = if (palette.isDark) Color(0x14FFFFFF) else Color(0xFFF8F8FA),
+            pressed = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFEDEDF1),
         ),
         dotBorder = NativeInteractionColors(
             rest = palette.border,
@@ -338,9 +338,9 @@ internal fun buildRadioTokens(palette: NativePalette): NativeRadioTokens {
         labelDisabled = palette.textDisabled,
         buttonBackground = buttonBackground,
         buttonBackgroundChecked = NativeInteractionColors(
-            rest = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.28f) else palette.primary.copy(alpha = 0.14f),
-            hover = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.34f) else palette.primary.copy(alpha = 0.18f),
-            pressed = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.24f) else palette.primary.copy(alpha = 0.12f),
+            rest = buttonBackground.rest,
+            hover = buttonBackground.hover,
+            pressed = buttonBackground.pressed,
         ),
         buttonBorder = NativeInteractionColors(
             rest = palette.border,

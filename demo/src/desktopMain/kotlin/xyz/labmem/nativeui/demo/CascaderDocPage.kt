@@ -446,7 +446,7 @@ private fun CascaderSizeDemo() {
     var value by remember { mutableStateOf<Any?>(null) }
 
     NativeCascader(
-        options = demoOptions(depth = 2),
+        options = numericDemoOptions(depth = 2),
         value = value,
         onValueChange = { value = it },
         placeholder = "没啥用的值",
@@ -454,7 +454,7 @@ private fun CascaderSizeDemo() {
         size = NativeSize.Small,
     )
     NativeCascader(
-        options = demoOptions(depth = 2),
+        options = numericDemoOptions(depth = 2),
         value = value,
         onValueChange = { value = it },
         placeholder = "没啥用的值",
@@ -462,7 +462,7 @@ private fun CascaderSizeDemo() {
         size = NativeSize.Medium,
     )
     NativeCascader(
-        options = demoOptions(depth = 2),
+        options = numericDemoOptions(depth = 2),
         value = value,
         onValueChange = { value = it },
         placeholder = "没啥用的值",
@@ -560,7 +560,7 @@ private fun ActionDemo() {
     var value by remember { mutableStateOf<Any?>(null) }
 
     NativeCascader(
-        options = demoOptions(depth = 2),
+        options = numericDemoOptions(depth = 2),
         value = value,
         onValueChange = { value = it },
         placeholder = "没啥用的值",
@@ -574,7 +574,7 @@ private fun ActionDemo() {
         arrow = {
             DemoXIcon(
                 key = "ionicons5:Flash",
-                size = 14.dp,
+                size = 16.dp,
                 tint = NativeThemeDefaults.palette.info,
             )
         },
@@ -878,6 +878,38 @@ private fun demoOptions(
                 value = "v-$prefix-$index",
                 disabled = index % 5 == 0,
                 children = demoOptions(depth, iterator + 1, "$prefix-$index", rootLength),
+            )
+        }
+    }
+}
+
+private fun numericDemoOptions(
+    depth: Int = 3,
+    iterator: Int = 1,
+    prefix: String = "",
+    rootLength: Int = 12,
+): List<NativeCascaderOption> {
+    val length = if (iterator == 1) rootLength else 12
+    return (1..length).map { index ->
+        when {
+            iterator == 1 -> NativeCascaderOption(
+                label = "$index",
+                value = "$index",
+                disabled = index % 5 == 0,
+                children = numericDemoOptions(depth, iterator + 1, "$index", rootLength),
+            )
+
+            iterator == depth -> NativeCascaderOption(
+                label = "$prefix-$index",
+                value = "$prefix-$index",
+                disabled = index % 5 == 0,
+            )
+
+            else -> NativeCascaderOption(
+                label = "$prefix-$index",
+                value = "$prefix-$index",
+                disabled = index % 5 == 0,
+                children = numericDemoOptions(depth, iterator + 1, "$prefix-$index", rootLength),
             )
         }
     }

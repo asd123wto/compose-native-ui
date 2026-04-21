@@ -13,4 +13,6 @@ enum class NativeStatus {
 data class NativeFieldSlots(
     val prefix: (@Composable () -> Unit)? = null,
     val suffix: (@Composable () -> Unit)? = null,
+    val clearIcon: (@Composable () -> Unit)? = null,
+    val clearIconPlaceholder: (@Composable () -> Unit)? = null,
 )

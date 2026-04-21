@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -232,7 +233,13 @@ fun ColorPickerPageAdvanced(
                                     text = "",
                                     circle = true,
                                     quaternary = true,
-                                    icon = { ColorPickerTriggerDot(value) },
+                                    icon = {
+                                        DemoXIcon(
+                                            key = "ionicons5:ColorWand",
+                                            size = 16.dp,
+                                            tint = parseColorDemoValue(value),
+                                        )
+                                    },
                                     onClick = { onClick?.invoke() },
                                 )
                             },
@@ -255,7 +262,13 @@ fun ColorPickerPageAdvanced(
                                     text = "",
                                     circle = true,
                                     quaternary = true,
-                                    icon = { ColorPickerTriggerDot(value) },
+                                    icon = {
+                                        DemoXIcon(
+                                            key = "ionicons5:ColorWand",
+                                            size = 16.dp,
+                                            tint = parseColorDemoValue(value),
+                                        )
+                                    },
                                     onClick = { onClick?.invoke() },
                                 )
                             },
@@ -388,6 +401,7 @@ private fun ColorPickerRoundTrigger(
     Box(
         modifier = Modifier
             .size(22.dp)
+            .shadow(8.dp, CircleShape, clip = false)
             .clip(CircleShape)
             .background(parseColorDemoValue(value))
             .border(2.dp, Color.White, CircleShape)

@@ -254,7 +254,7 @@ fun NativeCheckbox(
 
     val boxBackground by animateColorAsState(
         targetValue = when {
-            effectiveDisabled -> if (activeMark) tokens.boxChecked.rest.copy(alpha = 0.4f) else tokens.boxDisabled
+            effectiveDisabled -> tokens.boxDisabled
             activeMark -> when {
                 pressed -> tokens.boxChecked.pressed
                 hovered -> tokens.boxChecked.hover

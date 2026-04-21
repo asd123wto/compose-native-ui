@@ -3,7 +3,7 @@ package xyz.labmem.nativeui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,18 +27,22 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.math.BigDecimal
+import java.math.RoundingMode
+import kotlin.math.abs
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.core.NativeFieldSlots
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
-import java.math.BigDecimal
-import java.math.RoundingMode
-import kotlin.math.abs
 
 enum class NativeInputNumberButtonPlacement {
     Right,
@@ -54,6 +58,10 @@ private enum class NativeInputNumberStepDirection {
     Add,
     Minus,
 }
+
+private const val NativeInputNumberHoldingChangeThreshold = 800L
+private const val NativeInputNumberHoldingChangeInterval = 100L
+private val NativeInputNumberButtonSpacing = 6.dp
 
 @Composable
 fun NativeInputNumber(
@@ -95,11 +103,7 @@ fun NativeInputNumber(
     var focused by remember { mutableStateOf(false) }
     var editedSinceFocus by remember { mutableStateOf(false) }
     val safeStep = remember(step) { parseInputNumberStep(step) }
-    val inputStatus = if (isDisplayedInputNumberInvalid(displayedValue, parse, min, max, precision, validator)) {
-        NativeStatus.Error
-    } else {
-        status
-    }
+    val displayedValueInvalid = isDisplayedInputNumberInvalid(displayedValue, parse, min, max, precision, validator)
 
     LaunchedEffect(value, precision, format) {
         if (!focused || !editedSinceFocus) {
@@ -107,7 +111,9 @@ fun NativeInputNumber(
         }
     }
     LaunchedEffect(autofocus, disabled) {
-        if (autofocus && !disabled) inputController.focus()
+        if (autofocus && !disabled) {
+            inputController.focus()
+        }
     }
 
     fun updateDisplayedFromValue() {
@@ -129,10 +135,13 @@ fun NativeInputNumber(
         if (isInputing && isInputNumberWipValue(displayedValue)) return Double.NaN
         val parsed = (parse ?: ::parseInputNumber)(displayedValue)
         if (parsed == null) {
-            if (doUpdateIfValid) onValueChange(null)
+            if (doUpdateIfValid) {
+                onValueChange(null)
+            }
             return null
         }
         if (!parsed.isFinite()) return Double.NaN
+
         val currentPrecision = decimalPrecision(parsed)
         if (precision != null && precision < currentPrecision && !fixPrecision) return Double.NaN
 
@@ -144,6 +153,7 @@ fun NativeInputNumber(
         )
         var nextValue = roundInputNumber(parsed + offset, nextPrecision)
         if (!nextValue.isFinite()) return Double.NaN
+
         if (max != null && nextValue > max) {
             if (!doUpdateIfValid || isInputing) return Double.NaN
             nextValue = max
@@ -153,7 +163,10 @@ fun NativeInputNumber(
             nextValue = min
         }
         if (validator != null && !validator(nextValue)) return Double.NaN
-        if (doUpdateIfValid) updateValue(nextValue)
+
+        if (doUpdateIfValid) {
+            updateValue(nextValue)
+        }
         return nextValue
     }
 
@@ -198,7 +211,9 @@ fun NativeInputNumber(
             isInputing = false,
             fixPrecision = true,
         )
-        if (next.isInvalidInputNumber()) updateDisplayedFromValue()
+        if (next.isInvalidInputNumber()) {
+            updateDisplayedFromValue()
+        }
     }
 
     val minusButton: @Composable () -> Unit = {
@@ -236,14 +251,14 @@ fun NativeInputNumber(
         placeholder = placeholder,
         type = NativeInputType.Text,
         size = size,
-        status = inputStatus,
+        status = status,
         disabled = disabled,
         readOnly = readOnly,
         bordered = bordered,
         clearable = clearable,
         loading = loading,
         round = round,
-        textDecoration = if (inputStatus == NativeStatus.Error && status != NativeStatus.Error) TextDecoration.LineThrough else null,
+        textDecoration = if (displayedValueInvalid) TextDecoration.LineThrough else null,
         onEnter = {
             commitDisplayedValue()
             editedSinceFocus = false
@@ -287,10 +302,12 @@ fun NativeInputNumber(
         },
         slots = NativeFieldSlots(
             prefix = when {
-                !showButton && prefix == null -> null
                 buttonPlacement == NativeInputNumberButtonPlacement.Both && showButton -> {
                     {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(NativeInputNumberButtonSpacing),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             minusButton()
                             prefix?.invoke()
                         }
@@ -298,17 +315,17 @@ fun NativeInputNumber(
                 }
                 else -> prefix
             },
-            suffix = when {
-                !showButton && suffix == null -> null
-                else -> {
-                    {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            suffix?.invoke()
-                            if (showButton) {
-                                if (buttonPlacement == NativeInputNumberButtonPlacement.Right) minusButton()
-                                addButton()
-                            }
+            suffix = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NativeInputNumberButtonSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    suffix?.invoke()
+                    if (showButton) {
+                        if (buttonPlacement == NativeInputNumberButtonPlacement.Right) {
+                            minusButton()
                         }
+                        addButton()
                     }
                 }
             },
@@ -401,18 +418,36 @@ private fun NativeInputNumberStepButton(
         NativeSize.Large -> 20.dp
     }
     val shape = RoundedCornerShape(6.dp)
+
     Box(
         modifier = Modifier
             .size(buttonSize)
             .defaultMinSize(minWidth = buttonSize, minHeight = buttonSize)
             .background(Color.Transparent, shape)
             .border(1.dp, Color.Transparent, shape)
-            .clickable(
-                enabled = !disabled,
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = onClick,
-            )
+            .pointerInput(disabled) {
+                detectTapGestures(
+                    onPress = {
+                        if (disabled) return@detectTapGestures
+                        coroutineScope {
+                            var repeated = false
+                            val pressJob = launch {
+                                delay(NativeInputNumberHoldingChangeThreshold)
+                                while (true) {
+                                    delay(NativeInputNumberHoldingChangeInterval)
+                                    repeated = true
+                                    onClick()
+                                }
+                            }
+                            val released = tryAwaitRelease()
+                            pressJob.cancel()
+                            if (released && !repeated) {
+                                onClick()
+                            }
+                        }
+                    },
+                )
+            }
             .then(if (!disabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
         contentAlignment = Alignment.Center,
     ) {

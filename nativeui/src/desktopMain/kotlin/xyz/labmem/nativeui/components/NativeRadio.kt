@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -36,9 +36,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -80,8 +83,8 @@ private fun nativeRadioSpec(size: NativeSize): NativeRadioSpec {
         )
 
         NativeSize.Small -> NativeRadioSpec(
-            dotSize = 16.dp,
-            innerDotSize = 7.dp,
+            dotSize = 14.dp,
+            innerDotSize = 6.dp,
             textSizeSp = 14,
             buttonHeight = 28.dp,
             buttonHorizontalPadding = 12.dp,
@@ -89,7 +92,7 @@ private fun nativeRadioSpec(size: NativeSize): NativeRadioSpec {
         )
 
         NativeSize.Medium -> NativeRadioSpec(
-            dotSize = 18.dp,
+            dotSize = 16.dp,
             innerDotSize = 8.dp,
             textSizeSp = 14,
             buttonHeight = 34.dp,
@@ -98,8 +101,8 @@ private fun nativeRadioSpec(size: NativeSize): NativeRadioSpec {
         )
 
         NativeSize.Large -> NativeRadioSpec(
-            dotSize = 20.dp,
-            innerDotSize = 9.dp,
+            dotSize = 18.dp,
+            innerDotSize = 10.dp,
             textSizeSp = 15,
             buttonHeight = 40.dp,
             buttonHorizontalPadding = 16.dp,
@@ -117,20 +120,37 @@ private data class NativeRadioGroupState(
 )
 
 private class NativeRadioButtonTrackContext {
-    private val keys = mutableStateListOf<Any>()
+    private val items = mutableStateListOf<NativeRadioButtonTrackItem>()
 
-    fun register(key: Any) {
-        if (!keys.contains(key)) keys.add(key)
+    fun register(item: NativeRadioButtonTrackItem) {
+        if (items.none { it.key == item.key }) {
+            items.add(item)
+        }
     }
 
     fun unregister(key: Any) {
-        keys.remove(key)
+        items.removeAll { it.key == key }
     }
 
-    fun indexOf(key: Any): Int = keys.indexOf(key)
+    fun update(item: NativeRadioButtonTrackItem) {
+        val index = items.indexOfFirst { it.key == item.key }
+        if (index >= 0) {
+            items[index] = item
+        }
+    }
+
+    fun indexOf(key: Any): Int = items.indexOfFirst { it.key == key }
+    fun itemAt(index: Int): NativeRadioButtonTrackItem? = items.getOrNull(index)
+
     val count: Int
-        get() = keys.size
+        get() = items.size
 }
+
+private data class NativeRadioButtonTrackItem(
+    val key: Any,
+    val checked: Boolean,
+    val disabled: Boolean,
+)
 
 private val LocalNativeRadioGroup = staticCompositionLocalOf<NativeRadioGroupState?> { null }
 private val LocalNativeRadioButtonTrack = staticCompositionLocalOf<NativeRadioButtonTrackContext?> { null }
@@ -158,10 +178,11 @@ fun NativeRadioGroup(
     content: @Composable () -> Unit,
 ) {
     var uncontrolledValue by remember(defaultValue) { mutableStateOf(defaultValue) }
-    val mergedValue = value ?: uncontrolledValue
+    val controlled = value != null || onUpdateValue != null
+    val mergedValue = if (controlled) value else uncontrolledValue
     val buttonTrack = remember { NativeRadioButtonTrackContext() }
 
-    val groupState = remember(mergedValue, disabled, size, name, value, onUpdateValue) {
+    val groupState = remember(mergedValue, controlled, disabled, size, name, onUpdateValue) {
         NativeRadioGroupState(
             value = mergedValue,
             disabled = disabled,
@@ -169,7 +190,7 @@ fun NativeRadioGroup(
             name = name,
             update = { next ->
                 if (mergedValue == next) return@NativeRadioGroupState
-                if (value == null) uncontrolledValue = next
+                if (!controlled) uncontrolledValue = next
                 onUpdateValue?.invoke(next)
             },
         )
@@ -359,7 +380,9 @@ fun NativeRadio(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (content != null) {
-                    content()
+                    CompositionLocalProvider(LocalContentColor provides labelColor) {
+                        content()
+                    }
                 } else if (label != null) {
                     Text(
                         text = label,
@@ -393,6 +416,7 @@ fun NativeRadioButton(
     val group = LocalNativeRadioGroup.current
     val track = LocalNativeRadioButtonTrack.current
     val spec = nativeRadioSpec(group?.size ?: size)
+    val disabledOpacity = if (NativeThemeDefaults.palette.isDark) 0.38f else 0.5f
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val pressed by interactionSource.collectIsPressedAsState()
@@ -410,11 +434,16 @@ fun NativeRadioButton(
     }
 
     val itemKey = remember { Any() }
+    val trackItem = NativeRadioButtonTrackItem(itemKey, checkedState, mergedDisabled)
     DisposableEffect(track, itemKey) {
-        track?.register(itemKey)
+        track?.register(trackItem)
         onDispose {
             track?.unregister(itemKey)
         }
+    }
+    DisposableEffect(track, trackItem) {
+        track?.update(trackItem)
+        onDispose { }
     }
     DisposableEffect(controller, focusable, interactive, focusRequester, focusManager) {
         controller?.focusAction = {
@@ -432,6 +461,15 @@ fun NativeRadioButton(
     val inTrack = track != null && groupCount > 1 && groupIndex >= 0
     val isFirst = inTrack && groupIndex == 0
     val isLast = inTrack && groupIndex == groupCount - 1
+    val previousItem = if (inTrack) track?.itemAt(groupIndex - 1) else null
+    val separatorColor = previousItem?.let { previous ->
+        nativeRadioButtonSeparatorColor(
+            previous = previous,
+            current = trackItem,
+            tokens = tokens,
+            disabledOpacity = disabledOpacity,
+        )
+    }
     val shape = when {
         !inTrack -> RoundedCornerShape(spec.buttonRadius)
         isFirst -> RoundedCornerShape(
@@ -470,7 +508,8 @@ fun NativeRadioButton(
 
     val background by animateColorAsState(
         targetValue = when {
-            mergedDisabled -> tokens.buttonBackgroundDisabled
+            mergedDisabled && checkedState -> tokens.buttonBackgroundChecked.rest
+            mergedDisabled -> tokens.buttonBackground.rest
             checkedState && pressed -> tokens.buttonBackgroundChecked.pressed
             checkedState && hovered -> tokens.buttonBackgroundChecked.hover
             checkedState -> tokens.buttonBackgroundChecked.rest
@@ -483,8 +522,9 @@ fun NativeRadioButton(
     )
     val borderColor by animateColorAsState(
         targetValue = when {
-            focused && interactive -> tokens.focusRing
-            mergedDisabled -> tokens.buttonBorderDisabled
+            focused && interactive -> tokens.buttonBorderChecked.rest
+            mergedDisabled && checkedState -> tokens.buttonBorderChecked.rest.copy(alpha = disabledOpacity)
+            mergedDisabled -> tokens.buttonBorder.rest.copy(alpha = disabledOpacity)
             checkedState && pressed -> tokens.buttonBorderChecked.pressed
             checkedState && hovered -> tokens.buttonBorderChecked.hover
             checkedState -> tokens.buttonBorderChecked.rest
@@ -497,7 +537,8 @@ fun NativeRadioButton(
     )
     val textColor by animateColorAsState(
         targetValue = when {
-            mergedDisabled -> tokens.buttonTextDisabled
+            mergedDisabled && checkedState -> tokens.buttonTextChecked.rest.copy(alpha = disabledOpacity)
+            mergedDisabled -> tokens.buttonText.rest.copy(alpha = disabledOpacity)
             checkedState && pressed -> tokens.buttonTextChecked.pressed
             checkedState && hovered -> tokens.buttonTextChecked.hover
             checkedState -> tokens.buttonTextChecked.rest
@@ -511,7 +552,6 @@ fun NativeRadioButton(
 
     Box(
         modifier = modifier
-            .offset(x = if (inTrack && !isFirst) (-1).dp else 0.dp)
             .zIndex(zIndex)
             .wrapContentWidth(Alignment.Start)
             .pointerHoverIcon(nativeClickablePointerIcon(interactive))
@@ -540,21 +580,102 @@ fun NativeRadioButton(
             .defaultMinSize(minHeight = spec.buttonHeight)
             .clip(shape)
             .background(background, shape)
-            .border(1.dp, borderColor, shape)
+            .then(
+                nativeRadioButtonBorderModifier(
+                    inTrack = inTrack,
+                    isFirst = isFirst,
+                    isLast = isLast,
+                    borderColor = borderColor,
+                    separatorColor = separatorColor,
+                    shape = shape,
+                ),
+            )
             .padding(horizontal = spec.buttonHorizontalPadding, vertical = 0.dp),
         contentAlignment = Alignment.Center,
     ) {
         if (label != null || content != null) {
             if (content != null) {
-                content()
+                CompositionLocalProvider(LocalContentColor provides textColor) {
+                    content()
+                }
             } else if (label != null) {
                 Text(
                     text = label,
                     color = textColor,
                     fontSize = spec.textSizeSp.sp,
-                    fontWeight = if (checkedState) FontWeight.Medium else FontWeight.Normal,
+                    fontWeight = FontWeight.Normal,
                 )
             }
         }
+    }
+}
+
+private fun nativeRadioButtonBorderModifier(
+    inTrack: Boolean,
+    isFirst: Boolean,
+    isLast: Boolean,
+    borderColor: Color,
+    separatorColor: Color?,
+    shape: RoundedCornerShape,
+): Modifier {
+    if (!inTrack) {
+        return Modifier.border(1.dp, borderColor, shape)
+    }
+    return Modifier.drawBehind {
+        val stroke = 1.dp.toPx()
+        val halfStroke = stroke / 2f
+        drawLine(
+            color = borderColor,
+            start = Offset(0f, halfStroke),
+            end = Offset(size.width, halfStroke),
+            strokeWidth = stroke,
+        )
+        drawLine(
+            color = borderColor,
+            start = Offset(0f, size.height - halfStroke),
+            end = Offset(size.width, size.height - halfStroke),
+            strokeWidth = stroke,
+        )
+        if (isFirst) {
+            drawLine(
+                color = borderColor,
+                start = Offset(halfStroke, 0f),
+                end = Offset(halfStroke, size.height),
+                strokeWidth = stroke,
+            )
+        }
+        if (isLast) {
+            drawLine(
+                color = borderColor,
+                start = Offset(size.width - halfStroke, 0f),
+                end = Offset(size.width - halfStroke, size.height),
+                strokeWidth = stroke,
+            )
+        }
+        if (separatorColor != null) {
+            drawLine(
+                color = separatorColor,
+                start = Offset(halfStroke, 0f),
+                end = Offset(halfStroke, size.height),
+                strokeWidth = stroke,
+            )
+        }
+    }
+}
+
+private fun nativeRadioButtonSeparatorColor(
+    previous: NativeRadioButtonTrackItem,
+    current: NativeRadioButtonTrackItem,
+    tokens: xyz.labmem.nativeui.theme.NativeRadioTokens,
+    disabledOpacity: Float,
+): Color {
+    fun priority(item: NativeRadioButtonTrackItem): Int {
+        return (if (item.checked) 2 else 0) + (if (!item.disabled) 1 else 0)
+    }
+    val source = if (priority(previous) < priority(current)) current else previous
+    return if (source.checked) {
+        tokens.buttonBorderChecked.rest.copy(alpha = if (source.disabled) disabledOpacity else 1f)
+    } else {
+        tokens.buttonBorder.rest.copy(alpha = if (source.disabled) disabledOpacity else 1f)
     }
 }
