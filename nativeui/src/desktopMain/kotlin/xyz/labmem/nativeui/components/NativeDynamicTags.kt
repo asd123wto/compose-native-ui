@@ -94,11 +94,11 @@ fun NativeDynamicTags(
     defaultValue: List<Any> = emptyList(),
     modifier: Modifier = Modifier,
     type: NativeTagType = NativeTagType.Default,
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     color: NativeTagColor? = null,
     round: Boolean = false,
     closable: Boolean = true,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     max: Int? = null,
     inputModifier: Modifier = Modifier,
     tagModifier: Modifier = Modifier,
@@ -116,9 +116,17 @@ fun NativeDynamicTags(
     var inputValue by remember { mutableStateOf("") }
     val inputController = rememberNativeInputController()
     val focusManager = LocalFocusManager.current
-    val triggerDisabled = disabled || (max != null && mergedValue.size >= max)
-    val triggerSize = dynamicTagsInputSize(size)
-    val tagHeight = when (size) {
+    val dynamicTagsDefaults = NativeThemeDefaults.componentDefaults.dynamicTags
+    val formFieldState = rememberNativeFormFieldState(
+        size = null,
+        disabled = disabled,
+        status = null,
+    )
+    val resolvedSize = size ?: dynamicTagsDefaults?.size ?: NativeSize.Medium
+    val resolvedDisabled = formFieldState.disabled
+    val triggerDisabled = resolvedDisabled || (max != null && mergedValue.size >= max)
+    val triggerSize = dynamicTagsInputSize(resolvedSize)
+    val tagHeight = when (resolvedSize) {
         NativeSize.Tiny -> 20.dp
         NativeSize.Small -> NativeThemeDefaults.metrics.heightTiny
         NativeSize.Medium -> NativeThemeDefaults.metrics.heightSmall
@@ -129,6 +137,8 @@ fun NativeDynamicTags(
         if (value == null) uncontrolledValue = nextValue
         onUpdateValue?.invoke(nextValue)
         onChange?.invoke(nextValue)
+        formFieldState.triggerInput()
+        formFieldState.triggerChange()
     }
 
     fun handleInputConfirm(externalValue: String? = null) {
@@ -180,13 +190,13 @@ fun NativeDynamicTags(
                     NativeTag(
                         modifier = tagModifier,
                         type = type,
-                        size = size,
+                        size = resolvedSize,
                         color = color,
                         round = round,
                         closable = closable,
-                        disabled = disabled,
+                        disabled = resolvedDisabled,
                         onClose = {
-                            if (!disabled) {
+                            if (!resolvedDisabled) {
                                 val nextTags = mergedValue.toMutableList()
                                 nextTags.removeAt(index)
                                 doChange(nextTags)
@@ -204,28 +214,32 @@ fun NativeDynamicTags(
                         modifier = Modifier.heightIn(min = tagHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        input(
-                            NativeDynamicTagsInputScope(
-                                submit = ::handleInputConfirm,
-                                deactivate = ::handleDeactivate,
-                            ),
-                        )
+                        NativeFormIsolatedContent {
+                            input(
+                                NativeDynamicTagsInputScope(
+                                    submit = ::handleInputConfirm,
+                                    deactivate = ::handleDeactivate,
+                                ),
+                            )
+                        }
                     }
                 } else {
                     Box(
                         modifier = Modifier.height(tagHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        NativeTextField(
-                            value = inputValue,
-                            onValueChange = { inputValue = it },
-                            modifier = inputModifier.width(64.dp),
-                            placeholder = "",
-                            size = triggerSize,
-                            controller = inputController,
-                            onEnter = { handleInputConfirm() },
-                            onBlur = { handleDeactivate() },
-                        )
+                        NativeFormIsolatedContent {
+                            NativeTextField(
+                                value = inputValue,
+                                onValueChange = { inputValue = it },
+                                modifier = inputModifier.width(64.dp),
+                                placeholder = "",
+                                size = triggerSize,
+                                controller = inputController,
+                                onEnter = { handleInputConfirm() },
+                                onBlur = { handleDeactivate() },
+                            )
+                        }
                     }
                 }
             } else {

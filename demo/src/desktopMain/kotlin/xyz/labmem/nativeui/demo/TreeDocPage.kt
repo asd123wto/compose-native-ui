@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -58,19 +58,11 @@ fun TreePageAdvanced(
 ) {
     DocPageHeader(
         title = "树 Tree",
-        subtitle = "按 Naive UI Tree 主 demo 的顺序整理基础、筛选、拖拽、异步、文件树与节点事件。",
+        subtitle = "老实说我生物不好，认不出几种树来。",
     )
 
-    DocIntroSection(
-        summary = "NativeTree 当前对齐的是 Compose Desktop 可直接落地的 Tree 能力：展开折叠、选择、多选、勾选、级联、过滤、自定义节点内容、异步加载、拖拽落点与节点事件。",
-        notes = listOf(
-            "示例顺序对照 naive-ui-ref/src/tree/demos/zhCN 的正式 demo。",
-            "node-props 在 Compose 中收敛为 NativeTreeNodeProps，不伪造 HTMLAttributes。",
-            "拖拽复用了项目的通用 NativeDropPosition / NativeDropInfo 模型，后续 Transfer 可直接复用。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序与交互对照 Naive UI Tree demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 treeCard("基础用法", "block-line、expand-on-click 与 checkable 的基础树。", basicTreeCode()) {
@@ -131,12 +123,12 @@ fun TreePageAdvanced(
                     var pattern by remember { mutableStateOf("") }
                     var showIrrelevantNodes by remember { mutableStateOf(false) }
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NativeTextField(value = pattern, onValueChange = { pattern = it }, placeholder = "搜索")
+                        NativeTextField(value = pattern, onValueChange = { pattern = it }, placeholder = demoText("搜索"))
                         NativeSwitch(
                             value = showIrrelevantNodes,
                             onUpdateValue = { showIrrelevantNodes = it as Boolean },
-                            checkedContent = { Text("显示搜索无关的节点") },
-                            uncheckedContent = { Text("隐藏搜索无关的节点") },
+                            checkedContent = { Text(demoText("显示搜索无关的节点")) },
+                            uncheckedContent = { Text(demoText("隐藏搜索无关的节点")) },
                         )
                         NativeTree(
                             data = remember { createFilterTree() },
@@ -166,10 +158,10 @@ fun TreePageAdvanced(
                     val controller = rememberNativeTreeController()
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            NativeButton(text = "滚动", size = NativeSize.Small, onClick = { controller.scrollTo("45362710") })
-                            NativeButton(text = "滚动到指定位置", size = NativeSize.Small, onClick = { controller.scrollTo(NativeTreeScrollPosition.Bottom) })
-                            NativeButton(text = "滚动到指定 Index", size = NativeSize.Small, onClick = { controller.scrollToIndex(100) })
-                            NativeButton(text = "滚动到指定距离", size = NativeSize.Small, onClick = { controller.scrollToTop(400) })
+                            NativeButton(text = demoText("滚动"), size = NativeSize.Small, onClick = { controller.scrollTo("45362710") })
+                            NativeButton(text = demoText("滚动到指定位置"), size = NativeSize.Small, onClick = { controller.scrollTo(NativeTreeScrollPosition.Bottom) })
+                            NativeButton(text = demoText("滚动到指定 Index"), size = NativeSize.Small, onClick = { controller.scrollToIndex(100) })
+                            NativeButton(text = demoText("滚动到指定距离"), size = NativeSize.Small, onClick = { controller.scrollToTop(400) })
                         }
                         NativeTree(
                             data = remember { createLargeTree() },
@@ -660,23 +652,23 @@ private fun createEllipsisTree(level: Int = 4, baseKey: String = ""): List<Nativ
 private fun createFileTree(expandedKeys: Set<Any>): List<NativeTreeOption> = listOf(
     NativeTreeOption(
         key = "文件夹",
-        label = "文件夹",
+        label = demoStaticText("文件夹"),
         prefix = { FileTreePrefix(isFolder = true, expanded = "文件夹" in expandedKeys) },
         children = listOf(
             NativeTreeOption(
                 key = "空的",
-                label = "空的",
+                label = demoStaticText("空的"),
                 disabled = true,
                 prefix = { FileTreePrefix(isFolder = true, expanded = "空的" in expandedKeys) },
             ),
             NativeTreeOption(
                 key = "我的文件",
-                label = "我的文件",
+                label = demoStaticText("我的文件"),
                 prefix = { FileTreePrefix(isFolder = true, expanded = "我的文件" in expandedKeys) },
                 children = listOf(
                     NativeTreeOption(
                         key = "template.txt",
-                        label = "template.txt",
+                        label = demoStaticText("template.txt"),
                         prefix = { FileTreePrefix(isFolder = false, expanded = false) },
                     ),
                 ),
@@ -699,25 +691,25 @@ private fun FileTreePrefix(isFolder: Boolean, expanded: Boolean) {
 private fun createFolderTree(): List<NativeTreeOption> = listOf(
     NativeTreeOption(
         key = "Folder-1",
-        label = "Folder-1",
+        label = demoStaticText("Folder-1"),
         children = listOf(
-            NativeTreeOption(key = "File-1-1", label = "File-1-1"),
+            NativeTreeOption(key = "File-1-1", label = demoStaticText("File-1-1")),
             NativeTreeOption(
                 key = "Folder-1-2",
-                label = "Folder-1-2",
+                label = demoStaticText("Folder-1-2"),
                 children = listOf(
-                    NativeTreeOption(key = "File-1-2-1", label = "File-1-2-1"),
-                    NativeTreeOption(key = "File-1-2-2", label = "File-1-2-2"),
+                    NativeTreeOption(key = "File-1-2-1", label = demoStaticText("File-1-2-1")),
+                    NativeTreeOption(key = "File-1-2-2", label = demoStaticText("File-1-2-2")),
                 ),
             ),
         ),
     ),
     NativeTreeOption(
         key = "Folder-2",
-        label = "Folder-2",
+        label = demoStaticText("Folder-2"),
         children = listOf(
-            NativeTreeOption(key = "File-2-1", label = "File-2-1"),
-            NativeTreeOption(key = "File-2-2", label = "File-2-2"),
+            NativeTreeOption(key = "File-2-1", label = demoStaticText("File-2-1")),
+            NativeTreeOption(key = "File-2-2", label = demoStaticText("File-2-2")),
         ),
     ),
 )

@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,26 +41,18 @@ fun SpacePageAdvanced() {
     DocLazyPage {
         item {
             DocPageHeader(
-        title = "间距 Space",
-        subtitle = "按 Naive UI Space 文档顺序重排，统一为单列演示并强化交互可读性。",
-    )
+                title = "间距 Space",
+                subtitle = "这是个伟大的发明（不是我发明的）。",
+            )
 
         }
 
         item {
-            DocIntroSection(
-        summary = "本页示例顺序与 Naive UI 一致：basic、vertical、from-end、space-between、space-around、center、reverse、grid-debug、rtl-debug。",
-        notes = listOf(
-            "全部示例使用中文说明，卡片结构与 Layout 页统一。",
-            "在官方示例之外增加一个“增强示例”，用于展示 size/wrap/align 的组合控制。",
-            "Space 组件已新增 `rtl` 参数，并补充 `align` 的 Baseline/Stretch 枚举语义。",
-        ),
-    )
 
         }
 
         item {
-            NativeSection(title = "组件示例", subtitle = "双列展示（与 Naive UI Space 页卡片排版一致）") {
+            DocSection(title = "组件示例") {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -276,25 +268,25 @@ fun SpacePageAdvanced() {
                             onClick = { wrapEnabled = !wrapEnabled },
                         )
                         NativeButton(
-                            text = "Small",
+                            text = demoStaticText("Small"),
                             size = NativeSize.Tiny,
                             level = if (preset == NativeSpacePreset.Small) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { preset = NativeSpacePreset.Small },
                         )
                         NativeButton(
-                            text = "Medium",
+                            text = demoStaticText("Medium"),
                             size = NativeSize.Tiny,
                             level = if (preset == NativeSpacePreset.Medium) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { preset = NativeSpacePreset.Medium },
                         )
                         NativeButton(
-                            text = "Large",
+                            text = demoStaticText("Large"),
                             size = NativeSize.Tiny,
                             level = if (preset == NativeSpacePreset.Large) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { preset = NativeSpacePreset.Large },
                         )
                         NativeButton(
-                            text = "自定义",
+                            text = demoText("自定义"),
                             size = NativeSize.Tiny,
                             level = if (preset == null) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { preset = null },
@@ -308,7 +300,7 @@ fun SpacePageAdvanced() {
                             onClick = { horizontalSize = (horizontalSize - 2).coerceAtLeast(4) },
                         )
                         NativeButton(
-                            text = "H+",
+                            text = demoStaticText("H+"),
                             size = NativeSize.Tiny,
                             level = NativeButtonLevel.Secondary,
                             onClick = { horizontalSize = (horizontalSize + 2).coerceAtMost(40) },
@@ -320,25 +312,25 @@ fun SpacePageAdvanced() {
                             onClick = { verticalSize = (verticalSize - 2).coerceAtLeast(4) },
                         )
                         NativeButton(
-                            text = "V+",
+                            text = demoStaticText("V+"),
                             size = NativeSize.Tiny,
                             level = NativeButtonLevel.Secondary,
                             onClick = { verticalSize = (verticalSize + 2).coerceAtMost(40) },
                         )
                         NativeButton(
-                            text = "Align:Start",
+                            text = demoStaticText("Align:Start"),
                             size = NativeSize.Tiny,
                             level = if (alignMode == NativeSpaceAlign.Start) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { alignMode = NativeSpaceAlign.Start },
                         )
                         NativeButton(
-                            text = "Align:Center",
+                            text = demoStaticText("Align:Center"),
                             size = NativeSize.Tiny,
                             level = if (alignMode == NativeSpaceAlign.Center) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { alignMode = NativeSpaceAlign.Center },
                         )
                         NativeButton(
-                            text = "Align:End",
+                            text = demoStaticText("Align:End"),
                             size = NativeSize.Tiny,
                             level = if (alignMode == NativeSpaceAlign.End) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { alignMode = NativeSpaceAlign.End },
@@ -359,7 +351,10 @@ fun SpacePageAdvanced() {
                         }
                     }
                     Text(
-                        text = "当前：H=${horizontalSize}dp / V=${verticalSize}dp / align=$alignMode",
+                        text = demoText(
+                            "当前：H={horizontal}dp / V={vertical}dp / align={align}",
+                            mapOf("horizontal" to horizontalSize, "vertical" to verticalSize, "align" to alignMode),
+                        ),
                         color = NativeThemeDefaults.palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -403,14 +398,6 @@ fun SpacePageAdvanced() {
         }
 
         item {
-            DocSummarySection(
-        summary = "Space 已按 Layout 页同等级标准完成重构：官方示例顺序、单列文档结构、可交互增强卡片与完整 API 说明。",
-        highlights = listOf(
-            "官方 9 个核心 demo（含 grid-debug、rtl-debug）全部落地。",
-            "新增 `rtl` 参数与更完整 align 枚举，便于国际化与布局调试。",
-            "保留增强控制卡片，便于快速调试 wrap/size/align 的组合行为。",
-        ),
-    )
         }
     }
 }

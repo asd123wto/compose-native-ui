@@ -75,24 +75,26 @@ private data class NativeTabsMetrics(
     val radius: Dp,
 )
 
-enum class NativeTabsType {
-    Bar, Line, Segment, Card
-}
-
-enum class NativeTabsSize {
-    Small, Medium, Large
-}
-
-enum class NativeTabsTrigger {
-    Click, Hover
-}
-
-enum class NativeTabsPosition {
-    Top, Bottom, Left, Right
-}
-
-enum class NativeTabsDisplayDirective {
-    If, Show, ShowLazy
+@Composable
+fun NativeTabsContent(
+    panes: List<NativeTabPane>,
+    value: String,
+    modifier: Modifier = Modifier,
+    panePadding: Dp = 0.dp,
+    content: @Composable (pane: NativeTabPane) -> Unit,
+) {
+    val selectedIndex = panes.indexOfFirst { it.name == value }
+    if (panes.isEmpty() || selectedIndex !in panes.indices) return
+    NativeTabsContent(
+        items = panes.map { it.tab },
+        selectedIndex = selectedIndex,
+        modifier = modifier,
+        displayDirective = panes[selectedIndex].displayDirective,
+        panePadding = panePadding,
+        directiveForIndex = { panes[it].displayDirective },
+    ) { index, _ ->
+        content(panes[index])
+    }
 }
 
 @Composable
@@ -202,16 +204,69 @@ fun NativeTabsContent(
 
 @Composable
 fun NativeTabs(
+    panes: List<NativeTabPane>,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    type: NativeTabsType? = null,
+    size: NativeTabsSize? = null,
+    position: NativeTabsPosition = NativeTabsPosition.Top,
+    fullWidth: Boolean = false,
+    trigger: NativeTabsTrigger? = null,
+    beforeChange: ((currentValue: String, nextValue: String) -> Boolean)? = null,
+    indicatorVersion: Int = 0,
+    addable: Boolean = false,
+    onAdd: (() -> Unit)? = null,
+    closable: Boolean = false,
+    onClose: ((String) -> Unit)? = null,
+    autoScrollToSelected: Boolean = false,
+    autoScrollToEndOnAdd: Boolean = false,
+) {
+    val tabsDefaults = NativeThemeDefaults.componentDefaults.tabs
+    val resolvedType = type ?: tabsDefaults?.type ?: NativeTabsType.Line
+    val resolvedSize = size ?: tabsDefaults?.size ?: NativeTabsSize.Medium
+    val resolvedTrigger = trigger ?: tabsDefaults?.trigger ?: NativeTabsTrigger.Click
+    val items = panes.map { it.tab }
+    val selectedIndex = panes.indexOfFirst { it.name == value }.coerceAtLeast(0)
+    val disabledIndices = panes.mapIndexedNotNull { index, pane -> index.takeIf { pane.disabled } }.toSet()
+    NativeTabs(
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelectedChange = { nextIndex -> onValueChange(panes[nextIndex].name) },
+        modifier = modifier,
+        type = resolvedType,
+        size = resolvedSize,
+        position = position,
+        disabledIndices = disabledIndices,
+        fullWidth = fullWidth,
+        trigger = resolvedTrigger,
+        beforeChange = if (beforeChange == null) null else { currentIndex, nextIndex ->
+            beforeChange(panes[currentIndex].name, panes[nextIndex].name)
+        },
+        indicatorVersion = indicatorVersion,
+        addable = addable,
+        onAdd = onAdd,
+        closable = closable,
+        onClose = if (onClose == null) null else { index ->
+            onClose(panes[index].name)
+        },
+        autoScrollToSelected = autoScrollToSelected,
+        autoScrollToEndOnAdd = autoScrollToEndOnAdd,
+    )
+}
+
+@Composable
+fun NativeTabs(
     items: List<String>,
     selectedIndex: Int,
     onSelectedChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    type: NativeTabsType = NativeTabsType.Line,
-    size: NativeTabsSize = NativeTabsSize.Medium,
+    type: NativeTabsType? = null,
+    size: NativeTabsSize? = null,
     position: NativeTabsPosition = NativeTabsPosition.Top,
     disabledIndices: Set<Int> = emptySet(),
     fullWidth: Boolean = false,
-    trigger: NativeTabsTrigger = NativeTabsTrigger.Click,
+    trigger: NativeTabsTrigger? = null,
     beforeChange: ((currentIndex: Int, nextIndex: Int) -> Boolean)? = null,
     indicatorVersion: Int = 0,
     addable: Boolean = false,
@@ -221,19 +276,23 @@ fun NativeTabs(
     autoScrollToSelected: Boolean = false,
     autoScrollToEndOnAdd: Boolean = false,
 ) {
+    val tabsDefaults = NativeThemeDefaults.componentDefaults.tabs
+    val resolvedType = type ?: tabsDefaults?.type ?: NativeTabsType.Line
+    val resolvedSize = size ?: tabsDefaults?.size ?: NativeTabsSize.Medium
+    val resolvedTrigger = trigger ?: tabsDefaults?.trigger ?: NativeTabsTrigger.Click
     if (items.isEmpty()) return
-    if (type == NativeTabsType.Segment) {
+    if (resolvedType == NativeTabsType.Segment) {
         HorizontalTabs(
             items = items,
             selectedIndex = selectedIndex,
             onSelectedChange = onSelectedChange,
             modifier = modifier,
-            type = type,
-            size = size,
+            type = resolvedType,
+            size = resolvedSize,
             position = NativeTabsPosition.Top,
             disabledIndices = disabledIndices,
             fullWidth = fullWidth,
-            trigger = trigger,
+            trigger = resolvedTrigger,
             beforeChange = beforeChange,
             indicatorVersion = indicatorVersion,
             addable = addable,
@@ -251,12 +310,12 @@ fun NativeTabs(
                 selectedIndex = selectedIndex,
                 onSelectedChange = onSelectedChange,
                 modifier = modifier,
-                type = type,
-                size = size,
+                type = resolvedType,
+                size = resolvedSize,
                 position = position,
                 disabledIndices = disabledIndices,
                 fullWidth = fullWidth,
-                trigger = trigger,
+                trigger = resolvedTrigger,
                 beforeChange = beforeChange,
                 indicatorVersion = indicatorVersion,
                 addable = addable,
@@ -273,11 +332,11 @@ fun NativeTabs(
                 selectedIndex = selectedIndex,
                 onSelectedChange = onSelectedChange,
                 modifier = modifier,
-                type = type,
-                size = size,
+                type = resolvedType,
+                size = resolvedSize,
                 position = position,
                 disabledIndices = disabledIndices,
-                trigger = trigger,
+                trigger = resolvedTrigger,
                 beforeChange = beforeChange,
                 addable = addable,
                 onAdd = onAdd,
@@ -318,18 +377,19 @@ private fun TabAddButton(
 ) {
     if (onAdd == null) return
     val palette = NativeThemeDefaults.palette
+    val motion = NativeThemeDefaults.motion
     val metrics = tabsMetrics(size)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
 
     val background by animateColorAsState(
         targetValue = if (hovered) palette.cardPressed else palette.cardAlt,
-        animationSpec = tween(180, easing = NaiveTabsEasing),
+        animationSpec = tween(motion.durationFast, easing = NaiveTabsEasing),
         label = "tabsAddBackground",
     )
     val border by animateColorAsState(
         targetValue = if (hovered) palette.borderHover else palette.border,
-        animationSpec = tween(180, easing = NaiveTabsEasing),
+        animationSpec = tween(motion.durationFast, easing = NaiveTabsEasing),
         label = "tabsAddBorder",
     )
 
@@ -948,11 +1008,12 @@ private fun CardTabs(
 @Composable
 private fun TabCloseButton(onClick: () -> Unit) {
     val palette = NativeThemeDefaults.palette
+    val motion = NativeThemeDefaults.motion
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val color by animateColorAsState(
         targetValue = if (hovered) palette.text else palette.textMuted,
-        animationSpec = tween(160, easing = NaiveTabsEasing),
+        animationSpec = tween(motion.durationFast, easing = NaiveTabsEasing),
         label = "tabCloseColor",
     )
     Text(

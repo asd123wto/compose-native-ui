@@ -1,12 +1,11 @@
 package xyz.labmem.nativeui.demo
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,7 +40,10 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.min
 import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
+import xyz.labmem.nativeui.components.NativeCard
+import xyz.labmem.nativeui.components.NativeCollapseTransition
 import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.core.NativeCardSize
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
@@ -85,63 +87,41 @@ fun DocLazyPage(content: LazyListScope.() -> Unit) {
 fun DocPageHeader(title: String, subtitle: String) {
     DocDeferredMount(frameDelay = 0) {
         val palette = NativeThemeDefaults.palette
+        val locale = NativeThemeDefaults.locale
+        val pageKey = LocalDemoPageKey.current
+        val resolvedTitle = pageKey
+            ?.let { locale.demoMessageOrNull("demo.pages.$it.title") }
+            ?: demoText(title)
+        val resolvedSubtitle = pageKey
+            ?.let { locale.demoMessageOrNull("demo.pages.$it.subtitle") }
+            ?: demoText(subtitle)
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = title,
+                    text = resolvedTitle,
                     color = palette.text,
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(text = subtitle, color = palette.textMuted)
+                Text(text = resolvedSubtitle, color = palette.textMuted)
             }
         }
     }
 }
 
 @Composable
-fun DocIntroSection(
-    summary: String,
-    notes: List<String> = emptyList(),
+fun DocSection(
+    title: String,
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
 ) {
-    DocDeferredMount(frameDelay = 1) {
-        val palette = NativeThemeDefaults.palette
-        NativeSection(title = "组件说明", subtitle = null) {
-            SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = summary, color = palette.text)
-                    notes.forEachIndexed { index, note ->
-                        Text(
-                            text = "${index + 1}. $note",
-                            color = palette.textMuted,
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun DocSummarySection(summary: String, highlights: List<String>) {
-    DocDeferredMount(frameDelay = 5) {
-        val palette = NativeThemeDefaults.palette
-        NativeSection(title = "概括", subtitle = null) {
-            SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = summary, color = palette.text)
-                    highlights.forEachIndexed { index, item ->
-                        Text(
-                            text = "${index + 1}. $item",
-                            color = palette.textMuted,
-                            fontSize = 12.sp,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    NativeSection(
+        title = demoText(title),
+        subtitle = subtitle?.let { demoText(it) },
+        modifier = modifier,
+        content = content,
+    )
 }
 
 @Composable
@@ -152,14 +132,14 @@ fun DocApiSection(
 ) {
     DocDeferredMount(frameDelay = 4) {
         val palette = NativeThemeDefaults.palette
-        NativeSection(title = title, subtitle = "参数") {
+        NativeSection(title = demoText(title), subtitle = demoText("Props")) {
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     DocApiHeader()
                     rows.forEach { row -> DocApiRowView(row) }
                     if (eventRows.isNotEmpty()) {
                         Text(
-                            text = "事件",
+                            text = demoText("Events"),
                             color = palette.text,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
@@ -184,10 +164,10 @@ private fun DocApiHeader() {
             .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        DocApiCell("参数名", 0.18f, true)
-        DocApiCell("类型", 0.22f, true)
-        DocApiCell("默认值", 0.2f, true)
-        DocApiCell("说明", 0.4f, true)
+        DocApiCell(demoText("名称"), 0.18f, true)
+        DocApiCell(demoText("类型"), 0.22f, true)
+        DocApiCell(demoText("默认值"), 0.2f, true)
+        DocApiCell(demoText("说明"), 0.4f, true)
     }
 }
 
@@ -204,7 +184,7 @@ private fun DocApiRowView(row: DocApiRow) {
         DocApiCell(row.name, 0.18f)
         DocApiCell(row.type, 0.22f)
         DocApiCell(row.defaultValue, 0.2f)
-        DocApiCell(row.description, 0.4f)
+        DocApiCell(demoText(row.description), 0.4f)
     }
 }
 
@@ -312,42 +292,27 @@ private fun rememberProgressiveCardCount(
 private fun DocDemoCard(spec: DocDemoCardSpec) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
-    val cardShape = RoundedCornerShape(metrics.radiusLarge)
     val codeShape = RoundedCornerShape(metrics.radiusMedium)
     var showCode by remember(spec.title) { mutableStateOf(false) }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.card, cardShape)
-            .border(1.dp, palette.border, cardShape)
-            .padding(14.dp)
-            .animateContentSize(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(spec.title, color = palette.text, fontWeight = FontWeight.Medium)
+    NativeCard(
+        modifier = Modifier.fillMaxWidth(),
+        title = demoText(spec.title),
+        size = NativeCardSize.Small,
+        headerExtra = {
             NativeButton(
-                text = if (showCode) "隐藏代码" else "查看代码",
+                text = if (showCode) demoText("隐藏代码") else demoText("查看代码"),
                 level = NativeButtonLevel.Secondary,
                 size = NativeSize.Small,
                 onClick = { showCode = !showCode },
             )
-        }
-        Text(
-            text = spec.description,
-            color = palette.textMuted,
-            fontSize = 12.sp,
-        )
+        },
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = spec.content,
         )
-        AnimatedVisibility(visible = showCode) {
+        NativeCollapseTransition(show = showCode) {
             val codeText = remember(spec) { spec.code() }
             SelectionContainer {
                 Box(
@@ -419,8 +384,8 @@ fun DocTabsPanel(title: String, desc: String) {
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(title, color = palette.text, fontWeight = FontWeight.Medium)
-        Text(desc, color = palette.textMuted, fontSize = 12.sp)
+        Text(demoText(title), color = palette.text, fontWeight = FontWeight.Medium)
+        Text(demoText(desc), color = palette.textMuted, fontSize = 12.sp)
     }
 }
 

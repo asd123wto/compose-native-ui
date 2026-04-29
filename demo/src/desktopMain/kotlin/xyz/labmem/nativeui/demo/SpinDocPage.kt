@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,21 +34,12 @@ fun SpinPageAdvanced() {
 
     DocPageHeader(
         title = "加载 Spin",
-        subtitle = "按 Naive UI Spin 组件页顺序展示基础尺寸、填充内容、文字信息、自定义图标与延迟加载。",
+        subtitle = "按理说它叫做 Loading 也可以，但是为啥叫 Spin 呢？因为还有一个属性更少的内部组件叫 Loading。",
     )
 
-    DocIntroSection(
-        summary = "Spin 用于表达异步请求、局部刷新和页面切换中的加载状态。和普通独立指示器相比，Spin 更强调包裹内容、延迟出现和自定义反馈形式。",
-        notes = listOf(
-            "基础用法展示 small、medium、large 三种尺寸。",
-            "填充内容、文字信息和延迟都是围绕包裹内容的典型用法。",
-            "自定义图标支持保留旋转动效，也可以关闭旋转，仅作为静态加载标识。",
-        ),
-    )
 
-    NativeSection(
+    DocSection(
         title = "组件示例",
-        subtitle = "示例顺序与 Naive UI Spin 组件页保持一致",
     ) {
         DocCardGrid(
             cards = { listOf(
@@ -123,7 +114,7 @@ fun SpinPageAdvanced() {
                             desc = "明天再打开行李箱。宝贝，挂电话啦。",
                         )
                     }
-                    NativeButton(text = "点击来转圈") {
+                    NativeButton(text = demoText("点击来转圈")) {
                         descriptionShow = !descriptionShow
                     }
                 },
@@ -209,7 +200,7 @@ fun SpinPageAdvanced() {
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "点此报警") {
+                        NativeButton(text = demoText("点此报警")) {
                             JOptionPane.showMessageDialog(null, "已警告")
                         }
                         NativeSpin(size = 16.dp)
@@ -217,7 +208,7 @@ fun SpinPageAdvanced() {
                         NativeSpin(size = 28.dp)
                     }
                     Text(
-                        text = "提示：桌面端阻塞调用会更明显地冻结 UI，这和浏览器环境会有差异。",
+                        text = demoText("提示：桌面端阻塞调用会更明显地冻结 UI，这和浏览器环境会有差异。"),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -245,12 +236,4 @@ fun SpinPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "这一版 Spin 页面按 Naive UI 官方文档的示例顺序重建，同时保留了 Compose Desktop 中更常见的页面切换加载场景。",
-        highlights = listOf(
-            "基础、填充内容、文字信息、自定义图标、延迟与 debug 示例均已补齐。",
-            "组件级 API 已支持 show、delay、自定义 icon 和 rotateIcon。",
-            "首页菜单切换时已经可以直接复用 Spin 做右侧内容区全屏过渡。",
-        ),
-    )
 }

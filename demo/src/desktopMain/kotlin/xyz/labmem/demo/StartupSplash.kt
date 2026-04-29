@@ -9,11 +9,16 @@ import org.jetbrains.skia.svg.SVGLength
 import org.jetbrains.skia.svg.SVGLengthUnit
 import org.jetbrains.skia.svg.SVGPreserveAspectRatio
 import org.jetbrains.skia.svg.SVGPreserveAspectRatioAlign
+import java.awt.BasicStroke
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Dimension
 import java.awt.Font
+import java.awt.Graphics
+import java.awt.Graphics2D
 import java.awt.GraphicsEnvironment
+import java.awt.RenderingHints
+import java.awt.geom.RoundRectangle2D
 import java.io.ByteArrayInputStream
 import javax.imageio.ImageIO
 import javax.swing.BorderFactory
@@ -23,23 +28,27 @@ import javax.swing.ImageIcon
 import javax.swing.JComponent
 import javax.swing.JLabel
 import javax.swing.JPanel
-import javax.swing.JProgressBar
 import javax.swing.JWindow
 import javax.swing.SwingConstants
 import javax.swing.SwingUtilities
-import javax.swing.Timer
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
-class StartupSplashHandle(
+class StartupSplashHandle internal constructor(
     private val window: JWindow?,
     private val stageLabel: JLabel?,
     private val detailLabel: JLabel?,
     private val percentLabel: JLabel?,
-    private val progressBar: JProgressBar?,
-    private val spinnerLabel: JLabel?,
-    private var animationTimer: Timer?,
+    private val progressBar: StartupProgressBar?,
+    private val spinner: StartupSpinner?,
+    private val animationExecutor: ScheduledExecutorService?,
 ) {
     @Volatile
     private var currentProgress: Float = 0f
+    @Volatile
+    private var currentAngle: Float = 0f
 
     fun update(
         stage: String,
@@ -48,18 +57,16 @@ class StartupSplashHandle(
     ) {
         val target = window ?: return
         currentProgress = progress.coerceIn(0f, 1f)
-        val percent = (currentProgress * 100f).toInt().coerceIn(0, 100)
+        val percent = (currentProgress * 100f).roundToInt().coerceIn(0, 100)
         val applyUpdate = Runnable {
             if (!target.isDisplayable) return@Runnable
             stageLabel?.text = stage
             detailLabel?.text = detail
             percentLabel?.text = "$percent%"
-            progressBar?.isIndeterminate = false
-            progressBar?.value = percent
+            progressBar?.progress = currentProgress
             stageLabel?.repaint()
             detailLabel?.repaint()
             percentLabel?.repaint()
-            progressBar?.repaint()
             target.repaint()
         }
         if (SwingUtilities.isEventDispatchThread()) {
@@ -69,18 +76,23 @@ class StartupSplashHandle(
         }
     }
 
-    internal fun tickAnimation(spinnerFrame: String) {
+    internal fun tickAnimation(angle: Float) {
         val target = window ?: return
         if (!target.isDisplayable) return
-        spinnerLabel?.text = spinnerFrame
-        spinnerLabel?.repaint()
-        target.repaint()
+        spinner?.apply {
+            this.angle = angle
+            if (width > 0 && height > 0) {
+                paintImmediately(0, 0, width, height)
+            } else {
+                repaint()
+            }
+        }
     }
 
     fun close() {
         val target = window ?: return
         val action = Runnable {
-            animationTimer?.stop()
+            animationExecutor?.shutdownNow()
             target.dispose()
         }
         if (SwingUtilities.isEventDispatchThread()) {
@@ -90,13 +102,28 @@ class StartupSplashHandle(
         }
     }
 
-    internal fun attachAnimationTimer(timer: Timer) {
-        animationTimer = timer
+    internal fun startAnimation() {
+        val target = window ?: return
+        val executor = animationExecutor ?: return
+        executor.scheduleAtFixedRate(
+            {
+                if (!target.isDisplayable) {
+                    executor.shutdown()
+                    return@scheduleAtFixedRate
+                }
+                currentAngle = (currentAngle + 12f) % 360f
+                SwingUtilities.invokeLater {
+                    tickAnimation(currentAngle)
+                }
+            },
+            0L,
+            32L,
+            TimeUnit.MILLISECONDS,
+        )
     }
 }
 
 internal object StartupSplash {
-    private val spinnerFrames = arrayOf("|", "/", "-", "\\")
     private const val LogoResourcePath = "composeResources/try_compose_desktop.generated.resources/drawable/logo_nativeui.svg"
 
     fun show(): StartupSplashHandle {
@@ -113,70 +140,66 @@ internal object StartupSplash {
 
     private fun createWindow(): StartupSplashHandle {
         val window = JWindow().apply {
-            background = Color(0x00, 0x00, 0x00, 0x00)
+            background = Transparent
             isAlwaysOnTop = true
         }
 
-        val spinnerLabel = JLabel(spinnerFrames.first()).apply {
-            foreground = Color(0x18, 0x8B, 0x6A)
-            font = Font(Font.MONOSPACED, Font.BOLD, 18)
+        val spinner = StartupSpinner().apply {
             alignmentX = 0f
+            preferredSize = Dimension(24, 24)
+            minimumSize = preferredSize
+            maximumSize = preferredSize
         }
-        val title = JLabel("NativeUI Desktop").apply {
-            horizontalAlignment = SwingConstants.LEFT
-            foreground = Color(0x18, 0x1C, 0x23)
-            font = Font("Microsoft YaHei UI", Font.BOLD, 22)
-            alignmentX = 0f
-        }
-        val subtitle = textLabel("正在加载项目与图标资源", 12, Color(0x5C, 0x66, 0x73))
-        val stage = textLabel("正在启动演示程序", 13, Color(0x18, 0x1C, 0x23))
-        val detail = textLabel("正在初始化窗口与资源...", 12, Color(0x7A, 0x85, 0x94))
-        val percent = textLabel("0%", 12, Color(0x5C, 0x66, 0x73))
-
-        val progress = JProgressBar(0, 100).apply {
-            foreground = Color(0x18, 0x8B, 0x6A)
-            background = Color(0xE6, 0xEC, 0xF2)
-            border = BorderFactory.createEmptyBorder()
-            maximumSize = Dimension(Int.MAX_VALUE, 10)
-            preferredSize = Dimension(280, 10)
-            minimumSize = Dimension(280, 10)
-            alignmentX = 0f
-            value = 0
-            isStringPainted = false
-            isIndeterminate = false
-        }
-
-        val logoLabel = JLabel(loadLogoIcon(34)).apply {
+        val logoLabel = JLabel(loadLogoIcon(38)).apply {
             alignmentX = 0f
             verticalAlignment = SwingConstants.CENTER
         }
+        val title = textLabel("NativeUI Desktop", 22, TextStrong, Font.BOLD)
+        val subtitle = textLabel("正在加载项目、图标与语言资源", 12, TextMuted)
+        val stage = textLabel("正在启动演示程序", 14, TextStrong, Font.BOLD)
+        val detail = textLabel("正在初始化窗口与资源...", 12, TextSubtle)
+        val percent = textLabel("0%", 12, TextMuted, Font.BOLD)
+        val progress = StartupProgressBar().apply {
+            alignmentX = 0f
+            preferredSize = Dimension(340, 8)
+            minimumSize = Dimension(340, 8)
+            maximumSize = Dimension(Int.MAX_VALUE, 8)
+        }
 
-        val titleRow = JPanel().apply {
+        val titleColumn = JPanel().apply {
+            isOpaque = false
+            layout = BoxLayout(this, BoxLayout.Y_AXIS)
+            alignmentX = 0f
+            add(title)
+            add(Box.createRigidArea(Dimension(0, 4)))
+            add(subtitle)
+        }
+
+        val brandRow = JPanel().apply {
             isOpaque = false
             layout = BoxLayout(this, BoxLayout.X_AXIS)
             alignmentX = 0f
-            add(spinnerLabel)
-            add(Box.createRigidArea(Dimension(10, 0)))
             add(logoLabel)
-            add(Box.createRigidArea(Dimension(10, 0)))
-            add(title)
+            add(Box.createRigidArea(Dimension(12, 0)))
+            add(titleColumn)
+            add(Box.createHorizontalGlue())
+            add(spinner)
         }
 
-        val progressRow = JPanel(BorderLayout(10, 0)).apply {
+        val progressRow = JPanel(BorderLayout(12, 0)).apply {
             isOpaque = false
-            add(progress, BorderLayout.CENTER)
-            add(percent, BorderLayout.EAST)
             alignmentX = 0f
             maximumSize = Dimension(Int.MAX_VALUE, 18)
+            add(progress, BorderLayout.CENTER)
+            add(percent, BorderLayout.EAST)
         }
 
         val content = JPanel().apply {
             isOpaque = false
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
-            add(titleRow)
-            add(Box.createRigidArea(Dimension(0, 8)))
-            add(subtitle)
-            add(Box.createRigidArea(Dimension(0, 18)))
+            border = BorderFactory.createEmptyBorder(26, 28, 24, 28)
+            add(brandRow)
+            add(Box.createRigidArea(Dimension(0, 26)))
             add(stage)
             add(Box.createRigidArea(Dimension(0, 12)))
             add(progressRow)
@@ -184,15 +207,11 @@ internal object StartupSplash {
             add(detail)
         }
 
-        val panel = JPanel(BorderLayout()).apply {
-            background = Color(0xFF, 0xFF, 0xFF)
-            border = BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(Color(0xE0, 0xE6, 0xED), 1),
-                BorderFactory.createEmptyBorder(24, 26, 24, 26),
-            )
-            preferredSize = Dimension(436, 206)
+        val panel = StartupCardPanel().apply {
+            layout = BorderLayout()
+            preferredSize = Dimension(472, 226)
+            add(content, BorderLayout.CENTER)
         }
-        panel.add(content, BorderLayout.CENTER)
 
         window.contentPane = panel
         window.pack()
@@ -204,26 +223,29 @@ internal object StartupSplash {
             detailLabel = detail,
             percentLabel = percent,
             progressBar = progress,
-            spinnerLabel = spinnerLabel,
-            animationTimer = null,
+            spinner = spinner,
+            animationExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+                Thread(runnable, "nativeui-startup-spinner").apply {
+                    isDaemon = true
+                }
+            },
         )
 
-        var frameIndex = 0
-        val timer = Timer(80) {
-            frameIndex = (frameIndex + 1) % spinnerFrames.size
-            handle.tickAnimation(spinnerFrames[frameIndex])
-        }
-        handle.attachAnimationTimer(timer)
-        timer.start()
+        handle.startAnimation()
         window.isVisible = true
         return handle
     }
 
-    private fun textLabel(text: String, fontSize: Int, color: Color): JLabel {
+    private fun textLabel(
+        text: String,
+        fontSize: Int,
+        color: Color,
+        style: Int = Font.PLAIN,
+    ): JLabel {
         return JLabel(text).apply {
             horizontalAlignment = SwingConstants.LEFT
             foreground = color
-            font = Font("Microsoft YaHei UI", Font.PLAIN, fontSize)
+            font = Font("Microsoft YaHei UI", style, fontSize)
             alignmentX = 0f
         }
     }
@@ -249,3 +271,75 @@ internal object StartupSplash {
         }.getOrNull()
     }
 }
+
+private class StartupCardPanel : JPanel() {
+    override fun paintComponent(graphics: Graphics) {
+        val g = graphics.create() as Graphics2D
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        val width = width - 1
+        val height = height - 1
+        g.color = CardBackground
+        g.fill(RoundRectangle2D.Float(0f, 0f, width.toFloat(), height.toFloat(), 18f, 18f))
+        g.color = CardBorder
+        g.stroke = BasicStroke(1f)
+        g.draw(RoundRectangle2D.Float(0.5f, 0.5f, width - 0.5f, height - 0.5f, 18f, 18f))
+        g.dispose()
+        super.paintComponent(graphics)
+    }
+
+    init {
+        isOpaque = false
+    }
+}
+
+class StartupProgressBar : JComponent() {
+    var progress: Float = 0f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            repaint()
+        }
+
+    override fun paintComponent(graphics: Graphics) {
+        val g = graphics.create() as Graphics2D
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        val arc = height.toFloat()
+        g.color = ProgressTrack
+        g.fill(RoundRectangle2D.Float(0f, 0f, width.toFloat(), height.toFloat(), arc, arc))
+        val fillWidth = (width * progress).coerceAtLeast(if (progress > 0f) height.toFloat() else 0f)
+        if (fillWidth > 0f) {
+            g.color = Accent
+            g.fill(RoundRectangle2D.Float(0f, 0f, fillWidth, height.toFloat(), arc, arc))
+        }
+        g.dispose()
+    }
+}
+
+class StartupSpinner : JComponent() {
+    var angle: Float = 0f
+        set(value) {
+            field = value
+            repaint()
+        }
+
+    override fun paintComponent(graphics: Graphics) {
+        val g = graphics.create() as Graphics2D
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        val strokeWidth = 2.4f
+        val inset = 4
+        g.stroke = BasicStroke(strokeWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+        g.color = ProgressTrack
+        g.drawArc(inset, inset, width - inset * 2, height - inset * 2, 0, 360)
+        g.color = Accent
+        g.drawArc(inset, inset, width - inset * 2, height - inset * 2, angle.roundToInt(), 92)
+        g.dispose()
+    }
+}
+
+private val Transparent = Color(0, 0, 0, 0)
+private val CardBackground = Color(255, 255, 255)
+private val CardBorder = Color(224, 230, 237)
+private val TextStrong = Color(24, 28, 35)
+private val TextMuted = Color(92, 102, 115)
+private val TextSubtle = Color(122, 133, 148)
+private val Accent = Color(24, 160, 88)
+private val ProgressTrack = Color(230, 238, 244)

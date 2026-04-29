@@ -126,15 +126,8 @@ fun InputPageAdvanced(
         subtitle = "很多年前，人们还在用打孔纸卡输入。",
     )
 
-    DocIntroSection(
-        summary = "本页按 naive-ui-ref/src/input/demos/zhCN 的顺序重做示例：基础、尺寸、圆角、前后缀、加载、密码、禁用、可清除、自动尺寸、成对输入、输入组、被动激活、字数限制、手动操作、事件、状态、输入限制和字素计数。",
-        notes = listOf(
-            "示例只保留 Compose 可直接落地的 type、allowInput、slot 与 Modifier 能力。",
-            "InputGroup 仍是用现有组件拼装；passively-activated 已按 wrapper 焦点与 Enter 激活逻辑接入；字素计数已接入独立 API。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对照 naive-ui-ref/src/input/demos/zhCN") {
+    DocSection(title = "组件示例") {
         DocCardGrid(
             cards = {
                 listOf(
@@ -163,12 +156,12 @@ fun InputPageAdvanced(
                             NativeTextField(
                                 value = basicText,
                                 onValueChange = { basicValue = it },
-                                placeholder = "基本的 Input",
+                                placeholder = demoText("基本的 Input"),
                             )
                             NativeTextArea(
                                 value = basicText,
                                 onValueChange = { basicValue = it },
-                                placeholder = "基本的 Textarea",
+                                placeholder = demoText("基本的 Textarea"),
                             )
                         }
                     },
@@ -184,10 +177,10 @@ fun InputPageAdvanced(
                         """.trimIndent(),
                     ) {
                         InputStack {
-                            NativeTextField(value = "", onValueChange = {}, size = NativeSize.Tiny, placeholder = "很小")
-                            NativeTextField(value = "", onValueChange = {}, size = NativeSize.Small, placeholder = "小")
-                            NativeTextField(value = "", onValueChange = {}, placeholder = "中")
-                            NativeTextField(value = "", onValueChange = {}, size = NativeSize.Large, placeholder = "大")
+                            NativeTextField(value = "", onValueChange = {}, size = NativeSize.Tiny, placeholder = demoText("很小"))
+                            NativeTextField(value = "", onValueChange = {}, size = NativeSize.Small, placeholder = demoText("小"))
+                            NativeTextField(value = "", onValueChange = {}, placeholder = demoText("中"))
+                            NativeTextField(value = "", onValueChange = {}, size = NativeSize.Large, placeholder = demoText("大"))
                         }
                     },
                     DocDemoCardSpec(
@@ -201,9 +194,9 @@ fun InputPageAdvanced(
                         """.trimIndent(),
                     ) {
                         InputStack {
-                            NativeTextField(value = roundValue, onValueChange = { roundValue = it }, size = NativeSize.Small, round = true, placeholder = "小")
-                            NativeTextField(value = roundValue, onValueChange = { roundValue = it }, round = true, placeholder = "中")
-                            NativeTextField(value = roundValue, onValueChange = { roundValue = it }, size = NativeSize.Large, round = true, placeholder = "大")
+                            NativeTextField(value = roundValue, onValueChange = { roundValue = it }, size = NativeSize.Small, round = true, placeholder = demoText("小"))
+                            NativeTextField(value = roundValue, onValueChange = { roundValue = it }, round = true, placeholder = demoText("中"))
+                            NativeTextField(value = roundValue, onValueChange = { roundValue = it }, size = NativeSize.Large, round = true, placeholder = demoText("大"))
                         }
                     },
                     DocDemoCardSpec(
@@ -232,7 +225,7 @@ fun InputPageAdvanced(
                                 value = iconValue,
                                 onValueChange = { iconValue = it },
                                 size = NativeSize.Medium,
-                                placeholder = "搜索",
+                                placeholder = demoText("搜索"),
                                 slots = NativeFieldSlots(prefix = { InputFlashIcon() }),
                             )
                             NativeTextField(
@@ -241,14 +234,14 @@ fun InputPageAdvanced(
                                 size = NativeSize.Medium,
                                 round = true,
                                 placeholder = "100,000,000",
-                                slots = NativeFieldSlots(suffix = { Text("元", color = palette.textMuted, fontSize = 14.sp) }),
+                                slots = NativeFieldSlots(suffix = { Text(demoText("元"), color = palette.textMuted, fontSize = 14.sp) }),
                             )
                             NativeTextField(
                                 value = iconValue,
                                 onValueChange = { iconValue = it },
                                 size = NativeSize.Medium,
                                 round = true,
-                                placeholder = "搜索",
+                                placeholder = demoText("搜索"),
                                 slots = NativeFieldSlots(suffix = { InputFlashIcon() }),
                             )
                         }
@@ -268,7 +261,7 @@ fun InputPageAdvanced(
                         NativeTextField(
                             value = loadingText,
                             onValueChange = { loadingValue = it },
-                            placeholder = "基本的 Input",
+                            placeholder = demoText("基本的 Input"),
                             loading = true,
                         )
                     },
@@ -302,7 +295,7 @@ fun InputPageAdvanced(
                                 onValueChange = { passwordValue = it },
                                 modifier = Modifier.weight(1f),
                                 type = NativeInputType.Password,
-                                placeholder = "密码",
+                                placeholder = demoText("密码"),
                                 maxLength = 8,
                                 showPasswordOn = NativePasswordShowOn.MouseDown,
                             )
@@ -311,7 +304,7 @@ fun InputPageAdvanced(
                                 onValueChange = { passwordValue = it },
                                 modifier = Modifier.weight(1f),
                                 type = NativeInputType.Password,
-                                placeholder = "自定义密码图标",
+                                placeholder = demoText("自定义密码图标"),
                                 maxLength = 8,
                                 showPasswordOn = NativePasswordShowOn.Click,
                                 passwordVisibleIcon = { InputPasswordVisibleIcon() },
@@ -345,8 +338,8 @@ fun InputPageAdvanced(
                         """.trimIndent(),
                     ) {
                         InputStack {
-                            NativeTextField(value = disabledText, onValueChange = { disabledText = it }, size = NativeSize.Small, placeholder = "噢！它被禁用了。", disabled = !disabledActive, round = true)
-                            NativeTextArea(value = disabledArea, onValueChange = { disabledArea = it }, size = NativeSize.Small, placeholder = "噢！它被禁用了。", disabled = !disabledActive, round = true)
+                            NativeTextField(value = disabledText, onValueChange = { disabledText = it }, size = NativeSize.Small, placeholder = demoText("噢！它被禁用了。"), disabled = !disabledActive, round = true)
+                            NativeTextArea(value = disabledArea, onValueChange = { disabledArea = it }, size = NativeSize.Small, placeholder = demoText("噢！它被禁用了。"), disabled = !disabledActive, round = true)
                             NativePairInput(
                                 startValue = disabledPairStart,
                                 endValue = disabledPairEnd,
@@ -385,13 +378,13 @@ fun InputPageAdvanced(
                         """.trimIndent(),
                     ) {
                         InputStack {
-                            NativeTextField(value = clearText, onValueChange = { clearText = it }, placeholder = "可以清除", clearable = true)
-                            NativeTextField(value = clearPassword, onValueChange = { clearPassword = it }, type = NativeInputType.Password, placeholder = "可以清除", clearable = true)
-                            NativeTextArea(value = clearArea, onValueChange = { clearArea = it }, placeholder = "可以清除", round = true, clearable = true)
+                            NativeTextField(value = clearText, onValueChange = { clearText = it }, placeholder = demoText("可以清除"), clearable = true)
+                            NativeTextField(value = clearPassword, onValueChange = { clearPassword = it }, type = NativeInputType.Password, placeholder = demoText("可以清除"), clearable = true)
+                            NativeTextArea(value = clearArea, onValueChange = { clearArea = it }, placeholder = demoText("可以清除"), round = true, clearable = true)
                             NativeTextField(
                                 value = clearCustom,
                                 onValueChange = { clearCustom = it },
-                                placeholder = "自定义图标",
+                                placeholder = demoText("自定义图标"),
                                 round = true,
                                 clearable = true,
                                 slots = NativeFieldSlots(clearIcon = { InputTrashIcon() }),
@@ -439,13 +432,13 @@ fun InputPageAdvanced(
                                 NativeTextField(
                                     value = autoSingle,
                                     onValueChange = { autoSingle = it },
-                                    placeholder = "自动调整尺寸",
+                                    placeholder = demoText("自动调整尺寸"),
                                     autosize = true,
                                     modifier = Modifier.widthIn(min = maxWidth * 0.5f, max = maxWidth),
                                 )
                             }
-                            NativeTextArea(value = autoSmallArea, onValueChange = { autoSmallArea = it }, placeholder = "自动调整尺寸", size = NativeSize.Small, autosize = true, minRows = 3, maxRows = 5)
-                            NativeTextArea(value = autoMinArea, onValueChange = { autoMinArea = it }, placeholder = "自动调整尺寸", autosize = true, minRows = 3)
+                            NativeTextArea(value = autoSmallArea, onValueChange = { autoSmallArea = it }, placeholder = demoText("自动调整尺寸"), size = NativeSize.Small, autosize = true, minRows = 3, maxRows = 5)
+                            NativeTextArea(value = autoMinArea, onValueChange = { autoMinArea = it }, placeholder = demoText("自动调整尺寸"), autosize = true, minRows = 3)
                         }
                     },
                     DocDemoCardSpec(
@@ -539,9 +532,9 @@ fun InputPageAdvanced(
                                 )
                             }
                             InputGroupRow {
-                                NativeButton(text = "搜索", type = NativeButtonType.Primary) {}
+                                NativeButton(text = demoText("搜索"), type = NativeButtonType.Primary) {}
                                 NativeTextField(modifier = Modifier.weight(1f), value = groupLeft, onValueChange = { groupLeft = it })
-                                NativeButton(text = "搜索", type = NativeButtonType.Primary, level = NativeButtonLevel.Ghost) {}
+                                NativeButton(text = demoText("搜索"), type = NativeButtonType.Primary, level = NativeButtonLevel.Ghost) {}
                             }
                             InputGroupRow {
                                 NativeDatePicker(modifier = Modifier.weight(1f), value = groupDate, onUpdateValue = { value, _ -> groupDate = value })
@@ -575,7 +568,7 @@ fun InputPageAdvanced(
                                     passiveText = it
                                     pushInputMessage(onPushMessage, "[Event input]: $it")
                                 },
-                                placeholder = "操作来触发事件",
+                                placeholder = demoText("操作来触发事件"),
                                 passivelyActivated = true,
                                 onFocus = { pushInputMessage(onPushMessage, "[Event focus]") },
                                 onBlur = { pushInputMessage(onPushMessage, "[Event blur]") },
@@ -591,7 +584,7 @@ fun InputPageAdvanced(
                                     passiveArea = it
                                     pushInputMessage(onPushMessage, "[Event input]: $it")
                                 },
-                                placeholder = "操作来触发事件",
+                                placeholder = demoText("操作来触发事件"),
                                 passivelyActivated = true,
                                 onFocus = { pushInputMessage(onPushMessage, "[Event focus]") },
                                 onBlur = { pushInputMessage(onPushMessage, "[Event blur]") },
@@ -667,11 +660,11 @@ fun InputPageAdvanced(
                     ) {
                         InputStack {
                             DocDemoRow {
-                                NativeButton(text = "Clear", level = NativeButtonLevel.Secondary) { focusController.clear() }
-                                NativeButton(text = "Focus", level = NativeButtonLevel.Secondary) { focusController.focus() }
-                                NativeButton(text = "Blur", level = NativeButtonLevel.Secondary, focusable = false) { focusController.blur() }
-                                NativeButton(text = "Select", level = NativeButtonLevel.Secondary, focusable = false) { focusController.selectAll() }
-                                NativeButton(text = "ScrollToEnd", level = NativeButtonLevel.Secondary, focusable = false) { focusController.scrollToEnd() }
+                                NativeButton(text = demoStaticText("Clear"), level = NativeButtonLevel.Secondary) { focusController.clear() }
+                                NativeButton(text = demoStaticText("Focus"), level = NativeButtonLevel.Secondary) { focusController.focus() }
+                                NativeButton(text = demoStaticText("Blur"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.blur() }
+                                NativeButton(text = demoStaticText("Select"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.selectAll() }
+                                NativeButton(text = demoStaticText("ScrollToEnd"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.scrollToEnd() }
                             }
                             NativeTextField(value = focusValue, onValueChange = { focusValue = it }, controller = focusController)
                             InputDemoNote("scrollToEnd 对齐 Native UI：单行输入滚动到末尾；Textarea 仍额外提供 scrollToTop / scrollToBottom。")
@@ -700,7 +693,7 @@ fun InputPageAdvanced(
                                     eventValue = it
                                     inputCount += 1
                                 },
-                                placeholder = "触发事件",
+                                placeholder = demoText("触发事件"),
                                 onFocus = { focusCount += 1 },
                                 onBlur = { blurCount += 1 },
                                 onKeyDown = { _: Key ->
@@ -714,7 +707,7 @@ fun InputPageAdvanced(
                                     eventArea = it
                                     inputCount += 1
                                 },
-                                placeholder = "触发事件",
+                                placeholder = demoText("触发事件"),
                                 onFocus = { focusCount += 1 },
                                 onBlur = { blurCount += 1 },
                                 onKeyDown = { _: Key ->
@@ -759,13 +752,13 @@ fun InputPageAdvanced(
                                 value = onlyNumber,
                                 onValueChange = { onlyNumber = it },
                                 allowInput = { next -> next.isEmpty() || next.all(Char::isDigit) },
-                                placeholder = "只能输入数字",
+                                placeholder = demoText("只能输入数字"),
                             )
                             NativeTextArea(
                                 value = noSideSpace,
                                 onValueChange = { noSideSpace = it },
                                 allowInput = { next -> !next.startsWith(" ") && !next.endsWith(" ") },
-                                placeholder = "没有前后空格",
+                                placeholder = demoText("没有前后空格"),
                             )
                         }
                     },
@@ -816,13 +809,13 @@ fun InputPageAdvanced(
             DocApiRow("modifier", "Modifier", "Modifier", "外层布局、尺寸与自定义绘制入口。"),
             DocApiRow("value", "String", "-", "输入值。"),
             DocApiRow("onValueChange", "(String) -> Unit", "-", "输入值变化回调，对齐 on-update:value / on-input 的受控用法。"),
-            DocApiRow("placeholder", "String", "\"\"", "占位文本。"),
+            DocApiRow("placeholder", "String?", "locale.inputPlaceholder", "占位文本；默认读取 NativeLocale.Input。"),
             DocApiRow("type", "NativeInputType", "Text", "Text / Password / Search / Number / Trim / Textarea。"),
-            DocApiRow("size", "NativeSize", "Medium", "Tiny / Small / Medium / Large。"),
-            DocApiRow("status", "NativeStatus", "Default", "Default / Success / Warning / Error。"),
-            DocApiRow("disabled / readOnly", "Boolean", "false", "禁用与只读。"),
-            DocApiRow("round / bordered", "Boolean", "false / true", "圆角与边框。"),
-            DocApiRow("clearable / loading", "Boolean", "false", "清除按钮与加载状态。"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem 或 Input 全局默认，最终默认 Medium。"),
+            DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default。"),
+            DocApiRow("disabled / readOnly", "Boolean? / Boolean", "null / false", "disabled 可继承 FormItem；readOnly 为显式参数。"),
+            DocApiRow("round / bordered", "Boolean / Boolean?", "false / null", "bordered 为 null 时读取 Input 全局默认，最终默认 true。"),
+            DocApiRow("clearable / loading", "Boolean? / Boolean", "null / false", "clearable 为 null 时读取 Input 全局默认，最终默认 false。"),
             DocApiRow("showCount / maxLength", "Boolean / Int?", "false / null", "字数统计与最大输入长度。"),
             DocApiRow("countGraphemes", "((String) -> Int)?", "null", "按字素计数字符；设定后 maxLength 改为按字素判断。"),
             DocApiRow("allowInput", "((String) -> Boolean)?", "null", "输入前校验。"),
@@ -850,9 +843,9 @@ fun InputPageAdvanced(
     DocApiSection(
         title = "NativePairInput / NativeTextArea API",
         rows = listOf(
-            DocApiRow("NativeTextArea.modifier / placeholder", "Modifier / String", "Modifier / \"\"", "多行输入同样支持布局控制与占位文本。"),
-            DocApiRow("NativeTextArea.size / status", "NativeSize / NativeStatus", "Medium / Default", "Textarea 与单行输入共用尺寸和状态。"),
-            DocApiRow("NativeTextArea.disabled / readOnly / round / bordered", "Boolean", "false / false / false / true", "禁用、只读、圆角和边框控制。"),
+            DocApiRow("NativeTextArea.modifier / placeholder", "Modifier / String?", "Modifier / locale.inputPlaceholder", "多行输入同样支持布局控制与占位文本。"),
+            DocApiRow("NativeTextArea.size / status", "NativeSize? / NativeStatus?", "null / null", "Textarea 与单行输入共用 provider、FormItem 和显式参数优先级。"),
+            DocApiRow("NativeTextArea.disabled / readOnly / round / bordered", "Boolean? / Boolean / Boolean / Boolean?", "null / false / false / null", "禁用可继承 FormItem；bordered 可读取 Input 全局默认。"),
             DocApiRow("NativeTextArea.clearable / loading / showCount", "Boolean", "false", "清除、加载与字数统计。"),
             DocApiRow("NativeTextArea.maxLength / countGraphemes / countFormatter", "Int? / ((String) -> Int)? / ((Int, Int?) -> String)?", "null / null / null", "最大长度、字素计数和统计文本格式化。"),
             DocApiRow("NativeTextArea.rows / autosize / resizable / minRows / maxRows", "Int / Boolean / Boolean / Int / Int?", "3 / false / true / 3 / null", "多行尺寸、自动高度与拖拽缩放。"),
@@ -875,14 +868,6 @@ fun InputPageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Input demo 已按 Naive UI 文档顺序重排，并只保留 Compose 侧可直接使用的公开能力。",
-        highlights = listOf(
-            "基础、尺寸、圆角、前后缀、loading、password、disabled、clearable、autosize、pair、count、focus、event、status、allowInput 均有可运行示例。",
-            "InputGroup 以现有组件组合呈现；后续如果要完全组件化，应新增 NativeInputGroup / NativeInputGroupLabel。",
-            "passively-activated 与字素计数都已下沉到组件 API；字素计数通过 countGraphemes 显式接入。",
-        ),
-    )
 }
 
 @Composable

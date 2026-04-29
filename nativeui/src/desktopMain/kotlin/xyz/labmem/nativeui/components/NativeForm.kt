@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -58,6 +59,7 @@ enum class NativeFormLabelPlacement {
 
 enum class NativeFormLabelAlign {
     Left,
+    Center,
     Right,
 }
 
@@ -83,20 +85,16 @@ sealed interface NativeFormLabelWidth {
     data class Fixed(val width: Dp) : NativeFormLabelWidth
 }
 
-/*
 data class NativeFormValidateMessages(
-    val required: String = "%s 为必填项",
-    val type: String = "%s 类型不合法",
-    val min: String = "%s 的长度或数值至少为 %d",
-    val validationFailed: String = "%s 校验失败",
-)
-*/
-
-data class NativeFormValidateMessages(
-    val required: String = "%s 为必填项",
-    val type: String = "%s 的类型不正确",
-    val min: String = "%s 的长度或数值至少为 %d",
-    val validationFailed: String = "%s 校验失败",
+    val required: String = "%s is required",
+    val type: String = "%s type is invalid",
+    val min: String = "%s must be at least %d",
+    val max: String = "%s must be at most %d",
+    val len: String = "%s must be exactly %d",
+    val pattern: String = "%s does not match the required pattern",
+    val enum: String = "%s must be one of the allowed values",
+    val whitespace: String = "%s cannot be blank",
+    val validationFailed: String = "%s validation failed",
 )
 
 data class NativeFormRule(
@@ -104,6 +102,12 @@ data class NativeFormRule(
     val required: Boolean = false,
     val type: String? = null,
     val min: Int? = null,
+    val max: Int? = null,
+    val len: Int? = null,
+    val pattern: Regex? = null,
+    val allowedValues: Collection<Any?>? = null,
+    val whitespace: Boolean = false,
+    val transform: ((Any?) -> Any?)? = null,
     val level: NativeFormRuleLevel = NativeFormRuleLevel.Error,
     val message: String? = null,
     val renderMessage: (() -> String)? = null,
@@ -129,6 +133,7 @@ data class NativeFormValidationResult(
 }
 
 data class NativeFormItemState(
+    val path: String?,
     val inputStatus: NativeStatus,
     val validationStatus: NativeFormValidationStatus?,
     val feedback: String?,
@@ -136,9 +141,50 @@ data class NativeFormItemState(
     val requestValidation: (String?) -> Unit,
     val clearValidation: () -> Unit,
     val size: NativeSize = NativeSize.Medium,
-)
+) {
+    fun triggerInput() = requestValidation(NativeFormTrigger.Input)
+    fun triggerChange() = requestValidation(NativeFormTrigger.Change)
+    fun triggerBlur() = requestValidation(NativeFormTrigger.Blur)
+    fun triggerFocus() = requestValidation(NativeFormTrigger.Focus)
+}
 
 internal val LocalNativeFormItemState = staticCompositionLocalOf<NativeFormItemState?> { null }
+
+@Composable
+internal fun NativeFormIsolatedContent(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalNativeFormItemState provides null) {
+        content()
+    }
+}
+
+internal data class NativeFormFieldState(
+    val size: NativeSize,
+    val disabled: Boolean,
+    val status: NativeStatus,
+    val formItemState: NativeFormItemState?,
+) {
+    fun triggerInput() = formItemState?.triggerInput()
+    fun triggerChange() = formItemState?.triggerChange()
+    fun triggerBlur() = formItemState?.triggerBlur()
+    fun triggerFocus() = formItemState?.triggerFocus()
+    fun clearValidation() = formItemState?.clearValidation?.invoke()
+}
+
+@Composable
+internal fun rememberNativeFormFieldState(
+    size: NativeSize?,
+    disabled: Boolean?,
+    status: NativeStatus?,
+    defaultSize: NativeSize = NativeSize.Medium,
+): NativeFormFieldState {
+    val formItemState = LocalNativeFormItemState.current
+    return NativeFormFieldState(
+        size = size ?: formItemState?.size ?: defaultSize,
+        disabled = disabled ?: formItemState?.disabled ?: false,
+        status = status ?: formItemState?.inputStatus ?: NativeStatus.Default,
+        formItemState = formItemState,
+    )
+}
 
 @Stable
 class NativeFormController {
@@ -186,6 +232,7 @@ fun NativeFormItem(
     value: Any? = null,
     rule: NativeFormRule,
     rulePath: String? = null,
+    required: Boolean = false,
     feedback: String? = null,
     first: Boolean = false,
     ignorePathChange: Boolean = false,
@@ -193,7 +240,7 @@ fun NativeFormItem(
     labelPlacement: NativeFormLabelPlacement? = null,
     labelAlign: NativeFormLabelAlign? = null,
     size: NativeSize? = null,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     showFeedback: Boolean? = null,
     showLabel: Boolean? = null,
     showRequireMark: Boolean? = null,
@@ -211,6 +258,7 @@ fun NativeFormItem(
         value = value,
         rule = listOf(rule),
         rulePath = rulePath,
+        required = required,
         feedback = feedback,
         first = first,
         ignorePathChange = ignorePathChange,
@@ -232,6 +280,7 @@ fun NativeFormItem(
 }
 
 private class NativeRegisteredFormItem {
+    var path: String? = null
     var validateAction: suspend (((NativeFormRule) -> Boolean)?) -> NativeFormValidationResult = { NativeFormValidationResult() }
     var restoreAction: () -> Unit = {}
 }
@@ -239,13 +288,13 @@ private class NativeRegisteredFormItem {
 private data class NativeFormContext(
     val inline: Boolean,
     val labelPlacement: NativeFormLabelPlacement,
-    val labelAlign: NativeFormLabelAlign,
+    val labelAlign: NativeFormLabelAlign?,
     val labelWidth: NativeFormLabelWidth?,
     val size: NativeSize,
     val disabled: Boolean,
     val showFeedback: Boolean,
     val showLabel: Boolean,
-    val showRequireMark: Boolean,
+    val showRequireMark: Boolean?,
     val requireMarkPlacement: NativeFormRequireMarkPlacement,
     val model: Any?,
     val rules: NativeFormRules,
@@ -262,22 +311,29 @@ private val LocalNativeFormContext = staticCompositionLocalOf<NativeFormContext?
 @Composable
 fun NativeForm(
     modifier: Modifier = Modifier,
-    inline: Boolean = false,
+    inline: Boolean? = null,
     labelWidth: NativeFormLabelWidth? = null,
-    labelAlign: NativeFormLabelAlign = NativeFormLabelAlign.Left,
+    labelAlign: NativeFormLabelAlign? = null,
     labelPlacement: NativeFormLabelPlacement = NativeFormLabelPlacement.Top,
     model: Any? = null,
     rules: NativeFormRules = emptyMap(),
     validateMessages: NativeFormValidateMessages = NativeFormValidateMessages(),
-    showFeedback: Boolean = true,
-    showLabel: Boolean = true,
-    showRequireMark: Boolean = true,
+    showFeedback: Boolean? = null,
+    showLabel: Boolean? = null,
+    showRequireMark: Boolean? = null,
     requireMarkPlacement: NativeFormRequireMarkPlacement = NativeFormRequireMarkPlacement.Right,
-    disabled: Boolean = false,
-    size: NativeSize = NativeSize.Medium,
+    disabled: Boolean? = null,
+    size: NativeSize? = null,
     controller: NativeFormController? = null,
     content: @Composable () -> Unit,
 ) {
+    val formDefaults = NativeThemeDefaults.componentDefaults.form
+    val resolvedInline = inline ?: formDefaults?.inline ?: false
+    val resolvedSize = size ?: formDefaults?.size ?: NativeSize.Medium
+    val resolvedDisabled = disabled ?: formDefaults?.disabled ?: false
+    val resolvedShowFeedback = showFeedback ?: formDefaults?.showFeedback ?: true
+    val resolvedShowLabel = showLabel ?: formDefaults?.showLabel ?: true
+    val resolvedShowRequireMark = showRequireMark ?: formDefaults?.showRequireMark
     val registeredItems = remember { mutableStateListOf<NativeRegisteredFormItem>() }
     val labelWidths = remember { mutableStateMapOf<Any, Int>() }
     val density = LocalDensity.current
@@ -289,6 +345,7 @@ fun NativeForm(
         val errors = mutableListOf<NativeFormValidationError>()
         val warnings = mutableListOf<NativeFormValidationError>()
         registeredItems.toList().forEach { item ->
+            if (item.path == null) return@forEach
             val result = item.validateAction(shouldRuleBeApplied)
             errors += result.errors
             warnings += result.warnings
@@ -311,15 +368,15 @@ fun NativeForm(
     }
 
     val context = remember(
-        inline,
+        resolvedInline,
         labelPlacement,
         labelAlign,
         labelWidth,
-        size,
-        disabled,
-        showFeedback,
-        showLabel,
-        showRequireMark,
+        resolvedSize,
+        resolvedDisabled,
+        resolvedShowFeedback,
+        resolvedShowLabel,
+        resolvedShowRequireMark,
         requireMarkPlacement,
         model,
         rules,
@@ -327,15 +384,15 @@ fun NativeForm(
         resolvedAutoLabelWidth,
     ) {
         NativeFormContext(
-            inline = inline,
+            inline = resolvedInline,
             labelPlacement = labelPlacement,
             labelAlign = labelAlign,
             labelWidth = labelWidth,
-            size = size,
-            disabled = disabled,
-            showFeedback = showFeedback,
-            showLabel = showLabel,
-            showRequireMark = showRequireMark,
+            size = resolvedSize,
+            disabled = resolvedDisabled,
+            showFeedback = resolvedShowFeedback,
+            showLabel = resolvedShowLabel,
+            showRequireMark = resolvedShowRequireMark,
             requireMarkPlacement = requireMarkPlacement,
             model = model,
             rules = rules,
@@ -357,7 +414,7 @@ fun NativeForm(
     }
 
     CompositionLocalProvider(LocalNativeFormContext provides context) {
-        if (inline) {
+        if (resolvedInline) {
             FlowRow(
                 modifier = modifier,
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -384,6 +441,7 @@ fun NativeFormItem(
     value: Any? = null,
     rule: List<NativeFormRule> = emptyList(),
     rulePath: String? = null,
+    required: Boolean = false,
     feedback: String? = null,
     first: Boolean = false,
     ignorePathChange: Boolean = false,
@@ -391,7 +449,7 @@ fun NativeFormItem(
     labelPlacement: NativeFormLabelPlacement? = null,
     labelAlign: NativeFormLabelAlign? = null,
     size: NativeSize? = null,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     showFeedback: Boolean? = null,
     showLabel: Boolean? = null,
     showRequireMark: Boolean? = null,
@@ -405,13 +463,16 @@ fun NativeFormItem(
     val formContext = LocalNativeFormContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val itemSize = size ?: formContext?.size ?: NativeSize.Medium
-    val itemDisabled = disabled || (formContext?.disabled == true)
+    val itemDisabled = (disabled == true) || (formContext?.disabled == true)
     val itemShowFeedback = showFeedback ?: formContext?.showFeedback ?: true
     val itemShowLabel = showLabel ?: formContext?.showLabel ?: true
-    val itemShowRequireMark = showRequireMark ?: formContext?.showRequireMark ?: true
+    val itemShowRequireMark = showRequireMark ?: formContext?.showRequireMark
     val itemRequireMarkPlacement = requireMarkPlacement ?: formContext?.requireMarkPlacement ?: NativeFormRequireMarkPlacement.Right
     val itemLabelPlacement = labelPlacement ?: formContext?.labelPlacement ?: NativeFormLabelPlacement.Top
-    val itemLabelAlign = labelAlign ?: formContext?.labelAlign ?: NativeFormLabelAlign.Left
+    val itemLabelAlign = labelAlign ?: formContext?.labelAlign ?: when (itemLabelPlacement) {
+        NativeFormLabelPlacement.Left -> NativeFormLabelAlign.Right
+        NativeFormLabelPlacement.Top -> NativeFormLabelAlign.Left
+    }
     val itemLabelWidth = labelWidth ?: formContext?.labelWidth
     val labelText = label ?: path?.substringAfterLast('.')?.substringAfterLast(']') ?: rulePath
     val itemPath = path ?: rulePath
@@ -427,7 +488,6 @@ fun NativeFormItem(
     var runtimeStatus by remember { mutableStateOf<NativeFormValidationStatus?>(null) }
     var runtimeFeedback by remember { mutableStateOf<String?>(null) }
     var previousPath by remember { mutableStateOf(itemPath) }
-    var previousValueKey by remember { mutableStateOf(stableValueKey(resolvedValue)) }
     var initialized by remember { mutableStateOf(false) }
 
     fun clearValidation() {
@@ -439,8 +499,7 @@ fun NativeFormItem(
         trigger: String? = null,
         shouldRuleBeApplied: ((NativeFormRule) -> Boolean)? = null,
     ): NativeFormValidationResult {
-        if (validationStatus != null || feedback != null) return NativeFormValidationResult()
-        val result = validateFormRules(
+        val result = validateNativeFormRules(
             value = resolvedValue,
             path = itemPath,
             label = labelText,
@@ -472,6 +531,7 @@ fun NativeFormItem(
         }
     }
 
+    registeredItem.path = itemPath
     registeredItem.validateAction = { shouldRuleBeApplied ->
         validateNow(shouldRuleBeApplied = shouldRuleBeApplied)
     }
@@ -490,24 +550,15 @@ fun NativeFormItem(
     }
 
     LaunchedEffect(itemPath, ignorePathChange) {
-        if (initialized && !ignorePathChange && previousPath != itemPath) {
+        if (!initialized) {
+            initialized = true
+            previousPath = itemPath
+            return@LaunchedEffect
+        }
+        if (!ignorePathChange && previousPath != itemPath) {
             clearValidation()
         }
         previousPath = itemPath
-    }
-
-    LaunchedEffect(stableValueKey(resolvedValue), effectiveRules) {
-        val currentValueKey = stableValueKey(resolvedValue)
-        if (!initialized) {
-            initialized = true
-            previousValueKey = currentValueKey
-            return@LaunchedEffect
-        }
-        if (currentValueKey == previousValueKey) return@LaunchedEffect
-        previousValueKey = currentValueKey
-        if (effectiveRules.any { NativeFormTrigger.Input in it.trigger || NativeFormTrigger.Change in it.trigger }) {
-            validateNow(trigger = "__value_change__")
-        }
     }
 
     val mergedValidationStatus = validationStatus ?: runtimeStatus
@@ -518,7 +569,7 @@ fun NativeFormItem(
         NativeFormValidationStatus.Success -> NativeStatus.Success
         null -> NativeStatus.Default
     }
-    val requireMarkVisible = itemShowRequireMark && effectiveRules.any { it.required }
+    val requireMarkVisible = itemShowRequireMark ?: (required || effectiveRules.any { it.required })
     val labelFontSize = when (itemSize) {
         NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
@@ -531,6 +582,7 @@ fun NativeFormItem(
         null -> 0.dp
     }
     val state = NativeFormItemState(
+        path = itemPath,
         inputStatus = inputStatus,
         validationStatus = mergedValidationStatus,
         feedback = mergedFeedback,
@@ -574,10 +626,11 @@ fun NativeFormItem(
                     CompositionLocalProvider(LocalNativeFormItemState provides state) {
                         content(state)
                     }
-                    if (itemShowFeedback && !mergedFeedback.isNullOrBlank()) {
+                    if (itemShowFeedback) {
                         FormItemFeedback(
                             feedback = mergedFeedback,
                             status = mergedValidationStatus,
+                            size = itemSize,
                             textAlign = feedbackTextAlign,
                             renderFeedback = renderFeedback,
                         )
@@ -603,10 +656,11 @@ fun NativeFormItem(
             CompositionLocalProvider(LocalNativeFormItemState provides state) {
                 content(state)
             }
-            if (itemShowFeedback && !mergedFeedback.isNullOrBlank()) {
+            if (itemShowFeedback) {
                 FormItemFeedback(
                     feedback = mergedFeedback,
                     status = mergedValidationStatus,
+                    size = itemSize,
                     textAlign = feedbackTextAlign,
                     renderFeedback = renderFeedback,
                 )
@@ -628,10 +682,12 @@ private fun FormItemLabel(
     val palette = NativeThemeDefaults.palette
     val contentAlignment = when (align) {
         NativeFormLabelAlign.Left -> Alignment.CenterStart
+        NativeFormLabelAlign.Center -> Alignment.Center
         NativeFormLabelAlign.Right -> Alignment.CenterEnd
     }
     val textAlign = when (align) {
         NativeFormLabelAlign.Left -> TextAlign.Start
+        NativeFormLabelAlign.Center -> TextAlign.Center
         NativeFormLabelAlign.Right -> TextAlign.End
     }
     val labelModifier = if (width > 0.dp) modifier.width(width) else modifier
@@ -692,27 +748,48 @@ private fun FormItemLabel(
 private fun FormItemFeedback(
     feedback: String?,
     status: NativeFormValidationStatus?,
+    size: NativeSize,
     textAlign: TextAlign,
     renderFeedback: (@Composable (String?, NativeFormValidationStatus?) -> Unit)?,
 ) {
     val palette = NativeThemeDefaults.palette
-    if (renderFeedback != null) {
-        renderFeedback(feedback, status)
-        return
-    }
     val color = when (status) {
         NativeFormValidationStatus.Error -> palette.error
         NativeFormValidationStatus.Warning -> palette.warning
         NativeFormValidationStatus.Success -> palette.success
         null -> palette.textMuted
     }
-    Text(
-        text = feedback.orEmpty(),
-        color = color,
-        fontSize = 12.sp,
-        textAlign = textAlign,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    val minHeight = when (size) {
+        NativeSize.Tiny -> 22.dp
+        NativeSize.Small -> 24.dp
+        NativeSize.Medium -> 24.dp
+        NativeSize.Large -> 26.dp
+    }
+    val fontSize = when (size) {
+        NativeSize.Tiny -> 12.sp
+        NativeSize.Small -> 13.sp
+        NativeSize.Medium -> 14.sp
+        NativeSize.Large -> 14.sp
+    }
+    val hasFeedback = !feedback.isNullOrBlank() || renderFeedback != null
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeight)
+            .padding(top = if (hasFeedback) 4.dp else 0.dp, start = if (hasFeedback) 2.dp else 0.dp),
+    ) {
+        if (renderFeedback != null) {
+            renderFeedback(feedback, status)
+        } else if (!feedback.isNullOrBlank()) {
+            Text(
+                text = feedback,
+                color = color,
+                fontSize = fontSize,
+                textAlign = textAlign,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 private fun resolveRulesForPath(
@@ -755,6 +832,108 @@ private fun normalizeRulesNode(node: Any?): List<NativeFormRule> {
         is Array<*> -> node.filterIsInstance<NativeFormRule>()
         else -> emptyList()
     }
+}
+
+internal suspend fun validateNativeFormRules(
+    value: Any?,
+    path: String?,
+    label: String?,
+    rules: List<NativeFormRule>,
+    validateMessages: NativeFormValidateMessages,
+    trigger: String?,
+    first: Boolean,
+    shouldRuleBeApplied: ((NativeFormRule) -> Boolean)?,
+): NativeFormValidationResult {
+    if (rules.isEmpty()) return NativeFormValidationResult()
+
+    val errors = mutableListOf<NativeFormValidationError>()
+    val warnings = mutableListOf<NativeFormValidationError>()
+    for (rule in rules) {
+        if (shouldRuleBeApplied != null && !shouldRuleBeApplied(rule)) continue
+        if (!shouldApplyNativeFormRule(rule, trigger)) continue
+        if (errors.isNotEmpty() && rule.level == NativeFormRuleLevel.Warning) continue
+
+        val ruleValue = rule.transform?.invoke(value) ?: value
+        val fieldLabel = label ?: path ?: "field"
+        val issue = when {
+            rule.required && isEmptyValue(ruleValue, rule.type) -> {
+                createValidationError(path, label, rule, formatValidateMessage(validateMessages.required, fieldLabel))
+            }
+
+            rule.whitespace && ruleValue is String && ruleValue.isNotEmpty() && ruleValue.isBlank() -> {
+                createValidationError(path, label, rule, formatValidateMessage(validateMessages.whitespace, fieldLabel))
+            }
+
+            rule.type != null && !isEmptyValue(ruleValue, rule.type) && !matchesDeclaredType(ruleValue, rule.type) -> {
+                createValidationError(path, label, rule, formatValidateMessage(validateMessages.type, fieldLabel))
+            }
+
+            rule.allowedValues != null && !isEmptyValue(ruleValue, rule.type) && ruleValue !in rule.allowedValues -> {
+                createValidationError(path, label, rule, formatValidateMessage(validateMessages.enum, fieldLabel))
+            }
+
+            rule.pattern != null && !isEmptyValue(ruleValue, rule.type) && ruleValue is String && !rule.pattern.matches(ruleValue) -> {
+                createValidationError(path, label, rule, formatValidateMessage(validateMessages.pattern, fieldLabel))
+            }
+
+            rule.len != null && !isEmptyValue(ruleValue, rule.type) && !matchesNativeFormLengthConstraint(ruleValue, rule.len) -> {
+                createValidationError(path, label, rule, formatValidateMessage(validateMessages.len, fieldLabel, rule.len))
+            }
+
+            rule.min != null && !isEmptyValue(ruleValue, rule.type) && !matchesMinConstraint(ruleValue, rule.min) -> {
+                createValidationError(path, label, rule, formatValidateMessage(validateMessages.min, fieldLabel, rule.min))
+            }
+
+            rule.max != null && !isEmptyValue(ruleValue, rule.type) && !matchesNativeFormMaxConstraint(ruleValue, rule.max) -> {
+                createValidationError(path, label, rule, formatValidateMessage(validateMessages.max, fieldLabel, rule.max))
+            }
+
+            rule.validator != null -> {
+                normalizeValidationResult(
+                    result = rule.validator.invoke(rule, ruleValue),
+                    path = path,
+                    label = label,
+                    rule = rule,
+                    fallbackMessage = formatValidateMessage(validateMessages.validationFailed, fieldLabel),
+                )
+            }
+
+            rule.asyncValidator != null -> {
+                normalizeValidationResult(
+                    result = rule.asyncValidator.invoke(rule, ruleValue),
+                    path = path,
+                    label = label,
+                    rule = rule,
+                    fallbackMessage = formatValidateMessage(validateMessages.validationFailed, fieldLabel),
+                )
+            }
+
+            else -> null
+        }
+
+        if (issue != null) {
+            when (issue.level) {
+                NativeFormRuleLevel.Error -> errors += issue
+                NativeFormRuleLevel.Warning -> warnings += issue
+            }
+        }
+        if (first && issue != null) break
+    }
+
+    return if (errors.isNotEmpty()) {
+        NativeFormValidationResult(errors = errors)
+    } else {
+        NativeFormValidationResult(warnings = warnings)
+    }
+}
+
+private fun shouldApplyNativeFormRule(
+    rule: NativeFormRule,
+    trigger: String?,
+): Boolean {
+    if (trigger == null) return true
+    if (rule.trigger.isEmpty()) return false
+    return trigger in rule.trigger
 }
 
 private suspend fun validateFormRules(
@@ -928,6 +1107,34 @@ private fun matchesMinConstraint(
     }
 }
 
+private fun matchesNativeFormMaxConstraint(
+    value: Any?,
+    max: Int,
+): Boolean {
+    if (value == null) return false
+    return when (value) {
+        is String -> value.length <= max
+        is Collection<*> -> value.size <= max
+        is Array<*> -> value.size <= max
+        is Number -> value.toDouble() <= max.toDouble()
+        else -> true
+    }
+}
+
+private fun matchesNativeFormLengthConstraint(
+    value: Any?,
+    len: Int,
+): Boolean {
+    if (value == null) return false
+    return when (value) {
+        is String -> value.length == len
+        is Collection<*> -> value.size == len
+        is Array<*> -> value.size == len
+        is Number -> value.toDouble() == len.toDouble()
+        else -> true
+    }
+}
+
 private fun formatValidateMessage(
     template: String,
     label: String,
@@ -936,15 +1143,6 @@ private fun formatValidateMessage(
     return template
         .replace("%s", label)
         .replace("%d", min?.toString() ?: "")
-}
-
-private fun stableValueKey(value: Any?): String {
-    return when (value) {
-        null -> "__null__"
-        is Array<*> -> value.joinToString(prefix = "[", postfix = "]") { stableValueKey(it) }
-        is Iterable<*> -> value.joinToString(prefix = "[", postfix = "]") { stableValueKey(it) }
-        else -> value.toString()
-    }
 }
 
 private fun resolvePathValue(

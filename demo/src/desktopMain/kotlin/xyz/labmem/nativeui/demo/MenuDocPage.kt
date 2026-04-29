@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,29 +46,25 @@ import xyz.labmem.nativeui.components.NativeMenuMode
 import xyz.labmem.nativeui.components.NativeMenuNode
 import xyz.labmem.nativeui.components.NativeMenuOption
 import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeSelect
 import xyz.labmem.nativeui.components.NativeSplit
 import xyz.labmem.nativeui.components.NativeSplitValue
 import xyz.labmem.nativeui.components.NativeSwitch
 import xyz.labmem.nativeui.components.rememberNativeMenuController
+import xyz.labmem.nativeui.theme.NativeConfig
+import xyz.labmem.nativeui.theme.NativeConfigProvider
+import xyz.labmem.nativeui.theme.NativeLocale
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 @Composable
 fun MenuPageAdvanced() {
     DocPageHeader(
         title = "菜单 Menu",
-        subtitle = "本页按 Naive UI Menu 组件页的示例顺序重建，演示区域全部按内容自然撑开，不额外引入内部滚动条。",
+        subtitle = "没有吃的。",
     )
 
-    DocIntroSection(
-        summary = "Menu 用于承载层级导航、站点入口与局部功能切换，支持纵向、横向、压缩、反转、手风琴、渲染插槽与受控展开。",
-        notes = listOf(
-            "示例顺序对齐官方 light/components/menu 页面：水平菜单、选中和路由、批量渲染、展开子菜单、缩进、压缩菜单、反转、长标签、手风琴、router-link、自定义字段、展开选中的值、显示隐藏、Debug、Show debug。",
-            "本页示例全部取消内部滚动容器，卡片高度随内容动态增长；需要滚动时只由整个文档页统一滚动。",
-            "“自定义字段”示例当前通过数据映射实现同等效果，后续若补齐组件级字段映射 API，可直接替换为原生参数。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "与 Naive UI Menu 组件页同顺序展示") {
+    DocSection(title = "组件示例") {
         DocCardColumn(cards = { menuDocCards() })
     }
 
@@ -87,7 +83,7 @@ fun MenuPageAdvanced() {
             DocApiRow("iconSize", "Dp", "20.dp", "正常状态图标尺寸"),
             DocApiRow("collapsedIconSize", "Dp", "24.dp", "压缩状态图标尺寸"),
             DocApiRow("accordion", "Boolean", "false", "是否启用手风琴展开模式"),
-            DocApiRow("inverted", "Boolean", "false", "是否启用反转样式"),
+            DocApiRow("inverted", "Boolean?", "null", "显式值优先；null 时读取 Menu 全局默认，最终默认 false"),
             DocApiRow("responsive", "Boolean", "false", "横向菜单是否在超宽时走响应式处理"),
             DocApiRow("indent", "Dp", "32.dp", "每一级菜单的缩进"),
             DocApiRow("rootIndent", "Dp", "32.dp", "第一层菜单的缩进"),
@@ -114,14 +110,6 @@ fun MenuPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "当前 Menu 文档页已经切回官方组件页的阅读方式：单列、完整示例顺序、内容高度自适应、示例代码可切换。",
-        highlights = listOf(
-            "本页重点优先还原官方示例结构，而不是把所有演示揉成一个自定义集合页。",
-            "压缩菜单、反转、长标签、手风琴、显示隐藏和实例方法都已经拆成独立卡片，方便逐条验收。",
-            "后续如果你继续压 Menu 的组件能力，我会直接以这页为基准，不再回到之前那种自定义排法。",
-        ),
-    )
 }
 
 @Composable
@@ -303,67 +291,94 @@ private fun menuNodeLabel(node: NativeMenuNode): String {
     }
 }
 
+@Composable
+private fun localizedMenuOptions(options: List<NativeMenuNode>): List<NativeMenuNode> {
+    val locale = NativeThemeDefaults.locale
+    return remember(options, locale.localeTag) { localizeMenuNodes(options, locale) }
+}
+
+private fun localizeMenuNodes(
+    options: List<NativeMenuNode>,
+    locale: NativeLocale,
+): List<NativeMenuNode> {
+    return options.map { node ->
+        when (node) {
+            is NativeMenuOption -> node.copy(
+                label = locale.demoText(node.label),
+                children = localizeMenuNodes(node.children, locale),
+            )
+
+            is NativeMenuGroupOption -> node.copy(
+                label = locale.demoText(node.label),
+                children = localizeMenuNodes(node.children, locale).filterIsInstance<NativeMenuOption>(),
+            )
+
+            else -> node
+        }
+    }
+}
+
 private fun buildNovelMenuOptions(): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
             key = "hear-the-wind-sing",
-            label = "且听风吟",
+            label = demoStaticText("且听风吟"),
             icon = { MenuIconForKey("hear-the-wind-sing") },
         ),
         NativeMenuOption(
             key = "pinball-1973",
-            label = "1973 年的弹珠玩具",
+            label = demoStaticText("1973 年的弹珠玩具"),
             icon = { MenuIconForKey("pinball-1973") },
             disabled = true,
             children = listOf(
-                NativeMenuOption(key = "rat", label = "鼠"),
+                NativeMenuOption(key = "rat", label = demoStaticText("鼠")),
             ),
         ),
         NativeMenuOption(
             key = "a-wild-sheep-chase",
-            label = "寻羊冒险记",
+            label = demoStaticText("寻羊冒险记"),
             icon = { MenuIconForKey("a-wild-sheep-chase") },
             disabled = true,
         ),
         NativeMenuOption(
             key = "dance-dance-dance",
-            label = "舞，舞，舞",
+            label = demoStaticText("舞，舞，舞"),
             icon = { MenuIconForKey("dance-dance-dance") },
             children = listOf(
                 NativeMenuGroupOption(
                     key = "people",
-                    label = "人物",
+                    label = demoStaticText("人物"),
                     children = listOf(
                         NativeMenuOption(
                             key = "narrator",
-                            label = "叙事者",
+                            label = demoStaticText("叙事者"),
                             icon = { MenuIconForKey("narrator") },
                         ),
                         NativeMenuOption(
                             key = "sheep-man",
-                            label = "羊男",
+                            label = demoStaticText("羊男"),
                             icon = { MenuIconForKey("sheep-man") },
                         ),
                     ),
                 ),
                 NativeMenuOption(
                     key = "beverage",
-                    label = "饮品",
+                    label = demoStaticText("饮品"),
                     icon = { MenuIconForKey("beverage") },
                     children = listOf(
-                        NativeMenuOption(key = "whisky", label = "威士忌"),
+                        NativeMenuOption(key = "whisky", label = demoStaticText("威士忌")),
                     ),
                 ),
                 NativeMenuOption(
                     key = "food",
-                    label = "食物",
+                    label = demoStaticText("食物"),
                     children = listOf(
-                        NativeMenuOption(key = "sandwich", label = "三明治"),
+                        NativeMenuOption(key = "sandwich", label = demoStaticText("三明治")),
                     ),
                 ),
                 NativeMenuOption(
                     key = "the-past-increases-the-future-recedes",
-                    label = "过去增多，未来减少",
+                    label = demoStaticText("过去增多，未来减少"),
                 ),
             ),
         ),
@@ -374,7 +389,7 @@ private fun buildSelectMenuOptions(): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
             key = "go-back-home",
-            label = "回家",
+            label = demoStaticText("回家"),
             icon = { MenuIconForKey("go-back-home") },
         ),
         NativeMenuDividerOption(key = "divider-1"),
@@ -385,12 +400,12 @@ private fun buildLongLabelMenuOptions(): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
             key = "1",
-            label = "电灯熄灭 物换星移 泥牛入海",
+            label = demoStaticText("电灯熄灭 物换星移 泥牛入海"),
             icon = { MenuIconForKey("1") },
         ),
         NativeMenuOption(
             key = "2",
-            label = "黑暗好像 一颗巨石 按在胸口",
+            label = demoStaticText("黑暗好像 一颗巨石 按在胸口"),
             icon = { MenuIconForKey("2") },
         ),
     )
@@ -400,39 +415,39 @@ private fun buildAccordionMenuOptions(): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
             key = "fish",
-            label = "鱼",
+            label = demoStaticText("鱼"),
             icon = { MenuIconForKey("fish") },
             children = listOf(
                 NativeMenuOption(
                     key = "braise",
-                    label = "红烧",
+                    label = demoStaticText("红烧"),
                     children = listOf(
-                        NativeMenuOption(key = "spicy", label = "加辣"),
+                        NativeMenuOption(key = "spicy", label = demoStaticText("加辣")),
                     ),
                 ),
                 NativeMenuOption(
                     key = "steamed",
-                    label = "清蒸",
+                    label = demoStaticText("清蒸"),
                     children = listOf(
-                        NativeMenuOption(key = "no-green-onion", label = "不要葱"),
+                        NativeMenuOption(key = "no-green-onion", label = demoStaticText("不要葱")),
                     ),
                 ),
             ),
         ),
         NativeMenuOption(
             key = "bear-paw",
-            label = "熊掌",
+            label = demoStaticText("熊掌"),
             icon = { MenuIconForKey("bear-paw") },
             children = listOf(
-                NativeMenuOption(key = "protect-wild-animals", label = "保护野生动物"),
+                NativeMenuOption(key = "protect-wild-animals", label = demoStaticText("保护野生动物")),
             ),
         ),
         NativeMenuOption(
             key = "both",
-            label = "两个都要",
+            label = demoStaticText("两个都要"),
             icon = { MenuIconForKey("both") },
             children = listOf(
-                NativeMenuOption(key = "can-not", label = "鱼和熊掌不可兼得"),
+                NativeMenuOption(key = "can-not", label = demoStaticText("鱼和熊掌不可兼得")),
             ),
         ),
     )
@@ -442,12 +457,12 @@ private fun buildRouterMenuOptions(): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
             key = "go-back-home",
-            label = "回家",
+            label = demoStaticText("回家"),
             icon = { MenuIconForKey("go-back-home") },
         ),
         NativeMenuOption(
             key = "go-to-work",
-            label = "上班",
+            label = demoStaticText("上班"),
             icon = { MenuIconForKey("go-to-work") },
         ),
     )
@@ -457,23 +472,23 @@ private fun buildExpandSelectedMenuOptions(): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
             key = "学五",
-            label = "学五",
+            label = demoStaticText("学五"),
             children = listOf(
-                NativeMenuOption(key = "难吃", label = "难吃"),
+                NativeMenuOption(key = "难吃", label = demoStaticText("难吃")),
             ),
         ),
         NativeMenuOption(
             key = "学一",
-            label = "学一",
+            label = demoStaticText("学一"),
             children = listOf(
-                NativeMenuOption(key = "也难吃", label = "也难吃"),
+                NativeMenuOption(key = "也难吃", label = demoStaticText("也难吃")),
             ),
         ),
         NativeMenuOption(
             key = "燕南",
-            label = "燕南",
+            label = demoStaticText("燕南"),
             children = listOf(
-                NativeMenuOption(key = "依然难吃", label = "依然难吃"),
+                NativeMenuOption(key = "依然难吃", label = demoStaticText("依然难吃")),
             ),
         ),
     )
@@ -483,21 +498,21 @@ private fun buildRoleMenuOptions(showFishingBook: Boolean): List<NativeMenuNode>
     return listOf(
         NativeMenuOption(
             key = "1",
-            label = "提升效率的法宝",
+            label = demoStaticText("提升效率的法宝"),
             icon = { MenuIconForKey("1") },
             children = listOf(
-                NativeMenuOption(key = "2", label = "如何提高产出"),
+                NativeMenuOption(key = "2", label = demoStaticText("如何提高产出")),
             ),
         ),
         NativeMenuOption(
             key = "3",
-            label = "摸鱼宝典",
+            label = demoStaticText("摸鱼宝典"),
             icon = { MenuIconForKey("hear-the-wind-sing") },
             show = showFishingBook,
             children = listOf(
-                NativeMenuOption(key = "4", label = "你摸鱼"),
-                NativeMenuOption(key = "5", label = "我摸鱼"),
-                NativeMenuOption(key = "6", label = "老板宝马变青桔"),
+                NativeMenuOption(key = "4", label = demoStaticText("你摸鱼")),
+                NativeMenuOption(key = "5", label = demoStaticText("我摸鱼")),
+                NativeMenuOption(key = "6", label = demoStaticText("老板宝马变青桔")),
             ),
         ),
     )
@@ -507,13 +522,13 @@ private fun buildDebugMenuOptions(): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
             key = "hear-the-wind-sing",
-            label = "Hear the Wind Sing",
+            label = demoStaticText("Hear the Wind Sing"),
             icon = { MenuIconForKey("hear-the-wind-sing") },
             extra = { MenuExtraTag("debug") },
         ),
         NativeMenuOption(
             key = "pinball-1973",
-            label = "Pinball 1973",
+            label = demoStaticText("Pinball 1973"),
             icon = { MenuIconForKey("pinball-1973") },
             extra = { MenuExtraTag("debug 1937") },
             children = listOf(
@@ -527,16 +542,45 @@ private fun buildDebugMenuOptions(): List<NativeMenuNode> {
     )
 }
 
+private fun buildI18nMenuOptions(locale: NativeLocale): List<NativeMenuNode> {
+    return listOf(
+        NativeMenuOption(
+            key = "config-provider",
+            label = locale.t("demo.i18n.menu.configProvider"),
+            icon = { MenuIconForKey("go-to-work") },
+            children = listOf(
+                NativeMenuOption(
+                    key = "theme",
+                    label = locale.t("demo.i18n.menu.theme"),
+                ),
+                NativeMenuOption(
+                    key = "locale",
+                    label = locale.t("demo.i18n.menu.locale"),
+                ),
+                NativeMenuOption(
+                    key = "component-defaults",
+                    label = locale.t("demo.i18n.menu.componentDefaults"),
+                ),
+            ),
+        ),
+        NativeMenuOption(
+            key = "form",
+            label = locale.t("demo.i18n.menu.form"),
+            icon = { MenuIconForKey("1") },
+        ),
+    )
+}
+
 private fun buildShowDebugMenuOptions(): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
             key = "hear-the-wind-sing",
-            label = "Hear the Wind Sing",
+            label = demoStaticText("Hear the Wind Sing"),
             icon = { MenuIconForKey("hear-the-wind-sing") },
         ),
         NativeMenuOption(
             key = "pinball-1973",
-            label = "Pinball 1973",
+            label = demoStaticText("Pinball 1973"),
             icon = { MenuIconForKey("pinball-1973") },
             disabled = true,
             children = listOf(
@@ -545,28 +589,28 @@ private fun buildShowDebugMenuOptions(): List<NativeMenuNode> {
         ),
         NativeMenuOption(
             key = "a-wild-sheep-chase",
-            label = "A Wild Sheep Chase",
+            label = demoStaticText("A Wild Sheep Chase"),
             icon = { MenuIconForKey("a-wild-sheep-chase") },
             disabled = true,
         ),
         NativeMenuOption(
             key = "dance-dance-dance",
-            label = "Dance Dance Dance",
+            label = demoStaticText("Dance Dance Dance"),
             icon = { MenuIconForKey("dance-dance-dance") },
             children = listOf(
                 NativeMenuGroupOption(
                     key = "people",
-                    label = "People",
+                    label = demoStaticText("People"),
                     children = listOf(
                         NativeMenuOption(
                             key = "narrator",
-                            label = "Narrator",
+                            label = demoStaticText("Narrator"),
                             icon = { MenuIconForKey("narrator") },
                             show = false,
                         ),
                         NativeMenuOption(
                             key = "sheep-man",
-                            label = "Sheep Man",
+                            label = demoStaticText("Sheep Man"),
                             icon = { MenuIconForKey("sheep-man") },
                             show = false,
                         ),
@@ -574,22 +618,22 @@ private fun buildShowDebugMenuOptions(): List<NativeMenuNode> {
                 ),
                 NativeMenuOption(
                     key = "beverage",
-                    label = "Beverage",
+                    label = demoStaticText("Beverage"),
                     icon = { MenuIconForKey("beverage") },
                     children = listOf(
-                        NativeMenuOption(key = "whisky", label = "Whisky"),
+                        NativeMenuOption(key = "whisky", label = demoStaticText("Whisky")),
                     ),
                 ),
                 NativeMenuOption(
                     key = "food",
-                    label = "Food",
+                    label = demoStaticText("Food"),
                     children = listOf(
-                        NativeMenuOption(key = "sandwich", label = "Sandwich"),
+                        NativeMenuOption(key = "sandwich", label = demoStaticText("Sandwich")),
                     ),
                 ),
                 NativeMenuOption(
                     key = "the-past-increases-the-future-recedes",
-                    label = "The past increases. The future recedes.",
+                    label = demoStaticText("The past increases. The future recedes."),
                 ),
             ),
         ),
@@ -709,13 +753,14 @@ private fun BackendMenuNode.toNativeMenuNode(): NativeMenuNode {
 @Composable
 private fun menuDocCards(): List<DocDemoCardSpec> {
     val palette = NativeThemeDefaults.palette
+    val pageLocale = NativeThemeDefaults.locale
 
     return listOf(
         DocDemoCardSpec(
             title = "水平菜单",
             description = "一个横向菜单，保留官方示例里的 Split 包裹关系，用于表现响应式横向导航。",
             code = { """
-                val options = buildNovelMenuOptions()
+                val options = localizedMenuOptions(buildNovelMenuOptions())
                 var activeKey by remember { mutableStateOf<Any?>("hear-the-wind-sing") }
                 
                 NativeSplit(
@@ -749,7 +794,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             NativeMenu(
-                                options = buildNovelMenuOptions(),
+                                options = localizedMenuOptions(buildNovelMenuOptions()),
                                 mode = NativeMenuMode.Horizontal,
                                 value = activeKey,
                                 responsive = true,
@@ -764,13 +809,83 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             }
         },
         DocDemoCardSpec(
+            title = pageLocale.t("demo.i18n.title"),
+            description = "语言包来自 JSON，文案使用 ICU4J MessageFormat，通过 NativeTheme 或 NativeConfigProvider 注入。",
+            code = { """
+                NativeConfigProvider(
+                    config = NativeConfig(locale = NativeLocale.forLocaleTag("en-US"))
+                ) {
+                    val locale = NativeThemeDefaults.locale
+                    NativeMenu(options = buildI18nMenuOptions(locale))
+                    NativeSelect(
+                        options = emptyList(),
+                        value = null,
+                        onValueChange = {},
+                        filterable = true,
+                        showOnFocus = true
+                    )
+                }
+            """.trimIndent() },
+        ) {
+            var useEnglish by remember { mutableStateOf(false) }
+            val locale = NativeLocale.forLocaleTag(if (useEnglish) "en-US" else "zh-CN")
+            NativeConfigProvider(config = NativeConfig(locale = locale)) {
+                val currentLocale = NativeThemeDefaults.locale
+                val options = buildI18nMenuOptions(currentLocale)
+                var activeKey by remember(currentLocale.date.localeTag) { mutableStateOf<Any?>("locale") }
+                var selectValue by remember(currentLocale.date.localeTag) { mutableStateOf<String?>(null) }
+                MenuDemoViewport {
+                    DocDemoRow {
+                        NativeSwitch(
+                            value = useEnglish,
+                            checkedContent = { Text("EN", fontSize = 11.sp) },
+                            uncheckedContent = { Text(demoText("中"), fontSize = 11.sp) },
+                            onValueChange = { useEnglish = it as Boolean },
+                        )
+                        Text(
+                            text = if (useEnglish) "English" else "中文",
+                            color = palette.textMuted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Box(modifier = Modifier.width(240.dp)) {
+                            NativeMenu(
+                                options = options,
+                                value = activeKey,
+                                defaultExpandedKeys = listOf("config-provider"),
+                                onUpdateValue = { key, _ -> activeKey = key },
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.width(240.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = currentLocale.t("demo.i18n.selectHint"),
+                                color = palette.textMuted,
+                                fontSize = 12.sp,
+                            )
+                            NativeSelect(
+                                options = emptyList(),
+                                value = selectValue,
+                                onValueChange = { selectValue = it },
+                                filterable = true,
+                                showOnFocus = true,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        DocDemoCardSpec(
             title = "选中和路由",
             description = "通常可以在这里接路由，当前示例保留选中变化和带链接语义的标签渲染。",
             code = { """
                 var lastEvent by remember { mutableStateOf("尚未触发事件") }
                 
                 NativeMenu(
-                    options = buildSelectMenuOptions(),
+                    options = localizedMenuOptions(buildSelectMenuOptions()),
                     renderLabel = { node ->
                         if (node.key == "go-back-home") {
                             MenuLinkText("回家")
@@ -788,11 +903,11 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(360.dp)) {
                     NativeMenu(
-                        options = buildSelectMenuOptions(),
+                        options = localizedMenuOptions(buildSelectMenuOptions()),
                         renderLabel = { node ->
                             when (node.key) {
-                                "go-back-home" -> MenuLinkText("回家")
-                                "hear-the-wind-sing" -> MenuLinkText("且听风吟")
+                                "go-back-home" -> MenuLinkText(demoText("回家"))
+                                "hear-the-wind-sing" -> MenuLinkText(demoText("且听风吟"))
                                 else -> Text(menuNodeLabel(node), color = palette.text, fontSize = 13.sp)
                             }
                         },
@@ -815,10 +930,10 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                     width = 240.dp,
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = "内容"
+                    contentLabel = demoText("内容")
                 ) {
                     NativeMenu(
-                        options = buildNovelMenuOptions(),
+                        options = localizedMenuOptions(buildNovelMenuOptions()),
                         collapsed = collapsed,
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp,
@@ -836,24 +951,24 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         value = collapsed,
                         onValueChange = { collapsed = it as Boolean },
                     )
-                    Text("切换压缩状态", color = palette.textMuted, fontSize = 12.sp)
+                    Text(demoText("切换压缩状态"), color = palette.textMuted, fontSize = 12.sp)
                 }
                 MenuSiderScene(
                     height = 286.dp,
                     width = 240.dp,
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = "内容",
+                    contentLabel = demoText(demoText("内容")),
                 ) {
                     NativeMenu(
-                        options = buildNovelMenuOptions(),
+                        options = localizedMenuOptions(buildNovelMenuOptions()),
                         collapsed = collapsed,
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp,
                         renderLabel = { node ->
                             when (node.key) {
-                                "hear-the-wind-sing" -> MenuLinkText("且听风吟")
-                                "whisky" -> MenuLinkText("威士忌")
+                                "hear-the-wind-sing" -> MenuLinkText(demoText("且听风吟"))
+                                "whisky" -> MenuLinkText(demoText("威士忌"))
                                 else -> Text(menuNodeLabel(node), color = palette.text, fontSize = 13.sp)
                             }
                         },
@@ -875,7 +990,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 var lastEvent by remember { mutableStateOf("尚未触发展开事件") }
                 
                 NativeMenu(
-                    options = buildNovelMenuOptions(),
+                    options = localizedMenuOptions(buildNovelMenuOptions()),
                     defaultExpandedKeys = listOf("dance-dance-dance", "food"),
                     onUpdateExpandedKeys = { keys ->
                         lastEvent = "onUpdateExpandedKeys: ${'$'}keys"
@@ -887,7 +1002,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(240.dp)) {
                     NativeMenu(
-                        options = buildNovelMenuOptions(),
+                        options = localizedMenuOptions(buildNovelMenuOptions()),
                         defaultExpandedKeys = listOf("dance-dance-dance", "food"),
                         onUpdateExpandedKeys = { keys ->
                             lastEvent = "onUpdateExpandedKeys: $keys"
@@ -902,7 +1017,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             description = "可以通过 indent 和 rootIndent 控制层级间距，rootIndent 只影响第一层。",
             code = { """
                 NativeMenu(
-                    options = buildNovelMenuOptions(),
+                    options = localizedMenuOptions(buildNovelMenuOptions()),
                     rootIndent = 36.dp,
                     indent = 12.dp
                 )
@@ -911,7 +1026,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(240.dp)) {
                     NativeMenu(
-                        options = buildNovelMenuOptions(),
+                        options = localizedMenuOptions(buildNovelMenuOptions()),
                         rootIndent = 36.dp,
                         indent = 12.dp,
                     )
@@ -928,10 +1043,10 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 MenuSiderScene(
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = "内容"
+                    contentLabel = demoText("内容")
                 ) {
                     NativeMenu(
-                        options = buildNovelMenuOptions(),
+                        options = localizedMenuOptions(buildNovelMenuOptions()),
                         value = activeKey,
                         collapsed = collapsed,
                         collapsedWidth = 64.dp,
@@ -949,15 +1064,15 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         value = collapsed,
                         onValueChange = { collapsed = it as Boolean },
                     )
-                    Text("压缩", color = palette.textMuted, fontSize = 12.sp)
+                    Text(demoText("压缩"), color = palette.textMuted, fontSize = 12.sp)
                 }
                 MenuSiderScene(
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = "内容",
+                    contentLabel = demoText(demoText("内容")),
                 ) {
                     NativeMenu(
-                        options = buildNovelMenuOptions(),
+                        options = localizedMenuOptions(buildNovelMenuOptions()),
                         value = activeKey,
                         collapsed = collapsed,
                         collapsedWidth = 64.dp,
@@ -975,10 +1090,10 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 
                 MenuSiderScene(
                     inverted = inverted,
-                    contentLabel = "内容"
+                    contentLabel = demoText("内容")
                 ) {
                     NativeMenu(
-                        options = buildNovelMenuOptions(),
+                        options = localizedMenuOptions(buildNovelMenuOptions()),
                         inverted = inverted,
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp
@@ -997,10 +1112,10 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 }
                 MenuSiderScene(
                     inverted = inverted,
-                    contentLabel = "内容",
+                    contentLabel = demoText(demoText("内容")),
                 ) {
                     NativeMenu(
-                        options = buildNovelMenuOptions(),
+                        options = localizedMenuOptions(buildNovelMenuOptions()),
                         inverted = inverted,
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp,
@@ -1014,7 +1129,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             code = { """
                 NativeMenu(
                     modifier = Modifier.width(180.dp),
-                    options = buildLongLabelMenuOptions(),
+                    options = localizedMenuOptions(buildLongLabelMenuOptions()),
                     defaultValue = "1"
                 )
             """.trimIndent() },
@@ -1023,7 +1138,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 Box(modifier = Modifier.width(180.dp)) {
                     NativeMenu(
                         modifier = Modifier.fillMaxWidth(),
-                        options = buildLongLabelMenuOptions(),
+                        options = localizedMenuOptions(buildLongLabelMenuOptions()),
                         defaultValue = "1",
                     )
                 }
@@ -1034,7 +1149,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             description = "像手风琴一样，同层只能展开一个父级菜单。",
             code = { """
                 NativeMenu(
-                    options = buildAccordionMenuOptions(),
+                    options = localizedMenuOptions(buildAccordionMenuOptions()),
                     defaultExpandedKeys = listOf("fish", "braise"),
                     accordion = true
                 )
@@ -1043,7 +1158,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(240.dp)) {
                     NativeMenu(
-                        options = buildAccordionMenuOptions(),
+                        options = localizedMenuOptions(buildAccordionMenuOptions()),
                         defaultExpandedKeys = listOf("fish", "braise"),
                         accordion = true,
                     )
@@ -1055,7 +1170,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             description = "在桌面端用 renderLabel 模拟路由入口的标签样式，保持官方示例的语义和排布。",
             code = { """
                 NativeMenu(
-                    options = buildRouterMenuOptions(),
+                    options = localizedMenuOptions(buildRouterMenuOptions()),
                     renderLabel = { node ->
                         MenuLinkText(menuNodeLabel(node))
                     }
@@ -1065,7 +1180,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(320.dp)) {
                     NativeMenu(
-                        options = buildRouterMenuOptions(),
+                        options = localizedMenuOptions(buildRouterMenuOptions()),
                         renderLabel = { node ->
                             MenuLinkText(menuNodeLabel(node))
                         },
@@ -1083,7 +1198,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 MenuSiderScene(
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = "内容"
+                    contentLabel = demoText("内容")
                 ) {
                     NativeMenu(
                         options = adaptedOptions,
@@ -1100,7 +1215,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 MenuSiderScene(
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = "内容",
+                    contentLabel = demoText(demoText("内容")),
                 ) {
                     NativeMenu(
                         options = adaptedOptions,
@@ -1127,7 +1242,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 NativeMenu(
                     controller = controller,
                     value = selectedKey,
-                    options = buildExpandSelectedMenuOptions(),
+                    options = localizedMenuOptions(buildExpandSelectedMenuOptions()),
                     accordion = accordion,
                     onUpdateValue = { key, _ -> selectedKey = key }
                 )
@@ -1151,13 +1266,13 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                     Text(if (accordion) "手风琴" else "普通", color = palette.textMuted, fontSize = 12.sp)
                 }
                 DocDemoRow {
-                    NativeButton(text = "选中第一项", level = NativeButtonLevel.Secondary, onClick = {
+                    NativeButton(text = demoText("选中第一项"), level = NativeButtonLevel.Secondary, onClick = {
                         selectAndExpand("难吃")
                     })
-                    NativeButton(text = "选中第二项", level = NativeButtonLevel.Secondary, onClick = {
+                    NativeButton(text = demoText("选中第二项"), level = NativeButtonLevel.Secondary, onClick = {
                         selectAndExpand("也难吃")
                     })
-                    NativeButton(text = "选中第三项", level = NativeButtonLevel.Secondary, onClick = {
+                    NativeButton(text = demoText("选中第三项"), level = NativeButtonLevel.Secondary, onClick = {
                         selectAndExpand("依然难吃")
                     })
                 }
@@ -1165,7 +1280,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                     NativeMenu(
                         controller = controller,
                         value = selectedKey,
-                        options = buildExpandSelectedMenuOptions(),
+                        options = localizedMenuOptions(buildExpandSelectedMenuOptions()),
                         accordion = accordion,
                         onUpdateValue = { key, _ -> selectedKey = key },
                     )
@@ -1177,7 +1292,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             description = "不同角色可以看到不同菜单，通过节点的 show 字段控制显示状态。",
             code = { """
                 var bossMode by remember { mutableStateOf(false) }
-                val options = buildRoleMenuOptions(showFishingBook = !bossMode)
+                val options = localizedMenuOptions(buildRoleMenuOptions(showFishingBook = !bossMode))
                 
                 NativeSwitch(
                     value = bossMode,
@@ -1195,8 +1310,8 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 DocDemoRow {
                     NativeSwitch(
                         value = bossMode,
-                        checkedContent = { Text("老板", fontSize = 11.sp) },
-                        uncheckedContent = { Text("打工人", fontSize = 11.sp) },
+                        checkedContent = { Text(demoText("老板"), fontSize = 11.sp) },
+                        uncheckedContent = { Text(demoText("打工人"), fontSize = 11.sp) },
                         onValueChange = { bossMode = it as Boolean },
                     )
                     Text(if (bossMode) "老板视角" else "打工人视角", color = palette.textMuted, fontSize = 12.sp)
@@ -1228,7 +1343,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         ) {
             MenuDemoViewport {
                 Box(modifier = Modifier.width(240.dp)) {
-                    NativeMenu(options = buildDebugMenuOptions())
+                    NativeMenu(options = localizedMenuOptions(buildDebugMenuOptions()))
                 }
             }
         },
@@ -1241,10 +1356,10 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 MenuSiderScene(
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = "内容"
+                    contentLabel = demoText("内容")
                 ) {
                     NativeMenu(
-                        options = buildShowDebugMenuOptions(),
+                        options = localizedMenuOptions(buildShowDebugMenuOptions()),
                         collapsed = collapsed,
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp
@@ -1259,15 +1374,15 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         value = collapsed,
                         onValueChange = { collapsed = it as Boolean },
                     )
-                    Text("压缩", color = palette.textMuted, fontSize = 12.sp)
+                    Text(demoText("压缩"), color = palette.textMuted, fontSize = 12.sp)
                 }
                 MenuSiderScene(
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = "内容",
+                    contentLabel = demoText(demoText("内容")),
                 ) {
                     NativeMenu(
-                        options = buildShowDebugMenuOptions(),
+                        options = localizedMenuOptions(buildShowDebugMenuOptions()),
                         collapsed = collapsed,
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp,

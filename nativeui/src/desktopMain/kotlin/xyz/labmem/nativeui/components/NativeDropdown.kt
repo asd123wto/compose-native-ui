@@ -692,7 +692,7 @@ fun NativeDropdown(
     onShowChange: ((Boolean) -> Unit)? = null,
     animated: Boolean = true,
     keyboard: Boolean = true,
-    inverted: Boolean = false,
+    inverted: Boolean? = null,
     arrow: Boolean = false,
     x: Int? = null,
     y: Int? = null,
@@ -726,6 +726,7 @@ fun NativeDropdown(
     val mergedShow = show ?: innerShow
     val menuHovered = menuPanelHovered || menuHoverCount > 0
     val activeKeyPath = remember(options, value) { findDropdownActivePath(options, value) }
+    val resolvedInverted = inverted ?: NativeThemeDefaults.componentDefaults.dropdown?.inverted ?: false
 
     fun armHoverKeepAlive(extraMs: Long = 220L) {
         if (trigger == NativeDropdownTrigger.Hover) {
@@ -859,7 +860,7 @@ fun NativeDropdown(
             NativeDropdownPopupMenu(
                 options = options,
                 menuSize = size,
-                inverted = inverted,
+                inverted = resolvedInverted,
                 animated = animated,
                 visible = popupVisible,
                 arrow = arrow,
@@ -1597,9 +1598,10 @@ private fun DropdownChevron(
     color: Color,
     expanded: Boolean,
 ) {
+    val motion = NativeThemeDefaults.motion
     val alpha by animateFloatAsState(
         targetValue = if (expanded) 1f else 0.86f,
-        animationSpec = tween(120, easing = NativeDropdownEasing),
+        animationSpec = tween(motion.durationFast, easing = NativeDropdownEasing),
         label = "nativeDropdownChevronAlpha",
     )
     Canvas(modifier = Modifier.size(12.dp).graphicsLayer(alpha = alpha)) {

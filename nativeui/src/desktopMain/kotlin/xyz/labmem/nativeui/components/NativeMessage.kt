@@ -85,7 +85,6 @@ data class NativeMessageItem(
 )
 
 private val MessageEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-private const val MessageExitCleanupMillis = 240L
 private enum class NativeMessagePhase {
     Visible,
     Exiting,
@@ -119,7 +118,7 @@ fun NativeMessage(
     modifier: Modifier = Modifier,
     title: String? = null,
     type: NativeMessageType = NativeMessageType.Info,
-    closable: Boolean = true,
+    closable: Boolean? = null,
     durationMillis: Long? = null,
     visible: Boolean = true,
     showIcon: Boolean = true,
@@ -135,6 +134,8 @@ fun NativeMessage(
 ) {
     val palette = NativeThemeDefaults.palette
     val messageTokens = NativeThemeDefaults.semantic.message
+    val motion = NativeThemeDefaults.motion
+    val resolvedClosable = closable ?: NativeThemeDefaults.componentDefaults.message?.closable ?: true
     val typeTokens = messageTokensOf(
         type = type,
         info = messageTokens.info,
@@ -198,18 +199,18 @@ fun NativeMessage(
 
     AnimatedVisibility(
         visibleState = transitionState,
-        enter = fadeIn(tween(160, easing = MessageEasing)) +
+        enter = fadeIn(tween(motion.durationFast, easing = MessageEasing)) +
             slideInVertically(
-                tween(220, easing = MessageEasing),
+                tween(motion.durationMid, easing = MessageEasing),
                 initialOffsetY = { if (fromBottom) 20 else -20 },
             ) +
-            scaleIn(tween(220, easing = MessageEasing), initialScale = 0.95f),
-        exit = fadeOut(tween(190, easing = MessageEasing)) +
+            scaleIn(tween(motion.durationMid, easing = MessageEasing), initialScale = 0.95f),
+        exit = fadeOut(tween(motion.durationFast, easing = MessageEasing)) +
             slideOutVertically(
-                tween(190, easing = MessageEasing),
+                tween(motion.durationFast, easing = MessageEasing),
                 targetOffsetY = { if (fromBottom) 14 else -14 },
             ) +
-            scaleOut(tween(190, easing = MessageEasing), targetScale = 0.98f),
+            scaleOut(tween(motion.durationFast, easing = MessageEasing), targetScale = 0.98f),
         modifier = modifier,
     ) {
         Row(
@@ -303,7 +304,7 @@ fun NativeMessage(
                     }
                 }
 
-                if (closable) {
+            if (resolvedClosable) {
                     val closeInteraction = remember { MutableInteractionSource() }
                     val closeHovered by closeInteraction.collectIsHoveredAsState()
                     val closePressed by closeInteraction.collectIsPressedAsState()
@@ -439,6 +440,8 @@ fun NativeMessageViewport(
     edgePadding: Dp = 24.dp,
 ) {
     var nodes by remember { mutableStateOf(listOf<NativeMessageNode>()) }
+    val motion = NativeThemeDefaults.motion
+    val exitCleanupMillis = motion.durationMid.toLong()
     val fromBottom = remember(placement) {
         placement == NativeMessagePlacement.Bottom ||
             placement == NativeMessagePlacement.BottomLeft ||
@@ -498,7 +501,7 @@ fun NativeMessageViewport(
                 .align(viewportAlignment)
                 .padding(horizontal = edgePadding, vertical = 12.dp)
                 .width(width)
-                .animateContentSize(animationSpec = tween(220, easing = MessageEasing)),
+                .animateContentSize(animationSpec = tween(motion.durationMid, easing = MessageEasing)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -508,7 +511,7 @@ fun NativeMessageViewport(
 
                 LaunchedEffect(node.phase, node.item.id) {
                     if (node.phase == NativeMessagePhase.Exiting) {
-                        delay(MessageExitCleanupMillis)
+                        delay(exitCleanupMillis)
                         nodes = nodes.filterNot { it.item.id == node.item.id }
                     }
                 }
@@ -516,13 +519,13 @@ fun NativeMessageViewport(
                 AnimatedVisibility(
                     visible = isVisible,
                     enter = expandVertically(
-                        animationSpec = tween(220, easing = MessageEasing),
+                        animationSpec = tween(motion.durationMid, easing = MessageEasing),
                         expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                    ) + fadeIn(tween(160, easing = MessageEasing)),
+                    ) + fadeIn(tween(motion.durationFast, easing = MessageEasing)),
                     exit = shrinkVertically(
-                        animationSpec = tween(220, easing = MessageEasing),
+                        animationSpec = tween(motion.durationMid, easing = MessageEasing),
                         shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                    ) + fadeOut(tween(180, easing = MessageEasing)),
+                    ) + fadeOut(tween(motion.durationFast, easing = MessageEasing)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     NativeMessage(

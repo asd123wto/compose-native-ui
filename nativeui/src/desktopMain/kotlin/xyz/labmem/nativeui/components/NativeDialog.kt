@@ -80,19 +80,26 @@ fun NativeDialog(
     title: String,
     content: String,
     modifier: Modifier = Modifier,
-    confirmText: String = "确定",
-    cancelText: String = "取消",
-    closable: Boolean = true,
-    closeOnEsc: Boolean = false,
-    closeOnClickOutside: Boolean = false,
+    confirmText: String? = null,
+    cancelText: String? = null,
+    closable: Boolean? = null,
+    closeOnEsc: Boolean? = null,
+    closeOnClickOutside: Boolean? = null,
     mode: NativeDialogMode = NativeDialogMode.InWindow,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
     onDismissRequest: (() -> Unit)? = onCancel,
 ) {
     val motion = NativeThemeDefaults.motion
+    val dialogDefaults = NativeThemeDefaults.componentDefaults.dialog
+    val locale = NativeThemeDefaults.locale
+    val resolvedConfirmText = confirmText ?: locale.dialogConfirmText
+    val resolvedCancelText = cancelText ?: locale.dialogCancelText
+    val resolvedClosable = closable ?: dialogDefaults?.closable ?: true
+    val resolvedCloseOnEsc = closeOnEsc ?: dialogDefaults?.closeOnEsc ?: false
+    val resolvedCloseOnClickOutside = closeOnClickOutside ?: dialogDefaults?.closeOnClickOutside ?: false
     val enterDuration = motion.durationMid
-    val exitDuration = motion.durationFast + 110
+    val exitDuration = motion.durationFast
 
     var mounted by remember { mutableStateOf(show) }
     var entered by remember { mutableStateOf(false) }
@@ -136,11 +143,11 @@ fun NativeDialog(
             panelModifier = modifier,
             title = title,
             content = content,
-            confirmText = confirmText,
-            cancelText = cancelText,
-            closable = closable,
-            closeOnEsc = closeOnEsc,
-            closeOnClickOutside = closeOnClickOutside,
+            confirmText = resolvedConfirmText,
+            cancelText = resolvedCancelText,
+            closable = resolvedClosable,
+            closeOnEsc = resolvedCloseOnEsc,
+            closeOnClickOutside = resolvedCloseOnClickOutside,
             onConfirm = onConfirm,
             onCancel = onCancel,
             onDismissRequest = onDismissRequest,
@@ -153,11 +160,11 @@ fun NativeDialog(
             panelModifier = modifier,
             title = title,
             content = content,
-            confirmText = confirmText,
-            cancelText = cancelText,
-            closable = closable,
-            closeOnEsc = closeOnEsc,
-            closeOnClickOutside = closeOnClickOutside,
+            confirmText = resolvedConfirmText,
+            cancelText = resolvedCancelText,
+            closable = resolvedClosable,
+            closeOnEsc = resolvedCloseOnEsc,
+            closeOnClickOutside = resolvedCloseOnClickOutside,
             onConfirm = onConfirm,
             onCancel = onCancel,
             onDismissRequest = onDismissRequest,

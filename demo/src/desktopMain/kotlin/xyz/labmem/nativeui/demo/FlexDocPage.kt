@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -41,26 +41,18 @@ fun FlexPageAdvanced() {
     DocLazyPage {
         item {
             DocPageHeader(
-        title = "弹性布局 Flex",
-        subtitle = "按 Naive UI Flex 文档顺序实现，统一为单列卡片展示并补充可交互调试示例。",
-    )
+                title = "弹性布局 Flex",
+                subtitle = "自 `2.37.0` 开始提供。",
+            )
 
         }
 
         item {
-            DocIntroSection(
-        summary = "Flex 使用原生 flex 语义组织子项，核心是 justify / align / wrap / vertical / size。推荐优先使用 Flex 来做排列与间距。",
-        notes = listOf(
-            "组件 API 对齐 Naive UI：align、inline、justify、size、vertical、wrap。",
-            "size 支持 small/medium/large、单值间距、水平垂直双间距。",
-            "示例顺序对齐 Naive：basic、vertical、from-end、space-between、space-around、center、grid-debug、rtl-debug。",
-        ),
-    )
 
         }
 
         item {
-            NativeSection(title = "组件示例", subtitle = "单列展示（与布局组件同标准）") {
+            DocSection(title = "组件示例") {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -290,19 +282,19 @@ fun FlexPageAdvanced() {
                             onClick = { wrapEnabled = !wrapEnabled },
                         )
                         NativeButton(
-                            text = "Small",
+                            text = demoStaticText("Small"),
                             size = NativeSize.Tiny,
                             level = if (sizeMode == NativeFlexSize.Small) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { sizeMode = NativeFlexSize.Small },
                         )
                         NativeButton(
-                            text = "Medium",
+                            text = demoStaticText("Medium"),
                             size = NativeSize.Tiny,
                             level = if (sizeMode == NativeFlexSize.Medium) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { sizeMode = NativeFlexSize.Medium },
                         )
                         NativeButton(
-                            text = "Large",
+                            text = demoStaticText("Large"),
                             size = NativeSize.Tiny,
                             level = if (sizeMode == NativeFlexSize.Large) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { sizeMode = NativeFlexSize.Large },
@@ -316,19 +308,19 @@ fun FlexPageAdvanced() {
                     }
                     DocDemoRow {
                         NativeButton(
-                            text = "Align:Start",
+                            text = demoStaticText("Align:Start"),
                             size = NativeSize.Tiny,
                             level = if (alignMode == "start") NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { alignMode = "start" },
                         )
                         NativeButton(
-                            text = "Align:Center",
+                            text = demoStaticText("Align:Center"),
                             size = NativeSize.Tiny,
                             level = if (alignMode == "center") NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { alignMode = "center" },
                         )
                         NativeButton(
-                            text = "Align:End",
+                            text = demoStaticText("Align:End"),
                             size = NativeSize.Tiny,
                             level = if (alignMode == "end") NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { alignMode = "end" },
@@ -347,7 +339,10 @@ fun FlexPageAdvanced() {
                         }
                     }
                     Text(
-                        text = "当前：align=$alignMode / wrap=$wrapEnabled / size=$sizeMode",
+                        text = demoText(
+                            "当前：align={align} / wrap={wrap} / size={size}",
+                            mapOf("align" to alignMode, "wrap" to wrapEnabled, "size" to sizeMode),
+                        ),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -390,14 +385,6 @@ fun FlexPageAdvanced() {
         }
 
         item {
-            DocSummarySection(
-        summary = "Flex 已按布局组件同标准完成：官方示例顺序、单列卡片、可切换代码、完整 API 表与增强调试示例。",
-        highlights = listOf(
-            "覆盖 Naive UI Flex 的核心能力与示例语义：排列、对齐、方向、换行与间距。",
-            "组件 API 与文档 API 一致，支持预设与自定义双轨间距模型。",
-            "与现有 Button/Layout 文档结构保持一致，后续组件可直接复用此模板。",
-        ),
-    )
         }
     }
 }

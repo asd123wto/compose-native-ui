@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,19 +59,11 @@ fun LayoutPageAdvanced() {
 
     DocPageHeader(
         title = "布局 Layout",
-        subtitle = "按 Naive UI Layout 文档示例结构重排：单列展示，每个卡片对应一个官方用法。",
+        subtitle = "布局是用来布局的。",
     )
 
-    DocIntroSection(
-        summary = "本页已按 Naive UI `layout` 组件的 demo 顺序打磨，并保留组件能力差异说明。",
-        notes = listOf(
-            "示例顺序：basic、set-padding、embedded、border、absolute、scrollbar、collapse、collapse-right、inverted、show-sider-content、scroll-to。",
-            "基础用法改为高对比色块（Header/Sider/Content/Footer），优先保证结构一眼可读。",
-            "在官方示例语义之外，补充了 Compose 桌面增强：可拖拽侧栏、断点自动折叠、滚动条模式切换、统一状态管理。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "单列展示，和 Naive UI Layout 页面阅读方式一致") {
+    DocSection(title = "组件示例") {
         DocCardColumn(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -161,11 +153,11 @@ fun LayoutPageAdvanced() {
                                             .padding(24.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        repeat(8) { Text("长文本示例（不推荐）", color = palette.textMuted) }
+                                        repeat(8) { Text(demoText("长文本示例（不推荐）"), color = palette.textMuted) }
                                     }
                                 }
                                 NativeLayoutContent {
-                                    LayoutCenterText("直接在外层设 padding（不推荐）")
+                                    LayoutCenterText(demoText("直接在外层设 padding（不推荐）"))
                                 }
                             }
                         }
@@ -178,11 +170,11 @@ fun LayoutPageAdvanced() {
                                             .padding(24.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
-                                        repeat(8) { Text("推荐", color = palette.text) }
+                                        repeat(8) { Text(demoText("推荐"), color = palette.text) }
                                     }
                                 }
                                 NativeLayoutContent {
-                                    LayoutCenterText("在内容层处理 padding（推荐）")
+                                    LayoutCenterText(demoText("在内容层处理 padding（推荐）"))
                                 }
                             }
                         }
@@ -208,7 +200,7 @@ fun LayoutPageAdvanced() {
                                     .border(1.dp, palette.border)
                                     .padding(16.dp),
                             ) {
-                                Text("只要是看到天边云一朵，逐天拢有好心情", color = palette.text)
+                                Text(demoText("只要是看到天边云一朵，逐天拢有好心情"), color = palette.text)
                             }
                         }
                     }
@@ -225,13 +217,13 @@ fun LayoutPageAdvanced() {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
                         Row(modifier = Modifier.fillMaxSize()) {
                             NativeLayoutSider(width = 200.dp, bordered = true) {
-                                LayoutCenterText("海淀桥")
+                                LayoutCenterText(demoText("海淀桥"))
                             }
                             NativeLayout {
                                 Column(modifier = Modifier.fillMaxSize()) {
-                                    NativeLayoutHeader(bordered = true) { LayoutCenterText("颐和园路") }
-                                    NativeLayoutContent { LayoutCenterText("平山道") }
-                                    NativeLayoutFooter(bordered = true) { LayoutCenterText("成府路") }
+                                    NativeLayoutHeader(bordered = true) { LayoutCenterText(demoText("颐和园路")) }
+                                    NativeLayoutContent { LayoutCenterText(demoText("平山道")) }
+                                    NativeLayoutFooter(bordered = true) { LayoutCenterText(demoText("成府路")) }
                                 }
                             }
                         }
@@ -263,7 +255,7 @@ fun LayoutPageAdvanced() {
                             bordered = true,
                         ) {
                             Column(modifier = Modifier.fillMaxSize()) {
-                                NativeLayoutHeader(height = 64.dp, bordered = true) { LayoutCenterText("颐和园路") }
+                                NativeLayoutHeader(height = 64.dp, bordered = true) { LayoutCenterText(demoText("颐和园路")) }
                                 Row(modifier = Modifier.weight(1f)) {
                                     NativeLayoutSider(width = 210.dp, bordered = true, scrollable = true) {
                                         LayoutLongTextColumn("海淀桥", 12)
@@ -272,7 +264,7 @@ fun LayoutPageAdvanced() {
                                         LayoutLongTextColumn("平山道", 12)
                                     }
                                 }
-                                NativeLayoutFooter(height = 64.dp, bordered = true) { LayoutCenterText("成府路") }
+                                NativeLayoutFooter(height = 64.dp, bordered = true) { LayoutCenterText(demoText("成府路")) }
                             }
                         }
                     }
@@ -287,7 +279,7 @@ fun LayoutPageAdvanced() {
                 ) {
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(360.dp), bordered = true) {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            NativeLayoutHeader(height = 64.dp, bordered = true) { LayoutCenterText("颐和园路") }
+                            NativeLayoutHeader(height = 64.dp, bordered = true) { LayoutCenterText(demoText("颐和园路")) }
                             Row(modifier = Modifier.weight(1f)) {
                                 NativeLayoutSider(width = 210.dp, bordered = true, scrollable = true) {
                                     LayoutLongTextColumn("海淀桥", 12)
@@ -296,7 +288,7 @@ fun LayoutPageAdvanced() {
                                     LayoutLongTextColumn("平山道", 12)
                                 }
                             }
-                            NativeLayoutFooter(height = 64.dp, bordered = true) { LayoutCenterText("成府路") }
+                            NativeLayoutFooter(height = 64.dp, bordered = true) { LayoutCenterText(demoText("成府路")) }
                         }
                     }
                 },
@@ -327,7 +319,7 @@ fun LayoutPageAdvanced() {
                                 ) {
                                     LayoutLongTextColumn("海淀桥", 5)
                                 }
-                                NativeLayoutContent { LayoutCenterText("平山道") }
+                                NativeLayoutContent { LayoutCenterText(demoText("平山道")) }
                             }
                         }
                         NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
@@ -339,9 +331,9 @@ fun LayoutPageAdvanced() {
                                     showTrigger = NativeLayoutSiderTrigger.Bar,
                                     bordered = true,
                                 ) {
-                                    LayoutCenterText("海淀桥")
+                                    LayoutCenterText(demoText("海淀桥"))
                                 }
-                                NativeLayoutContent { LayoutCenterText("平山道") }
+                                NativeLayoutContent { LayoutCenterText(demoText("平山道")) }
                             }
                         }
                     }
@@ -366,7 +358,7 @@ fun LayoutPageAdvanced() {
                             bordered = true,
                         ) {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                NativeLayoutContent(modifier = Modifier.weight(1f)) { LayoutCenterText("平山道") }
+                                NativeLayoutContent(modifier = Modifier.weight(1f)) { LayoutCenterText(demoText("平山道")) }
                                 NativeLayoutSider(
                                     position = NativeLayoutSiderPosition.Right,
                                     width = 240.dp,
@@ -388,7 +380,7 @@ fun LayoutPageAdvanced() {
                             bordered = true,
                         ) {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                NativeLayoutContent(modifier = Modifier.weight(1f)) { LayoutCenterText("平山道") }
+                                NativeLayoutContent(modifier = Modifier.weight(1f)) { LayoutCenterText(demoText("平山道")) }
                                 NativeLayoutSider(
                                     position = NativeLayoutSiderPosition.Right,
                                     width = 240.dp,
@@ -399,7 +391,7 @@ fun LayoutPageAdvanced() {
                                     onUpdateCollapsed = { collapsedRightTransform = it },
                                     bordered = true,
                                 ) {
-                                    LayoutCenterText("海淀桥")
+                                    LayoutCenterText(demoText("海淀桥"))
                                 }
                             }
                         }
@@ -468,7 +460,7 @@ fun LayoutPageAdvanced() {
                                 ) {
                                     LayoutLongTextColumn("海淀桥", 5)
                                 }
-                                NativeLayoutContent { LayoutCenterText("平山道") }
+                                NativeLayoutContent { LayoutCenterText(demoText("平山道")) }
                             }
                         }
                         NativeLayout(modifier = Modifier.fillMaxWidth().height(220.dp), hasSider = true, bordered = true) {
@@ -483,7 +475,7 @@ fun LayoutPageAdvanced() {
                                 ) {
                                     LayoutCollapsedSiderContent()
                                 }
-                                NativeLayoutContent { LayoutCenterText("平山道") }
+                                NativeLayoutContent { LayoutCenterText(demoText("平山道")) }
                             }
                         }
                     }
@@ -500,13 +492,13 @@ fun LayoutPageAdvanced() {
                 ) {
                     DocDemoRow {
                         NativeButton(
-                            text = "边栏滚到 120px",
+                            text = demoText("边栏滚到 120px"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                             onClick = { scrollSiderController.scrollTo(120) },
                         )
                         NativeButton(
-                            text = "内容滚到 120px",
+                            text = demoText("内容滚到 120px"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                             onClick = { scrollContentController.scrollTo(120) },
@@ -514,7 +506,7 @@ fun LayoutPageAdvanced() {
                     }
                     NativeLayout(modifier = Modifier.fillMaxWidth().height(360.dp), bordered = true) {
                         Column(modifier = Modifier.fillMaxSize()) {
-                            NativeLayoutHeader(height = 64.dp, bordered = true) { LayoutCenterText("颐和园路") }
+                            NativeLayoutHeader(height = 64.dp, bordered = true) { LayoutCenterText(demoText("颐和园路")) }
                             Row(modifier = Modifier.weight(1f)) {
                                 NativeLayoutSider(
                                     width = 220.dp,
@@ -531,7 +523,7 @@ fun LayoutPageAdvanced() {
                                     LayoutLongTextColumn("平山道", 12)
                                 }
                             }
-                            NativeLayoutFooter(height = 64.dp, bordered = true) { LayoutCenterText("成府路") }
+                            NativeLayoutFooter(height = 64.dp, bordered = true) { LayoutCenterText(demoText("成府路")) }
                         }
                     }
                 },
@@ -549,7 +541,10 @@ fun LayoutPageAdvanced() {
                     """.trimIndent() },
                 ) {
                     Text(
-                        text = "当前宽度：${resizableSiderWidth.value.toInt()}dp（拖动侧栏边缘或双击边缘重置）",
+                        text = demoText(
+                            "当前宽度：{width}dp（拖动侧栏边缘或双击边缘重置）",
+                            mapOf("width" to resizableSiderWidth.value.toInt()),
+                        ),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -567,7 +562,7 @@ fun LayoutPageAdvanced() {
                                 LayoutLongTextColumn("可拖拽边栏", 8)
                             }
                             NativeLayoutContent {
-                                LayoutCenterText("内容区（观察侧栏宽度变化）")
+                                LayoutCenterText(demoText("内容区（观察侧栏宽度变化）"))
                             }
                         }
                     }
@@ -584,19 +579,22 @@ fun LayoutPageAdvanced() {
                 ) {
                     DocDemoRow {
                         NativeButton(
-                            text = "窄容器",
+                            text = demoText("窄容器"),
                             size = NativeSize.Small,
                             level = if (breakpointPreviewWidth == 640) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { breakpointPreviewWidth = 640 },
                         )
                         NativeButton(
-                            text = "宽容器",
+                            text = demoText("宽容器"),
                             size = NativeSize.Small,
                             level = if (breakpointPreviewWidth == 960) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { breakpointPreviewWidth = 960 },
                         )
                         Text(
-                            text = "容器宽度：${breakpointPreviewWidth}dp，断点：520dp",
+                            text = demoText(
+                                "容器宽度：{width}dp，断点：520dp",
+                                mapOf("width" to breakpointPreviewWidth),
+                            ),
                             color = palette.textMuted,
                             fontSize = 12.sp,
                         )
@@ -621,7 +619,7 @@ fun LayoutPageAdvanced() {
                                     LayoutBreakpointSiderContent()
                                 }
                                 NativeLayoutContent {
-                                    LayoutCenterText("当容器变窄时自动折叠")
+                                    LayoutCenterText(demoText("当容器变窄时自动折叠"))
                                 }
                             }
                         }
@@ -639,19 +637,19 @@ fun LayoutPageAdvanced() {
                 ) {
                     DocDemoRow {
                         NativeButton(
-                            text = "Custom",
+                            text = demoStaticText("Custom"),
                             size = NativeSize.Small,
                             level = if (scrollbarMode == NativeLayoutScrollbarMode.Custom) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { scrollbarMode = NativeLayoutScrollbarMode.Custom },
                         )
                         NativeButton(
-                            text = "Hidden",
+                            text = demoStaticText("Hidden"),
                             size = NativeSize.Small,
                             level = if (scrollbarMode == NativeLayoutScrollbarMode.Hidden) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { scrollbarMode = NativeLayoutScrollbarMode.Hidden },
                         )
                         NativeButton(
-                            text = "Native",
+                            text = demoStaticText("Native"),
                             size = NativeSize.Small,
                             level = if (scrollbarMode == NativeLayoutScrollbarMode.Native) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { scrollbarMode = NativeLayoutScrollbarMode.Native },
@@ -687,7 +685,7 @@ fun LayoutPageAdvanced() {
                 ) {
                     DocDemoRow {
                         NativeButton(
-                            text = "滚动内容到 140px",
+                            text = demoText("滚动内容到 140px"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                             onClick = {
@@ -751,7 +749,7 @@ fun LayoutPageAdvanced() {
                                 LayoutLongTextColumn("自定义触发器", 6)
                             }
                             NativeLayoutContent {
-                                LayoutCenterText("自定义 trigger 已生效")
+                                LayoutCenterText(demoText("自定义 trigger 已生效"))
                             }
                         }
                     }
@@ -767,19 +765,19 @@ fun LayoutPageAdvanced() {
                 ) {
                     DocDemoRow {
                         NativeButton(
-                            text = "更快 120ms",
+                            text = demoText("更快 120ms"),
                             size = NativeSize.Small,
                             level = if (animationDuration == 120) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { animationDuration = 120 },
                         )
                         NativeButton(
-                            text = "默认 220ms",
+                            text = demoText("默认 220ms"),
                             size = NativeSize.Small,
                             level = if (animationDuration == 220) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { animationDuration = 220 },
                         )
                         NativeButton(
-                            text = "更慢 380ms",
+                            text = demoText("更慢 380ms"),
                             size = NativeSize.Small,
                             level = if (animationDuration == 380) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { animationDuration = 380 },
@@ -867,16 +865,6 @@ fun LayoutPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Layout 页已按 Naive UI 官方示例顺序与语义完成重排，并保留 Compose Desktop 场景下的可操作交互。",
-        highlights = listOf(
-            "单列示例卡片 + 官方同名用法（11 个示例）已对齐。",
-            "新增 Compose 增强能力：可拖拽侧栏、断点自动折叠、滚动条模式切换、统一状态管理。",
-            "继续补齐 P1/P2：触发器插槽化、折叠动效参数外置、触发器与拖拽柄键盘可访问。",
-            "基础用法改成高对比灰阶结构块，布局关系更清晰。",
-            "折叠、反转、滚动到、绝对定位都可直接验证真实行为。",
-        ),
-    )
 }
 
 

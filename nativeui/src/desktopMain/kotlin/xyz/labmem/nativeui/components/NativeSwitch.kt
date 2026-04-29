@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import kotlin.math.max
+import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeSwitchEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -132,6 +134,15 @@ private fun nativeSwitchSpec(size: NativeSwitchSize): NativeSwitchSpec {
     }
 }
 
+private fun nativeSwitchSizeFromNativeSize(size: NativeSize): NativeSwitchSize {
+    return when (size) {
+        NativeSize.Tiny,
+        NativeSize.Small -> NativeSwitchSize.Small
+        NativeSize.Medium -> NativeSwitchSize.Medium
+        NativeSize.Large -> NativeSwitchSize.Large
+    }
+}
+
 @Composable
 fun NativeSwitch(
     value: Any? = null,
@@ -140,9 +151,9 @@ fun NativeSwitch(
     defaultValue: Any = false,
     checkedValue: Any = true,
     uncheckedValue: Any = false,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     loading: Boolean = false,
-    size: NativeSwitchSize = NativeSwitchSize.Medium,
+    size: NativeSwitchSize? = null,
     round: Boolean = true,
     rubberBand: Boolean = true,
     railStyle: ((NativeSwitchRailInfo) -> NativeSwitchRailStyle)? = null,
@@ -157,7 +168,16 @@ fun NativeSwitch(
     val density = LocalDensity.current
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.switch
-    val spec = nativeSwitchSpec(size)
+    val switchDefaults = NativeThemeDefaults.componentDefaults.switch
+    val formFieldState = rememberNativeFormFieldState(
+        size = null,
+        disabled = disabled,
+        status = null,
+        defaultSize = switchDefaults?.size ?: NativeSize.Medium,
+    )
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedSize = size ?: nativeSwitchSizeFromNativeSize(formFieldState.size)
+    val spec = nativeSwitchSpec(resolvedSize)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val pressedByMouse by interactionSource.collectIsPressedAsState()
@@ -167,7 +187,7 @@ fun NativeSwitch(
 
     val mergedValue = value ?: uncontrolledValue
     val checked = mergedValue == checkedValue
-    val interactive = !disabled && !loading
+    val interactive = !resolvedDisabled && !loading
     val pressed = interactive && (pressedByMouse || pressedByKey)
     val railStyleUnchecked = railStyle?.invoke(NativeSwitchRailInfo(focused = focused, checked = false))
     val railStyleChecked = railStyle?.invoke(NativeSwitchRailInfo(focused = focused, checked = true))
@@ -176,11 +196,13 @@ fun NativeSwitch(
         if (value == null) uncontrolledValue = next
         onValueChange?.invoke(next)
         onUpdateValue?.invoke(next)
+        formFieldState.triggerInput()
+        formFieldState.triggerChange()
     }
 
     val railInactiveColor by animateColorAsState(
         targetValue = railStyleUnchecked?.background ?: when {
-            disabled -> tokens.railDisabled
+            resolvedDisabled -> tokens.railDisabled
             pressed -> tokens.rail.pressed
             hovered -> tokens.rail.hover
             else -> tokens.rail.rest
@@ -190,17 +212,17 @@ fun NativeSwitch(
     )
     val railActiveColor by animateColorAsState(
         targetValue = railStyleChecked?.background ?: when {
-            disabled -> tokens.railDisabled
+            resolvedDisabled -> tokens.railDisabled
             pressed -> tokens.railActive.pressed
             hovered -> tokens.railActive.hover
             else -> tokens.railActive.rest
         },
-        animationSpec = tween(durationMillis = 0),
+        animationSpec = snap(),
         label = "nativeSwitchRailActive",
     )
     val railBorder by animateColorAsState(
         targetValue = when {
-            disabled -> tokens.railBorderDisabled
+            resolvedDisabled -> tokens.railBorderDisabled
             checked -> railStyleChecked?.border ?: tokens.railBorderActive
             else -> railStyleUnchecked?.border ?: tokens.railBorder
         },
@@ -208,7 +230,7 @@ fun NativeSwitch(
         label = "nativeSwitchRailBorder",
     )
     val focusRingAlpha by animateFloatAsState(
-        targetValue = if (focused && !disabled) 1f else 0f,
+        targetValue = if (focused && !resolvedDisabled) 1f else 0f,
         animationSpec = tween(motion.durationFast, easing = NativeSwitchEasing),
         label = "nativeSwitchFocusAlpha",
     )
@@ -224,13 +246,13 @@ fun NativeSwitch(
     )
 
     val checkedTextColor = when {
-        disabled -> tokens.textDisabled
+        resolvedDisabled -> tokens.textDisabled
         railStyleChecked?.checkedTextColor != null -> railStyleChecked.checkedTextColor
         railStyleChecked?.background != null -> autoContrastTextColor(railStyleChecked.background)
         else -> tokens.textActive
     }
     val uncheckedTextColor = when {
-        disabled -> tokens.textDisabled
+        resolvedDisabled -> tokens.textDisabled
         railStyleUnchecked?.uncheckedTextColor != null -> railStyleUnchecked.uncheckedTextColor
         railStyleUnchecked?.background != null -> autoContrastTextColor(railStyleUnchecked.background)
         else -> tokens.text
@@ -240,9 +262,9 @@ fun NativeSwitch(
     val focusBaseColor = (if (checked) railStyleChecked?.focusRing else railStyleUnchecked?.focusRing)
         ?: tokens.focusRing
     val focusColor = focusBaseColor.copy(alpha = focusRingAlpha)
-    val buttonColor = if (disabled) tokens.buttonDisabled else tokens.button
-    val buttonIconColor = if (disabled) tokens.textDisabled else tokens.buttonIcon
-    val spinnerColor = spinProps.color ?: if (disabled) tokens.textDisabled else tokens.loading
+    val buttonColor = if (resolvedDisabled) tokens.buttonDisabled else tokens.button
+    val buttonIconColor = if (resolvedDisabled) tokens.textDisabled else tokens.buttonIcon
+    val spinnerColor = spinProps.color ?: if (resolvedDisabled) tokens.textDisabled else tokens.loading
 
     val defaultRailWidthPx = with(density) { spec.width.roundToPx() }
     val fixedRailHeightPx = with(density) { spec.height.roundToPx() }
@@ -256,6 +278,11 @@ fun NativeSwitch(
             .onFocusChanged {
                 focused = it.hasFocus
                 if (!it.hasFocus) pressedByKey = false
+                if (it.hasFocus) {
+                    formFieldState.triggerFocus()
+                } else {
+                    formFieldState.triggerBlur()
+                }
             }
             .onPreviewKeyEvent { event ->
                 if (!interactive) return@onPreviewKeyEvent false
@@ -274,7 +301,7 @@ fun NativeSwitch(
                     else -> false
                 }
             }
-            .focusable(enabled = !disabled)
+            .focusable(enabled = !resolvedDisabled)
             .clickable(
                 enabled = interactive,
                 indication = null,
@@ -477,13 +504,14 @@ private fun NativeSwitchSpinner(
     scale: Float,
     radius: Dp,
 ) {
+    val motion = NativeThemeDefaults.motion
     NativeLoadingSpinner(
         size = (radius * 2f).coerceAtLeast(8.dp),
         color = color,
         strokeWidth = strokeWidth,
         scale = scale,
         sweepAngle = 300f,
-        durationMillis = 900,
+        durationMillis = motion.durationMid * 3,
         trackAlpha = 0.22f,
     )
 }

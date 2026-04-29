@@ -1,0 +1,64 @@
+{
+  "name": "zh-CN",
+  "global": {
+    "confirm": "确认",
+    "cancel": "取消",
+    "clear": "清除",
+    "loading": "加载中"
+  },
+  "empty": {
+    "description": "无数据"
+  },
+  "input": {
+    "placeholder": "请输入"
+  },
+  "inputNumber": {
+    "placeholder": "请输入"
+  },
+  "select": {
+    "placeholder": "请选择",
+    "notFound": "暂无匹配",
+    "createOption": "创建选项：{value}"
+  },
+  "cascader": {
+    "placeholder": "请选择",
+    "notFound": "暂无匹配"
+  },
+  "dialog": {
+    "confirm": "确认",
+    "cancel": "取消"
+  },
+  "colorPicker": {
+    "confirm": "确认",
+    "clear": "清除",
+    "nativeChooserTitle": "选择颜色"
+  },
+  "datePicker": {
+    "datePlaceholder": "选择日期",
+    "datetimePlaceholder": "选择日期时间",
+    "dateRangeStartPlaceholder": "开始日期",
+    "dateRangeEndPlaceholder": "结束日期",
+    "datetimeRangeStartPlaceholder": "开始日期时间",
+    "datetimeRangeEndPlaceholder": "结束日期时间",
+    "monthPlaceholder": "选择月份",
+    "monthRangeStartPlaceholder": "开始月份",
+    "monthRangeEndPlaceholder": "结束月份",
+    "yearPlaceholder": "选择年份",
+    "yearRangeStartPlaceholder": "开始年份",
+    "yearRangeEndPlaceholder": "结束年份",
+    "quarterPlaceholder": "选择季度",
+    "quarterRangeStartPlaceholder": "开始季度",
+    "quarterRangeEndPlaceholder": "结束季度",
+    "weekPlaceholder": "选择周",
+    "timePlaceholder": "请选择时间",
+    "clear": "清除",
+    "now": "此刻",
+    "confirm": "确认"
+  },
+  "timePicker": {
+    "placeholder": "请选择时间",
+    "clear": "清除",
+    "now": "此刻",
+    "confirm": "确认"
+  }
+}

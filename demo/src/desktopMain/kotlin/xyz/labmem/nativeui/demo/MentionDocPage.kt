@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -47,12 +47,12 @@ import xyz.labmem.nativeui.core.NativeStatus
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val mentionBasicOptions = listOf(
-    NativeMentionOption(value = "07akioni", label = "07akioni"),
+    NativeMentionOption(value = "07akioni", label = demoStaticText("07akioni")),
     NativeMentionOption(value = "star-kirby", label = "star-kirby"),
-    NativeMentionOption(value = "广东路", label = "广东路"),
+    NativeMentionOption(value = "广东路", label = demoStaticText("广东路")),
     NativeMentionOption(
         value = "颐和园路 5 号",
-        label = "颐和园路 5 号",
+        label = demoStaticText("颐和园路 5 号"),
         render = { state ->
             BasicMentionOptionRow(text = state.option.value)
         },
@@ -60,16 +60,16 @@ private val mentionBasicOptions = listOf(
 )
 
 private val mentionUserOptions = listOf(
-    NativeMentionOption(value = "07akioni", label = "07akioni"),
+    NativeMentionOption(value = "07akioni", label = demoStaticText("07akioni")),
     NativeMentionOption(value = "star-kirby", label = "star-kirby"),
-    NativeMentionOption(value = "amadeus711", label = "amadeus711"),
+    NativeMentionOption(value = "amadeus711", label = demoStaticText("amadeus711")),
 )
 
 private val mentionHashOptions = listOf(
-    NativeMentionOption(value = "今天也要早睡", label = "今天也要早睡"),
-    NativeMentionOption(value = "也要按时吃饭", label = "也要按时吃饭"),
-    NativeMentionOption(value = "喝醉吧", label = "喝醉吧"),
-    NativeMentionOption(value = "不要回头", label = "不要回头"),
+    NativeMentionOption(value = "今天也要早睡", label = demoStaticText("今天也要早睡")),
+    NativeMentionOption(value = "也要按时吃饭", label = demoStaticText("也要按时吃饭")),
+    NativeMentionOption(value = "喝醉吧", label = demoStaticText("喝醉吧")),
+    NativeMentionOption(value = "不要回头", label = demoStaticText("不要回头")),
 )
 
 @Composable
@@ -78,19 +78,11 @@ fun MentionPageAdvanced(
 ) {
     DocPageHeader(
         title = "提及 Mention",
-        subtitle = "在文本中快速插入 @用户 或其他前缀提及。",
+        subtitle = "一年多之前产品经理问我能不能搞这个东西，当时我让他们用多选凑活一下。",
     )
 
-    DocIntroSection(
-        summary = "本页按 naive-ui Mention 的 zhCN demo 顺序整理：基础、文本区域、异步加载、自动换行、表单、自定义渲染、自定义触发字符、手动 focus/blur 和状态。",
-        notes = listOf(
-            "Compose 版保留了按光标位置识别前缀、过滤选项、插入提及内容这些核心逻辑。",
-            "prefix 在公开 API 中按 Compose 习惯收口为 String 或 List<String>，不做弱类型 DOM 透传。",
-            "to 这类 Web/DOM 专属挂载能力不直接照搬；菜单滚动能力改由 menuMaxHeight 和 menuScrollConfig 提供。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对照 naive-ui Mention zhCN demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 mentionCard(
@@ -101,7 +93,7 @@ fun MentionPageAdvanced(
                     NativeMention(
                         options = mentionBasicOptions,
                         defaultValue = "@",
-                        placeholder = "输入 @ 触发提及",
+                        placeholder = demoText("输入 @ 触发提及"),
                     )
                 },
                 mentionCard(
@@ -112,7 +104,7 @@ fun MentionPageAdvanced(
                     NativeMention(
                         type = NativeMentionType.Textarea,
                         options = mentionBasicOptions,
-                        placeholder = "输入 @ 触发提及",
+                        placeholder = demoText("输入 @ 触发提及"),
                     )
                 },
                 mentionCard(
@@ -131,7 +123,7 @@ fun MentionPageAdvanced(
                         type = NativeMentionType.Textarea,
                         options = mentionBasicOptions,
                         autosize = NativeMentionAutosize(),
-                        placeholder = "输入 @ 触发提及",
+                        placeholder = demoText("输入 @ 触发提及"),
                     )
                 },
                 mentionCard(
@@ -148,7 +140,7 @@ fun MentionPageAdvanced(
                 ) {
                     NativeMention(
                         options = mentionUserOptions,
-                        placeholder = "输入 @ 触发提及",
+                        placeholder = demoText("输入 @ 触发提及"),
                         renderLabel = { state ->
                             MentionAvatarOptionRow(text = state.option.value)
                         },
@@ -187,8 +179,8 @@ fun MentionPageAdvanced(
             DocApiRow("autosize", "NativeMentionAutosize?", "null", "textarea 自动增高配置；null 表示关闭。"),
             DocApiRow("type", "NativeMentionType", "Text", "输入框类型：Text 或 Textarea。"),
             DocApiRow("separator", "String", "\" \"", "选中提及项后追加的分隔字符，当前按单字符使用。"),
-            DocApiRow("bordered", "Boolean", "true", "是否显示边框。"),
-            DocApiRow("disabled", "Boolean", "false", "是否禁用输入。"),
+            DocApiRow("bordered", "Boolean?", "null", "显式值优先；null 时读取 Input 全局默认，最终默认 true。"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
             DocApiRow("value / defaultValue", "String? / String", "null / \"\"", "受控值和非受控默认值。"),
             DocApiRow("loading", "Boolean", "false", "菜单是否显示加载状态。"),
             DocApiRow("prefix", "String / List<String>", "\"@\"", "触发提及的前缀；支持单值和多值。"),
@@ -196,8 +188,8 @@ fun MentionPageAdvanced(
             DocApiRow("placement", "NativeMentionPlacement", "BottomStart", "菜单弹出位置。"),
             DocApiRow("menuMaxHeight", "Dp", "224.dp", "菜单最大高度。"),
             DocApiRow("menuScrollConfig", "NativeMentionMenuScrollConfig", "enabled=true, width=4.dp", "Compose 化菜单滚动条配置。"),
-            DocApiRow("size", "NativeSize", "Medium", "组件尺寸，沿用项目通用尺寸体系。"),
-            DocApiRow("status", "NativeStatus", "Default", "状态色，支持 Success / Warning / Error。"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem 或 Input 全局默认，最终默认 Medium。"),
+            DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default。"),
             DocApiRow("renderLabel", "@Composable (NativeMentionRenderState) -> Unit", "null", "自定义菜单项标签渲染。"),
             DocApiRow("filter", "(String, NativeMentionOption) -> Boolean", "内置 startsWith 过滤", "根据 pattern 决定显示哪些选项。"),
             DocApiRow("empty", "@Composable (() -> Unit)?", "null", "菜单无数据时的自定义内容。"),
@@ -247,14 +239,6 @@ fun MentionPageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Mention demo 页现在只展示 Compose 侧真实可用能力，示例顺序和 naive-ui 一致，差异项集中在 Web 容器挂载与 DOM 专属属性。",
-        highlights = listOf(
-            "基础提及、文本区域、自动换行、异步搜索、表单联动、自定义渲染、多前缀触发和 controller 都已覆盖。",
-            "普通 textarea 版 Mention 支持拖动缩放；autosize 模式改为默认一行起步，对齐 naive-ui。",
-            "scrollbarProps 已收敛为 menuMaxHeight 和 menuScrollConfig，不再直接照搬 Web API 名称。",
-        ),
-    )
 }
 
 @Composable
@@ -268,7 +252,7 @@ private fun AsyncMentionDemo() {
         options = options,
         defaultValue = "@",
         loading = loading,
-        placeholder = "输入 @ 触发异步搜索",
+        placeholder = demoText("输入 @ 触发异步搜索"),
         onSearch = { pattern, _ ->
             searchJob?.cancel()
             loading = true
@@ -298,12 +282,12 @@ private fun MentionFormDemo(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NativeForm(controller = formController) {
             NativeFormItem(
-                label = "Cool",
+                label = demoStaticText("Cool"),
                 path = "cool",
                 value = cool,
                 rule = NativeFormRule(
                     required = true,
-                    message = "Cool is required",
+                    message = demoStaticText("Cool is required"),
                     trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur),
                 ),
             ) { state ->
@@ -321,7 +305,7 @@ private fun MentionFormDemo(
             }
 
             NativeFormItem(
-                label = "Very Cool",
+                label = demoStaticText("Very Cool"),
                 path = "veryCool",
                 value = veryCool,
                 rule = NativeFormRule(
@@ -350,7 +334,7 @@ private fun MentionFormDemo(
             }
         }
 
-        NativeButton(text = "校验") {
+        NativeButton(text = demoText("校验")) {
             scope.launch {
                 val result = formController.validate()
                 onPushMessage?.invoke(
@@ -372,7 +356,7 @@ private fun CustomPrefixMentionDemo() {
     NativeMention(
         options = options,
         prefix = listOf("@", "#"),
-        placeholder = "输入 @ 或 # 触发提及",
+        placeholder = demoText("输入 @ 或 # 触发提及"),
         onSearch = { _, prefix ->
             options = if (prefix == "@") mentionBasicOptions else mentionHashOptions
         },
@@ -396,7 +380,7 @@ private fun ManualTriggerMentionDemo() {
             modifier = Modifier.weight(1f),
         )
 
-        NativeButton(text = "聚焦后一秒失焦") {
+        NativeButton(text = demoText("聚焦后一秒失焦")) {
             controller.focus()
             scope.launch {
                 delay(1000)
@@ -409,8 +393,8 @@ private fun ManualTriggerMentionDemo() {
 @Composable
 private fun MentionStatusDemo() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        NativeMention(status = NativeStatus.Warning, placeholder = "Warning")
-        NativeMention(status = NativeStatus.Error, placeholder = "Error")
+        NativeMention(status = NativeStatus.Warning, placeholder = demoStaticText("Warning"))
+        NativeMention(status = NativeStatus.Error, placeholder = demoStaticText("Error"))
     }
 }
 

@@ -206,16 +206,16 @@ fun NativeTextField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "",
+    placeholder: String? = null,
     type: NativeInputType = NativeInputType.Text,
     password: Boolean = false,
-    size: NativeSize = NativeSize.Medium,
-    status: NativeStatus = NativeStatus.Default,
-    disabled: Boolean = false,
+    size: NativeSize? = null,
+    status: NativeStatus? = null,
+    disabled: Boolean? = null,
     readOnly: Boolean = false,
     round: Boolean = false,
-    bordered: Boolean = true,
-    clearable: Boolean = false,
+    bordered: Boolean? = null,
+    clearable: Boolean? = null,
     loading: Boolean = false,
     showCount: Boolean = false,
     maxLength: Int? = null,
@@ -251,6 +251,14 @@ fun NativeTextField(
     val metrics = NativeThemeDefaults.metrics
     val motion = NativeThemeDefaults.motion
     val inputTokens = NativeThemeDefaults.semantic.input
+    val inputDefaults = NativeThemeDefaults.componentDefaults.input
+    val resolvedPlaceholder = placeholder ?: NativeThemeDefaults.locale.inputPlaceholder
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = status,
+        defaultSize = inputDefaults?.size ?: NativeSize.Medium,
+    )
     val interactionSource = remember { MutableInteractionSource() }
     val wrapperInteractionSource = remember { MutableInteractionSource() }
     val focusedActual by interactionSource.collectIsFocusedAsState()
@@ -269,41 +277,46 @@ fun NativeTextField(
         password -> NativeInputType.Password
         else -> type
     }
+    val resolvedSize = formFieldState.size
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedStatus = formFieldState.status
+    val resolvedBordered = bordered ?: inputDefaults?.bordered ?: true
+    val resolvedClearable = clearable ?: inputDefaults?.clearable ?: false
     val multiline = resolvedType == NativeInputType.Textarea || !singleLine
 
     val inputActivated = !passivelyActivated || passivelyActivatedState
-    val focused = !disabled && (
+    val focused = !resolvedDisabled && (
         previewState == NativeInputPreviewState.Focused ||
             focusedActual ||
             (passivelyActivated && wrapperFocused)
         )
-    val hovered = !disabled && when (previewState) {
+    val hovered = !resolvedDisabled && when (previewState) {
         NativeInputPreviewState.Hover -> true
         NativeInputPreviewState.Focused -> true
         null -> pointerHovered
     }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    val statusColor = when (status) {
+    val statusColor = when (resolvedStatus) {
         NativeStatus.Default -> inputTokens.border
         NativeStatus.Success -> palette.success
         NativeStatus.Warning -> palette.warning
         NativeStatus.Error -> palette.error
     }
-    val activeBorderColor = when (status) {
+    val activeBorderColor = when (resolvedStatus) {
         NativeStatus.Default -> palette.primary
         else -> statusColor
     }
-    val caretColor = when (status) {
+    val caretColor = when (resolvedStatus) {
         NativeStatus.Default -> palette.primary
         else -> statusColor
     }
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            disabled -> inputTokens.borderDisabled
+            resolvedDisabled -> inputTokens.borderDisabled
             focused -> activeBorderColor
-            status != NativeStatus.Default -> statusColor
+            resolvedStatus != NativeStatus.Default -> statusColor
             hovered -> inputTokens.borderHover
             else -> inputTokens.border
         },
@@ -312,7 +325,7 @@ fun NativeTextField(
     )
     val backgroundColor by animateColorAsState(
         targetValue = when {
-            disabled -> inputTokens.backgroundDisabled
+            resolvedDisabled -> inputTokens.backgroundDisabled
             hovered && !focused -> inputTokens.backgroundHover
             else -> inputTokens.background
         },
@@ -325,12 +338,12 @@ fun NativeTextField(
         label = "nativeInputFocusAlpha",
     )
     val hoverAlpha by animateFloatAsState(
-        targetValue = if (hovered && !focused && status == NativeStatus.Default) 1f else 0f,
+        targetValue = if (hovered && !focused && resolvedStatus == NativeStatus.Default) 1f else 0f,
         animationSpec = tween(motion.durationMid, easing = NaiveInputEasing),
         label = "nativeInputHoverAlpha",
     )
 
-    val lineHeight = when (size) {
+    val lineHeight = when (resolvedSize) {
         NativeSize.Tiny -> 16.dp
         NativeSize.Small -> 18.dp
         NativeSize.Medium -> 20.dp
@@ -341,7 +354,7 @@ fun NativeTextField(
     val maxRowsValue = maxRows?.coerceAtLeast(minRowsValue)
 
     val shape = RoundedCornerShape(if (round && !multiline) 999.dp else metrics.radiusSmall)
-    val singleMinHeight = when (size) {
+    val singleMinHeight = when (resolvedSize) {
         NativeSize.Tiny -> metrics.heightTiny
         NativeSize.Small -> metrics.heightSmall
         NativeSize.Medium -> metrics.heightMedium
@@ -354,7 +367,7 @@ fun NativeTextField(
     val multiMaxHeight = if (autosize) maxInputHeight else fixedInputHeight
     val counterReserve = 0.dp
     val minHeight = if (multiline) multiMinHeight + 20.dp + counterReserve else singleMinHeight
-    var resizedHeight by remember(multiline, autosize, rows, size, showCount) { mutableStateOf<Dp?>(null) }
+    var resizedHeight by remember(multiline, autosize, rows, resolvedSize, showCount) { mutableStateOf<Dp?>(null) }
     val currentTextareaHeight = if (multiline && !autosize) {
         (resizedHeight ?: minHeight).coerceAtLeast(minHeight)
     } else {
@@ -362,28 +375,28 @@ fun NativeTextField(
     }
     val latestTextareaHeight by rememberUpdatedState(currentTextareaHeight)
 
-    val horizontalPadding = when (size) {
+    val horizontalPadding = when (resolvedSize) {
         NativeSize.Tiny -> 8.dp
         NativeSize.Small -> 10.dp
         NativeSize.Medium -> 12.dp
         NativeSize.Large -> 14.dp
     }
     val verticalPadding = if (multiline) {
-        if (size == NativeSize.Tiny) 8.dp else 10.dp
-    } else when (size) {
+        if (resolvedSize == NativeSize.Tiny) 8.dp else 10.dp
+    } else when (resolvedSize) {
         NativeSize.Tiny -> 4.dp
         NativeSize.Small -> 5.dp
         NativeSize.Medium -> 7.dp
         NativeSize.Large -> 9.dp
     }
-    val textFontSize = when (size) {
+    val textFontSize = when (resolvedSize) {
         NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
         NativeSize.Large -> 15.sp
     }
     val inputTextStyle = TextStyle(
-        color = if (disabled) palette.textDisabled else palette.text,
+        color = if (resolvedDisabled) palette.textDisabled else palette.text,
         lineHeight = lineHeight.value.sp,
         fontSize = textFontSize,
         textDecoration = textDecoration,
@@ -406,7 +419,7 @@ fun NativeTextField(
     var lastInputFocusState by remember { mutableStateOf<Boolean?>(null) }
     var focusValueSnapshot by remember { mutableStateOf(displayValue) }
     val currentText = if (multiline) multilineState.text.toString() else fieldValue.text
-    val showClear = clearable && currentText.isNotEmpty() && (focused || hovered) && !disabled && !readOnly
+    val showClear = resolvedClearable && currentText.isNotEmpty() && (focused || hovered) && !resolvedDisabled && !readOnly
 
     LaunchedEffect(displayValue) {
         if (multiline) {
@@ -466,6 +479,7 @@ fun NativeTextField(
             if (finalValue != lastAcceptedMultilineText) {
                 lastAcceptedMultilineText = finalValue
                 onValueChange(finalValue)
+                formFieldState.triggerInput()
             }
         }
     }
@@ -477,16 +491,18 @@ fun NativeTextField(
         onFocusChange?.invoke(focused)
         if (focused) {
             onFocus?.invoke()
+            formFieldState.triggerFocus()
         } else {
             if (passivelyActivated) {
                 passivelyActivatedState = false
             }
             onBlur?.invoke()
+            formFieldState.triggerBlur()
         }
     }
 
-    LaunchedEffect(passivelyActivated, inputActivated, pendingInnerFocus, disabled) {
-        if (passivelyActivated && inputActivated && pendingInnerFocus && !disabled) {
+    LaunchedEffect(passivelyActivated, inputActivated, pendingInnerFocus, resolvedDisabled) {
+        if (passivelyActivated && inputActivated && pendingInnerFocus && !resolvedDisabled) {
             focusRequester.requestFocus()
             pendingInnerFocus = false
         }
@@ -502,13 +518,14 @@ fun NativeTextField(
             val latestText = if (multiline) multilineState.text.toString() else fieldValue.text
             if (previous && focusValueSnapshot != latestText) {
                 onChange?.invoke(latestText)
+                formFieldState.triggerChange()
             }
         }
     }
 
-    LaunchedEffect(controller, disabled, readOnly, multiline) {
+    LaunchedEffect(controller, resolvedDisabled, readOnly, multiline) {
         controller?.clearAction = {
-            if (!disabled && !readOnly) {
+            if (!resolvedDisabled && !readOnly) {
                 if (multiline) {
                     syncingMultilineState = true
                     multilineState.edit {
@@ -522,10 +539,12 @@ fun NativeTextField(
                 }
                 onClear?.invoke()
                 onValueChange("")
+                formFieldState.triggerInput()
+                formFieldState.triggerChange()
             }
         }
         controller?.focusAction = {
-            if (!disabled) {
+            if (!resolvedDisabled) {
                 if (passivelyActivated) {
                     wrapperFocusRequester.requestFocus()
                 } else {
@@ -535,7 +554,7 @@ fun NativeTextField(
         }
         controller?.blurAction = { focusManager.clearFocus(force = true) }
         controller?.selectAllAction = {
-            if (!disabled) {
+            if (!resolvedDisabled) {
                 if (multiline) {
                     val text = multilineState.text.toString()
                     multilineState.edit { selection = TextRange(0, text.length) }
@@ -546,7 +565,7 @@ fun NativeTextField(
             }
         }
         controller?.scrollToEndAction = {
-            if (!disabled) {
+            if (!resolvedDisabled) {
                 if (multiline) {
                     val end = multilineState.text.length
                     multilineState.edit { selection = TextRange(end) }
@@ -598,11 +617,11 @@ fun NativeTextField(
     val textContentScrollable = multiline && (!autosize || maxRowsValue != null)
     val hasTextareaOverflow = textContentScrollable && textScrollState.maxValue > 0
     val showTextareaScrollbar = hasTextareaOverflow && hovered
-    val canResizeTextarea = multiline && !autosize && resizable && !disabled && !readOnly
+    val canResizeTextarea = multiline && !autosize && resizable && !resolvedDisabled && !readOnly
     val textViewportHeightPx = with(density) { (textBodyHeight - 2.dp).coerceAtLeast(0.dp).toPx() }
     val countTextStyle = TextStyle(
-        color = if (disabled) palette.textDisabled else palette.textMuted,
-        fontSize = when (size) {
+        color = if (resolvedDisabled) palette.textDisabled else palette.textMuted,
+        fontSize = when (resolvedSize) {
             NativeSize.Tiny -> 10.sp
             NativeSize.Small -> 12.sp
             NativeSize.Medium -> 12.sp
@@ -635,7 +654,7 @@ fun NativeTextField(
             .onFocusChanged { wrapperFocused = it.isFocused }
             .then(
                 if (passivelyActivated) {
-                    Modifier.focusable(enabled = !disabled, interactionSource = wrapperInteractionSource)
+                    Modifier.focusable(enabled = !resolvedDisabled, interactionSource = wrapperInteractionSource)
                 } else {
                     Modifier
                 }
@@ -667,13 +686,13 @@ fun NativeTextField(
             .onPointerEvent(PointerEventType.Enter) { pointerHovered = true }
             .onPointerEvent(PointerEventType.Exit) { pointerHovered = false }
             .onPointerEvent(PointerEventType.Press) {
-                if (passivelyActivated && !inputActivated && !disabled) {
+                if (passivelyActivated && !inputActivated && !resolvedDisabled) {
                     wrapperFocusRequester.requestFocus()
                 }
             }
-            .then(if (disabled) Modifier.pointerHoverIcon(NativePointerIcons.Disabled) else Modifier)
+            .then(if (resolvedDisabled) Modifier.pointerHoverIcon(NativePointerIcons.Disabled) else Modifier)
             .background(backgroundColor, shape)
-            .border(if (bordered) 1.dp else 0.dp, borderColor, shape)
+                .border(if (resolvedBordered) 1.dp else 0.dp, borderColor, shape)
             .drawWithContent {
                 drawContent()
                 val baseRadius = if (round && !multiline) this.size.height / 2f else metrics.radiusSmall.toPx()
@@ -684,7 +703,7 @@ fun NativeTextField(
                 }
                 if (ringStroke > 0f) {
                     val ringColor = when {
-                        focusAlpha > 0f -> when (status) {
+                        focusAlpha > 0f -> when (resolvedStatus) {
                             NativeStatus.Default -> inputTokens.focusRing.copy(alpha = focusAlpha)
                             else -> activeBorderColor.copy(alpha = 0.24f * focusAlpha)
                         }
@@ -747,9 +766,9 @@ fun NativeTextField(
                             .clipToBounds(),
                         contentAlignment = Alignment.TopStart,
                     ) {
-                        if (currentText.isEmpty() && placeholder.isNotEmpty()) {
+                        if (currentText.isEmpty() && resolvedPlaceholder.isNotEmpty()) {
                             Text(
-                                text = placeholder,
+                                text = resolvedPlaceholder,
                                 color = palette.textDisabled,
                                 fontSize = textFontSize,
                                 lineHeight = lineHeight.value.sp,
@@ -780,7 +799,7 @@ fun NativeTextField(
                                         else -> false
                                     }
                                 },
-                            enabled = !disabled,
+                            enabled = !resolvedDisabled,
                             readOnly = readOnly,
                             textStyle = inputTextStyle,
                             lineLimits = if (autosize) {
@@ -798,22 +817,24 @@ fun NativeTextField(
                         NativeInputSpinner(color = palette.primary)
                     }
 
-                    if (clearable) {
+                    if (resolvedClearable) {
                         ClearButton(
                             tokens = inputTokens,
                             visible = showClear,
                             icon = slots.clearIcon,
                             placeholder = slots.clearIconPlaceholder,
-                        ) {
-                            syncingMultilineState = true
-                            multilineState.edit {
-                                replace(0, length, "")
-                                selection = TextRange.Zero
+                            ) {
+                                syncingMultilineState = true
+                                multilineState.edit {
+                                    replace(0, length, "")
+                                    selection = TextRange.Zero
+                                }
+                                lastAcceptedMultilineText = ""
+                                onClear?.invoke()
+                                onValueChange("")
+                                formFieldState.triggerInput()
+                                formFieldState.triggerChange()
                             }
-                            lastAcceptedMultilineText = ""
-                            onClear?.invoke()
-                            onValueChange("")
-                        }
                     }
 
                     slots.suffix?.let {
@@ -853,7 +874,7 @@ fun NativeTextField(
             BasicTextField(
                 value = fieldValue,
                 onValueChange = { nextFieldValue ->
-                    if (disabled || readOnly) return@BasicTextField
+                    if (resolvedDisabled || readOnly) return@BasicTextField
 
                     val nextRawValue = nextFieldValue.text
                     val transformed = when (resolvedType) {
@@ -876,8 +897,9 @@ fun NativeTextField(
                         selection = nextFieldValue.selection.coerceIn(0, finalValue.length),
                     )
                     onValueChange(finalValue)
+                    formFieldState.triggerInput()
                 },
-                enabled = !disabled,
+                enabled = !resolvedDisabled,
                 readOnly = readOnly,
                 singleLine = true,
                 minLines = 1,
@@ -936,9 +958,9 @@ fun NativeTextField(
                                     modifier = Modifier.weight(1f),
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
-                                    if (fieldValue.text.isEmpty() && placeholder.isNotEmpty()) {
+                                    if (fieldValue.text.isEmpty() && resolvedPlaceholder.isNotEmpty()) {
                                         Text(
-                                            text = placeholder,
+                                            text = resolvedPlaceholder,
                                             color = palette.textDisabled,
                                             fontSize = textFontSize,
                                             lineHeight = lineHeight.value.sp,
@@ -947,7 +969,7 @@ fun NativeTextField(
                                     inner()
                                 }
 
-                                if (clearable) {
+                                if (resolvedClearable) {
                                     ClearButton(
                                         tokens = inputTokens,
                                         visible = showClear,
@@ -957,6 +979,8 @@ fun NativeTextField(
                                         fieldValue = TextFieldValue("")
                                         onClear?.invoke()
                                         onValueChange("")
+                                        formFieldState.triggerInput()
+                                        formFieldState.triggerChange()
                                     }
                                 }
 
@@ -1044,14 +1068,14 @@ fun NativeTextArea(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "",
-    size: NativeSize = NativeSize.Medium,
-    status: NativeStatus = NativeStatus.Default,
-    disabled: Boolean = false,
+    placeholder: String? = null,
+    size: NativeSize? = null,
+    status: NativeStatus? = null,
+    disabled: Boolean? = null,
     readOnly: Boolean = false,
     round: Boolean = false,
-    bordered: Boolean = true,
-    clearable: Boolean = false,
+    bordered: Boolean? = null,
+    clearable: Boolean? = null,
     loading: Boolean = false,
     showCount: Boolean = false,
     maxLength: Int? = null,
@@ -1591,9 +1615,10 @@ private fun NativeTextareaScrollbar(
     var trackHeightPx by remember { mutableStateOf(0f) }
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
+    val motion = NativeThemeDefaults.motion
     val alpha by animateFloatAsState(
         targetValue = if (visible && scrollState.maxValue > 0) 1f else 0f,
-        animationSpec = tween(180, easing = NaiveInputEasing),
+        animationSpec = tween(motion.durationFast, easing = NaiveInputEasing),
         label = "nativeTextareaScrollbarAlpha",
     )
     val minThumbHeightPx = with(LocalDensity.current) { 15.dp.toPx() }

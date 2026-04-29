@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalComposeUiApi::class)
+﻿@file:OptIn(ExperimentalComposeUiApi::class)
 
 package xyz.labmem.nativeui.demo
 
@@ -95,7 +95,7 @@ fun RadioPageAdvanced() {
         subtitle = "我还小的时候，很喜欢听收音机，比如 FM 106.8 或者 FM 92.1。",
     )
 
-    NativeSection(title = "演示", subtitle = "顺序对照 naive-ui-ref/src/radio/demos/zhCN") {
+    DocSection(title = "演示") {
         DocCardColumn {
             listOf(
                 radioDemoCard(
@@ -128,7 +128,7 @@ fun RadioPageAdvanced() {
                             value = "Be Here Now",
                             disabled = disabled,
                             name = "basic-demo",
-                            label = " Be Here Now",
+                            label = demoStaticText(" Be Here Now"),
                             onUpdateChecked = { if (it) basicValue = "Be Here Now" },
                         )
                         NativeSwitch(
@@ -187,12 +187,12 @@ fun RadioPageAdvanced() {
                         ) {
                             NativeCheckbox(
                                 checked = buttonDisabledShakermaker,
-                                label = "禁用 Shakemaker",
+                                label = demoStaticText("禁用 Shakemaker"),
                                 onCheckedChange = { buttonDisabledShakermaker = it },
                             )
                             NativeCheckbox(
                                 checked = buttonDisabledLiveForever,
-                                label = "禁用 Live Forever",
+                                label = demoStaticText("禁用 Live Forever"),
                                 onCheckedChange = { buttonDisabledLiveForever = it },
                             )
                         }
@@ -246,12 +246,12 @@ fun RadioPageAdvanced() {
                         ) {
                             NativeCheckbox(
                                 checked = sizeDisabledShakermaker,
-                                label = "禁用 Shakemaker",
+                                label = demoStaticText("禁用 Shakemaker"),
                                 onCheckedChange = { sizeDisabledShakermaker = it },
                             )
                             NativeCheckbox(
                                 checked = sizeDisabledLiveForever,
-                                label = "禁用 Live Forever",
+                                label = demoStaticText("禁用 Live Forever"),
                                 onCheckedChange = { sizeDisabledLiveForever = it },
                             )
                         }
@@ -279,13 +279,13 @@ fun RadioPageAdvanced() {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeButton(
-                            text = "Focus",
+                            text = demoStaticText("Focus"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                             onClick = { radioController.focus() },
                         )
                         NativeButton(
-                            text = "Blur",
+                            text = demoStaticText("Blur"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                             onClick = { radioController.blur() },
@@ -401,7 +401,7 @@ fun RadioPageAdvanced() {
                                     ) {
                                         Text(label, color = palette.text)
                                         RadioPreviewTooltip(
-                                            text = "reloaded using link preload but not used within a few seconds from the window's load event. Pleas",
+                                            text = demoStaticText("reloaded using link preload but not used within a few seconds from the window's load event. Pleas"),
                                         ) {
                                             RadioTooltipQuestionIcon()
                                         }
@@ -420,11 +420,11 @@ fun RadioPageAdvanced() {
         rows = listOf(
             DocApiRow("checked", "Boolean?", "null", "受控选中状态，对应 Naive UI checked"),
             DocApiRow("defaultChecked", "Boolean", "false", "非受控默认选中状态，对应 default-checked"),
-            DocApiRow("disabled", "Boolean", "false", "禁用状态"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 RadioGroup 或 FormItem disabled，最终默认 false"),
             DocApiRow("focusable", "Boolean", "true", "是否参与键盘焦点，Compose 桌面端扩展能力"),
             DocApiRow("label", "String?", "null", "标签文本；也可以使用 content 插槽"),
             DocApiRow("name", "String?", "null", "radio 元素的 name；未设置时继承 NativeRadioGroup 的 name"),
-            DocApiRow("size", "NativeSize", "Medium", "大小：Small / Medium / Large；Tiny 是 Compose 高密度扩展"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 RadioGroup、FormItem 或 Radio 全局默认，最终默认 Medium"),
             DocApiRow("value", "Any", "\"on\"", "选中值；按 Naive UI 语义使用 String / Number / Boolean"),
             DocApiRow("controller", "NativeRadioController?", "null", "手动 focus / blur，Compose 桌面端扩展能力"),
             DocApiRow("modifier", "Modifier", "Modifier", "Compose 布局修饰符"),
@@ -441,11 +441,11 @@ fun RadioPageAdvanced() {
         rows = listOf(
             DocApiRow("checked", "Boolean?", "null", "受控选中状态；通常放在 NativeRadioGroup 内使用 value 控制"),
             DocApiRow("defaultChecked", "Boolean", "false", "非受控默认选中状态"),
-            DocApiRow("disabled", "Boolean", "false", "禁用状态"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 RadioGroup 或 FormItem disabled，最终默认 false"),
             DocApiRow("focusable", "Boolean", "true", "是否参与键盘焦点，Compose 桌面端扩展能力"),
             DocApiRow("label", "String?", "null", "按钮文本；也可以使用 content 插槽"),
             DocApiRow("name", "String?", "null", "radio 元素的 name；未设置时继承 NativeRadioGroup 的 name"),
-            DocApiRow("size", "NativeSize", "Medium", "不在 NativeRadioGroup 内时生效；组内优先使用 group.size"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；组内优先使用 group.size；否则继承 FormItem 或 Radio 全局默认，最终默认 Medium"),
             DocApiRow("value", "Any", "\"on\"", "按钮选中值"),
             DocApiRow("controller", "NativeRadioController?", "null", "手动 focus / blur，Compose 桌面端扩展能力"),
             DocApiRow("modifier", "Modifier", "Modifier", "Compose 布局修饰符"),
@@ -460,9 +460,9 @@ fun RadioPageAdvanced() {
     DocApiSection(
         title = "NativeRadioGroup API",
         rows = listOf(
-            DocApiRow("disabled", "Boolean", "false", "整组禁用状态"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false"),
             DocApiRow("name", "String?", "null", "组内 Radio 的 name"),
-            DocApiRow("size", "NativeSize", "Medium", "统一组内尺寸：Small / Medium / Large"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem 或 Radio 全局默认，最终默认 Medium"),
             DocApiRow("value", "Any?", "null", "受控选中值；null 是合法值"),
             DocApiRow("defaultValue", "Any?", "null", "非受控默认选中值"),
             DocApiRow("modifier", "Modifier", "Modifier", "Compose 布局修饰符"),
@@ -481,14 +481,6 @@ fun RadioPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Radio demo 与 API 已按 Naive UI Radio 页面重排：basic、group、button-group、size、focus debug、rtl debug、uncontrolled debug、tooltip debug。",
-        highlights = listOf(
-            "Radio 圆点尺寸按 Naive UI common token 对齐：small 14、medium 16、large 18。",
-            "RadioButton 选中态保持白底、绿色文字与边框，按钮之间使用独立 1dp splitor。",
-            "Compose 不能直接照搬 DOM input 属性，保留 focus controller、modifier 等桌面实用能力并单独标注。",
-        ),
-    )
 }
 
 private fun radioDemoCard(

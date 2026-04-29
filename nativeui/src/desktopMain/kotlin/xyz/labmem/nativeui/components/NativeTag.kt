@@ -82,6 +82,7 @@ fun NativeTag(
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
+    val motion = NativeThemeDefaults.motion
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val shape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)
@@ -122,17 +123,17 @@ fun NativeTag(
     }
     val background by animateColorAsState(
         targetValue = if (disabled) disabledBackground else tagPalette.background,
-        animationSpec = tween(120, easing = NativeTagEasing),
+        animationSpec = tween(motion.durationFast, easing = NativeTagEasing),
         label = "nativeTagBackground",
     )
     val borderColor by animateColorAsState(
         targetValue = if (disabled) disabledBorder else tagPalette.border,
-        animationSpec = tween(120, easing = NativeTagEasing),
+        animationSpec = tween(motion.durationFast, easing = NativeTagEasing),
         label = "nativeTagBorder",
     )
     val textColor by animateColorAsState(
         targetValue = if (disabled) disabledText else tagPalette.text,
-        animationSpec = tween(120, easing = NativeTagEasing),
+        animationSpec = tween(motion.durationFast, easing = NativeTagEasing),
         label = "nativeTagText",
     )
 

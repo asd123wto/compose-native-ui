@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,6 +118,7 @@ private data class NativeRadioGroupState(
     val size: NativeSize,
     val name: String?,
     val update: (Any) -> Unit,
+    val onItemFocusChanged: (Boolean) -> Unit,
 )
 
 private class NativeRadioButtonTrackContext {
@@ -171,8 +173,8 @@ fun NativeRadioGroup(
     value: Any? = null,
     defaultValue: Any? = null,
     name: String? = null,
-    size: NativeSize = NativeSize.Medium,
-    disabled: Boolean = false,
+    size: NativeSize? = null,
+    disabled: Boolean? = null,
     modifier: Modifier = Modifier,
     onUpdateValue: ((Any) -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -181,17 +183,36 @@ fun NativeRadioGroup(
     val controlled = value != null || onUpdateValue != null
     val mergedValue = if (controlled) value else uncontrolledValue
     val buttonTrack = remember { NativeRadioButtonTrackContext() }
+    val radioDefaults = NativeThemeDefaults.componentDefaults.radio
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = null,
+        defaultSize = radioDefaults?.size ?: NativeSize.Medium,
+    )
+    var focusedItemCount by remember { mutableIntStateOf(0) }
 
-    val groupState = remember(mergedValue, controlled, disabled, size, name, onUpdateValue) {
+    val groupState = remember(mergedValue, controlled, formFieldState, name, onUpdateValue) {
         NativeRadioGroupState(
             value = mergedValue,
-            disabled = disabled,
-            size = size,
+            disabled = formFieldState.disabled,
+            size = formFieldState.size,
             name = name,
             update = { next ->
                 if (mergedValue == next) return@NativeRadioGroupState
                 if (!controlled) uncontrolledValue = next
                 onUpdateValue?.invoke(next)
+                formFieldState.triggerChange()
+                formFieldState.triggerInput()
+            },
+            onItemFocusChanged = { hasFocus ->
+                if (hasFocus) {
+                    if (focusedItemCount == 0) formFieldState.triggerFocus()
+                    focusedItemCount += 1
+                } else {
+                    focusedItemCount = (focusedItemCount - 1).coerceAtLeast(0)
+                    if (focusedItemCount == 0) formFieldState.triggerBlur()
+                }
             },
         )
     }
@@ -213,10 +234,10 @@ fun NativeRadioGroup(
 fun NativeRadio(
     checked: Boolean? = null,
     defaultChecked: Boolean = false,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     label: String? = null,
     name: String? = null,
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     value: Any = "on",
     focusable: Boolean = true,
     controller: NativeRadioController? = null,
@@ -228,7 +249,14 @@ fun NativeRadio(
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.radio
     val group = LocalNativeRadioGroup.current
-    val spec = nativeRadioSpec(group?.size ?: size)
+    val radioDefaults = NativeThemeDefaults.componentDefaults.radio
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = null,
+        defaultSize = radioDefaults?.size ?: NativeSize.Medium,
+    )
+    val spec = nativeRadioSpec(size ?: group?.size ?: formFieldState.size)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val pressed by interactionSource.collectIsPressedAsState()
@@ -237,7 +265,7 @@ fun NativeRadio(
     var focused by remember { mutableStateOf(false) }
     var uncontrolledChecked by remember(defaultChecked) { mutableStateOf(defaultChecked) }
 
-    val mergedDisabled = disabled || (group?.disabled == true)
+    val mergedDisabled = (disabled == true) || (group?.disabled == true) || formFieldState.disabled
     val interactive = !mergedDisabled
     val checkedState = when {
         group != null -> group.value == value
@@ -265,6 +293,10 @@ fun NativeRadio(
         }
         onUpdateChecked?.invoke(true)
         onCheckedChange?.invoke(true)
+        if (group == null) {
+            formFieldState.triggerInput()
+            formFieldState.triggerChange()
+        }
     }
 
     val dotBackground by animateColorAsState(
@@ -313,7 +345,10 @@ fun NativeRadio(
         modifier = modifier
             .pointerHoverIcon(nativeClickablePointerIcon(interactive))
             .semantics { role = Role.RadioButton }
-            .onFocusChanged { focused = it.hasFocus }
+            .onFocusChanged {
+                focused = it.hasFocus
+                group?.onItemFocusChanged?.invoke(it.hasFocus)
+            }
             .onPreviewKeyEvent { event ->
                 if (!interactive || !focusable) return@onPreviewKeyEvent false
                 if (
@@ -399,10 +434,10 @@ fun NativeRadio(
 fun NativeRadioButton(
     checked: Boolean? = null,
     defaultChecked: Boolean = false,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     label: String? = null,
     name: String? = null,
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     value: Any = "on",
     focusable: Boolean = true,
     controller: NativeRadioController? = null,
@@ -415,7 +450,14 @@ fun NativeRadioButton(
     val tokens = NativeThemeDefaults.semantic.radio
     val group = LocalNativeRadioGroup.current
     val track = LocalNativeRadioButtonTrack.current
-    val spec = nativeRadioSpec(group?.size ?: size)
+    val radioDefaults = NativeThemeDefaults.componentDefaults.radio
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = null,
+        defaultSize = radioDefaults?.size ?: NativeSize.Medium,
+    )
+    val spec = nativeRadioSpec(size ?: group?.size ?: formFieldState.size)
     val disabledOpacity = if (NativeThemeDefaults.palette.isDark) 0.38f else 0.5f
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
@@ -425,7 +467,7 @@ fun NativeRadioButton(
     var focused by remember { mutableStateOf(false) }
     var uncontrolledChecked by remember(defaultChecked) { mutableStateOf(defaultChecked) }
 
-    val mergedDisabled = disabled || (group?.disabled == true)
+    val mergedDisabled = (disabled == true) || (group?.disabled == true) || formFieldState.disabled
     val interactive = !mergedDisabled
     val checkedState = when {
         group != null -> group.value == value
@@ -504,6 +546,10 @@ fun NativeRadioButton(
         }
         onUpdateChecked?.invoke(true)
         onCheckedChange?.invoke(true)
+        if (group == null) {
+            formFieldState.triggerInput()
+            formFieldState.triggerChange()
+        }
     }
 
     val background by animateColorAsState(
@@ -556,7 +602,10 @@ fun NativeRadioButton(
             .wrapContentWidth(Alignment.Start)
             .pointerHoverIcon(nativeClickablePointerIcon(interactive))
             .semantics { role = Role.RadioButton }
-            .onFocusChanged { focused = it.hasFocus }
+            .onFocusChanged {
+                focused = it.hasFocus
+                group?.onItemFocusChanged?.invoke(it.hasFocus)
+            }
             .onPreviewKeyEvent { event ->
                 if (!interactive || !focusable) return@onPreviewKeyEvent false
                 if (

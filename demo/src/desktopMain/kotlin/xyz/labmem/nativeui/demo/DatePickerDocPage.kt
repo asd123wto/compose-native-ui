@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,19 +47,11 @@ fun DatePickerPageAdvanced(
 ) {
     DocPageHeader(
         title = "日期选择器 Date Picker",
-        subtitle = "按 Naive UI date-picker 的 zhCN demo 顺序组织，当前版本优先对齐桌面端主交互、面板结构和示例页布局。",
+        subtitle = "关于如何设定时间，大家总有很多种想法。",
     )
 
-    DocIntroSection(
-        summary = "NativeDatePicker 目前覆盖了日期、日期时间、范围、月份、年份、季度、周、快捷选项、底部操作区和 panel 模式。",
-        notes = listOf(
-            "单值使用 Long 时间戳，范围使用 Pair<Long, Long>。",
-            "formattedValue / valueFormat 仍然支持格式化值绑定。",
-            "DOM 专属能力如 to、timePickerProps、浏览器级 teleport 和 slot ref 当前没有 1:1 照搬。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI date-picker zhCN demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 datePickerCard("日期", "最基础的日期选择器。", {
@@ -614,14 +606,14 @@ fun DatePickerPageAdvanced(
                     var date by remember { mutableStateOf<Any?>(null) }
                     NativeForm {
                         NativeFormItem(
-                            label = "产检时间",
+                            label = demoStaticText("产检时间"),
                             path = "date",
                             value = date,
                             rule = NativeFormRule(
                                 required = true,
                                 type = "number",
                                 trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change),
-                                message = "请选择日期",
+                                message = demoStaticText("请选择日期"),
                             ),
                         ) { state ->
                             NativeDatePicker(
@@ -738,7 +730,7 @@ fun DatePickerPageAdvanced(
                     val controller = rememberNativeDatePickerController()
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         NativeButton(
-                            text = "聚焦，一秒后失效",
+                            text = demoText("聚焦，一秒后失效"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                             onClick = { controller.focus() },
@@ -750,7 +742,7 @@ fun DatePickerPageAdvanced(
         }
     }
 
-    NativeSection(title = "Panel Debug", subtitle = "单独查看不同 type 的 panel 模式，避免压缩范围面板。") {
+    DocSection(title = "Panel Debug", subtitle = "单独查看不同 type 的 panel 模式，避免压缩范围面板。") {
         DocCardColumn {
             listOf(
                 datePickerCard("Panel Debug", "集中查看不同 type 在 panel 模式下的表现。", {
@@ -792,10 +784,11 @@ fun DatePickerPageAdvanced(
             DocApiRow("type", "NativeDatePickerType", "Date", "date / datetime / daterange / datetimerange / month / monthrange / year / yearrange / quarter / quarterrange / week。"),
             DocApiRow("show / defaultShow", "Boolean", "false", "受控或非受控的弹层显示状态。"),
             DocApiRow("clearable", "Boolean", "false", "是否可清除。"),
-            DocApiRow("disabled", "Boolean", "false", "是否禁用。"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
             DocApiRow("placement", "NativeDatePickerPlacement", "BottomStart", "弹层位置。"),
-            DocApiRow("size", "NativeSize", "Medium", "small / medium / large。"),
-            DocApiRow("status", "NativeStatus", "Default", "支持 warning / error。"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem，最终默认 Medium。"),
+            DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default。"),
+            DocApiRow("placeholder / startPlaceholder / endPlaceholder", "String?", "NativeDateLocale", "占位文本默认读取 NativeLocale.date。"),
             DocApiRow("format / valueFormat", "String", "随 type 变化", "展示格式和绑定格式。"),
             DocApiRow("monthFormat / yearFormat / quarterFormat", "String", "M / y / 'Q'Q", "月份、年份、季度列文本格式。"),
             DocApiRow("panel", "Boolean", "false", "只使用面板。"),
@@ -822,14 +815,6 @@ fun DatePickerPageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Date Picker 当前版本已经覆盖了 Naive UI 最核心的日期、时间、范围、月年季周、快捷项和 panel 场景。",
-        highlights = listOf(
-            "主线优先按 Compose Desktop 可用交互对齐，先确保结构、状态和示例页一致。",
-            "浏览器深度绑定 API 没有硬做 1:1，而是在 API 区里明确标出差异。",
-            "下一轮若继续收这个组件，优先继续打磨 trigger 层和 week / range 面板的视觉细节。",
-        ),
-    )
 }
 
 private fun datePickerCard(

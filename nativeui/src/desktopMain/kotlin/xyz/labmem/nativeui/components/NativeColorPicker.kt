@@ -641,10 +641,10 @@ fun NativeColorPicker(
     showAlpha: Boolean = true,
     showPreview: Boolean = false,
     swatches: List<String>? = null,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     actions: List<NativeColorPickerAction>? = null,
     internalActions: List<NativeColorPickerInternalAction>? = null,
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     renderLabel: (@Composable (String?) -> Unit)? = null,
     label: (@Composable (String?) -> Unit)? = null,
     action: (@Composable ColumnScope.() -> Unit)? = null,
@@ -697,10 +697,10 @@ fun NativeColorPicker(
     showAlpha: Boolean = true,
     showPreview: Boolean = false,
     swatches: List<String>? = null,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     actions: List<NativeColorPickerAction>? = null,
     internalActions: List<NativeColorPickerInternalAction>? = null,
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     renderLabel: (@Composable (String?) -> Unit)? = null,
     label: (@Composable (String?) -> Unit)? = null,
     action: (@Composable ColumnScope.() -> Unit)? = null,
@@ -758,10 +758,10 @@ private fun NativeColorPickerImpl(
     showAlpha: Boolean,
     showPreview: Boolean,
     swatches: List<String>?,
-    disabled: Boolean,
+    disabled: Boolean?,
     actions: List<NativeColorPickerAction>?,
     internalActions: List<NativeColorPickerInternalAction>?,
-    size: NativeSize,
+    size: NativeSize?,
     renderLabel: (@Composable (String?) -> Unit)?,
     label: (@Composable (String?) -> Unit)?,
     action: (@Composable ColumnScope.() -> Unit)?,
@@ -775,6 +775,16 @@ private fun NativeColorPickerImpl(
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
     val motion = NativeThemeDefaults.motion
+    val locale = NativeThemeDefaults.locale
+    val colorPickerDefaults = NativeThemeDefaults.componentDefaults.colorPicker
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = null,
+        defaultSize = colorPickerDefaults?.size ?: NativeSize.Medium,
+    )
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedSize = formFieldState.size
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val focused by interactionSource.collectIsFocusedAsState()
@@ -807,6 +817,8 @@ private fun NativeColorPickerImpl(
 
     fun commitValue(next: String?, pushStack: Boolean = false) {
         onValueCommit(next)
+        formFieldState.triggerChange()
+        formFieldState.triggerInput()
         if (pushStack) {
             if (undoStack.isEmpty() || undoStack.lastOrNull() != next) {
                 while (undoStack.size > undoIndex + 1) undoStack.removeLast()
@@ -834,7 +846,7 @@ private fun NativeColorPickerImpl(
 
     fun openNativeChooser() {
         val awtInitial = AwtColor(currentRgba.r, currentRgba.g, currentRgba.b)
-        val selected = JColorChooser.showDialog(null, "选择颜色", awtInitial) ?: return
+        val selected = JColorChooser.showDialog(null, locale.colorPickerNativeChooserTitle, awtInitial) ?: return
         val next = NativeRgba(selected.red, selected.green, selected.blue, if (showAlpha) currentRgba.a else 1f)
         completeValue(formatColor(next, displayedMode, showAlpha))
     }
@@ -847,7 +859,7 @@ private fun NativeColorPickerImpl(
 
     controller?.focusAction = { focusRequester.requestFocus() }
     controller?.blurAction = { updateShow(false) }
-    controller?.openAction = { if (!disabled) updateShow(true) }
+    controller?.openAction = { if (!resolvedDisabled) updateShow(true) }
     controller?.closeAction = { updateShow(false) }
     controller?.clearAction = { clearValue() }
 
@@ -859,7 +871,7 @@ private fun NativeColorPickerImpl(
 
     val borderColor by animateColorAsState(
         targetValue = when {
-            disabled -> palette.border
+            resolvedDisabled -> palette.border
             focused -> palette.primary
             hovered -> palette.borderHover
             else -> palette.border
@@ -869,13 +881,13 @@ private fun NativeColorPickerImpl(
     )
 
     val triggerShape = RoundedCornerShape(metrics.radiusSmall)
-    val triggerHeight = when (size) {
+    val triggerHeight = when (resolvedSize) {
         NativeSize.Small -> metrics.heightSmall
         NativeSize.Large -> metrics.heightLarge
         else -> metrics.heightMedium
     }
 
-    val onTriggerClick = if (disabled) null else {
+    val onTriggerClick = if (resolvedDisabled) null else {
         {
             updateShow(!mergedShow)
         }
@@ -885,8 +897,8 @@ private fun NativeColorPickerImpl(
         modifier = modifier
             .onSizeChanged { triggerSize = it }
             .focusRequester(focusRequester)
-            .focusable(enabled = !disabled, interactionSource = interactionSource)
-            .pointerHoverIcon(if (disabled) PointerIcon.Default else PointerIcon.Hand)
+            .focusable(enabled = !resolvedDisabled, interactionSource = interactionSource)
+            .pointerHoverIcon(if (resolvedDisabled) PointerIcon.Default else PointerIcon.Hand)
             .onPointerEvent(PointerEventType.Enter) {}
     ) {
         if (trigger != null) {
@@ -901,12 +913,12 @@ private fun NativeColorPickerImpl(
                     .border(1.dp, borderColor, triggerShape)
                     .clip(triggerShape)
                     .clickable(
-                        enabled = !disabled,
+                        enabled = !resolvedDisabled,
                         interactionSource = interactionSource,
                         indication = null,
                         onClick = { onTriggerClick?.invoke() },
                     ),
-                disabled = disabled,
+                disabled = resolvedDisabled,
                 label = label ?: renderLabel,
             )
         }
@@ -919,14 +931,14 @@ private fun NativeColorPickerImpl(
             ) {
                 AnimatedVisibility(
                     visibleState = transitionState,
-                    enter = fadeIn(animationSpec = tween(120, easing = NativeColorPickerEaseOut)) + scaleIn(
+                    enter = fadeIn(animationSpec = tween(motion.durationFast, easing = NativeColorPickerEaseOut)) + scaleIn(
                         initialScale = 0.96f,
-                        animationSpec = tween(160, easing = NativeColorPickerEaseOut),
+                        animationSpec = tween(motion.durationFast, easing = NativeColorPickerEaseOut),
                         transformOrigin = nativeColorPickerTransformOrigin(placement),
                     ),
-                    exit = fadeOut(animationSpec = tween(100, easing = NativeColorPickerEaseIn)) + scaleOut(
+                    exit = fadeOut(animationSpec = tween(motion.durationFast, easing = NativeColorPickerEaseIn)) + scaleOut(
                         targetScale = 0.96f,
-                        animationSpec = tween(120, easing = NativeColorPickerEaseIn),
+                        animationSpec = tween(motion.durationFast, easing = NativeColorPickerEaseIn),
                         transformOrigin = nativeColorPickerTransformOrigin(placement),
                     ),
                 ) {
@@ -1426,20 +1438,22 @@ private fun NativeColorInputUnit(
     modifier: Modifier = Modifier,
 ) {
     var draft by remember(label, initialValue) { mutableStateOf(initialValue) }
-    NativeTextField(
-        value = draft,
-        onValueChange = { draft = it },
-        modifier = modifier,
-        placeholder = label,
-        size = NativeSize.Tiny,
-        onBlur = {
-            onCommit(draft)
-            draft = draft
-        },
-        onEnter = {
-            onCommit(draft)
-        },
-    )
+    NativeFormIsolatedContent {
+        NativeTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            modifier = modifier,
+            placeholder = label,
+            size = NativeSize.Tiny,
+            onBlur = {
+                onCommit(draft)
+                draft = draft
+            },
+            onEnter = {
+                onCommit(draft)
+            },
+        )
+    }
 }
 
 private fun buildColorFromUnitInput(
@@ -1536,6 +1550,7 @@ private fun NativeColorPickerActions(
     onClear: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val locale = NativeThemeDefaults.locale
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1544,10 +1559,10 @@ private fun NativeColorPickerActions(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     ) {
         if (actions.contains(NativeColorPickerAction.Confirm)) {
-            NativeButton(text = "确定", size = NativeSize.Small, onClick = onConfirm)
+            NativeButton(text = locale.colorPickerConfirmText, size = NativeSize.Small, onClick = onConfirm)
         }
         if (actions.contains(NativeColorPickerAction.Clear)) {
-            NativeButton(text = "清除", size = NativeSize.Small, disabled = !clearEnabled, onClick = onClear)
+            NativeButton(text = locale.colorPickerClearText, size = NativeSize.Small, disabled = !clearEnabled, onClick = onClear)
         }
     }
 }

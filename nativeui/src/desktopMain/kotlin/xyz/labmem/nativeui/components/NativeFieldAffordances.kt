@@ -23,6 +23,7 @@ import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
 import try_compose_desktop.generated.resources.input_clear
 import xyz.labmem.nativeui.theme.NativeInputTokens
+import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeFieldClearEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -37,6 +38,7 @@ internal fun NativeFieldClearButton(
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val pressed by interactionSource.collectIsPressedAsState()
+    val motion = NativeThemeDefaults.motion
 
     val clearColor by animateColorAsState(
         targetValue = when {
@@ -44,7 +46,7 @@ internal fun NativeFieldClearButton(
             hovered -> tokens.clearBackground.hover
             else -> tokens.clearBackground.rest
         },
-        animationSpec = tween(180, easing = NativeFieldClearEasing),
+        animationSpec = tween(motion.durationFast, easing = NativeFieldClearEasing),
         label = "nativeFieldClearButtonColor",
     )
 

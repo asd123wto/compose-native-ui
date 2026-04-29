@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -502,18 +503,18 @@ fun NativeCascader(
     checkStrategy: NativeCascaderCheckStrategy = NativeCascaderCheckStrategy.All,
     clearable: Boolean = false,
     clearFilterAfterSelect: Boolean = true,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     expandTrigger: NativeCascaderExpandTrigger = NativeCascaderExpandTrigger.Click,
     filterable: Boolean = false,
     loading: Boolean = false,
     menuMaxHeight: Dp = 224.dp,
-    placeholder: String = "请选择",
+    placeholder: String? = null,
     placement: NativeSelectPlacement = NativeSelectPlacement.BottomStart,
     separator: String = " / ",
     show: Boolean? = null,
     showPath: Boolean = true,
-    size: NativeSize = NativeSize.Medium,
-    status: NativeStatus = NativeStatus.Default,
+    size: NativeSize? = null,
+    status: NativeStatus? = null,
     virtualScroll: Boolean = true,
     maxTagCountResponsive: Boolean = false,
     onFocus: (() -> Unit)? = null,
@@ -534,6 +535,12 @@ fun NativeCascader(
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.select
     val inputTokens = NativeThemeDefaults.semantic.input
+    val locale = NativeThemeDefaults.locale
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = status,
+    )
     val density = androidx.compose.ui.platform.LocalDensity.current
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -549,6 +556,10 @@ fun NativeCascader(
     var requestQueryFocusSignal by remember { mutableIntStateOf(0) }
     var requestTriggerFocusSignal by remember { mutableIntStateOf(0) }
     var lastDismissNanos by remember { mutableLongStateOf(0L) }
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedSize = formFieldState.size
+    val resolvedStatus = formFieldState.status
+    val resolvedPlaceholder = placeholder ?: locale.cascaderPlaceholder
     var suppressNextToggle by remember { mutableStateOf(false) }
     val loadingKeys = remember { mutableStateListOf<String>() }
     val expanded = show ?: innerShow
@@ -558,26 +569,35 @@ fun NativeCascader(
     }
     fun optionKey(option: NativeCascaderOption): String = option.value.toString()
     fun requestQueryFocus() {
-        if (!disabled && filterable) requestQueryFocusSignal += 1
+        if (!resolvedDisabled && filterable) requestQueryFocusSignal += 1
     }
     fun focusTrigger() {
-        if (!disabled) requestTriggerFocusSignal += 1
+        if (!resolvedDisabled) requestTriggerFocusSignal += 1
+    }
+    fun requestFormValidation(trigger: String) {
+        formFieldState.formItemState?.requestValidation?.invoke(trigger)
     }
     fun setExpanded(next: Boolean, returnFocus: Boolean = false) {
         if (next == expanded) return
         if (!next) {
             query = ""
             focusManager.clearFocus(force = true)
-            if (returnFocus && !disabled && !filterable) focusTrigger()
+            if (returnFocus && !resolvedDisabled && !filterable) focusTrigger()
         } else if (filterable) {
             requestQueryFocus()
         }
         if (show == null) innerShow = next
         onShowChange?.invoke(next)
-        if (next) onFocus?.invoke() else onBlur?.invoke()
+        if (next) {
+            onFocus?.invoke()
+            requestFormValidation(NativeFormTrigger.Focus)
+        } else {
+            onBlur?.invoke()
+            requestFormValidation(NativeFormTrigger.Blur)
+        }
     }
     fun openMenu() {
-        if (!disabled) {
+        if (!resolvedDisabled) {
             query = ""
             setExpanded(true)
         }
@@ -588,11 +608,13 @@ fun NativeCascader(
     fun clearSelection() {
         query = ""
         if (multiple) onValuesChange?.invoke(emptyList()) else onValueChange(null)
+        requestFormValidation(NativeFormTrigger.Change)
+        requestFormValidation(NativeFormTrigger.Input)
     }
-    LaunchedEffect(controller, disabled) {
-        controller?.clearAction = { if (!disabled) clearSelection() }
+    DisposableEffect(controller, resolvedDisabled, filterable, expanded) {
+        controller?.clearAction = { if (!resolvedDisabled) clearSelection() }
         controller?.focusAction = {
-            if (!disabled) {
+            if (!resolvedDisabled) {
                 triggerFocused = true
                 if (filterable && expanded) {
                     requestQueryFocus()
@@ -606,11 +628,18 @@ fun NativeCascader(
             focusManager.clearFocus(force = true)
             closeMenu()
         }
-        controller?.openAction = { if (!disabled) openMenu() }
+        controller?.openAction = { if (!resolvedDisabled) openMenu() }
         controller?.closeAction = { closeMenu() }
+        onDispose {
+            controller?.clearAction = null
+            controller?.focusAction = null
+            controller?.blurAction = null
+            controller?.openAction = null
+            controller?.closeAction = null
+        }
     }
     LaunchedEffect(expanded, filterable, requestQueryFocusSignal, disabled) {
-        if (expanded && filterable && !disabled) {
+        if (expanded && filterable && !resolvedDisabled) {
             withFrameNanos { }
             val first = runCatching { queryFocusRequester.requestFocus() }.isSuccess
             if (!first) {
@@ -647,7 +676,7 @@ fun NativeCascader(
         }
     }
     LaunchedEffect(requestTriggerFocusSignal, disabled) {
-        if (!disabled && requestTriggerFocusSignal > 0) {
+        if (!resolvedDisabled && requestTriggerFocusSignal > 0) {
             withFrameNanos { }
             val first = runCatching { triggerFocusRequester.requestFocus() }.isSuccess
             if (!first) {
@@ -717,6 +746,8 @@ fun NativeCascader(
         val nextValues = if (!cascade) selectedLeaves.toList()
         else nativeCascaderCollectStrategyPaths(options, selectedLeaves, checkStrategy, allowCheckingNotLoaded).map { it.value }
         onValuesChange?.invoke(nextValues)
+        requestFormValidation(NativeFormTrigger.Change)
+        requestFormValidation(NativeFormTrigger.Input)
     }
     fun requestLoad(path: NativeCascaderPath) {
         val key = optionKey(path.last)
@@ -736,6 +767,8 @@ fun NativeCascader(
                 val next = values.toMutableList()
                 if (path.value in next) next.removeAll { it == path.value } else next += path.value
                 onValuesChange?.invoke(next.distinct())
+                requestFormValidation(NativeFormTrigger.Change)
+                requestFormValidation(NativeFormTrigger.Input)
             } else {
                 val nextLeaves = canonicalMultipleValues.toMutableSet()
                 val targetLeaves = nativeCascaderCollectSelectableLeafPaths(path, allowCheckingNotLoaded).map { it.value }.toSet()
@@ -748,6 +781,8 @@ fun NativeCascader(
         } else {
             onValueChange(path.value)
             closeMenu(returnFocus = true)
+            requestFormValidation(NativeFormTrigger.Change)
+            requestFormValidation(NativeFormTrigger.Input)
         }
         if (clearFilterAfterSelect) query = ""
     }
@@ -783,6 +818,8 @@ fun NativeCascader(
         if (!multiple) return
         if (!cascade) {
             onValuesChange?.invoke(values.filterNot { it == path.value })
+            requestFormValidation(NativeFormTrigger.Change)
+            requestFormValidation(NativeFormTrigger.Input)
             return
         }
         val nextLeaves = canonicalMultipleValues.toMutableSet()
@@ -790,7 +827,7 @@ fun NativeCascader(
         nextLeaves.removeAll(removalLeaves)
         emitMultipleSelection(nextLeaves)
     }
-    val statusColor = when (status) {
+    val statusColor = when (resolvedStatus) {
         NativeStatus.Default -> inputTokens.border
         NativeStatus.Success -> palette.success
         NativeStatus.Warning -> palette.warning
@@ -798,9 +835,9 @@ fun NativeCascader(
     }
     val borderColor by animateColorAsState(
         targetValue = when {
-            disabled -> inputTokens.borderDisabled
+            resolvedDisabled -> inputTokens.borderDisabled
             expanded || triggerFocused -> palette.primary
-            status != NativeStatus.Default -> statusColor
+            resolvedStatus != NativeStatus.Default -> statusColor
             hovered -> inputTokens.borderHover
             else -> inputTokens.border
         },
@@ -808,29 +845,29 @@ fun NativeCascader(
         label = "nativeCascaderBorder",
     )
     val backgroundColor by animateColorAsState(
-        targetValue = if (disabled) inputTokens.backgroundDisabled else inputTokens.background,
+        targetValue = if (resolvedDisabled) inputTokens.backgroundDisabled else inputTokens.background,
         animationSpec = tween(motion.durationMid, easing = NativeCascaderEasing),
         label = "nativeCascaderBackground",
     )
-    val minHeight = when (size) {
+    val minHeight = when (resolvedSize) {
         NativeSize.Tiny -> metrics.heightTiny
         NativeSize.Small -> metrics.heightSmall
         NativeSize.Medium -> metrics.heightMedium
         NativeSize.Large -> metrics.heightLarge
     }
-    val horizontalPadding = when (size) {
+    val horizontalPadding = when (resolvedSize) {
         NativeSize.Tiny -> 8.dp
         NativeSize.Small -> 10.dp
         NativeSize.Medium -> 12.dp
         NativeSize.Large -> 14.dp
     }
-    val verticalPadding = when (size) {
+    val verticalPadding = when (resolvedSize) {
         NativeSize.Tiny -> 3.dp
         NativeSize.Small -> 5.dp
         NativeSize.Medium -> 8.dp
         NativeSize.Large -> 10.dp
     }
-    val fontSize = when (size) {
+    val fontSize = when (resolvedSize) {
         NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
@@ -847,16 +884,16 @@ fun NativeCascader(
                 .onPointerEvent(PointerEventType.Enter) { hovered = true }
                 .onPointerEvent(PointerEventType.Exit) { hovered = false }
                 .onPointerEvent(PointerEventType.Press) {
-                    if (!disabled && expanded && !filterable) {
+                    if (!resolvedDisabled && expanded && !filterable) {
                         suppressNextToggle = true
                         closeMenu()
                     }
                 }
                 .focusRequester(triggerFocusRequester)
-                .focusable(enabled = !disabled && !filterable)
+                .focusable(enabled = !resolvedDisabled && !filterable)
                 .onFocusChanged { triggerFocused = it.hasFocus || it.isFocused }
                 .onPreviewKeyEvent { event ->
-                    if (disabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    if (resolvedDisabled || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (event.key) {
                         Key.DirectionDown -> {
                             openMenu()
@@ -881,12 +918,12 @@ fun NativeCascader(
                         else -> false
                     }
                 }
-                .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+                .pointerHoverIcon(nativeClickablePointerIcon(!resolvedDisabled))
                 .background(backgroundColor, RoundedCornerShape(metrics.radiusSmall))
                 .then(if (bordered) Modifier.border(1.dp, borderColor, RoundedCornerShape(metrics.radiusSmall)) else Modifier)
                 .defaultMinSize(minHeight = minHeight)
                 .clickable(
-                    enabled = !disabled,
+                    enabled = !resolvedDisabled,
                     indication = null,
                     interactionSource = triggerInteraction,
                 ) {
@@ -916,11 +953,11 @@ fun NativeCascader(
                             overflowCount = overflowTagCount,
                             query = query,
                             onQueryChange = { query = it },
-                            placeholder = placeholder,
+                        placeholder = resolvedPlaceholder,
                             filterable = filterable,
                             editable = expanded,
-                            disabled = disabled,
-                            textColor = if (disabled) palette.textDisabled else palette.text,
+                            disabled = resolvedDisabled,
+                            textColor = if (resolvedDisabled) palette.textDisabled else palette.text,
                             placeholderColor = tokens.emptyText,
                             fontSize = fontSize,
                             inputFocusRequester = queryFocusRequester,
@@ -932,13 +969,13 @@ fun NativeCascader(
                         BasicTextField(
                             value = query,
                             onValueChange = { next -> query = next },
-                            enabled = !disabled,
+                            enabled = !resolvedDisabled,
                             singleLine = true,
                             textStyle = TextStyle(
-                                color = if (disabled) palette.textDisabled else palette.text,
+                                color = if (resolvedDisabled) palette.textDisabled else palette.text,
                                 fontSize = fontSize,
                             ),
-                            cursorBrush = SolidColor(if (status == NativeStatus.Default) palette.primary else statusColor),
+                            cursorBrush = SolidColor(if (resolvedStatus == NativeStatus.Default) palette.primary else statusColor),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(queryFocusRequester)
@@ -953,7 +990,7 @@ fun NativeCascader(
                             decorationBox = { inner ->
                                 if (query.isEmpty() && displayPaths.isEmpty()) {
                                     Text(
-                                        text = placeholder,
+                                        text = resolvedPlaceholder,
                                         color = tokens.emptyText,
                                         fontSize = fontSize,
                                         maxLines = 1,
@@ -971,7 +1008,7 @@ fun NativeCascader(
                         } else {
                             Text(
                                 text = summaryText,
-                                color = if (disabled) palette.textDisabled else palette.text,
+                                color = if (resolvedDisabled) palette.textDisabled else palette.text,
                                 fontSize = fontSize,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -980,7 +1017,7 @@ fun NativeCascader(
                     }
                     else -> {
                         Text(
-                            text = placeholder,
+                            text = resolvedPlaceholder,
                             color = tokens.emptyText,
                             fontSize = fontSize,
                             maxLines = 1,
@@ -989,7 +1026,7 @@ fun NativeCascader(
                     }
                 }
             }
-            AnimatedVisibility(visible = clearable && hovered && !disabled && (if (multiple) values.isNotEmpty() else value != null)) {
+            AnimatedVisibility(visible = clearable && hovered && !resolvedDisabled && (if (multiple) values.isNotEmpty() else value != null)) {
                 NativeCascaderClearButton { clearSelection() }
             }
             if (loading) {
@@ -999,7 +1036,7 @@ fun NativeCascader(
             }
         }
 
-        if (expanded && !disabled) {
+        if (expanded && !resolvedDisabled) {
             val triggerWidth = with(density) { max(widthPx, 1).toDp() }
             val popupWidth = if (filterable && query.isNotBlank()) triggerWidth else columnMenuWidth
             val menuShape = RoundedCornerShape(metrics.radiusMedium)
@@ -1017,15 +1054,15 @@ fun NativeCascader(
                     menuVisibleState.targetState = true
                     AnimatedVisibility(
                         visibleState = menuVisibleState,
-                        enter = fadeIn(tween(90, easing = NativeCascaderEaseOut)) +
+                        enter = fadeIn(tween(motion.durationFast, easing = NativeCascaderEaseOut)) +
                             scaleIn(
-                                animationSpec = tween(160, easing = NativeCascaderEaseOut),
+                                animationSpec = tween(motion.durationFast, easing = NativeCascaderEaseOut),
                                 initialScale = 0.98f,
                                 transformOrigin = transformOrigin,
                             ),
-                        exit = fadeOut(tween(130, easing = NativeCascaderEaseIn)) +
+                        exit = fadeOut(tween(motion.durationFast, easing = NativeCascaderEaseIn)) +
                             scaleOut(
-                                animationSpec = tween(140, easing = NativeCascaderEaseIn),
+                                animationSpec = tween(motion.durationFast, easing = NativeCascaderEaseIn),
                                 targetScale = 0.94f,
                                 transformOrigin = transformOrigin,
                             ),
@@ -1040,7 +1077,7 @@ fun NativeCascader(
                             when {
                                 filterable && query.isNotBlank() && searchPaths.isEmpty() -> {
                                     Box(modifier = Modifier.width(triggerWidth).padding(12.dp)) {
-                                        if (notFound != null) notFound() else Text("暂无匹配", color = tokens.emptyText, fontSize = 12.sp)
+                                        if (notFound != null) notFound() else Text(locale.notFoundText, color = tokens.emptyText, fontSize = 12.sp)
                                     }
                                 }
                                 filterable && query.isNotBlank() -> {
@@ -1061,7 +1098,7 @@ fun NativeCascader(
                                                     showCheckbox = false,
                                                     loading = path.last.value.toString() in loadingKeys,
                                                     hasChildren = false,
-                                                    size = size,
+                                                    size = resolvedSize,
                                                     showPath = true,
                                                     separator = separator,
                                                     renderPrefix = renderPrefix,
@@ -1088,7 +1125,7 @@ fun NativeCascader(
                                 }
                                 columns.firstOrNull().isNullOrEmpty() -> {
                                     Box(modifier = Modifier.width(196.dp).padding(12.dp)) {
-                                        if (empty != null) empty() else Text("暂无数据", color = tokens.emptyText, fontSize = 12.sp)
+                                        if (empty != null) empty() else Text(locale.emptyDescription, color = tokens.emptyText, fontSize = 12.sp)
                                     }
                                 }
                                 else -> {
@@ -1125,7 +1162,7 @@ fun NativeCascader(
                                                                 showCheckbox = showCheckbox,
                                                                 loading = optionKey(option) in loadingKeys,
                                                                 hasChildren = hasChildren(option),
-                                                                size = size,
+                                                                size = resolvedSize,
                                                                 showPath = false,
                                                                 separator = separator,
                                                                 renderPrefix = renderPrefix,
@@ -1176,7 +1213,7 @@ fun NativeCascader(
                                                                 showCheckbox = showCheckbox,
                                                                 loading = optionKey(option) in loadingKeys,
                                                                 hasChildren = hasChildren(option),
-                                                                size = size,
+                                                                size = resolvedSize,
                                                                 showPath = false,
                                                                 separator = separator,
                                                                 renderPrefix = renderPrefix,

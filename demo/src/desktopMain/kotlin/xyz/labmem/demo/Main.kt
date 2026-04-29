@@ -30,11 +30,24 @@ import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
 import try_compose_desktop.generated.resources.logo_nativeui
 import xyz.labmem.nativeui.demo.RebuiltApp
+import xyz.labmem.nativeui.i18n.NativeI18nRuntime
+import xyz.labmem.nativeui.theme.NativeConfig
+import xyz.labmem.nativeui.theme.NativeLocale
 import xyz.labmem.nativeui.theme.NativeTheme
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.nativexicons.NativeXIconsBootstrap
 
 enum class ThemeMode { Light, Dark, System }
+
+enum class DemoLanguage(
+    val localeTag: String,
+) {
+    ZhCN("zh-CN"),
+    EnUS("en-US");
+
+    val locale: NativeLocale
+        get() = NativeLocale.forLocaleTag(localeTag)
+}
 
 fun main() {
     StartupTrace.mark("main entered")
@@ -42,7 +55,7 @@ fun main() {
     startupSplash.update("正在启动演示程序", "正在创建启动窗口...", 0.08f)
     StartupTrace.mark("startup splash shown")
 
-    val bootstrapFailure = runBlocking {
+    val startupFailure = runBlocking {
         runCatching {
             StartupTrace.mark("bootstrap started")
             startupSplash.update("正在准备图标资源", "正在检查本地缓存...", 0.16f)
@@ -53,15 +66,32 @@ fun main() {
                     startupSplash.update(progress.stage, progress.detail, progressValue)
                 },
             )
+            startupSplash.update("正在加载语言包", "正在载入 NativeUI 组件文案...", 0.58f)
+            val nativeI18nResult = NativeI18nRuntime.loadNativeUiDefaults()
+            if (!nativeI18nResult.successful) {
+                error("NativeUI i18n: ${nativeI18nResult.errors.joinToString()}")
+            }
+
+            startupSplash.update("正在加载语言包", "正在载入 demo 项目文案...", 0.62f)
+            val demoI18nResult = DemoI18n.load()
+            if (!demoI18nResult.successful) {
+                error("Demo i18n: ${demoI18nResult.errors.joinToString()}")
+            }
             StartupTrace.mark("bootstrap finished")
         }.exceptionOrNull()
     }
 
     application {
         StartupTrace.mark("compose application entered")
-        startupSplash.update("正在初始化 Compose", "正在装配 Compose Desktop 运行环境...", 0.62f)
+        val startupLocale = NativeLocale.zhCN()
+        startupSplash.update(
+            startupLocale.t("demo.startup.composeStage", fallback = "正在初始化 Compose"),
+            startupLocale.t("demo.startup.composeDetail", fallback = "正在装配 Compose Desktop 运行环境..."),
+            0.70f,
+        )
 
         var themeMode by remember { mutableStateOf(ThemeMode.System) }
+        var language by remember { mutableStateOf(DemoLanguage.ZhCN) }
         var searchShortcutSeed by remember { mutableStateOf(0) }
         val windowState = rememberWindowState(
             position = WindowPosition.Aligned(UiAlignment.Center),
@@ -89,18 +119,33 @@ fun main() {
             },
         ) {
             StartupTrace.mark("window content entered")
-            startupSplash.update("主窗口已创建", "正在挂载界面内容...", 0.78f)
-            NativeTheme(darkTheme = useDarkTheme) {
-                if (bootstrapFailure == null) {
+            startupSplash.update(
+                startupLocale.t("demo.startup.windowStage", fallback = "主窗口已创建"),
+                startupLocale.t("demo.startup.windowDetail", fallback = "正在挂载界面内容..."),
+                0.82f,
+            )
+            NativeTheme(
+                darkTheme = useDarkTheme,
+                config = NativeConfig(locale = language.locale),
+            ) {
+                if (startupFailure == null) {
                     RebuiltApp(
                         themeMode = themeMode,
                         onThemeModeChange = { themeMode = it },
+                        language = language,
+                        onLanguageChange = { language = it },
                         searchShortcutSignal = searchShortcutSeed,
                         startupSplash = startupSplash,
                     )
                 } else {
-                    startupSplash.update("图标资源初始化失败", bootstrapFailure.message ?: "未知错误", 1.0f)
-                    StartupFailurePage(bootstrapFailure.message ?: "图标资源初始化失败")
+                    val failureMessage = startupFailure.message
+                        ?: startupLocale.t("demo.startup.unknownError", fallback = "未知错误")
+                    startupSplash.update(
+                        startupLocale.t("demo.startup.startupFailure", fallback = "启动初始化失败"),
+                        failureMessage,
+                        1.0f,
+                    )
+                    StartupFailurePage(failureMessage)
                 }
             }
         }

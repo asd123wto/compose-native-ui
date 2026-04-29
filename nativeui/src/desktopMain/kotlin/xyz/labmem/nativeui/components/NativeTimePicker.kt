@@ -229,23 +229,23 @@ private fun nativeTimeZoneId(id: String?): ZoneId {
     }.getOrElse { ZoneId.systemDefault() }
 }
 
-private fun nativeTimeFormatter(pattern: String): DateTimeFormatter {
-    return DateTimeFormatter.ofPattern(pattern.replace("yyyy", "uuuu"), Locale.CHINA)
+private fun nativeTimeFormatter(pattern: String, localeTag: String): DateTimeFormatter {
+    return DateTimeFormatter.ofPattern(pattern.replace("yyyy", "uuuu"), Locale.forLanguageTag(localeTag))
 }
 
-private fun nativeFormatTimeValue(value: NativeTimeValue?, format: String): String? {
+private fun nativeFormatTimeValue(value: NativeTimeValue?, format: String, localeTag: String): String? {
     if (value == null) return null
     return runCatching {
-        LocalTime.of(value.hour, value.minute, value.second).format(nativeTimeFormatter(format))
+        LocalTime.of(value.hour, value.minute, value.second).format(nativeTimeFormatter(format, localeTag))
     }.getOrElse {
         String.format(Locale.ROOT, "%02d:%02d:%02d", value.hour, value.minute, value.second)
     }
 }
 
-private fun nativeParseTimeValue(text: String, format: String): NativeTimeValue? {
+private fun nativeParseTimeValue(text: String, format: String, localeTag: String): NativeTimeValue? {
     if (text.isBlank()) return null
     return runCatching {
-        val time = LocalTime.parse(text, nativeTimeFormatter(format))
+        val time = LocalTime.parse(text, nativeTimeFormatter(format, localeTag))
         NativeTimeValue(time.hour, time.minute, time.second)
     }.getOrNull()
 }
@@ -268,15 +268,15 @@ private fun nativeTimeTimestampFromValue(
         .toEpochMilli()
 }
 
-private fun nativeFormatTimestamp(timestamp: Long?, format: String, zoneId: ZoneId): String? {
+private fun nativeFormatTimestamp(timestamp: Long?, format: String, zoneId: ZoneId, localeTag: String): String? {
     if (timestamp == null) return null
     return runCatching {
-        Instant.ofEpochMilli(timestamp).atZone(zoneId).format(nativeTimeFormatter(format))
+        Instant.ofEpochMilli(timestamp).atZone(zoneId).format(nativeTimeFormatter(format, localeTag))
     }.getOrNull()
 }
 
-private fun nativeParseTimestamp(text: String?, format: String, zoneId: ZoneId, current: Long?): Long? {
-    val timeValue = text?.let { nativeParseTimeValue(it, format) }
+private fun nativeParseTimestamp(text: String?, format: String, zoneId: ZoneId, current: Long?, localeTag: String): Long? {
+    val timeValue = text?.let { nativeParseTimeValue(it, format, localeTag) }
     return nativeTimeTimestampFromValue(timeValue, zoneId, current)
 }
 
@@ -388,12 +388,12 @@ fun NativeTimePicker(
     onUpdateFormattedValue: ((String?, Long?) -> Unit)? = null,
     defaultFormattedValue: String? = null,
     clearable: Boolean = false,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     placement: NativeTimePickerPlacement = NativeTimePickerPlacement.BottomStart,
-    size: NativeSize = NativeSize.Medium,
-    status: NativeStatus = NativeStatus.Default,
+    size: NativeSize? = null,
+    status: NativeStatus? = null,
     bordered: Boolean = true,
-    placeholder: String = "请选择时间",
+    placeholder: String? = null,
     format: String = "HH:mm:ss",
     valueFormat: String? = null,
     actions: List<NativeTimePickerAction>? = listOf(NativeTimePickerAction.Now, NativeTimePickerAction.Confirm),
@@ -415,13 +415,23 @@ fun NativeTimePicker(
     use12Hours: Boolean = false,
     controller: NativeTimePickerController? = null,
 ) {
+    val locale = NativeThemeDefaults.locale
+    val localeTag = locale.date.localeTag
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = status,
+    )
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedSize = formFieldState.size
+    val resolvedStatus = formFieldState.status
     val zoneId = remember(timeZone) { nativeTimeZoneId(timeZone) }
     val resolvedValueFormat = valueFormat ?: format
     var uncontrolledValue by remember(defaultValue, defaultFormattedValue, resolvedValueFormat, zoneId) {
-        mutableStateOf(defaultValue ?: nativeParseTimestamp(defaultFormattedValue, resolvedValueFormat, zoneId, defaultValue))
+        mutableStateOf(defaultValue ?: nativeParseTimestamp(defaultFormattedValue, resolvedValueFormat, zoneId, defaultValue, localeTag))
     }
     val mergedValue = when {
-        formattedValue != null -> nativeParseTimestamp(formattedValue, resolvedValueFormat, zoneId, value ?: uncontrolledValue)
+        formattedValue != null -> nativeParseTimestamp(formattedValue, resolvedValueFormat, zoneId, value ?: uncontrolledValue, localeTag)
         value != null -> value
         else -> uncontrolledValue
     }
@@ -438,18 +448,20 @@ fun NativeTimePicker(
         onValueChange = { next ->
             val nextTimestamp = nativeTimeTimestampFromValue(next, zoneId, mergedValue)
             if (value == null && formattedValue == null) uncontrolledValue = nextTimestamp
-            val nextFormatted = nativeFormatTimestamp(nextTimestamp, resolvedValueFormat, zoneId)
+            val nextFormatted = nativeFormatTimestamp(nextTimestamp, resolvedValueFormat, zoneId, localeTag)
             onUpdateValue?.invoke(nextTimestamp, nextFormatted)
             onUpdateFormattedValue?.invoke(nextFormatted, nextTimestamp)
+            formFieldState.triggerChange()
+            formFieldState.triggerInput()
         },
         modifier = modifier,
-        placeholder = placeholder,
+        placeholder = placeholder ?: locale.date.timePlaceholder,
         format = format,
-        size = size,
-        status = status,
+        size = resolvedSize,
+        status = resolvedStatus,
         bordered = bordered,
         clearable = clearable,
-        disabled = disabled,
+        disabled = resolvedDisabled,
         placement = placement,
         inputReadonly = inputReadonly,
         actions = actions,
@@ -461,10 +473,12 @@ fun NativeTimePicker(
             onUpdateValue?.invoke(null, null)
             onUpdateFormattedValue?.invoke(null, null)
             onClear?.invoke()
+            formFieldState.triggerChange()
+            formFieldState.triggerInput()
         },
         onConfirm = { next ->
             val nextTimestamp = nativeTimeTimestampFromValue(next, zoneId, mergedValue)
-            onConfirm?.invoke(nextTimestamp, nativeFormatTimestamp(nextTimestamp, resolvedValueFormat, zoneId))
+            onConfirm?.invoke(nextTimestamp, nativeFormatTimestamp(nextTimestamp, resolvedValueFormat, zoneId, localeTag))
         },
         onFocus = onFocus,
         onBlur = onBlur,
@@ -508,6 +522,9 @@ internal fun NativeTimeFieldCore(
     controller: NativeTimePickerController? = null,
 ) {
     val palette = NativeThemeDefaults.palette
+    val motion = NativeThemeDefaults.motion
+    val localeTag = NativeThemeDefaults.locale.date.localeTag
+    val formItemState = LocalNativeFormItemState.current
     val popupProvider = remember(placement) { NativeTimePickerPopupPositionProvider(placement, 6, 8) }
     val inputController = rememberNativeInputController()
     var internalShow by remember { mutableStateOf(false) }
@@ -515,7 +532,7 @@ internal fun NativeTimeFieldCore(
     val showHour = remember(format) { Regex("[HhKk]").containsMatchIn(format) }
     val showMinute = remember(format) { format.contains('m') }
     val showSecond = remember(format) { format.contains('s') }
-    var text by remember(value, format) { mutableStateOf(nativeFormatTimeValue(value, format) ?: "") }
+    var text by remember(value, format, localeTag) { mutableStateOf(nativeFormatTimeValue(value, format, localeTag) ?: "") }
     var anchorBounds by remember { mutableStateOf<IntRect?>(null) }
     var transitionState by remember { mutableStateOf(MutableTransitionState(false)) }
     var memorizedValue by remember(value) { mutableStateOf(value) }
@@ -524,6 +541,11 @@ internal fun NativeTimeFieldCore(
         if (show == null) internalShow = next
         onUpdateShow?.invoke(next)
         transitionState.targetState = next
+        if (next) {
+            formItemState?.requestValidation?.invoke(NativeFormTrigger.Focus)
+        } else {
+            formItemState?.requestValidation?.invoke(NativeFormTrigger.Blur)
+        }
     }
 
     LaunchedEffect(expanded) {
@@ -531,7 +553,7 @@ internal fun NativeTimeFieldCore(
     }
 
     LaunchedEffect(value, format, expanded) {
-        if (!expanded) text = nativeFormatTimeValue(value, format) ?: ""
+        if (!expanded) text = nativeFormatTimeValue(value, format, localeTag) ?: ""
     }
 
     DisposableEffect(controller) {
@@ -574,52 +596,56 @@ internal fun NativeTimeFieldCore(
                 )
             },
     ) {
-        NativeTextField(
-            value = text,
-            onValueChange = { next ->
-                text = next
-                if (next.isEmpty()) {
-                    onValueChange(null)
-                } else {
-                    nativeParseTimeValue(next, format)?.let(onValueChange)
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = placeholder,
-            size = size,
-            status = status,
-            disabled = disabled,
-            readOnly = inputReadonly,
-            bordered = bordered,
-            clearable = clearable,
-            controller = inputController,
-            onFocus = {
-                onFocus?.invoke()
-            },
-            onBlur = {
-                if (!expanded) {
-                    val parsed = nativeParseTimeValue(text, format)
-                    if (text.isBlank()) {
+        NativeFormIsolatedContent {
+            NativeTextField(
+                value = text,
+                onValueChange = { next ->
+                    text = next
+                    if (next.isEmpty()) {
                         onValueChange(null)
-                    } else if (parsed != null && !nativeIsInvalidTimeValue(parsed, hours, minutes, seconds, disabledTime)) {
-                        onValueChange(parsed)
+                    } else {
+                        nativeParseTimeValue(next, format, localeTag)?.let(onValueChange)
                     }
-                    text = nativeFormatTimeValue(value, format) ?: ""
-                }
-                onBlur?.invoke()
-            },
-            onClear = {
-                onValueChange(null)
-                onClear?.invoke()
-            },
-            slots = NativeFieldSlots(
-                suffix = if (showIcon) {
-                    { NativeTimePickerClockGlyph(color = if (disabled) palette.textDisabled else palette.textMuted) }
-                } else {
-                    null
                 },
-            ),
-        )
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = placeholder,
+                size = size,
+                status = status,
+                disabled = disabled,
+                readOnly = inputReadonly,
+                bordered = bordered,
+                clearable = clearable,
+                controller = inputController,
+                onFocus = {
+                    onFocus?.invoke()
+                    formItemState?.requestValidation?.invoke(NativeFormTrigger.Focus)
+                },
+                onBlur = {
+                    if (!expanded) {
+                        val parsed = nativeParseTimeValue(text, format, localeTag)
+                        if (text.isBlank()) {
+                            onValueChange(null)
+                        } else if (parsed != null && !nativeIsInvalidTimeValue(parsed, hours, minutes, seconds, disabledTime)) {
+                            onValueChange(parsed)
+                        }
+                        text = nativeFormatTimeValue(value, format, localeTag) ?: ""
+                    }
+                    onBlur?.invoke()
+                    formItemState?.requestValidation?.invoke(NativeFormTrigger.Blur)
+                },
+                onClear = {
+                    onValueChange(null)
+                    onClear?.invoke()
+                },
+                slots = NativeFieldSlots(
+                    suffix = if (showIcon) {
+                        { NativeTimePickerClockGlyph(color = if (disabled) palette.textDisabled else palette.textMuted) }
+                    } else {
+                        null
+                    },
+                ),
+            )
+        }
 
         if (expanded && anchorBounds != null) {
             Popup(
@@ -628,21 +654,21 @@ internal fun NativeTimeFieldCore(
                     if (nativeIsInvalidTimeValue(value, hours, minutes, seconds, disabledTime)) {
                         onValueChange(memorizedValue)
                     }
-                    text = nativeFormatTimeValue(value, format) ?: ""
+                    text = nativeFormatTimeValue(value, format, localeTag) ?: ""
                     updateShow(false)
                 },
                 properties = PopupProperties(focusable = true),
             ) {
                 AnimatedVisibility(
                     visibleState = transitionState,
-                    enter = fadeIn(animationSpec = tween(120, easing = NativeTimePickerEaseOut)) + scaleIn(
+                    enter = fadeIn(animationSpec = tween(motion.durationFast, easing = NativeTimePickerEaseOut)) + scaleIn(
                         initialScale = 0.96f,
-                        animationSpec = tween(160, easing = NativeTimePickerEaseOut),
+                        animationSpec = tween(motion.durationFast, easing = NativeTimePickerEaseOut),
                         transformOrigin = nativeTimePickerTransformOrigin(placement),
                     ),
-                    exit = fadeOut(animationSpec = tween(100, easing = NativeTimePickerEaseIn)) + scaleOut(
+                    exit = fadeOut(animationSpec = tween(motion.durationFast, easing = NativeTimePickerEaseIn)) + scaleOut(
                         targetScale = 0.96f,
-                        animationSpec = tween(120, easing = NativeTimePickerEaseIn),
+                        animationSpec = tween(motion.durationFast, easing = NativeTimePickerEaseIn),
                         transformOrigin = nativeTimePickerTransformOrigin(placement),
                     ),
                 ) {
@@ -692,6 +718,7 @@ private fun NativeTimePanel(
     showSecond: Boolean,
 ) {
     val palette = NativeThemeDefaults.palette
+    val dateLocale = NativeThemeDefaults.locale.date
     val amPm = when {
         value == null -> if (LocalTime.now().hour < 12) "am" else "pm"
         value.hour < 12 -> "am"
@@ -793,11 +820,11 @@ private fun NativeTimePanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (NativeTimePickerAction.Clear in actions) {
-                    NativeButton(text = "清除", size = NativeSize.Tiny, onClick = { onValueChange(null); onClear?.invoke() })
+                    NativeButton(text = dateLocale.clearText, size = NativeSize.Tiny, onClick = { onValueChange(null); onClear?.invoke() })
                 }
                 if (NativeTimePickerAction.Now in actions) {
                     NativeButton(
-                        text = "此刻",
+                        text = dateLocale.nowText,
                         size = NativeSize.Tiny,
                         onClick = {
                             val now = nativeCurrentTimeValue()
@@ -813,7 +840,7 @@ private fun NativeTimePanel(
                 }
                 if (NativeTimePickerAction.Confirm in actions) {
                     NativeButton(
-                        text = "确定",
+                        text = NativeThemeDefaults.locale.timePickerConfirmText,
                         size = NativeSize.Tiny,
                         type = NativeButtonType.Primary,
                         onClick = { onConfirm?.invoke() },

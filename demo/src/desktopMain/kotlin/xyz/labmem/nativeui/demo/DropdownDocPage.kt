@@ -77,48 +77,43 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
     val renderOptions = remember { demoRenderOptions() }
     val scrollableOptions = remember { demoScrollableOptions() }
 
-    DocPageHeader("下拉菜单 Dropdown", "按 Naive UI Dropdown demo 顺序重排，保留 Compose 可直接落地的触发、级联、手动定位、批量渲染与节点事件能力。")
-    DocIntroSection(
-        summary = "NativeDropdown 当前对齐的是 Naive UI dropdown 的核心交互模型：hover / click / manual 触发、级联子菜单、arrow、placement、size、group / divider / render、批量 render、option props、scrollable 与手动定位。",
-        notes = listOf(
-            "Web 的 node-props / menu-props 在 Compose 中收敛为 NativeDropdownNodeProps / NativeDropdownMenuProps。",
-            "manual-position 使用 trigger = Manual + x / y + show / onShowChange，而不是依赖 DOM 事件对象。",
-            "value 用于标记 active / child-active 菜单项，样式和 nativeui 一样走当前值路径。",
-        ),
+    DocPageHeader(
+        title = "下拉菜单 Dropdown",
+        subtitle = "当你想触发一些操作的时候。",
     )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对照 naive-ui-ref/src/dropdown/demos/zhCN") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 dropdownCard("基础用法", "默认 hover 触发，下拉项被选择后关闭菜单。", basicCode()) {
-                    NativeDropdown(options = basicOptions, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = "找个地方休息", onClick = {}) }
+                    NativeDropdown(options = basicOptions, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = demoText("找个地方休息"), onClick = {}) }
                 },
                 dropdownCard("图标", "菜单项可直接带图标。", iconCode()) {
-                    NativeDropdown(options = iconOptions, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = "用户资料", onClick = {}) }
+                    NativeDropdown(options = iconOptions, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = demoText("用户资料"), onClick = {}) }
                 },
                 dropdownCard("触发", "支持 Hover、Click 与 Manual 三种触发方式。", triggerCode()) {
                     var manualShow by remember { mutableStateOf(false) }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NativeDropdown(options = basicOptions, trigger = NativeDropdownTrigger.Hover, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = "悬浮", onClick = {}) }
-                        NativeDropdown(options = basicOptions, trigger = NativeDropdownTrigger.Click, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = "点击", onClick = {}) }
+                        NativeDropdown(options = basicOptions, trigger = NativeDropdownTrigger.Hover, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = demoText("悬浮"), onClick = {}) }
+                        NativeDropdown(options = basicOptions, trigger = NativeDropdownTrigger.Click, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = demoText("点击"), onClick = {}) }
                         NativeDropdown(options = basicOptions, show = manualShow, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) {
-                            NativeButton(text = "我自己控制", onClick = { manualShow = !manualShow })
+                            NativeButton(text = demoText("我自己控制"), onClick = { manualShow = !manualShow })
                         }
                     }
                 },
                 dropdownCard("多级", "children 形成级联菜单。", cascadeCode()) {
-                    NativeDropdown(options = cascadeOptions, trigger = NativeDropdownTrigger.Click, placement = NativeDropdownPlacement.BottomStart, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = "人物和食物", onClick = {}) }
+                    NativeDropdown(options = cascadeOptions, trigger = NativeDropdownTrigger.Click, placement = NativeDropdownPlacement.BottomStart, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = demoText("人物和食物"), onClick = {}) }
                 },
                 dropdownCard("显示箭头", "通过 arrow 打开浮层箭头。", arrowCode()) {
-                    NativeDropdown(options = basicOptions, trigger = NativeDropdownTrigger.Click, arrow = true, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = "找个地方休息", onClick = {}) }
+                    NativeDropdown(options = basicOptions, trigger = NativeDropdownTrigger.Click, arrow = true, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = demoText("找个地方休息"), onClick = {}) }
                 },
                 dropdownCard("弹出位置", "placement 切换浮层锚定方向。", placementCode()) {
                     var placement by remember { mutableStateOf(NativeDropdownPlacement.BottomStart) }
                     DocDemoRow {
                         NativeButton(text = "Top", level = NativeButtonLevel.Secondary, size = NativeSize.Small, onClick = { placement = NativeDropdownPlacement.TopStart })
-                        NativeButton(text = "Right", level = NativeButtonLevel.Secondary, size = NativeSize.Small, onClick = { placement = NativeDropdownPlacement.RightStart })
-                        NativeButton(text = "Bottom", level = NativeButtonLevel.Secondary, size = NativeSize.Small, onClick = { placement = NativeDropdownPlacement.BottomStart })
-                        NativeButton(text = "Left", level = NativeButtonLevel.Secondary, size = NativeSize.Small, onClick = { placement = NativeDropdownPlacement.LeftStart })
+                        NativeButton(text = demoStaticText("Right"), level = NativeButtonLevel.Secondary, size = NativeSize.Small, onClick = { placement = NativeDropdownPlacement.RightStart })
+                        NativeButton(text = demoStaticText("Bottom"), level = NativeButtonLevel.Secondary, size = NativeSize.Small, onClick = { placement = NativeDropdownPlacement.BottomStart })
+                        NativeButton(text = demoStaticText("Left"), level = NativeButtonLevel.Secondary, size = NativeSize.Small, onClick = { placement = NativeDropdownPlacement.LeftStart })
                     }
                     NativeDropdown(options = basicOptions, placement = placement, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = placement.name, onClick = {}) }
                 },
@@ -131,7 +126,7 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                     }
                 },
                 dropdownCard("成组", "group / divider 与分组后的级联菜单。", groupCode()) {
-                    NativeDropdown(options = groupOptions, trigger = NativeDropdownTrigger.Click, placement = NativeDropdownPlacement.BottomStart, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = "里面有组", onClick = {}) }
+                    NativeDropdown(options = groupOptions, trigger = NativeDropdownTrigger.Click, placement = NativeDropdownPlacement.BottomStart, onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) }) { NativeButton(text = demoText("里面有组"), onClick = {}) }
                 },
                 dropdownCard("批量渲染", "render-label 与 render-icon 统一处理菜单节点。", batchRenderCode()) {
                     NativeDropdown(
@@ -158,7 +153,7 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                                 else -> Unit
                             }
                         },
-                    ) { NativeButton(text = "我是批量渲染", onClick = {}) }
+                    ) { NativeButton(text = demoText("我是批量渲染"), onClick = {}) }
                 },
                 dropdownCard("手动定位", "manual trigger 下可直接用 x / y 指定弹层位置。", manualPositionCode()) {
                     var showDropdown by remember { mutableStateOf(false) }
@@ -190,7 +185,7 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                                 }
                             },
                         contentAlignment = Alignment.Center,
-                    ) { Text("右击", color = palette.text) }
+                    ) { Text(demoText("右击"), color = palette.text) }
                     NativeDropdown(
                         options = cascadeOptions,
                         trigger = NativeDropdownTrigger.Manual,
@@ -213,7 +208,7 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                     NativeDropdown(
                         options = renderOptions,
                         onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) },
-                    ) { NativeButton(text = "2021年第36周", onClick = {}) }
+                    ) { NativeButton(text = demoText("2021年第36周"), onClick = {}) }
                 },
                 dropdownCard("自定义选项属性", "option.props 与 nodeProps 都收敛成 Compose 可直接使用的事件模型。", optionPropsCode()) {
                     NativeDropdown(
@@ -225,7 +220,7 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                             ) else NativeDropdownNodeProps()
                         },
                         onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) },
-                    ) { NativeButton(text = "找个地方休息", onClick = {}) }
+                    ) { NativeButton(text = demoText("找个地方休息"), onClick = {}) }
                 },
                 dropdownCard("为选项增加 Tooltip", "render-option 可以包一层自定义内容，而不是重写整行节点。", renderOptionCode()) {
                     NativeDropdown(
@@ -234,7 +229,7 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                             DropdownPreviewTooltip(text = scope.option.key.toString()) { scope.node() }
                         },
                         onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) },
-                    ) { NativeButton(text = "找个地方休息", onClick = {}) }
+                    ) { NativeButton(text = demoText("找个地方休息"), onClick = {}) }
                 },
                 dropdownCard("Scrollable", "scrollable + menuProps.maxHeight 控制长菜单滚动区域。", scrollableCode()) {
                     NativeDropdown(
@@ -244,7 +239,7 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                         scrollable = true,
                         menuProps = { _, _ -> NativeDropdownMenuProps(maxHeight = 200.dp) },
                         onSelect = { key, _ -> pushDropdownMessage(onPushMessage, key.toString()) },
-                    ) { NativeButton(text = "Scrollable", onClick = {}) }
+                    ) { NativeButton(text = demoStaticText("Scrollable"), onClick = {}) }
                 },
             )
         }
@@ -259,6 +254,7 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
             DocApiRow("placement", "NativeDropdownPlacement", "Bottom", "弹出位置"),
             DocApiRow("size", "NativeDropdownSize", "Medium", "菜单尺寸"),
             DocApiRow("disabled", "Boolean", "false", "是否禁用触发器"),
+            DocApiRow("inverted", "Boolean?", "null", "显式值优先；null 时读取 Dropdown 全局默认，最终默认 false"),
             DocApiRow("value", "Any?", "null", "当前选中值，用于 active / child-active 样式"),
             DocApiRow("show / onShowChange", "Boolean? / (Boolean) -> Unit", "null", "受控显示状态"),
             DocApiRow("x / y", "Int? / Int?", "null", "manual trigger 下的手动定位坐标"),
@@ -380,36 +376,36 @@ private class DropdownTooltipPositionProvider(
 }
 
 private fun demoTravelOptions(): List<NativeDropdownNode> = listOf(
-    NativeDropdownOption("marina bay sands", "滨海湾金沙，新加坡", disabled = true),
-    NativeDropdownOption("brown's hotel, london", "布朗酒店，伦敦"),
-    NativeDropdownOption("atlantis bahamas, nassau", "亚特兰蒂斯巴哈马，拿骚"),
-    NativeDropdownOption("the beverly hills hotel, los angeles", "比佛利山庄酒店，洛杉矶"),
+    NativeDropdownOption("marina bay sands", demoStaticText("滨海湾金沙，新加坡"), disabled = true),
+    NativeDropdownOption("brown's hotel, london", demoStaticText("布朗酒店，伦敦")),
+    NativeDropdownOption("atlantis bahamas, nassau", demoStaticText("亚特兰蒂斯巴哈马，拿骚")),
+    NativeDropdownOption("the beverly hills hotel, los angeles", demoStaticText("比佛利山庄酒店，洛杉矶")),
 )
 
 private fun demoIconOptions(): List<NativeDropdownNode> = listOf(
-    NativeDropdownOption("profile", "用户资料", icon = { DemoDropdownIcon("ionicons5:PersonCircleOutline", Color(0xFF18A058)) }),
-    NativeDropdownOption("edit-profile", "编辑用户资料", icon = { DemoDropdownIcon("ionicons5:Pencil", Color(0xFF2080F0)) }),
-    NativeDropdownOption("logout", "退出登录", icon = { DemoDropdownIcon("ionicons5:LogOutOutline", Color(0xFFD03050)) }),
+    NativeDropdownOption("profile", demoStaticText("用户资料"), icon = { DemoDropdownIcon("ionicons5:PersonCircleOutline", Color(0xFF18A058)) }),
+    NativeDropdownOption("edit-profile", demoStaticText("编辑用户资料"), icon = { DemoDropdownIcon("ionicons5:Pencil", Color(0xFF2080F0)) }),
+    NativeDropdownOption("logout", demoStaticText("退出登录"), icon = { DemoDropdownIcon("ionicons5:LogOutOutline", Color(0xFFD03050)) }),
 )
 
 private fun demoCascadeOptions(): List<NativeDropdownNode> = listOf(
-    NativeDropdownOption("jay gatsby", "杰·盖茨比"),
-    NativeDropdownOption("daisy buchanan", "黛西·布坎南", icon = { DemoDropdownIcon("ionicons5:CashOutline", Color(0xFF18A058)) }),
+    NativeDropdownOption("jay gatsby", demoStaticText("杰·盖茨比")),
+    NativeDropdownOption("daisy buchanan", demoStaticText("黛西·布坎南"), icon = { DemoDropdownIcon("ionicons5:CashOutline", Color(0xFF18A058)) }),
     NativeDropdownDividerOption("divider-1"),
-    NativeDropdownOption("nick carraway", "尼克·卡拉威"),
+    NativeDropdownOption("nick carraway", demoStaticText("尼克·卡拉威")),
     NativeDropdownOption(
         key = "others-1",
-        label = "其他",
+        label = demoStaticText("其他"),
         children = listOf(
-            NativeDropdownOption("jordan baker", "乔丹·贝克"),
-            NativeDropdownOption("tom buchanan", "汤姆·布坎南"),
+            NativeDropdownOption("jordan baker", demoStaticText("乔丹·贝克")),
+            NativeDropdownOption("tom buchanan", demoStaticText("汤姆·布坎南")),
             NativeDropdownOption(
                 key = "others-2",
-                label = "其他",
+                label = demoStaticText("其他"),
                 disabled = true,
                 children = listOf(
-                    NativeDropdownOption("chicken", "鸡肉"),
-                    NativeDropdownOption("beef", "牛肉"),
+                    NativeDropdownOption("chicken", demoStaticText("鸡肉")),
+                    NativeDropdownOption("beef", demoStaticText("牛肉")),
                 ),
             ),
         ),
@@ -419,17 +415,17 @@ private fun demoCascadeOptions(): List<NativeDropdownNode> = listOf(
 private fun demoGroupOptions(): List<NativeDropdownNode> = listOf(
     NativeDropdownGroupOption(
         key = "group-main",
-        label = "主角和吃的",
+        label = demoStaticText("主角和吃的"),
         children = listOf(
-            NativeDropdownOption("jay gatsby", "杰·盖茨比"),
-            NativeDropdownOption("daisy buchanan", "黛西·布坎南", icon = { DemoDropdownIcon("ionicons5:CashOutline", Color(0xFF18A058)) }),
-            NativeDropdownOption("nick carraway", "尼克·卡拉威"),
+            NativeDropdownOption("jay gatsby", demoStaticText("杰·盖茨比")),
+            NativeDropdownOption("daisy buchanan", demoStaticText("黛西·布坎南"), icon = { DemoDropdownIcon("ionicons5:CashOutline", Color(0xFF18A058)) }),
+            NativeDropdownOption("nick carraway", demoStaticText("尼克·卡拉威")),
             NativeDropdownOption(
                 key = "food",
-                label = "吃的",
+                label = demoStaticText("吃的"),
                 children = listOf(
-                    NativeDropdownOption("chicken", "鸡肉"),
-                    NativeDropdownOption("beef", "牛肉"),
+                    NativeDropdownOption("chicken", demoStaticText("鸡肉")),
+                    NativeDropdownOption("beef", demoStaticText("牛肉")),
                 ),
             ),
         ),
@@ -437,10 +433,10 @@ private fun demoGroupOptions(): List<NativeDropdownNode> = listOf(
     NativeDropdownDividerOption("group-divider"),
     NativeDropdownOption(
         key = "others",
-        label = "其他角色",
+        label = demoStaticText("其他角色"),
         children = listOf(
-            NativeDropdownOption("jordan baker", "乔丹·贝克"),
-            NativeDropdownOption("tom buchanan", "汤姆·布坎南"),
+            NativeDropdownOption("jordan baker", demoStaticText("乔丹·贝克")),
+            NativeDropdownOption("tom buchanan", demoStaticText("汤姆·布坎南")),
         ),
     ),
 )
@@ -469,29 +465,29 @@ private fun demoRenderOptions(): List<NativeDropdownNode> = listOf(
                     )
                 }
                 androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("打工仔", color = NativeThemeDefaults.palette.text, fontSize = 14.sp)
-                    Text("毫无疑问，你是办公室里最亮的星", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+                    Text(demoText("打工仔"), color = NativeThemeDefaults.palette.text, fontSize = 14.sp)
+                    Text(demoText("毫无疑问，你是办公室里最亮的星"), color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
                 }
             }
         },
     ),
     NativeDropdownDividerOption("render-divider"),
-    NativeDropdownOption("stmt1", "处理群消息 342 条"),
-    NativeDropdownOption("stmt2", "被 @ 58 次"),
-    NativeDropdownOption("stmt3", "加入群 17 个"),
+    NativeDropdownOption("stmt1", demoStaticText("处理群消息 342 条")),
+    NativeDropdownOption("stmt2", demoStaticText("被 @ 58 次")),
+    NativeDropdownOption("stmt3", demoStaticText("加入群 17 个")),
 )
 
 private fun demoOptionPropsOptions(): List<NativeDropdownNode> = listOf(
-    NativeDropdownOption("marina bay sands", "滨海湾金沙，新加坡", props = NativeDropdownNodeProps(onClick = {})),
+    NativeDropdownOption("marina bay sands", demoStaticText("滨海湾金沙，新加坡"), props = NativeDropdownNodeProps(onClick = {})),
     NativeDropdownOption(
         key = "brown's hotel, london",
-        label = "布朗酒店，伦敦",
+        label = demoStaticText("布朗酒店，伦敦"),
         children = listOf(
-            NativeDropdownOption("chicken", "鸡肉", disabled = true, props = NativeDropdownNodeProps(onClick = {})),
-            NativeDropdownOption("beef", "牛肉"),
+            NativeDropdownOption("chicken", demoStaticText("鸡肉"), disabled = true, props = NativeDropdownNodeProps(onClick = {})),
+            NativeDropdownOption("beef", demoStaticText("牛肉")),
         ),
     ),
-    NativeDropdownOption("atlantis bahamas, nassau", "亚特兰蒂斯巴哈马，拿骚", props = NativeDropdownNodeProps(onPress = {})),
+    NativeDropdownOption("atlantis bahamas, nassau", demoStaticText("亚特兰蒂斯巴哈马，拿骚"), props = NativeDropdownNodeProps(onPress = {})),
 )
 
 private fun demoScrollableOptions(): List<NativeDropdownNode> = listOf(

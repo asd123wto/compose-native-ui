@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,19 +42,11 @@ fun SliderPageAdvanced(
 
     DocPageHeader(
         title = "滑动选择 Slider",
-        subtitle = "按 naive-ui-ref 的 slider zhCN demo 结构落到当前 Native UI 文档页，覆盖单值、范围、标记、tooltip、反转、垂直、自定义标记与自定义 thumb。",
+        subtitle = "就我所知，这东西一般就用来控制音量。",
     )
 
-    DocIntroSection(
-        summary = "NativeSlider 保留 Naive UI Slider 的核心交互语义，同时继续走项目现有 token、状态优先级和文档页结构。",
-        notes = listOf(
-            "颜色、阴影、边框与 tooltip 都来自 NativeThemeDefaults.semantic.slider。",
-            "范围模式保留两个 handle 的原始身份，fill 与 mark 激活区按当前最小值和最大值显示。",
-            "示例顺序对齐 naive-ui-ref/src/slider/demos/zhCN，避免只补零散 case。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "示例结构对齐 Naive UI slider zhCN demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 sliderCard("基础用法", "单值滑动，配合数字输入联动。", basicSliderCode()) {
@@ -281,7 +273,7 @@ fun SliderPageAdvanced(
                     }
                 },
                 sliderCard("键盘", "聚焦 thumb 后可用方向键调节。", keyboardCode()) {
-                    Text("先点击 thumb 聚焦，再按方向键。", color = palette.textMuted, fontSize = 12.sp)
+                    Text(demoText("先点击 thumb 聚焦，再按方向键。"), color = palette.textMuted, fontSize = 12.sp)
                     NativeSlider(
                         defaultValue = NativeSliderSingleValue(40f),
                         keyboard = true,
@@ -298,7 +290,7 @@ fun SliderPageAdvanced(
             DocApiRow("value", "NativeSliderValue?", "null", "受控值；单值用 NativeSliderSingleValue，范围用 NativeSliderRangeValue"),
             DocApiRow("defaultValue", "NativeSliderValue", "NativeSliderSingleValue(0f)", "非受控默认值"),
             DocApiRow("marks", "Map<Float, NativeSliderMark>", "emptyMap()", "轨道标记，支持文本或自定义内容"),
-            DocApiRow("disabled", "Boolean", "false", "禁用状态"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false"),
             DocApiRow("formatTooltip", "((Float) -> String)?", "null", "格式化 tooltip 文案"),
             DocApiRow("keyboard", "Boolean", "true", "是否允许方向键调节"),
             DocApiRow("min / max", "Float", "0 / 100", "最小值和最大值"),
@@ -308,7 +300,7 @@ fun SliderPageAdvanced(
             DocApiRow("reverse", "Boolean", "false", "轨道反向"),
             DocApiRow("tooltip", "Boolean", "true", "是否显示 tooltip"),
             DocApiRow("showTooltip", "Boolean", "false", "单值模式下常显 tooltip"),
-            DocApiRow("size", "NativeSize", "Medium", "Tiny / Small / Medium / Large"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时读取 Slider 全局默认，最终默认 Medium"),
             DocApiRow("thumb", "@Composable (Boolean) -> Unit", "null", "自定义 thumb 内容，参数表示当前是否活跃"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
         ),
@@ -330,14 +322,6 @@ fun SliderPageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Slider 现在按项目主题 token 接入，并把 range、step=mark、tooltip、reverse、vertical、custom thumb、custom marks 的 demo 结构对齐到了 naive-ui-ref。",
-        highlights = listOf(
-            "范围模式保留两个 thumb 的独立身份，显示区间按当前 min/max 计算。",
-            "step = Mark 时只在 marks 定义值之间吸附；键盘步进也走同一套 mark 选择逻辑。",
-            "反转、垂直、自定义 thumb 与自定义 marks 都在文档页里单独可验收。",
-        ),
-    )
 }
 
 @Composable

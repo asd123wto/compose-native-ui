@@ -1,0 +1,64 @@
+{
+  "name": "en-US",
+  "global": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "clear": "Clear",
+    "loading": "Loading"
+  },
+  "empty": {
+    "description": "No Data"
+  },
+  "input": {
+    "placeholder": "Please Input"
+  },
+  "inputNumber": {
+    "placeholder": "Please Input"
+  },
+  "select": {
+    "placeholder": "Please Select",
+    "notFound": "No Matching Data",
+    "createOption": "Create {value}"
+  },
+  "cascader": {
+    "placeholder": "Please Select",
+    "notFound": "No Matching Data"
+  },
+  "dialog": {
+    "confirm": "Confirm",
+    "cancel": "Cancel"
+  },
+  "colorPicker": {
+    "confirm": "Confirm",
+    "clear": "Clear",
+    "nativeChooserTitle": "Choose Color"
+  },
+  "datePicker": {
+    "datePlaceholder": "Select Date",
+    "datetimePlaceholder": "Select Date and Time",
+    "dateRangeStartPlaceholder": "Start Date",
+    "dateRangeEndPlaceholder": "End Date",
+    "datetimeRangeStartPlaceholder": "Start Date and Time",
+    "datetimeRangeEndPlaceholder": "End Date and Time",
+    "monthPlaceholder": "Select Month",
+    "monthRangeStartPlaceholder": "Start Month",
+    "monthRangeEndPlaceholder": "End Month",
+    "yearPlaceholder": "Select Year",
+    "yearRangeStartPlaceholder": "Start Year",
+    "yearRangeEndPlaceholder": "End Year",
+    "quarterPlaceholder": "Select Quarter",
+    "quarterRangeStartPlaceholder": "Start Quarter",
+    "quarterRangeEndPlaceholder": "End Quarter",
+    "weekPlaceholder": "Select Week",
+    "timePlaceholder": "Select Time",
+    "clear": "Clear",
+    "now": "Now",
+    "confirm": "Confirm"
+  },
+  "timePicker": {
+    "placeholder": "Select Time",
+    "clear": "Clear",
+    "now": "Now",
+    "confirm": "OK"
+  }
+}

@@ -1,33 +1,54 @@
+﻿@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package xyz.labmem.nativeui.demo
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
-import try_compose_desktop.generated.resources.Res
-import try_compose_desktop.generated.resources.logo_nativeui
+import try_compose_desktop.demo.generated.resources.Res
+import try_compose_desktop.demo.generated.resources.dropdown_render_avatar
 import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeSection
@@ -36,6 +57,7 @@ import xyz.labmem.nativeui.components.NativeSelectEntry
 import xyz.labmem.nativeui.components.NativeSelectGroupOption
 import xyz.labmem.nativeui.components.NativeSelectOption
 import xyz.labmem.nativeui.components.NativeSelectPlacement
+import xyz.labmem.nativeui.components.NativeTextField
 import xyz.labmem.nativeui.components.rememberNativeSelectController
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
@@ -44,706 +66,1372 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 @Composable
 fun SelectPageAdvanced() {
     val palette = NativeThemeDefaults.palette
+    val songOptions = remember { rubberSoulOptions() }
+    val songEntries = remember(songOptions) { songOptions.map { it as NativeSelectEntry } }
+    val songEntriesWithoutDisabled = remember { plainSongEntries() }
+    val groupedEntries = remember { groupedSongEntries() }
+    val tagColorEntries = remember(palette) { moodTagEntries(palette) }
+    val personEntries = remember { personEntries() }
+    val manyEntries = remember { manyEntries() }
+    val customFieldEntries = remember { customFieldEntries() }
+    val longLabelEntries = remember { longLabelEntries() }
 
-    val cityOptions = remember {
-        listOf<NativeSelectEntry>(
-            NativeSelectOption("上海", "shanghai"),
-            NativeSelectOption("杭州", "hangzhou"),
-            NativeSelectOption("成都", "chengdu"),
-            NativeSelectOption("深圳", "shenzhen"),
-            NativeSelectOption("北京", "beijing"),
-            NativeSelectOption("南京", "nanjing", disabled = true),
-        )
-    }
-    val iconTagOptions = remember(
-        palette.info,
-        palette.success,
-        palette.warning,
-        palette.error,
-    ) {
-        listOf<NativeSelectEntry>(
-                NativeSelectOption(
-                    "上海",
-                    "shanghai",
-                    icon = { SelectCityIcon(color = palette.info, icon = Res.drawable.logo_nativeui) },
-                    tagColor = palette.info,
-                ),
-                NativeSelectOption(
-                    "杭州",
-                    "hangzhou",
-                    icon = { SelectCityXIcon(color = palette.success, iconKey = "ionicons5:EyeOutline") },
-                    tagColor = palette.success,
-                ),
-                NativeSelectOption(
-                    "成都",
-                    "chengdu",
-                    icon = { SelectCityXIcon(color = palette.warning, iconKey = "ionicons5:EyeOffOutline") },
-                    tagColor = palette.warning,
-                ),
-                NativeSelectOption(
-                    "深圳",
-                    "shenzhen",
-                    icon = { SelectCityXIcon(color = palette.error, iconKey = "ionicons5:Eye") },
-                    tagColor = palette.error,
-                ),
-        )
-    }
-    val groupedOptions = remember {
-        listOf<NativeSelectEntry>(
-            NativeSelectGroupOption(
-                key = "east",
-                label = "华东",
-                children = listOf(
-                    NativeSelectOption("上海", "east-shanghai"),
-                    NativeSelectOption("杭州", "east-hangzhou"),
-                    NativeSelectOption("南京", "east-nanjing"),
-                ),
-            ),
-            NativeSelectGroupOption(
-                key = "south",
-                label = "华南",
-                children = listOf(
-                    NativeSelectOption("深圳", "south-shenzhen"),
-                    NativeSelectOption("广州", "south-guangzhou"),
-                    NativeSelectOption("厦门", "south-xiamen"),
-                ),
-            ),
-        )
-    }
-    val longOptions = remember {
-        (1..240).map { index ->
-            NativeSelectOption("数据选项 $index", "item-$index") as NativeSelectEntry
-        }
-    }
-    val remotePool = remember {
-        listOf(
-            "Alpha", "Beta", "Gamma", "Delta", "Omega", "Lambda", "Kappa", "Sigma",
-            "杭州研发中心", "上海总部", "深圳增长组", "成都交付组", "北京基础架构",
-            "海外业务组", "低代码平台", "实时计算平台", "数据中台", "测试平台",
-        )
-    }
-
-    var singleValue by remember { mutableStateOf<String?>(null) }
-    var multipleValues by remember { mutableStateOf(listOf("shanghai", "chengdu")) }
-    var disabledValue by remember { mutableStateOf<String?>(null) }
-    var groupValue by remember { mutableStateOf<String?>(null) }
+    var basicValue by remember { mutableStateOf<String?>(null) }
+    var sizeValue by remember { mutableStateOf<String?>(null) }
+    var multipleValues by remember { mutableStateOf(listOf("song3")) }
+    var eventValue by remember { mutableStateOf<String?>(null) }
+    var eventValues by remember { mutableStateOf(listOf<String>()) }
+    var eventLog by remember { mutableStateOf("等待 update:value") }
     var filterValue by remember { mutableStateOf<String?>(null) }
+    var filterValues by remember { mutableStateOf(listOf<String>()) }
+    var tagValues by remember { mutableStateOf(listOf<String>()) }
+    var tagSingleValue by remember { mutableStateOf<String?>(null) }
+    var menuWidthValue by remember { mutableStateOf<String?>(null) }
+    var menuWidthValues by remember { mutableStateOf(listOf<String>()) }
     var remoteValue by remember { mutableStateOf<String?>(null) }
+    var remoteValues by remember { mutableStateOf(listOf<String>()) }
     var remoteKeyword by remember { mutableStateOf("") }
     var remoteLoading by remember { mutableStateOf(false) }
-    var remoteOptions by remember {
-        mutableStateOf(
-            remotePool.take(6).map { NativeSelectOption(it, it.lowercase()) as NativeSelectEntry },
-        )
-    }
-    var tagValues by remember { mutableStateOf(listOf("alpha")) }
-    var renderValues by remember { mutableStateOf(listOf("shanghai", "hangzhou")) }
-    var controlledValue by remember { mutableStateOf<String?>(null) }
-    var controlledShow by remember { mutableStateOf(false) }
-    var placement by remember { mutableStateOf(NativeSelectPlacement.BottomStart) }
-    var iconValue by remember { mutableStateOf<String?>(null) }
-    var tagColorValues by remember { mutableStateOf(listOf("shanghai", "hangzhou")) }
-    var focusValue by remember { mutableStateOf<String?>(null) }
+    var remoteOptions by remember { mutableStateOf(emptyList<NativeSelectEntry>()) }
+    var clearableValue by remember { mutableStateOf<String?>(null) }
+    var clearableValues by remember { mutableStateOf(listOf<String>()) }
+    var clearableFilterValue by remember { mutableStateOf<String?>(null) }
+    var clearableFilterValues by remember { mutableStateOf(listOf<String>()) }
+    var scrollValue by remember { mutableStateOf<String?>(null) }
+    var scrollLog by remember { mutableStateOf("0.0") }
+    var groupValue by remember { mutableStateOf<String?>(null) }
+    var manyValue by remember { mutableStateOf<String?>(null) }
+    var manyValues by remember { mutableStateOf(listOf<String>()) }
+    var customValue by remember { mutableStateOf<String?>(null) }
+    var customSuffixShow1 by remember { mutableStateOf(false) }
+    var customSuffixShow2 by remember { mutableStateOf(false) }
+    var customSuffixValue1 by remember { mutableStateOf<String?>(null) }
+    var customSuffixValue2 by remember { mutableStateOf<String?>(null) }
+    var actionValue by remember { mutableStateOf<String?>(null) }
+    var fallbackValue by remember { mutableStateOf<String?>("legacy-song") }
+    var maxTagResponsiveValues by remember { mutableStateOf(listOf("song1", "song2", "song4", "song5")) }
+    var maxTagFixedValues by remember { mutableStateOf(listOf("song1", "song2", "song4", "song5")) }
+    var tooltipValue by remember { mutableStateOf<String?>(null) }
+    var renderTagValues by remember { mutableStateOf(listOf<String>()) }
+    var personValue by remember { mutableStateOf<String?>(null) }
+    var personFilterValue by remember { mutableStateOf<String?>(null) }
+    var personValues by remember { mutableStateOf(listOf<String>()) }
+    var personFilterValues by remember { mutableStateOf(listOf<String>()) }
+    var tagInputValues by remember { mutableStateOf(listOf<String>()) }
+    var statusWarningValue by remember { mutableStateOf<String?>(null) }
+    var statusErrorValue by remember { mutableStateOf<String?>(null) }
+    var placeholderValue1 by remember { mutableStateOf<String?>(null) }
+    var placeholderValue2 by remember { mutableStateOf(listOf<String>()) }
+    var menuDebugValue by remember { mutableStateOf<String?>("song0") }
+    var menuDebugValues by remember { mutableStateOf(listOf("song0", "song1", "song11")) }
+    var renderDebugValue by remember { mutableStateOf<String?>(null) }
+    var spinValue by remember { mutableStateOf<String?>("song1") }
+    var optionsChangeValues by remember { mutableStateOf(listOf<String>()) }
+    var optionsChanged by remember { mutableStateOf(false) }
+    val optionsChangeEntries = remember(optionsChanged) { optionsChangeEntries(disabled = optionsChanged) }
+    var filterDebugValue by remember { mutableStateOf<String?>("song1") }
+    var filterDebugValues by remember { mutableStateOf(listOf("song1")) }
+    var createDebugValues by remember { mutableStateOf(listOf<String>()) }
+    var createDebugValue by remember { mutableStateOf<String?>(null) }
+
     val focusController = rememberNativeSelectController()
-    val longListController = rememberNativeSelectController()
+    var focusValue by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(remoteKeyword) {
         if (remoteKeyword.isBlank()) {
             remoteLoading = false
-            remoteOptions = remotePool.take(6).map { NativeSelectOption(it, it.lowercase()) as NativeSelectEntry }
+            remoteOptions = emptyList()
             return@LaunchedEffect
         }
         remoteLoading = true
-        delay(320)
-        remoteOptions = remotePool
-            .filter { it.contains(remoteKeyword, ignoreCase = true) }
-            .map { NativeSelectOption(it, it.lowercase()) as NativeSelectEntry }
+        delay(1000)
+        remoteOptions = songEntriesWithoutDisabled.filter { entry ->
+            val option = entry as NativeSelectOption
+            option.label.contains(remoteKeyword, ignoreCase = false)
+        }
         remoteLoading = false
     }
 
     DocPageHeader(
         title = "选择器 Select",
-        subtitle = "选择器用于从预设集合中进行单选或多选，支持过滤、远程搜索、可创建与高级渲染。",
+        subtitle = "选点啥！",
     )
 
-    DocIntroSection(
-        summary = "Select 组件按 Naive UI 的能力语义组织，覆盖基础选择、多选标签、过滤/远程、可创建和受控展开。",
-        notes = listOf(
-            "单选建议使用 value/onValueChange；多选建议使用 values/onValuesChange 并开启 multiple。",
-            "过滤场景优先本地 filterable；数据量大或后端检索场景使用 remote + onSearch。",
-            "可创建场景开启 tag，并结合 maxTagCount 与 renderTag 控制展示密度。",
-        ),
-    )
-
-    NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
-        DocCardGrid(
-            cards = { listOf(
-                DocDemoCardSpec(
-                    title = "基础用法",
-                    description = "单选、clearable 与默认占位文案。",
-                    code = { """
-                        var singleValue by remember { mutableStateOf<String?>(null) }
-                        NativeSelect(
-                            options = cityOptions,
-                            value = singleValue,
-                            onValueChange = { singleValue = it },
-                            clearable = true
-                        )
-                    """.trimIndent() },
-                ) {
+    DocSection(title = "组件示例") {
+        DocCardGrid {
+            listOf(
+                selectCard("基础用法", "选择器的基础用法。", basicSelectCode()) {
                     NativeSelect(
-                        options = cityOptions,
-                        value = singleValue,
-                        onValueChange = { singleValue = it },
-                        clearable = true,
-                        placeholder = "请选择城市",
+                        options = songEntries,
+                        value = basicValue,
+                        onValueChange = { basicValue = it },
                     )
-                    Text(
-                        text = "当前值：${singleValue ?: "未选择"}",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                    Text(
-                        text = "说明：fallbackOption 是兜底显示，不是回退到上一个值。",
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
+                    NativeSelect(
+                        options = songEntries,
+                        value = basicValue,
+                        onValueChange = { basicValue = it },
+                        disabled = true,
                     )
                 },
-                DocDemoCardSpec(
-                    title = "多选",
-                    description = "multiple + maxTagCount，支持标签折叠展示。",
-                    code = { """
-                        var multipleValues by remember { mutableStateOf(listOf("shanghai", "chengdu")) }
-                        NativeSelect(
-                            options = cityOptions,
-                            value = null,
-                            onValueChange = {},
-                            multiple = true,
-                            values = multipleValues,
-                            onValuesChange = { multipleValues = it },
-                            clearable = true,
-                            maxTagCount = 2
-                        )
-                    """.trimIndent() },
-                ) {
+                selectCard("尺寸", "", sizeSelectCode()) {
+                    NativeSelect(options = songEntries, value = sizeValue, onValueChange = { sizeValue = it }, size = NativeSize.Tiny)
+                    NativeSelect(options = songEntries, value = sizeValue, onValueChange = { sizeValue = it }, size = NativeSize.Small)
+                    NativeSelect(options = songEntries, value = sizeValue, onValueChange = { sizeValue = it }, size = NativeSize.Medium)
+                    NativeSelect(options = songEntries, value = sizeValue, onValueChange = { sizeValue = it }, size = NativeSize.Large)
+                },
+                selectCard("多选", "多选值。", multipleSelectCode()) {
                     NativeSelect(
-                        options = cityOptions,
+                        options = songEntries,
                         value = null,
                         onValueChange = {},
                         multiple = true,
                         values = multipleValues,
                         onValuesChange = { multipleValues = it },
-                        clearable = true,
-                        maxTagCount = 2,
-                        placeholder = "请选择多个城市",
                     )
-                },
-                DocDemoCardSpec(
-                    title = "禁用与状态",
-                    description = "disabled 与 success / warning / error 状态。",
-                    code = { """
-                        NativeSelect(
-                            options = cityOptions,
-                            value = disabledValue,
-                            onValueChange = { disabledValue = it },
-                            disabled = true
-                        )
-                        NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, status = NativeStatus.Success)
-                    """.trimIndent() },
-                ) {
                     NativeSelect(
-                        options = cityOptions,
-                        value = disabledValue,
-                        onValueChange = { disabledValue = it },
+                        options = songEntries,
+                        value = null,
+                        onValueChange = {},
+                        multiple = true,
+                        values = multipleValues,
+                        onValuesChange = { multipleValues = it },
                         disabled = true,
-                        placeholder = "禁用状态",
-                    )
-                    NativeSelect(
-                        options = cityOptions,
-                        value = singleValue,
-                        onValueChange = { singleValue = it },
-                        status = NativeStatus.Success,
-                        placeholder = "成功状态",
-                    )
-                    NativeSelect(
-                        options = cityOptions,
-                        value = singleValue,
-                        onValueChange = { singleValue = it },
-                        status = NativeStatus.Warning,
-                        placeholder = "警告状态",
-                    )
-                    NativeSelect(
-                        options = cityOptions,
-                        value = singleValue,
-                        onValueChange = { singleValue = it },
-                        status = NativeStatus.Error,
-                        placeholder = "错误状态",
                     )
                 },
-                DocDemoCardSpec(
-                    title = "尺寸",
-                    description = "Tiny / Small / Medium / Large 四档尺寸。",
-                    code = { """
-                        NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Tiny)
-                        NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Small)
-                        NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Medium)
-                        NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Large)
-                    """.trimIndent() },
-                ) {
-                    NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Tiny, placeholder = "Tiny")
-                    NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Small, placeholder = "Small")
-                    NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Medium, placeholder = "Medium")
-                    NativeSelect(options = cityOptions, value = singleValue, onValueChange = { singleValue = it }, size = NativeSize.Large, placeholder = "Large")
-                },
-                DocDemoCardSpec(
-                    title = "分组选项",
-                    description = "按分组展示并保持统一选择交互。",
-                    code = { """
-                        NativeSelect(
-                            options = groupedOptions,
-                            value = groupValue,
-                            onValueChange = { groupValue = it },
-                            placeholder = "请选择分组城市"
-                        )
-                    """.trimIndent() },
-                ) {
+                selectCard("UpdateValue 事件", "为什么 `update:value` 事件还是举个例子？因为一开始的时候没什么可写的。", eventsSelectCode()) {
                     NativeSelect(
-                        options = groupedOptions,
-                        value = groupValue,
-                        onValueChange = { groupValue = it },
-                        placeholder = "请选择分组城市",
+                        options = songEntriesWithoutDisabled,
+                        value = eventValue,
+                        onValueChange = { eventValue = it },
+                        placeholder = demoText("选择歌曲"),
+                        onValueChangeWithOption = { value, option ->
+                            eventLog = "value: ${value ?: "null"} / option: ${option?.label ?: "null"}"
+                        },
                     )
-                },
-                DocDemoCardSpec(
-                    title = "本地过滤",
-                    description = "先点击展开菜单，再输入关键字进行本地过滤。",
-                    code = { """
-                        NativeSelect(
-                            options = cityOptions,
-                            value = filterValue,
-                            onValueChange = { filterValue = it },
-                            filterable = true,
-                            clearable = true
-                        )
-                    """.trimIndent() },
-                ) {
                     NativeSelect(
-                        options = cityOptions,
+                        options = songEntriesWithoutDisabled,
+                        value = null,
+                        onValueChange = {},
+                        values = eventValues,
+                        onValuesChange = { eventValues = it },
+                        multiple = true,
+                        placeholder = demoText("选择歌曲"),
+                        onValuesChangeWithOptions = { values, options ->
+                            eventLog = "value: ${values.joinToString()} / option: ${options.joinToString { it.label }}"
+                        },
+                    )
+                    Text(text = eventLog, color = palette.textMuted, fontSize = 12.sp)
+                },
+                selectCard("可过滤", "上吧！过滤器。", filterableSelectCode()) {
+                    NativeSelect(
+                        options = songEntriesWithoutDisabled,
                         value = filterValue,
                         onValueChange = { filterValue = it },
                         filterable = true,
-                        clearable = true,
-                        placeholder = "点击展开后输入关键字",
+                        placeholder = demoText("选择歌曲"),
+                    )
+                    NativeSelect(
+                        options = songEntriesWithoutDisabled,
+                        value = null,
+                        onValueChange = {},
+                        values = filterValues,
+                        onValuesChange = { filterValues = it },
+                        multiple = true,
+                        filterable = true,
+                        placeholder = demoText("选择歌曲"),
                     )
                 },
-                DocDemoCardSpec(
-                    title = "远程搜索",
-                    description = "remote + onSearch，模拟服务端查询。",
-                    code = { """
-                        var remoteKeyword by remember { mutableStateOf("") }
-                        var remoteLoading by remember { mutableStateOf(false) }
-                        var remoteOptions by remember { mutableStateOf(listOf<NativeSelectEntry>()) }
-                        LaunchedEffect(remoteKeyword) {
-                            remoteLoading = true
-                            delay(320)
-                            remoteOptions = remotePool
-                                .filter { it.contains(remoteKeyword, ignoreCase = true) }
-                                .map<NativeSelectEntry> { NativeSelectOption(it, it.lowercase()) }
-                            remoteLoading = false
-                        }
-                        NativeSelect(
-                            options = remoteOptions,
-                            value = remoteValue,
-                            onValueChange = { remoteValue = it },
-                            filterable = true,
-                            remote = true,
-                            loading = remoteLoading,
-                            onSearch = { remoteKeyword = it },
-                        )
-                    """.trimIndent() },
-                ) {
+                selectCard("动态创建选项", "使用 `tag` 和 `filterable` 来允许动态创建选项。", tagSelectCode()) {
+                    NativeSelect(
+                        options = songEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = tagValues,
+                        onValuesChange = { tagValues = it },
+                        multiple = true,
+                        filterable = true,
+                        tag = true,
+                    )
+                    NativeSelect(
+                        options = songEntries,
+                        value = tagSingleValue,
+                        onValueChange = { tagSingleValue = it },
+                        filterable = true,
+                        tag = true,
+                    )
+                },
+                selectCard("菜单宽度", "菜单宽度可以跟随菜单内容（这种情况下无法进行虚拟滚动）。", menuWidthSelectCode()) {
+                    NativeSelect(
+                        options = longLabelEntries,
+                        value = menuWidthValue,
+                        onValueChange = { menuWidthValue = it },
+                        consistentMenuWidth = false,
+                        virtualScroll = false,
+                    )
+                    NativeSelect(
+                        options = longLabelEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = menuWidthValues,
+                        onValuesChange = { menuWidthValues = it },
+                        multiple = true,
+                        consistentMenuWidth = false,
+                        virtualScroll = false,
+                    )
+                },
+                selectCard("异步加载（单选）", "异步单选的例子。", remoteSelectCode()) {
                     NativeSelect(
                         options = remoteOptions,
                         value = remoteValue,
                         onValueChange = { remoteValue = it },
                         filterable = true,
-                        remote = true,
+                        placeholder = demoText("搜索歌曲"),
                         loading = remoteLoading,
-                        onSearch = { remoteKeyword = it },
-                        placeholder = "输入关键字进行远程检索",
                         clearable = true,
+                        remote = true,
+                        onSearch = { remoteKeyword = it },
                     )
                 },
-                DocDemoCardSpec(
-                    title = "可创建与回退选项",
-                    description = "tag 模式可创建新选项，结合 fallbackOption 兜底展示。",
-                    code = { """
-                        var tagValues by remember { mutableStateOf(listOf("alpha")) }
-                        NativeSelect(
-                            options = cityOptions,
-                            value = null,
-                            onValueChange = {},
-                            multiple = true,
-                            values = tagValues,
-                            onValuesChange = { tagValues = it },
-                            filterable = true,
-                            tag = true,
-                            fallbackOption = { raw -> NativeSelectOption("自定义: " + raw, raw) }
-                        )
-                    """.trimIndent() },
-                ) {
+                selectCard("异步加载（多选）", "异步多选的例子。", remoteMultipleSelectCode()) {
                     NativeSelect(
-                        options = cityOptions,
+                        options = remoteOptions,
                         value = null,
                         onValueChange = {},
+                        values = remoteValues,
+                        onValuesChange = { remoteValues = it },
                         multiple = true,
-                        values = tagValues,
-                        onValuesChange = { tagValues = it },
                         filterable = true,
-                        tag = true,
-                        fallbackOption = { raw -> NativeSelectOption("自定义: $raw", raw) },
-                        placeholder = "输入并回车创建",
+                        placeholder = demoText("搜索歌曲"),
+                        loading = remoteLoading,
+                        clearable = true,
+                        remote = true,
+                        clearFilterAfterSelect = false,
+                        onSearch = { remoteKeyword = it },
                     )
                 },
-                DocDemoCardSpec(
-                    title = "自定义渲染",
-                    description = "renderOption / renderTag / renderLabel 定制展示。",
-                    code = { """
-                        NativeSelect(
-                            options = cityOptions,
-                            value = null,
-                            onValueChange = {},
-                            multiple = true,
-                            values = renderValues,
-                            onValuesChange = { renderValues = it },
-                            renderOption = { option, selected, _ -> Row { Text(option.label); if (selected) Text(" 已选") } },
-                            renderTag = { option, onClose -> DemoRenderTag(option.label, onClose) },
-                            renderLabel = { option, _ -> Text("已选 ${'$'}{option.label}") },
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeSelect(
-                        options = cityOptions,
-                        value = null,
-                        onValueChange = {},
-                        multiple = true,
-                        values = renderValues,
-                        onValuesChange = { renderValues = it },
-                        filterable = true,
-                        renderLabel = { option, _ ->
-                            Text("已选 ${option.label}", color = palette.text, fontWeight = FontWeight.Medium)
-                        },
-                        renderOption = { option, selected, _ ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(option.label, color = palette.text)
-                                Text(if (selected) "已选" else option.value, color = palette.textMuted, fontSize = 12.sp)
-                            }
-                        },
-                        renderTag = { option, onClose ->
-                            Row(
-                                modifier = Modifier
-                                    .background(palette.primary.copy(alpha = if (palette.isDark) 0.24f else 0.14f), RoundedCornerShape(4.dp))
-                                    .border(1.dp, palette.primary.copy(alpha = if (palette.isDark) 0.5f else 0.3f), RoundedCornerShape(4.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(option.label, color = palette.primary, fontSize = 12.sp)
-                                Text("×", color = palette.primary, modifier = Modifier.clickable { onClose() })
-                            }
-                        },
-                    )
+                selectCard("可清空", "注意只有选了值才能清空值。", clearableSelectCode()) {
+                    NativeSelect(options = songEntriesWithoutDisabled, value = clearableValue, onValueChange = { clearableValue = it }, clearable = true)
+                    NativeSelect(options = songEntriesWithoutDisabled, value = null, onValueChange = {}, values = clearableValues, onValuesChange = { clearableValues = it }, multiple = true, clearable = true)
+                    NativeSelect(options = songEntriesWithoutDisabled, value = clearableFilterValue, onValueChange = { clearableFilterValue = it }, filterable = true, clearable = true)
+                    NativeSelect(options = songEntriesWithoutDisabled, value = null, onValueChange = {}, values = clearableFilterValues, onValuesChange = { clearableFilterValues = it }, multiple = true, filterable = true, clearable = true)
                 },
-                DocDemoCardSpec(
-                    title = "受控展开 + 位置",
-                    description = "show/onShowChange 控制展开，并支持上下方向位置。",
-                    code = { """
-                        var controlledShow by remember { mutableStateOf(false) }
-                        var placement by remember { mutableStateOf(NativeSelectPlacement.BottomStart) }
-                        NativeSelect(
-                            options = cityOptions,
-                            value = controlledValue,
-                            onValueChange = { controlledValue = it },
-                            show = controlledShow,
-                            onShowChange = { controlledShow = it },
-                            placement = placement
-                        )
-                    """.trimIndent() },
-                ) {
+                selectCard("滚动事件", "同事说要用这个来触发做异步加载。", scrollEventSelectCode()) {
                     NativeSelect(
-                        options = cityOptions,
-                        value = controlledValue,
-                        onValueChange = { controlledValue = it },
-                        show = controlledShow,
-                        onShowChange = { controlledShow = it },
-                        placement = placement,
-                        placeholder = "受控展开示例",
+                        options = manyEntries.take(200),
+                        value = scrollValue,
+                        onValueChange = { scrollValue = it },
+                        onScroll = { scrollLog = "%.1f".format(it) },
                     )
-                    DocDemoRow {
-                        NativeButton(text = if (controlledShow) "收起" else "展开", size = NativeSize.Small) {
-                            controlledShow = !controlledShow
-                        }
-                        NativeButton(text = "下方", size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
-                            placement = NativeSelectPlacement.BottomStart
-                            controlledShow = true
-                        }
-                        NativeButton(text = "上方", size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
-                            placement = NativeSelectPlacement.TopStart
-                            controlledShow = true
-                        }
-                    }
                     Text(
-                        text = "当前 placement：${placement.name}",
+                        text = demoText("最近滚动 delta: {delta}", mapOf("delta" to scrollLog)),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
                 },
-                DocDemoCardSpec(
-                    title = "图标、标签色与聚焦",
-                    description = "内置图标与标签颜色，并支持 controller 聚焦/失焦。",
-                    code = { """
-                        val controller = rememberNativeSelectController()
-                        NativeSelect(
-                            options = cityOptions,
-                            value = focusValue,
-                            onValueChange = { focusValue = it },
-                            filterable = true,
-                            showOnFocus = true,
-                            controller = controller
-                        )
-                        controller.focusInput()
-                        controller.blurInput()
-                    """.trimIndent() },
-                ) {
+                selectCard("选项组", "把选项集合成组。", groupSelectCode()) {
                     NativeSelect(
-                        options = cityOptions,
+                        options = groupedEntries,
+                        value = groupValue,
+                        onValueChange = { groupValue = it },
+                        filterable = true,
+                    )
+                },
+                selectCard("许多选项", "1000 倍宇宙的终极答案个数的选项。", manyOptionsSelectCode()) {
+                    NativeSelect(options = manyEntries, value = manyValue, onValueChange = { manyValue = it })
+                    NativeSelect(
+                        options = manyEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = manyValues,
+                        onValuesChange = { manyValues = it },
+                        multiple = true,
+                    )
+                },
+                selectCard("自定义选项渲染", "经过了很久的思考，我决定放弃支持 slot API。当然，还是提供自定义渲染选项的方式。", customOptionSelectCode()) {
+                    NativeSelect(
+                        options = songEntries,
+                        value = customValue,
+                        onValueChange = { customValue = it },
+                        renderOption = { option, selected, onSelect ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSelect() },
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = option.label,
+                                    color = if (selected) palette.primary else palette.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = option.value,
+                                    color = palette.textMuted,
+                                    fontSize = 12.sp,
+                                )
+                            }
+                        },
+                    )
+                },
+                selectCard("自定义箭头", "整点不一样的。", customSuffixSelectCode()) {
+                    NativeSelect(
+                        options = songEntriesWithoutDisabled,
+                        value = customSuffixValue1,
+                        onValueChange = { customSuffixValue1 = it },
+                        show = customSuffixShow1,
+                        onShowChange = { customSuffixShow1 = it },
+                        placeholder = demoText("选择歌曲"),
+                        arrow = { expanded ->
+                            DemoXIcon(
+                                key = if (expanded) "ionicons5:Flash" else "ionicons5:FlashOutline",
+                                size = 16.dp,
+                                tint = palette.textMuted,
+                            )
+                        },
+                    )
+                    NativeSelect(
+                        options = songEntriesWithoutDisabled,
+                        value = customSuffixValue2,
+                        onValueChange = { customSuffixValue2 = it },
+                        show = customSuffixShow2,
+                        onShowChange = { customSuffixShow2 = it },
+                        filterable = true,
+                        placeholder = demoText("选择歌曲"),
+                        arrow = { expanded ->
+                            if (expanded) {
+                                DemoXIcon(key = "ionicons5:SearchOutline", size = 16.dp, tint = palette.textMuted)
+                            }
+                        },
+                    )
+                },
+                selectCard("操作插槽", "有人要在选择菜单里用这个插槽吗？", actionSelectCode()) {
+                    NativeSelect(
+                        options = songEntries.take(4),
+                        value = actionValue,
+                        onValueChange = { actionValue = it },
+                        header = {
+                            Text(demoText("不知道放点什么"), color = palette.textMuted, fontSize = 12.sp)
+                        },
+                        action = {
+                            Text(demoText("如果你点开了这个例子，你可能需要它"), color = palette.textMuted, fontSize = 12.sp)
+                        },
+                    )
+                },
+                selectCard("回退选项", "如果你不需要回退选项，将 `fallback-option` 设为 `false` 即可。", fallbackSelectCode()) {
+                    NativeSelect(
+                        options = songEntries,
+                        value = fallbackValue,
+                        onValueChange = { fallbackValue = it },
+                        fallbackOption = { raw ->
+                            NativeSelectOption(
+                                label = demoStaticText("历史值：{value}", mapOf("value" to raw)),
+                                value = raw,
+                            )
+                        },
+                    )
+                    NativeSelect(
+                        options = songEntries,
+                        value = fallbackValue,
+                        onValueChange = { fallbackValue = it },
+                        fallbackOption = null,
+                    )
+                },
+                selectCard("最大标签数量", "可以设定固定的数量，或者使用响应式近似的最大标签数量。", maxTagCountSelectCode()) {
+                    NativeSelect(
+                        options = songEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = maxTagResponsiveValues,
+                        onValuesChange = { maxTagResponsiveValues = it },
+                        multiple = true,
+                        placeholder = demoStaticText("maxTagCount = responsive"),
+                        maxTagCount = 99,
+                        size = NativeSize.Small,
+                    )
+                    NativeSelect(
+                        options = songEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = maxTagFixedValues,
+                        onValuesChange = { maxTagFixedValues = it },
+                        multiple = true,
+                        placeholder = demoStaticText("maxTagCount = 3"),
+                        maxTagCount = 3,
+                    )
+                },
+                selectCard("给选项增加 Tooltip", "`render-option` 可以让你控制整个选项的渲染。", addTooltipSelectCode()) {
+                    NativeSelect(
+                        options = songEntries,
+                        value = tooltipValue,
+                        onValueChange = { tooltipValue = it },
+                        renderOption = { option, selected, onSelect ->
+                            SelectDemoTooltip(text = "Rubber Soul - ${option.label}") {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onSelect() }
+                                        .padding(vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = option.label,
+                                        color = if (selected) palette.primary else palette.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        },
+                    )
+                },
+                selectCard("自定义标签渲染", "给标签一点颜色看看。", renderTagSelectCode()) {
+                    NativeSelect(
+                        options = tagColorEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = renderTagValues,
+                        onValuesChange = { renderTagValues = it },
+                        multiple = true,
+                        renderTag = { option, onClose ->
+                            SelectMoodTag(option = option, onClose = onClose)
+                        },
+                    )
+                },
+                selectCard("手动 focus & blur", "", focusSelectCode()) {
+                    DocDemoRow {
+                        NativeButton(text = demoStaticText("focus"), size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
+                            focusController.focusInput()
+                        }
+                        NativeButton(text = demoStaticText("blur"), size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
+                            focusController.blurInput()
+                        }
+                    }
+                    NativeSelect(
+                        options = songEntriesWithoutDisabled,
                         value = focusValue,
                         onValueChange = { focusValue = it },
                         filterable = true,
                         showOnFocus = true,
                         controller = focusController,
-                        placeholder = "点击“聚焦”自动展开",
-                    )
-                    DocDemoRow {
-                        NativeButton(text = "聚焦", size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
-                            focusController.focusInput()
-                        }
-                        NativeButton(text = "失焦", size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
-                            focusController.blurInput()
-                        }
-                    }
-                },
-                DocDemoCardSpec(
-                    title = "实例控制与菜单设置",
-                    description = "controller 手动清空/展开/收起，菜单宽度与滚动配置可控。",
-                    code = { """
-                        val controller = rememberNativeSelectController()
-                        NativeSelect(
-                            options = longOptions,
-                            value = singleValue,
-                            onValueChange = { singleValue = it },
-                            controller = controller,
-                            consistentMenuWidth = false,
-                            menuMaxHeight = 220.dp,
-                            virtualScroll = true
-                        )
-                        controller.open()
-                        controller.close()
-                        controller.clear()
-                    """.trimIndent() },
-                ) {
-                    NativeSelect(
-                        options = longOptions,
-                        value = singleValue,
-                        onValueChange = { singleValue = it },
-                        controller = longListController,
-                        consistentMenuWidth = false,
-                        menuMaxHeight = 220.dp,
-                        virtualScroll = true,
-                        placeholder = "长列表虚拟滚动",
-                    )
-                    DocDemoRow {
-                        NativeButton(text = "展开", size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
-                            longListController.open()
-                        }
-                        NativeButton(text = "收起", size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
-                            longListController.close()
-                        }
-                        NativeButton(text = "清空", size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
-                            longListController.clear()
-                        }
-                    }
-                },
-                DocDemoCardSpec(
-                    title = "图标选项",
-                    description = "选项使用 svg 图标，单选场景展示图标与文本对齐。",
-                    code = { """
-                        var iconValue by remember { mutableStateOf<String?>(null) }
-                        NativeSelect(
-                            options = iconTagOptions,
-                            value = iconValue,
-                            onValueChange = { iconValue = it },
-                            clearable = true
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeSelect(
-                        options = iconTagOptions,
-                        value = iconValue,
-                        onValueChange = { iconValue = it },
-                        clearable = true,
-                        placeholder = "请选择一个带图标的城市",
                     )
                 },
-                DocDemoCardSpec(
-                    title = "标签色",
-                    description = "多选标签使用 option.tagColor，便于区分不同选项。",
-                    code = { """
-                        var tagColorValues by remember { mutableStateOf(listOf("shanghai", "hangzhou")) }
-                        NativeSelect(
-                            options = iconTagOptions,
-                            value = null,
-                            onValueChange = {},
-                            multiple = true,
-                            values = tagColorValues,
-                            onValuesChange = { tagColorValues = it },
-                            clearable = true
-                        )
-                    """.trimIndent() },
-                ) {
+                selectCard("选择人员", "我发现很多场景需要把 Select 改为一个人员选择器，这是一个教你如何定制的演示。", renderPersonSelectCode()) {
                     NativeSelect(
-                        options = iconTagOptions,
+                        options = personEntries,
+                        value = personValue,
+                        onValueChange = { personValue = it },
+                        renderLabel = { option, _ -> PersonSelectLabel(option) },
+                        renderOption = { option, _, onSelect ->
+                            Box(modifier = Modifier.fillMaxWidth().clickable { onSelect() }) {
+                                PersonSelectLabel(option)
+                            }
+                        },
+                    )
+                    NativeSelect(
+                        options = personEntries,
+                        value = personFilterValue,
+                        onValueChange = { personFilterValue = it },
+                        renderLabel = { option, _ -> PersonSelectLabel(option) },
+                        renderOption = { option, _, onSelect ->
+                            Box(modifier = Modifier.fillMaxWidth().clickable { onSelect() }) {
+                                PersonSelectLabel(option)
+                            }
+                        },
+                        filterable = true,
+                    )
+                    NativeSelect(
+                        options = personEntries,
                         value = null,
                         onValueChange = {},
+                        values = personValues,
+                        onValuesChange = { personValues = it },
                         multiple = true,
-                        values = tagColorValues,
-                        onValuesChange = { tagColorValues = it },
-                        clearable = true,
-                        placeholder = "请选择多个城市",
+                        renderLabel = { option, _ -> PersonSelectLabel(option) },
+                        renderOption = { option, _, onSelect ->
+                            Box(modifier = Modifier.fillMaxWidth().clickable { onSelect() }) {
+                                PersonSelectLabel(option)
+                            }
+                        },
+                        renderTag = { option, onClose ->
+                            PersonSelectTag(option = option, onClose = onClose)
+                        },
+                    )
+                    NativeSelect(
+                        options = personEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = personFilterValues,
+                        onValuesChange = { personFilterValues = it },
+                        multiple = true,
+                        filterable = true,
+                        renderLabel = { option, _ -> PersonSelectLabel(option) },
+                        renderOption = { option, _, onSelect ->
+                            Box(modifier = Modifier.fillMaxWidth().clickable { onSelect() }) {
+                                PersonSelectLabel(option)
+                            }
+                        },
+                        renderTag = { option, onClose ->
+                            PersonSelectTag(option = option, onClose = onClose)
+                        },
                     )
                 },
-            ) },
-        )
+                selectCard("作为 Tag 框输入使用", "使用 `tag` 和 `show = false` 来作为 Tag 框输入使用。", tagInputSelectCode()) {
+                    NativeSelect(
+                        options = emptyList(),
+                        value = null,
+                        onValueChange = {},
+                        values = tagInputValues,
+                        onValuesChange = { tagInputValues = it },
+                        multiple = true,
+                        filterable = true,
+                        tag = true,
+                        placeholder = demoText("输入，按回车确认"),
+                        showArrow = false,
+                        show = false,
+                    )
+                },
+                selectCard("验证状态", "输入的验证状态可以脱离表单使用。", statusSelectCode()) {
+                    NativeSelect(
+                        options = emptyList(),
+                        value = statusWarningValue,
+                        onValueChange = { statusWarningValue = it },
+                        status = NativeStatus.Warning,
+                        placeholder = "",
+                    )
+                    NativeSelect(
+                        options = emptyList(),
+                        value = statusErrorValue,
+                        onValueChange = { statusErrorValue = it },
+                        status = NativeStatus.Error,
+                        placeholder = "",
+                    )
+                },
+                selectCard("Placehoder Debug", "", placeholderDebugCode()) {
+                    NativeSelect(
+                        options = listOf(NativeSelectOption("1", "1")),
+                        value = placeholderValue1,
+                        onValueChange = { placeholderValue1 = it },
+                        placeholder = "",
+                        modifier = Modifier.width(200.dp),
+                    )
+                    NativeSelect(
+                        options = listOf(NativeSelectOption("1", "1")),
+                        value = null,
+                        onValueChange = {},
+                        values = placeholderValue2,
+                        onValuesChange = { placeholderValue2 = it },
+                        multiple = true,
+                        placeholder = "",
+                        modifier = Modifier.width(200.dp),
+                    )
+                },
+                selectCard("Menu Debug", "", menuDebugCode()) {
+                    NativeSelect(options = songEntries, value = menuDebugValue, onValueChange = { menuDebugValue = it })
+                    NativeSelect(options = songEntries, value = menuDebugValue, onValueChange = { menuDebugValue = it }, disabled = true)
+                    NativeSelect(options = songEntries, value = null, onValueChange = {}, values = menuDebugValues, onValuesChange = { menuDebugValues = it }, multiple = true)
+                    NativeSelect(options = songEntries, value = null, onValueChange = {}, values = menuDebugValues, onValuesChange = { menuDebugValues = it }, multiple = true, disabled = true)
+                },
+                selectCard("Render Debug", "使用 `render-label` 和 `render-option` 检查 Compose 侧整行渲染与 Tooltip 包装。", renderDebugCode()) {
+                    NativeSelect(
+                        options = groupedEntries,
+                        value = renderDebugValue,
+                        onValueChange = { renderDebugValue = it },
+                        filterable = true,
+                        renderLabel = { option, _ ->
+                            Text(option.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        renderOption = { option, _, onSelect ->
+                            SelectDemoTooltip(text = demoText("用户需要这种功能我也很无奈")) {
+                                Box(modifier = Modifier.fillMaxWidth().clickable { onSelect() }) {
+                                    Text(option.label, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        },
+                    )
+                },
+                selectCard("Spin Debug", "", spinDebugCode()) {
+                    NativeSelect(
+                        options = songEntriesWithoutDisabled,
+                        value = spinValue,
+                        onValueChange = { spinValue = it },
+                        clearable = true,
+                        loading = true,
+                    )
+                },
+                selectCard("Options Change Debug", "", optionsChangeDebugCode()) {
+                    NativeButton(text = demoStaticText("reset"), size = NativeSize.Small, level = NativeButtonLevel.Secondary) {
+                        optionsChanged = !optionsChanged
+                    }
+                    NativeSelect(
+                        options = optionsChangeEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = optionsChangeValues,
+                        onValuesChange = { optionsChangeValues = it },
+                        multiple = true,
+                    )
+                },
+                selectCard("Filterable Debug", "", filterableDebugCode()) {
+                    NativeSelect(
+                        options = filterDebugEntries(),
+                        value = filterDebugValue,
+                        onValueChange = { filterDebugValue = it },
+                        filterable = true,
+                        filter = { pattern, option -> pattern == "1" && option.value == "song1" },
+                        consistentMenuWidth = false,
+                        placeholder = demoText("选择歌曲"),
+                        modifier = Modifier.width(200.dp),
+                    )
+                    NativeSelect(
+                        options = filterDebugEntries(),
+                        value = null,
+                        onValueChange = {},
+                        values = filterDebugValues,
+                        onValuesChange = { filterDebugValues = it },
+                        multiple = true,
+                        filterable = true,
+                        filter = { pattern, option -> pattern == "1" && option.value == "song1" },
+                        consistentMenuWidth = false,
+                        placeholder = demoText("选择歌曲"),
+                        modifier = Modifier.width(200.dp),
+                    )
+                },
+                selectCard("Empty Debug", "", emptyDebugCode()) {
+                    NativeSelect(
+                        options = emptyList(),
+                        value = null,
+                        onValueChange = {},
+                        empty = {
+                            NativeTextField(
+                                value = "",
+                                onValueChange = {},
+                                modifier = Modifier.width(180.dp),
+                                placeholder = demoStaticText("empty slot"),
+                            )
+                        },
+                    )
+                },
+                selectCard("Fullscreen Debug", "Naive UI 这里验证的是 DOM fullscreen；Compose Desktop 不照搬这个 Web 容器行为。", fullscreenDebugCode()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(demoText("Desktop 弹层默认按窗口坐标系定位和翻转，不依赖浏览器 fullscreen API。"), color = palette.text, fontSize = 12.sp)
+                        Text(demoText("这里保留说明，不再伪造一个 Web fullscreen 示例。"), color = palette.textMuted, fontSize = 12.sp)
+                    }
+                },
+                selectCard("自定义字段", "后端会传来各种各样的数据。", customFieldCode()) {
+                    NativeSelect(
+                        options = customFieldEntries,
+                        value = null,
+                        onValueChange = {},
+                        placeholder = demoText("Compose 直接使用强类型字段映射后的数据"),
+                    )
+                    Text(
+                        text = demoText("Compose 版不暴露 children-field / label-field / value-field，示例里直接把后端字段提前映射成 NativeSelectOption。"),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
+                },
+                selectCard("Create debug", "", createDebugCode()) {
+                    NativeSelect(
+                        options = songEntries,
+                        value = null,
+                        onValueChange = {},
+                        values = createDebugValues,
+                        onValuesChange = { createDebugValues = it },
+                        multiple = true,
+                        filterable = true,
+                        tag = true,
+                    )
+                    NativeSelect(
+                        options = songEntries,
+                        value = createDebugValue,
+                        onValueChange = { createDebugValue = it },
+                        filterable = true,
+                        tag = true,
+                    )
+                },
+            )
+        }
     }
 
     DocApiSection(
         title = "NativeSelect API",
         rows = listOf(
-            DocApiRow("options", "List<NativeSelectEntry>", "-", "选项数据（支持普通选项与分组）"),
+            DocApiRow("options", "List<NativeSelectEntry>", "-", "选项列表，支持普通选项和分组选项"),
             DocApiRow("value / onValueChange", "String? / (String?) -> Unit", "-", "单选值与回调"),
-            DocApiRow("multiple", "Boolean", "false", "开启多选模式"),
+            DocApiRow("multiple", "Boolean", "false", "是否为多选"),
             DocApiRow("values / onValuesChange", "List<String> / ((List<String>) -> Unit)?", "emptyList() / null", "多选值与回调"),
-            DocApiRow("placeholder", "String", "\"请选择\"", "占位文本"),
-            DocApiRow("disabled / clearable", "Boolean", "false", "禁用与清空按钮"),
-            DocApiRow("filterable / remote", "Boolean", "false", "本地过滤与远程搜索"),
-            DocApiRow("tag", "Boolean", "false", "允许创建自定义选项"),
-            DocApiRow("loading", "Boolean", "false", "下拉加载状态"),
-            DocApiRow("size", "NativeSize", "Medium", "尺寸（Tiny/Small/Medium/Large）"),
-            DocApiRow("status", "NativeStatus", "Default", "状态（Success/Warning/Error）"),
-            DocApiRow("showArrow / showCheckmark", "Boolean", "true / true", "是否显示箭头和选中勾选"),
-            DocApiRow("consistentMenuWidth", "Boolean", "true", "菜单宽度是否与触发器一致"),
-            DocApiRow("menuMaxHeight", "Dp", "320.dp", "菜单最大高度"),
-            DocApiRow("virtualScroll", "Boolean", "true", "是否启用虚拟滚动容器"),
-            DocApiRow("maxTagCount", "Int?", "null", "多选标签最大显示数量"),
-            DocApiRow("clearFilterAfterSelect", "Boolean", "true", "选择后是否清空过滤词"),
-            DocApiRow("clearCreatedOptionsOnClear", "Boolean", "true", "清空时是否移除动态创建项"),
-            DocApiRow("showOnFocus", "Boolean", "false", "输入聚焦时自动展开"),
+            DocApiRow("placeholder", "String?", "locale.selectPlaceholder", "占位文本；默认读取 NativeLocale.Select"),
+            DocApiRow("clearable", "Boolean?", "null", "显式值优先；null 时读取 Select 全局默认，最终默认 false"),
+            DocApiRow("filterable / remote / tag", "Boolean", "false", "过滤、远程搜索和动态创建"),
+            DocApiRow("size / menuSize", "NativeSize?", "null / size", "触发器尺寸显式优先；null 时继承 FormItem 或 Select 全局默认，最终默认 Medium"),
+            DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default"),
+            DocApiRow("bordered", "Boolean?", "null", "显式值优先；null 时读取 Select 全局默认，最终默认 true"),
+            DocApiRow("consistentMenuWidth", "Boolean?", "null", "显式值优先；null 时读取 Select 全局默认，最终默认 true"),
+            DocApiRow("maxTagCount", "Int?", "null", "最大标签数量"),
             DocApiRow("show / onShowChange", "Boolean? / ((Boolean) -> Unit)?", "null / null", "受控展开状态"),
-            DocApiRow("placement", "NativeSelectPlacement", "BottomStart", "下拉位置（Bottom/Top + Start/End）"),
-            DocApiRow("fallbackOption", "((String) -> NativeSelectOption)?", "默认回退", "值不存在时的兜底展示"),
-            DocApiRow("onCreate", "(String) -> NativeSelectOption", "默认使用输入值", "创建新选项回调"),
-            DocApiRow("renderLabel", "@Composable (NativeSelectOption, Boolean) -> Unit", "null", "触发器标签自定义"),
-            DocApiRow("renderOption", "@Composable (NativeSelectOption, Boolean, () -> Unit) -> Unit", "null", "下拉选项自定义"),
-            DocApiRow("renderTag", "@Composable (NativeSelectOption, () -> Unit) -> Unit", "null", "多选标签自定义"),
-            DocApiRow("header / action / empty", "@Composable () -> Unit", "null", "菜单头部 / 底部动作 / 空态自定义"),
-            DocApiRow("arrow", "@Composable (Boolean) -> Unit", "null", "箭头图标自定义"),
-            DocApiRow("controller", "NativeSelectController?", "null", "实例控制器"),
-            DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
+            DocApiRow("fallbackOption", "((String) -> NativeSelectOption)?", "默认生成同值选项", "缺失值的回退选项"),
+            DocApiRow("renderLabel / renderOption / renderTag", "@Composable", "null", "自定义标签、选项与标签渲染"),
+            DocApiRow("header / action / empty / arrow", "@Composable", "null", "菜单头部、操作区、空状态与箭头插槽"),
+            DocApiRow("controller", "NativeSelectController?", "null", "外部控制 focus / blur / open / close / clear"),
         ),
         eventRows = listOf(
-            DocApiRow("onSearch", "((String) -> Unit)?", "null", "过滤词变化回调"),
-            DocApiRow("onScroll", "((Float) -> Unit)?", "null", "菜单滚动回调"),
-            DocApiRow("onClear", "(() -> Unit)?", "null", "清空回调"),
-            DocApiRow("onFocus / onBlur", "(() -> Unit)?", "null", "展开与收起焦点回调"),
-            DocApiRow("onShowChange", "((Boolean) -> Unit)?", "null", "菜单显隐变化回调"),
-        ),
-    )
-
-    DocApiSection(
-        title = "NativeSelectOption / NativeSelectGroupOption API",
-        rows = listOf(
-            DocApiRow("NativeSelectOption.label", "String", "-", "选项文案"),
-            DocApiRow("NativeSelectOption.value", "String", "-", "选项值"),
-            DocApiRow("NativeSelectOption.disabled", "Boolean", "false", "是否禁用"),
-            DocApiRow("NativeSelectOption.icon", "@Composable (() -> Unit)?", "null", "选项图标（默认渲染可用）"),
-            DocApiRow("NativeSelectOption.tagColor", "Color?", "null", "多选标签颜色（默认标签使用）"),
-            DocApiRow("NativeSelectGroupOption.key", "String", "-", "分组唯一键"),
-            DocApiRow("NativeSelectGroupOption.label", "String", "-", "分组标题"),
-            DocApiRow("NativeSelectGroupOption.children", "List<NativeSelectOption>", "-", "分组选项列表"),
-        ),
-    )
-
-    DocApiSection(
-        title = "NativeSelectController API",
-        rows = listOf(
-            DocApiRow("open()", "() -> Unit", "-", "展开菜单"),
-            DocApiRow("close()", "() -> Unit", "-", "收起菜单"),
-            DocApiRow("focus() / focusInput()", "() -> Unit", "-", "聚焦并展开"),
-            DocApiRow("blur() / blurInput()", "() -> Unit", "-", "失焦并收起"),
-            DocApiRow("clear()", "() -> Unit", "-", "清空当前选择"),
-        ),
-    )
-
-    DocSummarySection(
-        summary = "Select 页面已经按统一标准完成：核心交互、扩展能力、示例代码与 API 文档全部可对照使用。",
-        highlights = listOf(
-            "覆盖单选、多选、分组、过滤、远程、可创建、自定义渲染与受控展开。",
-            "支持 controller、菜单位置、虚拟滚动、标签折叠等复杂表单场景能力。",
-            "术语和参数风格与现有 Button/Input/Tabs/Message/Notification 保持一致。",
+            DocApiRow("onSearch", "((String) -> Unit)?", "null", "搜索关键字变化"),
+            DocApiRow("onScroll", "((Float) -> Unit)?", "null", "菜单滚动事件"),
+            DocApiRow("onClear", "(() -> Unit)?", "null", "清空时回调"),
+            DocApiRow("onValueChangeWithOption", "((String?, NativeSelectOption?) -> Unit)?", "null", "单选时同时返回 option"),
+            DocApiRow("onValuesChangeWithOptions", "((List<String>, List<NativeSelectOption>) -> Unit)?", "null", "多选时同时返回 options"),
         ),
     )
 }
 
+private fun selectCard(
+    title: String,
+    description: String,
+    code: String,
+    content: @Composable ColumnScope.() -> Unit,
+): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
+
+private fun rubberSoulOptions(): List<NativeSelectOption> = listOf(
+    NativeSelectOption("Everybody's Got Something to Hide Except Me and My Monkey", "song0", disabled = true),
+    NativeSelectOption("Drive My Car", "song1"),
+    NativeSelectOption("Norwegian Wood", "song2"),
+    NativeSelectOption("You Won't See", "song3", disabled = true),
+    NativeSelectOption("Nowhere Man", "song4"),
+    NativeSelectOption("Think For Yourself", "song5"),
+    NativeSelectOption("The Word", "song6"),
+    NativeSelectOption("Michelle", "song7", disabled = true),
+    NativeSelectOption("What goes on", "song8"),
+    NativeSelectOption("Girl", "song9"),
+    NativeSelectOption("I'm looking through you", "song10"),
+    NativeSelectOption("In My Life", "song11"),
+    NativeSelectOption("Wait", "song12"),
+)
+
+private fun plainSongEntries(): List<NativeSelectEntry> = listOf(
+    NativeSelectOption("Drive My Car", "song1"),
+    NativeSelectOption("Norwegian Wood", "song2"),
+    NativeSelectOption("You Won't See", "song3"),
+    NativeSelectOption("Nowhere Man", "song4"),
+    NativeSelectOption("Think For Yourself", "song5"),
+    NativeSelectOption("The Word", "song6"),
+    NativeSelectOption("Michelle", "song7"),
+    NativeSelectOption("What goes on", "song8"),
+    NativeSelectOption("Girl", "song9"),
+    NativeSelectOption("I'm looking through you", "song10"),
+    NativeSelectOption("In My Life", "song11"),
+    NativeSelectOption("Wait", "song12"),
+)
+
+private fun groupedSongEntries(): List<NativeSelectEntry> = listOf(
+    NativeSelectGroupOption("Rubber Soul", "Rubber Soul", rubberSoulOptions()),
+    NativeSelectGroupOption(
+        "Let It Be Album",
+        "Let It Be",
+        listOf(
+            NativeSelectOption("Two Of Us", "Two Of Us"),
+            NativeSelectOption("Dig A Pony", "Dig A Pony"),
+            NativeSelectOption("Across The Universe", "Across The Universe"),
+            NativeSelectOption("I Me Mine", "I Me Mine"),
+            NativeSelectOption("Dig It", "Dig It"),
+            NativeSelectOption("Let It Be", "Let It Be"),
+            NativeSelectOption("Maggie Mae", "Maggie Mae"),
+            NativeSelectOption("I've Got A Feeling", "I've Got A Feeling"),
+            NativeSelectOption("One After 909", "One After 909"),
+            NativeSelectOption("The Long And Winding Road", "The Long And Winding Road"),
+            NativeSelectOption("For You Blue", "For You Blue"),
+            NativeSelectOption("Get Back", "Get Back"),
+        ),
+    ),
+)
+
+private fun longLabelEntries(): List<NativeSelectEntry> = rubberSoulOptions().map { it as NativeSelectEntry }
+
+private fun manyEntries(): List<NativeSelectEntry> =
+    List(42000) { index -> NativeSelectOption(label = index.toString(), value = index.toString()) as NativeSelectEntry }
+
+private fun moodTagEntries(palette: xyz.labmem.nativeui.theme.NativePalette): List<NativeSelectEntry> = listOf(
+    NativeSelectOption("今天在摸鱼", "value1", tagColor = palette.success),
+    NativeSelectOption("工作没做完", "value2", tagColor = palette.warning),
+    NativeSelectOption("晚上要加班", "value3", tagColor = palette.error),
+)
+
+private fun personEntries(): List<NativeSelectEntry> = listOf(
+    NativeSelectOption("07akioni", "07akioni"),
+    NativeSelectOption("08akioni", "08akioni"),
+    NativeSelectOption("09akioni", "09akioni"),
+)
+
+private fun customFieldEntries(): List<NativeSelectEntry> = listOf(
+    NativeSelectOption("后端歌曲 A", "backend-a"),
+    NativeSelectOption("后端歌曲 B", "backend-b"),
+    NativeSelectOption("后端歌曲 C", "backend-c"),
+)
+
+private fun optionsChangeEntries(disabled: Boolean): List<NativeSelectEntry> = listOf(
+    NativeSelectOption("Everybody's Got Something to Hide Except Me and My Monkey", "song0"),
+    NativeSelectOption("Drive My Car", "song1", disabled = disabled),
+    NativeSelectOption("Norwegian Wood", "song2", disabled = disabled),
+    NativeSelectOption("You Won't See", "song3"),
+)
+
+private fun filterDebugEntries(): List<NativeSelectEntry> = listOf(
+    NativeSelectOption("Drive My Carfehjuwagheiuwhfiuawgheiawufhiuawghueiwahfaiuwgewiuafhw", "song1"),
+    NativeSelectOption("Norwegian Wood", "song2"),
+    NativeSelectOption("You Won't See", "song3"),
+    NativeSelectOption("Nowhere Man", "song4"),
+    NativeSelectOption("Think For Yourself", "song5"),
+    NativeSelectOption("The Word", "song6"),
+    NativeSelectOption("Michelle", "song7"),
+    NativeSelectOption("What goes on", "song8"),
+    NativeSelectOption("Girl", "song9"),
+    NativeSelectOption("I'm looking through you", "song10"),
+    NativeSelectOption("In My Life", "song11"),
+    NativeSelectOption("Wait", "song12"),
+)
+
 @Composable
-private fun SelectCityIcon(
-    color: Color,
-    icon: org.jetbrains.compose.resources.DrawableResource,
-) {
-    Box(
-        modifier = Modifier
-            .size(18.dp)
-            .background(color.copy(alpha = 0.14f), RoundedCornerShape(5.dp))
-            .padding(2.dp),
-        contentAlignment = Alignment.Center,
+private fun PersonSelectLabel(option: NativeSelectOption) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(icon),
-            contentDescription = null,
-            modifier = Modifier.size(13.dp),
+        SelectPersonAvatar(size = 24.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(option.label, color = NativeThemeDefaults.palette.text, fontSize = 14.sp)
+            Text("description", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun PersonSelectTag(option: NativeSelectOption, onClose: () -> Unit) {
+    val palette = NativeThemeDefaults.palette
+    Row(
+        modifier = Modifier
+            .background(Color(0xFFF3F5F6), RoundedCornerShape(999.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(999.dp))
+            .padding(start = 4.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SelectPersonAvatar(size = 22.dp)
+        Text(option.label, color = palette.text, fontSize = 14.sp, maxLines = 1)
+        Text(
+            text = "×",
+            color = palette.textMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.clickable { onClose() },
         )
     }
 }
 
 @Composable
-private fun SelectCityXIcon(
-    color: Color,
-    iconKey: String,
-) {
-    Box(
+private fun SelectPersonAvatar(size: androidx.compose.ui.unit.Dp) {
+    Image(
+        painter = painterResource(Res.drawable.dropdown_render_avatar),
+        contentDescription = null,
         modifier = Modifier
-            .size(18.dp)
-            .background(color.copy(alpha = 0.14f), RoundedCornerShape(5.dp))
-            .padding(2.dp),
-        contentAlignment = Alignment.Center,
+            .size(size)
+            .clip(RoundedCornerShape(999.dp))
+            .border(1.dp, Color(0x14000000), RoundedCornerShape(999.dp)),
+    )
+}
+
+@Composable
+private fun SelectMoodTag(option: NativeSelectOption, onClose: () -> Unit) {
+    val tone = option.tagColor ?: NativeThemeDefaults.palette.primary
+    Row(
+        modifier = Modifier
+            .background(tone.copy(alpha = 0.12f), RoundedCornerShape(4.dp))
+            .border(1.dp, tone.copy(alpha = 0.28f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        DemoXIcon(
-            key = iconKey,
-            size = 13.dp,
-            tint = color,
-        )
+        Text(option.label, color = tone, fontSize = 13.sp)
+        Text("×", color = tone, fontSize = 12.sp, modifier = Modifier.clickable { onClose() })
     }
 }
+
+@Composable
+private fun SelectDemoTooltip(text: String, content: @Composable () -> Unit) {
+    var hovered by remember(text) { mutableStateOf(false) }
+    var anchorBounds by remember(text) { mutableStateOf(IntRect.Zero) }
+    Box(
+        modifier = Modifier
+            .onGloballyPositioned { anchorBounds = it.boundsInWindow().toIntRect() }
+            .pointerHoverToggle(
+                onEnter = { hovered = true },
+                onExit = { hovered = false },
+            ),
+    ) {
+        content()
+        if (hovered && anchorBounds != IntRect.Zero) {
+            Popup(
+                popupPositionProvider = remember(anchorBounds) { SelectTooltipPositionProvider(anchorBounds) },
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnClickOutside = false,
+                    dismissOnBackPress = false,
+                ),
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .background(Color(0xFF1F2225), RoundedCornerShape(6.dp))
+                            .border(1.dp, Color(0x1A000000), RoundedCornerShape(6.dp)),
+                    ) {
+                        Text(
+                            text = text,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        )
+                    }
+                    androidx.compose.foundation.Canvas(modifier = Modifier.size(10.dp, 5.dp)) {
+                        val path = Path().apply {
+                            moveTo(0f, 0f)
+                            lineTo(size.width / 2f, size.height)
+                            lineTo(size.width, 0f)
+                            close()
+                        }
+                        drawPath(path, Color(0xFF1F2225))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.pointerHoverToggle(onEnter: () -> Unit, onExit: () -> Unit): Modifier =
+    this
+        .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Enter) { onEnter() }
+        .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Exit) { onExit() }
+
+private class SelectTooltipPositionProvider(
+    private val anchorBounds: IntRect,
+    private val gap: Int = 4,
+    private val margin: Int = 8,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val x = (this.anchorBounds.left + (this.anchorBounds.width - popupContentSize.width) / 2)
+            .coerceIn(margin, windowSize.width - popupContentSize.width - margin)
+        val topY = this.anchorBounds.top - popupContentSize.height - gap
+        val bottomY = this.anchorBounds.bottom + gap
+        val y = if (topY >= margin) topY else bottomY.coerceAtMost(windowSize.height - popupContentSize.height - margin)
+        return IntOffset(x, y)
+    }
+}
+
+private fun androidx.compose.ui.geometry.Rect.toIntRect(): IntRect = IntRect(
+    left = left.toInt(),
+    top = top.toInt(),
+    right = right.toInt(),
+    bottom = bottom.toInt(),
+)
+
+private fun basicSelectCode() = """
+    val options = rubberSoulOptions().map { it as NativeSelectEntry }
+    var value by remember { mutableStateOf<String?>(null) }
+
+    NativeSelect(
+        options = options,
+        value = value,
+        onValueChange = { value = it },
+    )
+""".trimIndent()
+
+private fun sizeSelectCode() = """
+    NativeSelect(
+        options = songEntries,
+        value = value,
+        onValueChange = { value = it },
+        size = NativeSize.Tiny,
+    )
+""".trimIndent()
+
+private fun multipleSelectCode() = """
+    var values by remember { mutableStateOf(listOf("song3")) }
+
+    NativeSelect(
+        options = songEntries,
+        value = null,
+        onValueChange = {},
+        multiple = true,
+        values = values,
+        onValuesChange = { values = it },
+    )
+""".trimIndent()
+
+private fun eventsSelectCode() = """
+    NativeSelect(
+        options = plainSongEntries(),
+        value = value,
+        onValueChange = { value = it },
+        onValueChangeWithOption = { next, option ->
+            eventLog = "value: ${'$'}next / option: ${'$'}{option?.label}"
+        },
+    )
+""".trimIndent()
+
+private fun filterableSelectCode() = """
+    NativeSelect(
+        options = plainSongEntries(),
+        value = value,
+        onValueChange = { value = it },
+        filterable = true,
+        placeholder = "选择歌曲",
+    )
+""".trimIndent()
+
+private fun tagSelectCode() = """
+    NativeSelect(
+        options = songEntries,
+        value = null,
+        onValueChange = {},
+        values = values,
+        onValuesChange = { values = it },
+        multiple = true,
+        filterable = true,
+        tag = true,
+    )
+""".trimIndent()
+
+private fun menuWidthSelectCode() = """
+    NativeSelect(
+        options = longLabelEntries(),
+        value = value,
+        onValueChange = { value = it },
+        consistentMenuWidth = false,
+        virtualScroll = false,
+    )
+""".trimIndent()
+
+private fun remoteSelectCode() = """
+    NativeSelect(
+        options = remoteOptions,
+        value = value,
+        onValueChange = { value = it },
+        filterable = true,
+        remote = true,
+        loading = loading,
+        clearable = true,
+        onSearch = { keyword = it },
+    )
+""".trimIndent()
+
+private fun remoteMultipleSelectCode() = """
+    NativeSelect(
+        options = remoteOptions,
+        value = null,
+        onValueChange = {},
+        values = values,
+        onValuesChange = { values = it },
+        multiple = true,
+        filterable = true,
+        remote = true,
+        loading = loading,
+        clearable = true,
+        clearFilterAfterSelect = false,
+        onSearch = { keyword = it },
+    )
+""".trimIndent()
+
+private fun clearableSelectCode() = """
+    NativeSelect(
+        options = plainSongEntries(),
+        value = value,
+        onValueChange = { value = it },
+        clearable = true,
+    )
+""".trimIndent()
+
+private fun scrollEventSelectCode() = """
+    NativeSelect(
+        options = manyEntries().take(200),
+        value = value,
+        onValueChange = { value = it },
+        onScroll = { scrollLog = "%.1f".format(it) },
+    )
+""".trimIndent()
+
+private fun groupSelectCode() = """
+    NativeSelect(
+        options = groupedSongEntries(),
+        value = value,
+        onValueChange = { value = it },
+        filterable = true,
+    )
+""".trimIndent()
+
+private fun manyOptionsSelectCode() = """
+    val options = manyEntries()
+
+    NativeSelect(
+        options = options,
+        value = value,
+        onValueChange = { value = it },
+    )
+""".trimIndent()
+
+private fun customOptionSelectCode() = """
+    NativeSelect(
+        options = songEntries,
+        value = value,
+        onValueChange = { value = it },
+        renderOption = { option, selected, onSelect ->
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable { onSelect() },
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(option.label)
+                Text(option.value)
+            }
+        },
+    )
+""".trimIndent()
+
+private fun customSuffixSelectCode() = """
+    NativeSelect(
+        options = plainSongEntries(),
+        value = value,
+        onValueChange = { value = it },
+        show = show,
+        onShowChange = { show = it },
+        arrow = { expanded ->
+            DemoXIcon(
+                key = if (expanded) "ionicons5:Flash" else "ionicons5:FlashOutline",
+                size = 16.dp,
+                tint = NativeThemeDefaults.palette.textMuted,
+            )
+        },
+    )
+""".trimIndent()
+
+private fun actionSelectCode() = """
+    NativeSelect(
+        options = songEntries.take(4),
+        value = value,
+        onValueChange = { value = it },
+        header = { Text("不知道放点什么") },
+        action = { Text("如果你点开了这个例子，你可能需要它") },
+    )
+""".trimIndent()
+
+private fun fallbackSelectCode() = """
+    NativeSelect(
+        options = songEntries,
+        value = "legacy-song",
+        onValueChange = { value = it },
+        fallbackOption = { raw -> NativeSelectOption("历史值：${'$'}raw", raw) },
+    )
+""".trimIndent()
+
+private fun maxTagCountSelectCode() = """
+    NativeSelect(
+        options = songEntries,
+        value = null,
+        onValueChange = {},
+        values = values,
+        onValuesChange = { values = it },
+        multiple = true,
+        maxTagCount = 3,
+    )
+""".trimIndent()
+
+private fun addTooltipSelectCode() = """
+    NativeSelect(
+        options = songEntries,
+        value = value,
+        onValueChange = { value = it },
+        renderOption = { option, _, onSelect ->
+            SelectDemoTooltip(text = "Rubber Soul - ${'$'}{option.label}") {
+                Text(
+                    text = option.label,
+                    modifier = Modifier.fillMaxWidth().clickable { onSelect() },
+                )
+            }
+        },
+    )
+""".trimIndent()
+
+private fun renderTagSelectCode() = """
+    NativeSelect(
+        options = moodTagEntries(NativeThemeDefaults.palette),
+        value = null,
+        onValueChange = {},
+        values = values,
+        onValuesChange = { values = it },
+        multiple = true,
+        renderTag = { option, onClose ->
+            SelectMoodTag(option, onClose)
+        },
+    )
+""".trimIndent()
+
+private fun focusSelectCode() = """
+    val controller = rememberNativeSelectController()
+
+    NativeSelect(
+        options = plainSongEntries(),
+        value = value,
+        onValueChange = { value = it },
+        filterable = true,
+        showOnFocus = true,
+        controller = controller,
+    )
+""".trimIndent()
+
+private fun renderPersonSelectCode() = """
+    NativeSelect(
+        options = personEntries(),
+        value = value,
+        onValueChange = { value = it },
+        renderLabel = { option, _ -> PersonSelectLabel(option) },
+        renderTag = { option, onClose -> PersonSelectTag(option, onClose) },
+    )
+""".trimIndent()
+
+private fun tagInputSelectCode() = """
+    NativeSelect(
+        options = emptyList(),
+        value = null,
+        onValueChange = {},
+        values = values,
+        onValuesChange = { values = it },
+        multiple = true,
+        filterable = true,
+        tag = true,
+        showArrow = false,
+        show = false,
+    )
+""".trimIndent()
+
+private fun statusSelectCode() = """
+    NativeSelect(
+        options = emptyList(),
+        value = value,
+        onValueChange = { value = it },
+        status = NativeStatus.Warning,
+        placeholder = "",
+    )
+""".trimIndent()
+
+private fun placeholderDebugCode() = """
+    NativeSelect(
+        options = listOf(NativeSelectOption("1", "1")),
+        value = value,
+        onValueChange = { value = it },
+        placeholder = "",
+        modifier = Modifier.width(200.dp),
+    )
+""".trimIndent()
+
+private fun menuDebugCode() = """
+    NativeSelect(
+        options = songEntries,
+        value = "song0",
+        onValueChange = { },
+    )
+""".trimIndent()
+
+private fun renderDebugCode() = """
+    NativeSelect(
+        options = groupedSongEntries(),
+        value = value,
+        onValueChange = { value = it },
+        filterable = true,
+        renderOption = { option, _, onSelect ->
+            SelectDemoTooltip(text = "用户需要这种功能我也很无奈") {
+                Text(option.label, modifier = Modifier.fillMaxWidth().clickable { onSelect() })
+            }
+        },
+    )
+""".trimIndent()
+
+private fun spinDebugCode() = """
+    NativeSelect(
+        options = plainSongEntries(),
+        value = "song1",
+        onValueChange = { },
+        clearable = true,
+        loading = true,
+    )
+""".trimIndent()
+
+private fun optionsChangeDebugCode() = """
+    NativeButton(text = "reset", onClick = { optionsChanged = !optionsChanged })
+
+    NativeSelect(
+        options = optionsChangeEntries(disabled = optionsChanged),
+        value = null,
+        onValueChange = {},
+        values = values,
+        onValuesChange = { values = it },
+        multiple = true,
+    )
+""".trimIndent()
+
+private fun filterableDebugCode() = """
+    NativeSelect(
+        options = filterDebugEntries(),
+        value = value,
+        onValueChange = { value = it },
+        filterable = true,
+        filter = { pattern, option -> pattern == "1" && option.value == "song1" },
+        consistentMenuWidth = false,
+        modifier = Modifier.width(200.dp),
+    )
+""".trimIndent()
+
+private fun emptyDebugCode() = """
+    NativeSelect(
+        options = emptyList(),
+        value = null,
+        onValueChange = {},
+        empty = {
+            NativeTextField(
+                value = "",
+                onValueChange = {},
+                placeholder = "empty slot",
+            )
+        },
+    )
+""".trimIndent()
+
+private fun fullscreenDebugCode() = """
+    // Naive UI 这里依赖 DOM fullscreen。
+    // Compose Desktop 不照搬浏览器 fullscreen 容器调试。
+""".trimIndent()
+
+private fun customFieldCode() = """
+    val backendItems = listOf(
+        BackendSong(name = "后端歌曲 A", id = "backend-a"),
+        BackendSong(name = "后端歌曲 B", id = "backend-b"),
+    )
+
+    val options = backendItems.map { item ->
+        NativeSelectOption(label = item.name, value = item.id)
+    }
+""".trimIndent()
+
+private fun createDebugCode() = """
+    NativeSelect(
+        options = songEntries,
+        value = null,
+        onValueChange = {},
+        values = values,
+        onValuesChange = { values = it },
+        multiple = true,
+        filterable = true,
+        tag = true,
+    )
+""".trimIndent()

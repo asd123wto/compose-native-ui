@@ -69,13 +69,13 @@ fun NativeInputNumber(
     onValueChange: (Double?) -> Unit,
     modifier: Modifier = Modifier,
     autofocus: Boolean = false,
-    placeholder: String = "请输入",
-    size: NativeSize = NativeSize.Medium,
-    status: NativeStatus = NativeStatus.Default,
-    disabled: Boolean = false,
+    placeholder: String? = null,
+    size: NativeSize? = null,
+    status: NativeStatus? = null,
+    disabled: Boolean? = null,
     readOnly: Boolean = false,
-    bordered: Boolean = true,
-    clearable: Boolean = false,
+    bordered: Boolean? = null,
+    clearable: Boolean? = null,
     loading: Boolean = false,
     round: Boolean = false,
     min: Double? = null,
@@ -98,7 +98,20 @@ fun NativeInputNumber(
     addIcon: (@Composable () -> Unit)? = null,
     minusIcon: (@Composable () -> Unit)? = null,
 ) {
+    val inputDefaults = NativeThemeDefaults.componentDefaults.input
+    val resolvedPlaceholder = placeholder ?: NativeThemeDefaults.locale.inputNumberPlaceholder
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = status,
+        defaultSize = inputDefaults?.size ?: NativeSize.Medium,
+    )
     val inputController = controller ?: rememberNativeInputController()
+    val resolvedSize = formFieldState.size
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedStatus = formFieldState.status
+    val resolvedBordered = bordered ?: inputDefaults?.bordered ?: true
+    val resolvedClearable = clearable ?: inputDefaults?.clearable ?: false
     var displayedValue by remember { mutableStateOf(formatInputNumber(value, precision, format)) }
     var focused by remember { mutableStateOf(false) }
     var editedSinceFocus by remember { mutableStateOf(false) }
@@ -110,8 +123,8 @@ fun NativeInputNumber(
             displayedValue = formatInputNumber(value, precision, format)
         }
     }
-    LaunchedEffect(autofocus, disabled) {
-        if (autofocus && !disabled) {
+    LaunchedEffect(autofocus, resolvedDisabled) {
+        if (autofocus && !resolvedDisabled) {
             inputController.focus()
         }
     }
@@ -124,6 +137,8 @@ fun NativeInputNumber(
         onValueChange(next)
         displayedValue = formatInputNumber(next, precision, format)
         editedSinceFocus = false
+        formFieldState.triggerInput()
+        formFieldState.triggerChange()
     }
 
     fun deriveDisplayedValue(
@@ -180,7 +195,7 @@ fun NativeInputNumber(
     }
 
     fun canStep(direction: NativeInputNumberStepDirection): Boolean {
-        if (disabled || readOnly) return false
+        if (resolvedDisabled || readOnly) return false
         if (validator != null && value == null) return false
         return !deriveDisplayedValue(
             offset = if (direction == NativeInputNumberStepDirection.Add) safeStep else -safeStep,
@@ -219,7 +234,7 @@ fun NativeInputNumber(
     val minusButton: @Composable () -> Unit = {
         NativeInputNumberStepButton(
             direction = NativeInputNumberStepDirection.Minus,
-            size = size,
+            size = resolvedSize,
             disabled = !canStep(NativeInputNumberStepDirection.Minus),
             icon = minusIcon,
         ) { stepBy(NativeInputNumberStepDirection.Minus) }
@@ -227,14 +242,15 @@ fun NativeInputNumber(
     val addButton: @Composable () -> Unit = {
         NativeInputNumberStepButton(
             direction = NativeInputNumberStepDirection.Add,
-            size = size,
+            size = resolvedSize,
             disabled = !canStep(NativeInputNumberStepDirection.Add),
             icon = addIcon,
         ) { stepBy(NativeInputNumberStepDirection.Add) }
     }
 
-    NativeTextField(
-        value = displayedValue,
+    NativeFormIsolatedContent {
+        NativeTextField(
+            value = displayedValue,
         onValueChange = { next ->
             displayedValue = next
             editedSinceFocus = true
@@ -248,14 +264,14 @@ fun NativeInputNumber(
             }
         },
         modifier = modifier,
-        placeholder = placeholder,
+            placeholder = resolvedPlaceholder,
         type = NativeInputType.Text,
-        size = size,
-        status = status,
-        disabled = disabled,
+        size = resolvedSize,
+        status = resolvedStatus,
+        disabled = resolvedDisabled,
         readOnly = readOnly,
-        bordered = bordered,
-        clearable = clearable,
+        bordered = resolvedBordered,
+        clearable = resolvedClearable,
         loading = loading,
         round = round,
         textDecoration = if (displayedValueInvalid) TextDecoration.LineThrough else null,
@@ -264,26 +280,30 @@ fun NativeInputNumber(
             editedSinceFocus = false
             inputController.blur()
         },
-        onFocus = {
-            focused = true
-            editedSinceFocus = false
-            onFocus?.invoke()
-        },
-        onBlur = {
-            focused = false
-            if (editedSinceFocus) {
-                commitDisplayedValue()
-            } else {
-                updateDisplayedFromValue()
-            }
-            editedSinceFocus = false
-            onBlur?.invoke()
-        },
+            onFocus = {
+                focused = true
+                editedSinceFocus = false
+                onFocus?.invoke()
+                formFieldState.triggerFocus()
+            },
+            onBlur = {
+                focused = false
+                if (editedSinceFocus) {
+                    commitDisplayedValue()
+                } else {
+                    updateDisplayedFromValue()
+                }
+                editedSinceFocus = false
+                onBlur?.invoke()
+                formFieldState.triggerBlur()
+            },
         onClear = {
             onClear?.invoke()
             onValueChange(null)
             displayedValue = ""
             editedSinceFocus = false
+            formFieldState.triggerInput()
+            formFieldState.triggerChange()
         },
         onKeyDown = { key ->
             when {
@@ -331,8 +351,9 @@ fun NativeInputNumber(
             },
         ),
         showPasswordToggle = false,
-        controller = inputController,
-    )
+            controller = inputController,
+        )
+    }
 }
 
 @Composable
@@ -341,13 +362,13 @@ fun NativeInputNumber(
     onValueChange: (Int?) -> Unit,
     modifier: Modifier = Modifier,
     autofocus: Boolean = false,
-    placeholder: String = "请输入",
-    size: NativeSize = NativeSize.Medium,
-    status: NativeStatus = NativeStatus.Default,
-    disabled: Boolean = false,
+    placeholder: String? = null,
+    size: NativeSize? = null,
+    status: NativeStatus? = null,
+    disabled: Boolean? = null,
     readOnly: Boolean = false,
-    bordered: Boolean = true,
-    clearable: Boolean = false,
+    bordered: Boolean? = null,
+    clearable: Boolean? = null,
     loading: Boolean = false,
     round: Boolean = false,
     min: Int? = null,

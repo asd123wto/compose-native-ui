@@ -1,0 +1,670 @@
+package xyz.labmem.nativeui.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import xyz.labmem.nativeui.core.NativeCardSize
+import xyz.labmem.nativeui.components.NativeTabsTrigger
+import xyz.labmem.nativeui.components.NativeTabsType
+import xyz.labmem.nativeui.components.NativeTabsSize
+import xyz.labmem.nativeui.core.NativeSize
+import xyz.labmem.nativeui.i18n.NativeI18nBundle
+import xyz.labmem.nativeui.i18n.NativeI18nBundles
+
+@Immutable
+data class NativePaletteOverrides(
+    val body: Color? = null,
+    val card: Color? = null,
+    val cardAlt: Color? = null,
+    val cardPressed: Color? = null,
+    val border: Color? = null,
+    val borderHover: Color? = null,
+    val text: Color? = null,
+    val textMuted: Color? = null,
+    val textDisabled: Color? = null,
+    val primary: Color? = null,
+    val primaryHover: Color? = null,
+    val primaryPressed: Color? = null,
+    val primarySuppl: Color? = null,
+    val info: Color? = null,
+    val success: Color? = null,
+    val warning: Color? = null,
+    val error: Color? = null,
+    val shadow: Color? = null,
+)
+
+@Immutable
+data class NativeMetricsOverrides(
+    val radiusTiny: Dp? = null,
+    val radiusSmall: Dp? = null,
+    val radiusMedium: Dp? = null,
+    val radiusLarge: Dp? = null,
+    val heightTiny: Dp? = null,
+    val heightSmall: Dp? = null,
+    val heightMedium: Dp? = null,
+    val heightLarge: Dp? = null,
+)
+
+@Immutable
+data class NativeMotionOverrides(
+    val durationFast: Int? = null,
+    val durationMid: Int? = null,
+    val durationSlow: Int? = null,
+)
+
+@Immutable
+data class NativeComponentThemeOverrides(
+    val button: ((NativeButtonTokens) -> NativeButtonTokens)? = null,
+    val input: ((NativeInputTokens) -> NativeInputTokens)? = null,
+    val select: ((NativeSelectTokens) -> NativeSelectTokens)? = null,
+    val dropdown: ((NativeDropdownTokens) -> NativeDropdownTokens)? = null,
+    val menu: ((NativeMenuTokens) -> NativeMenuTokens)? = null,
+    val switch: ((NativeSwitchTokens) -> NativeSwitchTokens)? = null,
+    val slider: ((NativeSliderTokens) -> NativeSliderTokens)? = null,
+    val checkbox: ((NativeCheckboxTokens) -> NativeCheckboxTokens)? = null,
+    val radio: ((NativeRadioTokens) -> NativeRadioTokens)? = null,
+    val tabs: ((NativeTabsTokens) -> NativeTabsTokens)? = null,
+    val message: ((NativeMessageTokens) -> NativeMessageTokens)? = null,
+    val notification: ((NativeNotificationTokens) -> NativeNotificationTokens)? = null,
+    val dialog: ((NativeDialogTokens) -> NativeDialogTokens)? = null,
+    val split: ((NativeSplitTokens) -> NativeSplitTokens)? = null,
+    val tree: ((NativeTreeTokens) -> NativeTreeTokens)? = null,
+    val scrollbar: ((NativeScrollbarTokens) -> NativeScrollbarTokens)? = null,
+    val card: ((NativeCardTokens) -> NativeCardTokens)? = null,
+    val skeleton: ((NativeSkeletonTokens) -> NativeSkeletonTokens)? = null,
+)
+
+@Immutable
+data class NativeThemeOverrides(
+    val paletteOverrides: NativePaletteOverrides? = null,
+    val metricsOverrides: NativeMetricsOverrides? = null,
+    val motionOverrides: NativeMotionOverrides? = null,
+    val componentThemeOverrides: NativeComponentThemeOverrides? = null,
+)
+
+@Immutable
+data class NativeButtonDefaults(
+    val size: NativeSize? = null,
+    val bordered: Boolean? = null,
+    val strong: Boolean? = null,
+)
+
+@Immutable
+data class NativeInputDefaults(
+    val size: NativeSize? = null,
+    val bordered: Boolean? = null,
+    val clearable: Boolean? = null,
+)
+
+@Immutable
+data class NativeSelectDefaults(
+    val size: NativeSize? = null,
+    val clearable: Boolean? = null,
+    val consistentMenuWidth: Boolean? = null,
+    val bordered: Boolean? = null,
+)
+
+@Immutable
+data class NativeTabsDefaults(
+    val size: NativeTabsSize? = null,
+    val type: NativeTabsType? = null,
+    val trigger: NativeTabsTrigger? = null,
+)
+
+@Immutable
+data class NativeDialogDefaults(
+    val closable: Boolean? = null,
+    val closeOnEsc: Boolean? = null,
+    val closeOnClickOutside: Boolean? = null,
+)
+
+@Immutable
+data class NativeMessageDefaults(
+    val closable: Boolean? = null,
+)
+
+@Immutable
+data class NativeNotificationDefaults(
+    val closable: Boolean? = null,
+)
+
+@Immutable
+data class NativeMenuDefaults(
+    val inverted: Boolean? = null,
+)
+
+@Immutable
+data class NativeDropdownDefaults(
+    val inverted: Boolean? = null,
+)
+
+@Immutable
+data class NativeFormDefaults(
+    val inline: Boolean? = null,
+    val size: NativeSize? = null,
+    val disabled: Boolean? = null,
+    val showFeedback: Boolean? = null,
+    val showLabel: Boolean? = null,
+    val showRequireMark: Boolean? = null,
+)
+
+@Immutable
+data class NativeCardDefaults(
+    val size: NativeCardSize? = null,
+    val bordered: Boolean? = null,
+)
+
+@Immutable
+data class NativeSkeletonDefaults(
+    val size: NativeSize? = null,
+    val animated: Boolean? = null,
+    val sharp: Boolean? = null,
+)
+
+@Immutable
+data class NativeSizeComponentDefaults(
+    val size: NativeSize? = null,
+)
+
+@Immutable
+data class NativeComponentDefaults(
+    val button: NativeButtonDefaults? = null,
+    val input: NativeInputDefaults? = null,
+    val select: NativeSelectDefaults? = null,
+    val tabs: NativeTabsDefaults? = null,
+    val dialog: NativeDialogDefaults? = null,
+    val message: NativeMessageDefaults? = null,
+    val notification: NativeNotificationDefaults? = null,
+    val menu: NativeMenuDefaults? = null,
+    val dropdown: NativeDropdownDefaults? = null,
+    val form: NativeFormDefaults? = null,
+    val checkbox: NativeSizeComponentDefaults? = null,
+    val radio: NativeSizeComponentDefaults? = null,
+    val switch: NativeSizeComponentDefaults? = null,
+    val slider: NativeSizeComponentDefaults? = null,
+    val dynamicTags: NativeSizeComponentDefaults? = null,
+    val colorPicker: NativeSizeComponentDefaults? = null,
+    val rate: NativeSizeComponentDefaults? = null,
+    val card: NativeCardDefaults? = null,
+    val skeleton: NativeSkeletonDefaults? = null,
+)
+
+@Immutable
+data class NativeDateLocale(
+    val bundle: NativeI18nBundle = NativeI18nBundles.zhCN,
+) {
+    val localeTag: String
+        get() = bundle.localeTag
+    val datePlaceholder: String
+        get() = t("datePicker.datePlaceholder", "选择日期")
+    val datetimePlaceholder: String
+        get() = t("datePicker.datetimePlaceholder", "选择日期时间")
+    val dateRangeStartPlaceholder: String
+        get() = t("datePicker.dateRangeStartPlaceholder", "开始日期")
+    val dateRangeEndPlaceholder: String
+        get() = t("datePicker.dateRangeEndPlaceholder", "结束日期")
+    val datetimeRangeStartPlaceholder: String
+        get() = t("datePicker.datetimeRangeStartPlaceholder", "开始日期时间")
+    val datetimeRangeEndPlaceholder: String
+        get() = t("datePicker.datetimeRangeEndPlaceholder", "结束日期时间")
+    val monthPlaceholder: String
+        get() = t("datePicker.monthPlaceholder", "选择月份")
+    val monthRangeStartPlaceholder: String
+        get() = t("datePicker.monthRangeStartPlaceholder", "开始月份")
+    val monthRangeEndPlaceholder: String
+        get() = t("datePicker.monthRangeEndPlaceholder", "结束月份")
+    val yearPlaceholder: String
+        get() = t("datePicker.yearPlaceholder", "选择年份")
+    val yearRangeStartPlaceholder: String
+        get() = t("datePicker.yearRangeStartPlaceholder", "开始年份")
+    val yearRangeEndPlaceholder: String
+        get() = t("datePicker.yearRangeEndPlaceholder", "结束年份")
+    val quarterPlaceholder: String
+        get() = t("datePicker.quarterPlaceholder", "选择季度")
+    val quarterRangeStartPlaceholder: String
+        get() = t("datePicker.quarterRangeStartPlaceholder", "开始季度")
+    val quarterRangeEndPlaceholder: String
+        get() = t("datePicker.quarterRangeEndPlaceholder", "结束季度")
+    val weekPlaceholder: String
+        get() = t("datePicker.weekPlaceholder", "选择周")
+    val timePlaceholder: String
+        get() = t("timePicker.placeholder", "请选择时间")
+    val clearText: String
+        get() = t("datePicker.clear", "清除")
+    val nowText: String
+        get() = t("datePicker.now", "此刻")
+    val confirmText: String
+        get() = t("datePicker.confirm", "确认")
+
+    private fun t(key: String, fallback: String): String {
+        return bundle.message(key = key, fallback = fallback)
+    }
+
+    companion object {
+        fun zhCN(): NativeDateLocale = NativeDateLocale(NativeI18nBundles.zhCN)
+
+        fun enUS(): NativeDateLocale = NativeDateLocale(NativeI18nBundles.enUS)
+
+        fun fromJson(localeTag: String, json: String): NativeDateLocale {
+            return NativeDateLocale(NativeI18nBundle.fromJson(localeTag, json))
+        }
+    }
+}
+
+@Immutable
+data class NativeLocale(
+    val bundle: NativeI18nBundle = NativeI18nBundles.zhCN,
+) {
+    val localeTag: String
+        get() = bundle.localeTag
+    val inputPlaceholder: String
+        get() = t("input.placeholder", fallback = "请输入")
+    val inputNumberPlaceholder: String
+        get() = t("inputNumber.placeholder", fallback = "请输入")
+    val selectPlaceholder: String
+        get() = t("select.placeholder", fallback = "请选择")
+    val cascaderPlaceholder: String
+        get() = t("cascader.placeholder", fallback = "请选择")
+    val emptyDescription: String
+        get() = t("empty.description", fallback = "无数据")
+    val notFoundText: String
+        get() = t("select.notFound", fallback = "暂无匹配")
+    val loadingText: String
+        get() = t("global.loading", fallback = "加载中")
+    val dialogConfirmText: String
+        get() = t("dialog.confirm", fallback = "确认")
+    val dialogCancelText: String
+        get() = t("dialog.cancel", fallback = "取消")
+    val colorPickerConfirmText: String
+        get() = t("colorPicker.confirm", fallback = "确认")
+    val colorPickerClearText: String
+        get() = t("colorPicker.clear", fallback = "清除")
+    val colorPickerNativeChooserTitle: String
+        get() = t("colorPicker.nativeChooserTitle", fallback = "选择颜色")
+    val timePickerConfirmText: String
+        get() = t("timePicker.confirm", fallback = "确认")
+    val date: NativeDateLocale
+        get() = NativeDateLocale(bundle)
+
+    fun t(
+        key: String,
+        args: Map<String, Any?> = emptyMap(),
+        fallback: String? = null,
+    ): String {
+        return bundle.message(key = key, args = args, fallback = fallback)
+    }
+
+    fun createOptionLabel(value: String): String {
+        return t("select.createOption", args = mapOf("value" to value), fallback = "创建选项：$value")
+    }
+
+    companion object {
+        fun zhCN(): NativeLocale = NativeLocale(NativeI18nBundles.zhCN)
+
+        fun enUS(): NativeLocale = NativeLocale(NativeI18nBundles.enUS)
+
+        fun forLocaleTag(localeTag: String): NativeLocale = NativeLocale(
+            NativeI18nBundles.forLocaleTag(localeTag),
+        )
+
+        fun fromJson(localeTag: String, json: String): NativeLocale {
+            return NativeLocale(NativeI18nBundle.fromJson(localeTag, json))
+        }
+    }
+}
+
+@Immutable
+data class NativeConfig(
+    val palette: NativePalette? = null,
+    val metrics: NativeMetrics? = null,
+    val motion: NativeMotion? = null,
+    val themeOverrides: NativeThemeOverrides? = null,
+    val componentDefaults: NativeComponentDefaults? = null,
+    val locale: NativeLocale? = null,
+)
+
+@Immutable
+data class NativeResolvedConfig(
+    val palette: NativePalette,
+    val metrics: NativeMetrics,
+    val motion: NativeMotion,
+    val semantic: NativeSemanticTokens,
+    val themeOverrides: NativeThemeOverrides,
+    val componentDefaults: NativeComponentDefaults,
+    val locale: NativeLocale,
+)
+
+internal fun NativePalette.applyOverrides(overrides: NativePaletteOverrides?): NativePalette {
+    if (overrides == null) return this
+    return copy(
+        body = overrides.body ?: body,
+        card = overrides.card ?: card,
+        cardAlt = overrides.cardAlt ?: cardAlt,
+        cardPressed = overrides.cardPressed ?: cardPressed,
+        border = overrides.border ?: border,
+        borderHover = overrides.borderHover ?: borderHover,
+        text = overrides.text ?: text,
+        textMuted = overrides.textMuted ?: textMuted,
+        textDisabled = overrides.textDisabled ?: textDisabled,
+        primary = overrides.primary ?: primary,
+        primaryHover = overrides.primaryHover ?: primaryHover,
+        primaryPressed = overrides.primaryPressed ?: primaryPressed,
+        primarySuppl = overrides.primarySuppl ?: primarySuppl,
+        info = overrides.info ?: info,
+        success = overrides.success ?: success,
+        warning = overrides.warning ?: warning,
+        error = overrides.error ?: error,
+        shadow = overrides.shadow ?: shadow,
+    )
+}
+
+internal fun NativeMetrics.applyOverrides(overrides: NativeMetricsOverrides?): NativeMetrics {
+    if (overrides == null) return this
+    return copy(
+        radiusTiny = overrides.radiusTiny ?: radiusTiny,
+        radiusSmall = overrides.radiusSmall ?: radiusSmall,
+        radiusMedium = overrides.radiusMedium ?: radiusMedium,
+        radiusLarge = overrides.radiusLarge ?: radiusLarge,
+        heightTiny = overrides.heightTiny ?: heightTiny,
+        heightSmall = overrides.heightSmall ?: heightSmall,
+        heightMedium = overrides.heightMedium ?: heightMedium,
+        heightLarge = overrides.heightLarge ?: heightLarge,
+    )
+}
+
+internal fun NativeMotion.applyOverrides(overrides: NativeMotionOverrides?): NativeMotion {
+    if (overrides == null) return this
+    return copy(
+        durationFast = overrides.durationFast ?: durationFast,
+        durationMid = overrides.durationMid ?: durationMid,
+        durationSlow = overrides.durationSlow ?: durationSlow,
+    )
+}
+
+private fun <T> chainOverrides(
+    parent: ((T) -> T)?,
+    child: ((T) -> T)?,
+): ((T) -> T)? {
+    return when {
+        parent == null -> child
+        child == null -> parent
+        else -> { value -> child(parent(value)) }
+    }
+}
+
+internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOverrides?): NativeComponentThemeOverrides {
+    if (other == null) return this
+    return copy(
+        button = chainOverrides(button, other.button),
+        input = chainOverrides(input, other.input),
+        select = chainOverrides(select, other.select),
+        dropdown = chainOverrides(dropdown, other.dropdown),
+        menu = chainOverrides(menu, other.menu),
+        switch = chainOverrides(switch, other.switch),
+        slider = chainOverrides(slider, other.slider),
+        checkbox = chainOverrides(checkbox, other.checkbox),
+        radio = chainOverrides(radio, other.radio),
+        tabs = chainOverrides(tabs, other.tabs),
+        message = chainOverrides(message, other.message),
+        notification = chainOverrides(notification, other.notification),
+        dialog = chainOverrides(dialog, other.dialog),
+        split = chainOverrides(split, other.split),
+        tree = chainOverrides(tree, other.tree),
+        scrollbar = chainOverrides(scrollbar, other.scrollbar),
+        card = chainOverrides(card, other.card),
+        skeleton = chainOverrides(skeleton, other.skeleton),
+    )
+}
+
+internal fun NativeThemeOverrides.merge(other: NativeThemeOverrides?): NativeThemeOverrides {
+    if (other == null) return this
+    return NativeThemeOverrides(
+        paletteOverrides = (paletteOverrides ?: NativePaletteOverrides()).merge(other.paletteOverrides),
+        metricsOverrides = (metricsOverrides ?: NativeMetricsOverrides()).merge(other.metricsOverrides),
+        motionOverrides = (motionOverrides ?: NativeMotionOverrides()).merge(other.motionOverrides),
+        componentThemeOverrides = (componentThemeOverrides ?: NativeComponentThemeOverrides()).merge(other.componentThemeOverrides),
+    )
+}
+
+private fun NativePaletteOverrides.merge(other: NativePaletteOverrides?): NativePaletteOverrides {
+    if (other == null) return this
+    return copy(
+        body = other.body ?: body,
+        card = other.card ?: card,
+        cardAlt = other.cardAlt ?: cardAlt,
+        cardPressed = other.cardPressed ?: cardPressed,
+        border = other.border ?: border,
+        borderHover = other.borderHover ?: borderHover,
+        text = other.text ?: text,
+        textMuted = other.textMuted ?: textMuted,
+        textDisabled = other.textDisabled ?: textDisabled,
+        primary = other.primary ?: primary,
+        primaryHover = other.primaryHover ?: primaryHover,
+        primaryPressed = other.primaryPressed ?: primaryPressed,
+        primarySuppl = other.primarySuppl ?: primarySuppl,
+        info = other.info ?: info,
+        success = other.success ?: success,
+        warning = other.warning ?: warning,
+        error = other.error ?: error,
+        shadow = other.shadow ?: shadow,
+    )
+}
+
+private fun NativeMetricsOverrides.merge(other: NativeMetricsOverrides?): NativeMetricsOverrides {
+    if (other == null) return this
+    return copy(
+        radiusTiny = other.radiusTiny ?: radiusTiny,
+        radiusSmall = other.radiusSmall ?: radiusSmall,
+        radiusMedium = other.radiusMedium ?: radiusMedium,
+        radiusLarge = other.radiusLarge ?: radiusLarge,
+        heightTiny = other.heightTiny ?: heightTiny,
+        heightSmall = other.heightSmall ?: heightSmall,
+        heightMedium = other.heightMedium ?: heightMedium,
+        heightLarge = other.heightLarge ?: heightLarge,
+    )
+}
+
+private fun NativeMotionOverrides.merge(other: NativeMotionOverrides?): NativeMotionOverrides {
+    if (other == null) return this
+    return copy(
+        durationFast = other.durationFast ?: durationFast,
+        durationMid = other.durationMid ?: durationMid,
+        durationSlow = other.durationSlow ?: durationSlow,
+    )
+}
+
+internal fun NativeComponentDefaults.merge(other: NativeComponentDefaults?): NativeComponentDefaults {
+    if (other == null) return this
+    return NativeComponentDefaults(
+        button = button.merge(other.button),
+        input = input.merge(other.input),
+        select = select.merge(other.select),
+        tabs = tabs.merge(other.tabs),
+        dialog = dialog.merge(other.dialog),
+        message = message.merge(other.message),
+        notification = notification.merge(other.notification),
+        menu = menu.merge(other.menu),
+        dropdown = dropdown.merge(other.dropdown),
+        form = form.merge(other.form),
+        checkbox = checkbox.merge(other.checkbox),
+        radio = radio.merge(other.radio),
+        switch = switch.merge(other.switch),
+        slider = slider.merge(other.slider),
+        dynamicTags = dynamicTags.merge(other.dynamicTags),
+        colorPicker = colorPicker.merge(other.colorPicker),
+        rate = rate.merge(other.rate),
+        card = card.merge(other.card),
+        skeleton = skeleton.merge(other.skeleton),
+    )
+}
+
+private fun NativeButtonDefaults?.merge(other: NativeButtonDefaults?): NativeButtonDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
+        bordered = other.bordered ?: bordered,
+        strong = other.strong ?: strong,
+    )
+}
+
+private fun NativeInputDefaults?.merge(other: NativeInputDefaults?): NativeInputDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
+        bordered = other.bordered ?: bordered,
+        clearable = other.clearable ?: clearable,
+    )
+}
+
+private fun NativeSelectDefaults?.merge(other: NativeSelectDefaults?): NativeSelectDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
+        clearable = other.clearable ?: clearable,
+        consistentMenuWidth = other.consistentMenuWidth ?: consistentMenuWidth,
+        bordered = other.bordered ?: bordered,
+    )
+}
+
+private fun NativeTabsDefaults?.merge(other: NativeTabsDefaults?): NativeTabsDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
+        type = other.type ?: type,
+        trigger = other.trigger ?: trigger,
+    )
+}
+
+private fun NativeDialogDefaults?.merge(other: NativeDialogDefaults?): NativeDialogDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        closable = other.closable ?: closable,
+        closeOnEsc = other.closeOnEsc ?: closeOnEsc,
+        closeOnClickOutside = other.closeOnClickOutside ?: closeOnClickOutside,
+    )
+}
+
+private fun NativeMessageDefaults?.merge(other: NativeMessageDefaults?): NativeMessageDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(closable = other.closable ?: closable)
+}
+
+private fun NativeNotificationDefaults?.merge(other: NativeNotificationDefaults?): NativeNotificationDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(closable = other.closable ?: closable)
+}
+
+private fun NativeMenuDefaults?.merge(other: NativeMenuDefaults?): NativeMenuDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(inverted = other.inverted ?: inverted)
+}
+
+private fun NativeDropdownDefaults?.merge(other: NativeDropdownDefaults?): NativeDropdownDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(inverted = other.inverted ?: inverted)
+}
+
+private fun NativeFormDefaults?.merge(other: NativeFormDefaults?): NativeFormDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        inline = other.inline ?: inline,
+        size = other.size ?: size,
+        disabled = other.disabled ?: disabled,
+        showFeedback = other.showFeedback ?: showFeedback,
+        showLabel = other.showLabel ?: showLabel,
+        showRequireMark = other.showRequireMark ?: showRequireMark,
+    )
+}
+
+private fun NativeSizeComponentDefaults?.merge(other: NativeSizeComponentDefaults?): NativeSizeComponentDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(size = other.size ?: size)
+}
+
+private fun NativeCardDefaults?.merge(other: NativeCardDefaults?): NativeCardDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
+        bordered = other.bordered ?: bordered,
+    )
+}
+
+private fun NativeSkeletonDefaults?.merge(other: NativeSkeletonDefaults?): NativeSkeletonDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
+        animated = other.animated ?: animated,
+        sharp = other.sharp ?: sharp,
+    )
+}
+
+internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentThemeOverrides?): NativeSemanticTokens {
+    if (overrides == null) return this
+    return copy(
+        button = overrides.button?.invoke(button) ?: button,
+        input = overrides.input?.invoke(input) ?: input,
+        select = overrides.select?.invoke(select) ?: select,
+        dropdown = overrides.dropdown?.invoke(dropdown) ?: dropdown,
+        menu = overrides.menu?.invoke(menu) ?: menu,
+        switch = overrides.switch?.invoke(switch) ?: switch,
+        slider = overrides.slider?.invoke(slider) ?: slider,
+        checkbox = overrides.checkbox?.invoke(checkbox) ?: checkbox,
+        radio = overrides.radio?.invoke(radio) ?: radio,
+        tabs = overrides.tabs?.invoke(tabs) ?: tabs,
+        message = overrides.message?.invoke(message) ?: message,
+        notification = overrides.notification?.invoke(notification) ?: notification,
+        dialog = overrides.dialog?.invoke(dialog) ?: dialog,
+        split = overrides.split?.invoke(split) ?: split,
+        tree = overrides.tree?.invoke(tree) ?: tree,
+        scrollbar = overrides.scrollbar?.invoke(scrollbar) ?: scrollbar,
+        card = overrides.card?.invoke(card) ?: card,
+        skeleton = overrides.skeleton?.invoke(skeleton) ?: skeleton,
+    )
+}
+
+internal fun resolveNativeConfig(
+    palette: NativePalette,
+    metrics: NativeMetrics,
+    motion: NativeMotion,
+    themeOverrides: NativeThemeOverrides,
+    componentDefaults: NativeComponentDefaults,
+    locale: NativeLocale,
+): NativeResolvedConfig {
+    val resolvedPalette = palette.applyOverrides(themeOverrides.paletteOverrides)
+    val resolvedMetrics = metrics.applyOverrides(themeOverrides.metricsOverrides)
+    val resolvedMotion = motion.applyOverrides(themeOverrides.motionOverrides)
+    val semantic = buildSemanticTokens(resolvedPalette).applyOverrides(themeOverrides.componentThemeOverrides)
+    return NativeResolvedConfig(
+        palette = resolvedPalette,
+        metrics = resolvedMetrics,
+        motion = resolvedMotion,
+        semantic = semantic,
+        themeOverrides = themeOverrides,
+        componentDefaults = componentDefaults,
+        locale = locale,
+    )
+}
+
+internal fun NativeResolvedConfig.merge(config: NativeConfig): NativeResolvedConfig {
+    return resolveNativeConfig(
+        palette = config.palette ?: palette,
+        metrics = config.metrics ?: metrics,
+        motion = config.motion ?: motion,
+        themeOverrides = themeOverrides.merge(config.themeOverrides),
+        componentDefaults = componentDefaults.merge(config.componentDefaults),
+        locale = config.locale ?: locale,
+    )
+}

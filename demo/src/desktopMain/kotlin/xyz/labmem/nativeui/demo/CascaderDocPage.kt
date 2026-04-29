@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
@@ -39,18 +39,10 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 fun CascaderPageAdvanced() {
     DocPageHeader(
         title = "级联选择 Cascader",
-        subtitle = "用来在多层级数据中进行选择，文档页按 Naive UI cascader 的 zhCN demo 顺序组织。",
-    )
-    DocIntroSection(
-        summary = "用来选一些树型信息。",
-        notes = listOf(
-            "单选使用 value / onValueChange，多选使用 values / onValuesChange + multiple。",
-            "当前已对齐 showPath、expandTrigger、filterable、onLoad、controller、renderLabel / renderPrefix / renderSuffix 等主线能力。",
-            "文档页示例、卡片说明和自定义字段数据都按 Naive UI cascader demo 对齐，Compose 端暂不支持的 DOM 专属参数不单独照搬。",
-        ),
+        subtitle = "用来选一些树型信息。",
     )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI cascader zhCN demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 cascaderCard(
@@ -327,6 +319,11 @@ fun CascaderPageAdvanced() {
             DocApiRow("showPath", "Boolean", "true", "是否在输入框中显示完整路径"),
             DocApiRow("expandTrigger", "NativeCascaderExpandTrigger", "Click", "子菜单展开方式"),
             DocApiRow("filterable", "Boolean", "false", "是否支持筛选"),
+            DocApiRow("placeholder", "String?", "locale.cascaderPlaceholder", "占位文本；默认读取 NativeLocale.Cascader"),
+            DocApiRow("clearable", "Boolean", "false", "是否可清空"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem，最终默认 Medium"),
+            DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default"),
             DocApiRow("allowCheckingNotLoaded", "Boolean", "false", "是否允许勾选未完成加载的节点"),
             DocApiRow("maxTagCountResponsive", "Boolean", "false", "多选时是否按可用宽度折叠标签"),
             DocApiRow("clearFilterAfterSelect", "Boolean", "true", "选中后是否清空筛选词"),
@@ -342,14 +339,6 @@ fun CascaderPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Cascader 这一页继续按 Naive UI 的 demo 和源码收口，优先保证打开、展开、勾选、异步加载、搜索和回显行为一致。",
-        highlights = listOf(
-            "文档页卡片顺序、说明文案和示例代码都按 Naive UI cascader zhCN demo 对齐。",
-            "自定义字段示例改回 Naive UI demo 的原始 Beatles 数据，字段名和默认值保持一致。",
-            "当前还在继续打磨展开细节与交互反馈，但文档结构已经不再缺项。",
-        ),
-    )
 }
 
 private fun cascaderCard(
@@ -371,7 +360,7 @@ private fun SingleCascaderDemo() {
         options = demoOptions(),
         value = value,
         onValueChange = { value = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         expandTrigger = if (hoverTrigger) NativeCascaderExpandTrigger.Hover else NativeCascaderExpandTrigger.Click,
         checkStrategy = if (checkStrategyIsChild) NativeCascaderCheckStrategy.Child else NativeCascaderCheckStrategy.All,
         showPath = showPath,
@@ -411,7 +400,7 @@ private fun MultipleCascaderDemo() {
         onValuesChange = { values = it },
         multiple = true,
         clearable = true,
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         expandTrigger = if (hoverTrigger) NativeCascaderExpandTrigger.Hover else NativeCascaderExpandTrigger.Click,
         cascade = cascade,
         checkStrategy = if (checkStrategyIsChild) NativeCascaderCheckStrategy.Child else NativeCascaderCheckStrategy.All,
@@ -449,7 +438,7 @@ private fun CascaderSizeDemo() {
         options = numericDemoOptions(depth = 2),
         value = value,
         onValueChange = { value = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         checkStrategy = NativeCascaderCheckStrategy.Child,
         size = NativeSize.Small,
     )
@@ -457,7 +446,7 @@ private fun CascaderSizeDemo() {
         options = numericDemoOptions(depth = 2),
         value = value,
         onValueChange = { value = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         checkStrategy = NativeCascaderCheckStrategy.Child,
         size = NativeSize.Medium,
     )
@@ -465,7 +454,7 @@ private fun CascaderSizeDemo() {
         options = numericDemoOptions(depth = 2),
         value = value,
         onValueChange = { value = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         checkStrategy = NativeCascaderCheckStrategy.Child,
         size = NativeSize.Large,
     )
@@ -491,7 +480,7 @@ private fun SingleLazyDemo() {
         options = options,
         value = value,
         onValueChange = { value = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         checkStrategy = if (checkStrategyIsChild) NativeCascaderCheckStrategy.Child else NativeCascaderCheckStrategy.All,
         showPath = showPath,
         onLoad = { _, option ->
@@ -543,7 +532,7 @@ private fun MultipleLazyDemo() {
         values = values,
         onValuesChange = { values = it },
         multiple = true,
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         cascade = cascade,
         showPath = showPath,
         checkStrategy = strategy,
@@ -563,10 +552,10 @@ private fun ActionDemo() {
         options = numericDemoOptions(depth = 2),
         value = value,
         onValueChange = { value = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         action = {
             Text(
-                text = "站在能分割世界的桥",
+                text = demoText("站在能分割世界的桥"),
                 color = NativeThemeDefaults.palette.textMuted,
                 fontSize = 12.sp,
             )
@@ -609,7 +598,7 @@ private fun VirtualDemo() {
         options = virtualOptions(),
         value = value,
         onValueChange = { value = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         expandTrigger = if (hoverTrigger) NativeCascaderExpandTrigger.Hover else NativeCascaderExpandTrigger.Click,
         cascade = cascade,
         checkStrategy = if (checkStrategyIsChild) NativeCascaderCheckStrategy.Child else NativeCascaderCheckStrategy.All,
@@ -718,7 +707,7 @@ private fun CustomRenderDemo() {
         options = demoOptions(),
         value = value,
         onValueChange = { value = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         filterable = true,
         renderLabel = { option, _ ->
             Text("prefix ${option.label}")
@@ -732,7 +721,7 @@ private fun FocusDemo() {
     val scope = rememberCoroutineScope()
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        NativeButton(text = "聚焦，一秒后失效", size = NativeSize.Small) {
+        NativeButton(text = demoText("聚焦，一秒后失效"), size = NativeSize.Small) {
             scope.launch {
                 delay(16)
                 controller.focus()
@@ -794,7 +783,7 @@ private fun DefaultValueDemo() {
         options = demoOptions(),
         value = singleValue,
         onValueChange = { singleValue = it },
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         expandTrigger = if (hoverTrigger) NativeCascaderExpandTrigger.Hover else NativeCascaderExpandTrigger.Click,
         checkStrategy = if (checkStrategyIsChild) NativeCascaderCheckStrategy.Child else NativeCascaderCheckStrategy.All,
         showPath = showPath,
@@ -807,7 +796,7 @@ private fun DefaultValueDemo() {
         values = multipleValue,
         onValuesChange = { multipleValue = it },
         multiple = true,
-        placeholder = "没啥用的值",
+        placeholder = demoText("没啥用的值"),
         expandTrigger = if (hoverTrigger) NativeCascaderExpandTrigger.Hover else NativeCascaderExpandTrigger.Click,
         checkStrategy = if (checkStrategyIsChild) NativeCascaderCheckStrategy.Child else NativeCascaderCheckStrategy.All,
         showPath = showPath,

@@ -49,6 +49,7 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
 import try_compose_desktop.generated.resources.logo_nativeui
+import xyz.labmem.demo.DemoLanguage
 import xyz.labmem.demo.StartupSplashHandle
 import xyz.labmem.demo.ThemeMode
 import xyz.labmem.nativeui.components.NativeMessageItem
@@ -72,6 +73,7 @@ import xyz.labmem.nativeui.components.NativeTextField
 import xyz.labmem.nativeui.components.rememberNativeInputController
 import xyz.labmem.nativeui.core.NativeComponentStandards
 import xyz.labmem.nativeui.core.NativeRuleGroup
+import xyz.labmem.nativeui.theme.NativeLocale
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private const val PAGE_OVERVIEW = "overview"
@@ -82,6 +84,7 @@ private const val PAGE_GRID = "grid"
 private const val PAGE_FLEX = "flex"
 private const val PAGE_SPLIT = "split"
 private const val PAGE_BUTTON = "button"
+private const val PAGE_CARD = "card"
 private const val PAGE_INPUT = "input"
 private const val PAGE_INPUT_NUMBER = "input-number"
 private const val PAGE_SLIDER = "slider"
@@ -104,18 +107,26 @@ private const val PAGE_DROPDOWN = "dropdown"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
+private const val PAGE_SKELETON = "skeleton"
 private const val PAGE_SPIN = "spin"
 private const val PAGE_TREE = "tree"
+private const val PAGE_CONFIG_PROVIDER = "config-provider"
+private const val PAGE_ELEMENT = "element"
+private const val PAGE_GLOBAL_STYLE = "global-style"
+private const val PAGE_COLLAPSE_TRANSITION = "collapse-transition"
+private const val PAGE_DISCRETE = "discrete"
+private const val PAGE_SCROLLBAR = "scrollbar"
+private const val PAGE_VIRTUAL_LIST = "virtual-list"
 
 private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     sidebarMenuItem(PAGE_OVERVIEW, "概览 Overview"),
     NativeMenuGroupOption(
         key = "group-general",
-        label = "通用组件 Common Components",
+        label = "通用组件(15)",
         children = listOf(
             sidebarMenuItem("avatar", "头像 Avatar", available = false),
             sidebarMenuItem(PAGE_BUTTON, "按钮 Button"),
-            sidebarMenuItem("card", "卡片 Card", available = false),
+            sidebarMenuItem(PAGE_CARD, "卡片 Card"),
             sidebarMenuItem("carousel", "轮播图 Carousel", available = false),
             sidebarMenuItem("collapse", "折叠面板 Collapse", available = false),
             sidebarMenuItem("divider", "分割线 Divider", available = false),
@@ -132,7 +143,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-input",
-        label = "数据录入组件 Data Input Components",
+        label = "数据录入组件(21)",
         children = listOf(
             sidebarMenuItem(PAGE_AUTO_COMPLETE, "自动填充 Auto Complete"),
             sidebarMenuItem(PAGE_CASCADER, "级联选择 Cascader"),
@@ -159,7 +170,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-display",
-        label = "数据展示组件 Data Display Components",
+        label = "数据展示组件(21)",
         children = listOf(
             sidebarMenuItem("calendar", "日历 Calendar", available = false),
             sidebarMenuItem("countdown", "倒计时 Countdown", available = false),
@@ -186,7 +197,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-navigation",
-        label = "导航组件 Navigation Components",
+        label = "导航组件(9)",
         children = listOf(
             sidebarMenuItem("affix", "固钉 Affix", available = false),
             sidebarMenuItem("anchor", "锚点 Anchor", available = false),
@@ -201,7 +212,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-feedback",
-        label = "反馈组件 Feedback Components",
+        label = "反馈组件(16)",
         children = listOf(
             sidebarMenuItem("alert", "警告 Alert", available = false),
             sidebarMenuItem("badge", "标记 Badge", available = false),
@@ -216,14 +227,14 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("popselect", "弹出选择 Popselect", available = false),
             sidebarMenuItem("progress", "进度 Progress", available = false),
             sidebarMenuItem("result", "结果页 Result", available = false),
-            sidebarMenuItem("skeleton", "骨架屏 Skeleton", available = false),
+            sidebarMenuItem(PAGE_SKELETON, "骨架屏 Skeleton"),
             sidebarMenuItem(PAGE_SPIN, "加载 Spin"),
             sidebarMenuItem("tooltip", "文字提示 Tooltip", available = false),
         ),
     ),
     NativeMenuGroupOption(
         key = "group-layout",
-        label = "布局组件 Layout Components",
+        label = "布局组件(6)",
         children = listOf(
             sidebarMenuItem(PAGE_FLEX, "弹性布局 Flex"),
             sidebarMenuItem(PAGE_LAYOUT, "布局 Layout"),
@@ -235,27 +246,24 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-utility",
-        label = "工具组件 Utility Components",
+        label = "工具组件(4)",
         children = listOf(
-            sidebarMenuItem("collapse-transition", "折叠过渡 Collapse Transition", available = false),
-            sidebarMenuItem("discrete", "离散 API Discrete API", available = false),
-            sidebarMenuItem("scrollbar", "滚动条 Scrollbar", available = false),
-            sidebarMenuItem("virtual-list", "虚拟列表 Virtual List", available = false),
+            sidebarMenuItem(PAGE_COLLAPSE_TRANSITION, "折叠过渡 Collapse Transition"),
+            sidebarMenuItem(PAGE_DISCRETE, "离散 API Discrete API"),
+            sidebarMenuItem(PAGE_SCROLLBAR, "滚动条 Scrollbar"),
+            sidebarMenuItem(PAGE_VIRTUAL_LIST, "虚拟列表 Virtual List"),
         ),
     ),
     NativeMenuGroupOption(
         key = "group-config",
-        label = "配置组件 Config Components",
+        label = "配置组件(3)",
         children = listOf(
-            sidebarMenuItem("config-provider", "全局化配置 Config Provider", available = false),
-            sidebarMenuItem("element", "元素 Element", available = false),
-            sidebarMenuItem("global-style", "全局样式 Global Style", available = false),
+            sidebarMenuItem(PAGE_CONFIG_PROVIDER, "全局化配置 Config Provider"),
+            sidebarMenuItem(PAGE_ELEMENT, "元素 Element"),
+            sidebarMenuItem(PAGE_GLOBAL_STYLE, "全局样式 Global Style"),
         ),
     ),
 )
-
-private val menuItemLabelMap = buildSidebarLabelMap(sidebarMenuOptions)
-private val sidebarSearchEntries = buildSidebarSearchEntries(sidebarMenuOptions)
 
 private data class SidebarSearchEntry(
     val key: String,
@@ -271,6 +279,8 @@ private data class SidebarSearchEntry(
 fun RebuiltApp(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    language: DemoLanguage,
+    onLanguageChange: (DemoLanguage) -> Unit,
     searchShortcutSignal: Int = 0,
     startupSplash: StartupSplashHandle,
 ) {
@@ -278,6 +288,17 @@ fun RebuiltApp(
         xyz.labmem.demo.StartupTrace.mark("rebuilt app composed")
     }
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
+    DemoRuntimeL10n.locale = locale
+    val localizedSidebarOptions = remember(locale.localeTag) {
+        localizeSidebarMenuOptions(sidebarMenuOptions, locale)
+    }
+    val menuItemLabelMap = remember(localizedSidebarOptions) {
+        buildSidebarLabelMap(localizedSidebarOptions)
+    }
+    val sidebarSearchEntries = remember(localizedSidebarOptions) {
+        buildSidebarSearchEntries(localizedSidebarOptions)
+    }
     var shellReady by remember { mutableStateOf(false) }
     var interactiveReady by remember { mutableStateOf(false) }
     var selectedKey by remember { mutableStateOf(PAGE_OVERVIEW) }
@@ -294,7 +315,9 @@ fun RebuiltApp(
     var searchQuery by remember { mutableStateOf("") }
     var searchHighlightIndex by remember { mutableIntStateOf(0) }
     val searchInputController = rememberNativeInputController()
-    val searchResults = remember(searchQuery) { filterSidebarSearchEntries(sidebarSearchEntries, searchQuery) }
+    val searchResults = remember(searchQuery, sidebarSearchEntries) {
+        filterSidebarSearchEntries(sidebarSearchEntries, searchQuery)
+    }
     val notificationHostState = if (interactiveReady) rememberNativeNotificationHostState() else null
 
     fun openComponentSearch() {
@@ -316,12 +339,20 @@ fun RebuiltApp(
         withFrameNanos { }
         shellReady = true
         xyz.labmem.demo.StartupTrace.mark("rebuilt shell ready")
-        startupSplash.update("主界面骨架已就绪", "正在挂载交互组件...", 0.96f)
+        startupSplash.update(
+            locale.demoMessage("demo.startup.shellReady", fallback = "主界面骨架已就绪"),
+            locale.demoMessage("demo.startup.mountingInteractive", fallback = "正在挂载交互组件..."),
+            0.96f,
+        )
         withFrameNanos { }
         delay(90L)
         interactiveReady = true
         xyz.labmem.demo.StartupTrace.mark("rebuilt interactive ready")
-        startupSplash.update("主界面已就绪", "正在进入文档首页...", 1.0f)
+        startupSplash.update(
+            locale.demoMessage("demo.startup.appReady", fallback = "主界面已就绪"),
+            locale.demoMessage("demo.startup.enteringDocs", fallback = "正在进入文档首页..."),
+            1.0f,
+        )
         delay(120L)
         startupSplash.close()
     }
@@ -390,11 +421,13 @@ fun RebuiltApp(
             ) {
                 if (interactiveReady) {
                     DocSidebar(
-                        options = sidebarMenuOptions,
+                        options = localizedSidebarOptions,
                         selectedKey = selectedKey,
                         onSelect = { selectedKey = it },
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
+                        language = language,
+                        onLanguageChange = onLanguageChange,
                     )
                 } else {
                     RebuiltSidebarSkeleton(themeMode = themeMode)
@@ -418,6 +451,7 @@ fun RebuiltApp(
                                     onNotificationScrollableChange = { notificationScrollable = it },
                                     notificationMax = notificationMax,
                                     onNotificationMaxChange = { notificationMax = it.coerceIn(1, 12) },
+                                    componentLabels = menuItemLabelMap,
                                 )
                             } else {
                                 Column(
@@ -439,6 +473,7 @@ fun RebuiltApp(
                                         onNotificationScrollableChange = { notificationScrollable = it },
                                         notificationMax = notificationMax,
                                         onNotificationMaxChange = { notificationMax = it.coerceIn(1, 12) },
+                                        componentLabels = menuItemLabelMap,
                                     )
                                 }
                             }
@@ -449,7 +484,11 @@ fun RebuiltApp(
                         NativeSpin(
                             modifier = Modifier.fillMaxSize(),
                             spinning = contentLoading || !interactiveReady,
-                            description = if (interactiveReady) "正在加载页面" else "正在准备界面",
+                            description = if (interactiveReady) {
+                                locale.t("demo.loadingPage")
+                            } else {
+                                locale.t("demo.preparingUi")
+                            },
                             size = 22.dp,
                         ) {}
                     }
@@ -523,12 +562,13 @@ private fun RebuiltSidebarSkeleton(
     onThemeModeChange: ((ThemeMode) -> Unit)? = null,
 ) {
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
     val metrics = NativeThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
     val themeLabel = when (themeMode) {
-        ThemeMode.Light -> "浅色"
-        ThemeMode.Dark -> "深色"
-        ThemeMode.System -> "系统"
+        ThemeMode.Light -> locale.demoMessage("demo.theme.light", fallback = "浅色")
+        ThemeMode.Dark -> locale.demoMessage("demo.theme.dark", fallback = "深色")
+        ThemeMode.System -> locale.demoMessage("demo.theme.system", fallback = "系统")
     }
 
     NativeSurface(modifier = Modifier.width(296.dp).fillMaxHeight(), padded = false) {
@@ -553,13 +593,13 @@ private fun RebuiltSidebarSkeleton(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "NativeUI 文档",
+                        text = locale.demoMessage("demo.app.title", fallback = "NativeUI 文档"),
                         color = palette.text,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
                     )
                     Text(
-                        text = "Compose Desktop 组件库",
+                        text = locale.demoMessage("demo.app.subtitle", fallback = "Compose Desktop 组件库"),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -571,8 +611,21 @@ private fun RebuiltSidebarSkeleton(
                 padded = true,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("主题", color = palette.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("当前模式：$themeLabel", color = palette.text, fontSize = 13.sp)
+                    Text(
+                        locale.demoMessage("demo.theme.label", fallback = "主题"),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        locale.demoMessage(
+                            "demo.theme.current",
+                            args = mapOf("mode" to themeLabel),
+                            fallback = "当前模式：$themeLabel",
+                        ),
+                        color = palette.text,
+                        fontSize = 13.sp,
+                    )
                 }
             }
 
@@ -589,6 +642,7 @@ private fun RebuiltSidebarSkeleton(
 @Composable
 private fun RebuiltContentSkeleton() {
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -629,17 +683,18 @@ private fun RebuiltContentSkeleton() {
                 .border(1.dp, palette.border, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            NativeSpin(size = 24.dp, color = palette.primary, description = "正在准备界面")
+            NativeSpin(size = 24.dp, color = palette.primary, description = locale.t("demo.preparingUi"))
         }
     }
 }
 
 @Composable
 private fun BoxScope.RebuiltContentOverlayPlaceholder() {
+    val locale = NativeThemeDefaults.locale
     NativeSpin(
         modifier = Modifier.fillMaxSize(),
         spinning = true,
-        description = "正在准备界面",
+        description = locale.t("demo.preparingUi"),
         size = 22.dp,
     ) {}
 }
@@ -666,15 +721,30 @@ private fun DocSidebar(
     onSelect: (String) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    language: DemoLanguage,
+    onLanguageChange: (DemoLanguage) -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
     val metrics = NativeThemeDefaults.metrics
     val navCardShape = RoundedCornerShape(metrics.radiusMedium)
-    val themeItems = listOf("浅色", "深色", "系统")
+    val themeItems = listOf(
+        locale.t("demo.theme.light"),
+        locale.t("demo.theme.dark"),
+        locale.t("demo.theme.system"),
+    )
+    val languageItems = listOf(
+        locale.t("demo.language.zhCN"),
+        locale.t("demo.language.enUS"),
+    )
     val themeIndex = when (themeMode) {
         ThemeMode.Light -> 0
         ThemeMode.Dark -> 1
         ThemeMode.System -> 2
+    }
+    val languageIndex = when (language) {
+        DemoLanguage.ZhCN -> 0
+        DemoLanguage.EnUS -> 1
     }
 
     NativeSurface(modifier = Modifier.width(296.dp).fillMaxHeight(), padded = false) {
@@ -699,13 +769,13 @@ private fun DocSidebar(
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "NativeUI 文档",
+                        text = locale.demoMessage("demo.app.title", fallback = "NativeUI 文档"),
                         color = palette.text,
                         fontWeight = FontWeight.Bold,
                         fontSize = 20.sp,
                     )
                     Text(
-                        text = "Compose Desktop 组件库",
+                        text = locale.demoMessage("demo.app.subtitle", fallback = "Compose Desktop 组件库"),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -714,7 +784,7 @@ private fun DocSidebar(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "主题",
+                    text = locale.t("demo.theme.label"),
                     color = palette.textMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -729,6 +799,25 @@ private fun DocSidebar(
                             else -> ThemeMode.System
                         }
                         onThemeModeChange(mode)
+                    },
+                    type = NativeTabsType.Segment,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = locale.t("demo.language.label"),
+                    color = palette.textMuted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                NativeTabs(
+                    items = languageItems,
+                    selectedIndex = languageIndex,
+                    onSelectedChange = { index ->
+                        onLanguageChange(
+                            if (index == 0) DemoLanguage.ZhCN else DemoLanguage.EnUS,
+                        )
                     },
                     type = NativeTabsType.Segment,
                 )
@@ -752,7 +841,13 @@ private fun DocSidebar(
 private fun isLazyDocPage(pageKey: String): Boolean {
     return pageKey == PAGE_SPACE ||
         pageKey == PAGE_GRID ||
-        pageKey == PAGE_FLEX
+        pageKey == PAGE_FLEX ||
+        pageKey == PAGE_ELEMENT ||
+        pageKey == PAGE_GLOBAL_STYLE ||
+        pageKey == PAGE_COLLAPSE_TRANSITION ||
+        pageKey == PAGE_DISCRETE ||
+        pageKey == PAGE_SCROLLBAR ||
+        pageKey == PAGE_VIRTUAL_LIST
 }
 
 @Composable
@@ -768,53 +863,65 @@ private fun RenderDocPage(
     onNotificationScrollableChange: (Boolean) -> Unit,
     notificationMax: Int,
     onNotificationMaxChange: (Int) -> Unit,
+    componentLabels: Map<String, String>,
 ) {
-    when (pageKey) {
-        PAGE_OVERVIEW -> OverviewPage()
-        PAGE_ICON -> IconPageAdvanced()
-        PAGE_LAYOUT -> LayoutPageAdvanced()
-        PAGE_SPACE -> SpacePageAdvanced()
-        PAGE_GRID -> GridPageAdvanced()
-        PAGE_FLEX -> FlexPageAdvanced()
-        PAGE_SPLIT -> SplitPageAdvanced()
-        PAGE_BUTTON -> ButtonPageAdvanced()
-        PAGE_INPUT -> InputPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_SLIDER -> SliderPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()
-        PAGE_CASCADER -> CascaderPageAdvanced()
-        PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_DATE_PICKER -> DatePickerPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_TIME_PICKER -> TimePickerPageAdvanced()
-        PAGE_DYNAMIC_TAGS -> DynamicTagsPageAdvanced()
-        PAGE_MENTION -> MentionPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_RATE -> RatePageAdvanced(onPushMessage = onPushMessage)
-        PAGE_FORM -> FormPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_SELECT -> SelectPageAdvanced()
-        PAGE_SWITCH -> SwitchPageAdvanced()
-        PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_RADIO -> RadioPageAdvanced()
-        PAGE_TABS -> TabsPageAdvanced()
-        PAGE_MENU -> MenuPageAdvanced()
-        PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
-        PAGE_MESSAGE -> MessagePageAdvanced(
-            onPushMessage = onPushMessage,
-            messagePlacement = messagePlacement,
-            onMessagePlacementChange = onMessagePlacementChange,
-        )
-        PAGE_NOTIFICATION -> NotificationPageAdvanced(
-            hostState = notificationHostState,
-            placement = notificationPlacement,
-            onPlacementChange = onNotificationPlacementChange,
-            scrollable = notificationScrollable,
-            onScrollableChange = onNotificationScrollableChange,
-            max = notificationMax,
-            onMaxChange = onNotificationMaxChange,
-        )
-        PAGE_DIALOG -> DialogPageAdvanced()
-        PAGE_SPIN -> SpinPageAdvanced()
-        PAGE_TREE -> TreePageAdvanced(onPushMessage = onPushMessage)
-        else -> ComingSoonPage(menuItemLabelMap[pageKey] ?: "组件")
+    ProvideDemoPageKey(pageKey) {
+        when (pageKey) {
+            PAGE_OVERVIEW -> OverviewPage()
+            PAGE_ICON -> IconPageAdvanced()
+            PAGE_LAYOUT -> LayoutPageAdvanced()
+            PAGE_SPACE -> SpacePageAdvanced()
+            PAGE_GRID -> GridPageAdvanced()
+            PAGE_FLEX -> FlexPageAdvanced()
+            PAGE_SPLIT -> SplitPageAdvanced()
+            PAGE_BUTTON -> ButtonPageAdvanced()
+            PAGE_CARD -> CardPageAdvanced()
+            PAGE_INPUT -> InputPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_SLIDER -> SliderPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()
+            PAGE_CASCADER -> CascaderPageAdvanced()
+            PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_DATE_PICKER -> DatePickerPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_TIME_PICKER -> TimePickerPageAdvanced()
+            PAGE_DYNAMIC_TAGS -> DynamicTagsPageAdvanced()
+            PAGE_MENTION -> MentionPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_RATE -> RatePageAdvanced(onPushMessage = onPushMessage)
+            PAGE_FORM -> FormPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_SELECT -> SelectPageAdvanced()
+            PAGE_SWITCH -> SwitchPageAdvanced()
+            PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_RADIO -> RadioPageAdvanced()
+            PAGE_TABS -> TabsPageAdvanced()
+            PAGE_MENU -> MenuPageAdvanced()
+            PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_MESSAGE -> MessagePageAdvanced(
+                onPushMessage = onPushMessage,
+                messagePlacement = messagePlacement,
+                onMessagePlacementChange = onMessagePlacementChange,
+            )
+            PAGE_NOTIFICATION -> NotificationPageAdvanced(
+                hostState = notificationHostState,
+                placement = notificationPlacement,
+                onPlacementChange = onNotificationPlacementChange,
+                scrollable = notificationScrollable,
+                onScrollableChange = onNotificationScrollableChange,
+                max = notificationMax,
+                onMaxChange = onNotificationMaxChange,
+            )
+            PAGE_DIALOG -> DialogPageAdvanced()
+            PAGE_SKELETON -> SkeletonPageAdvanced()
+            PAGE_SPIN -> SpinPageAdvanced()
+            PAGE_TREE -> TreePageAdvanced(onPushMessage = onPushMessage)
+            PAGE_CONFIG_PROVIDER -> ConfigProviderPageAdvanced()
+            PAGE_ELEMENT -> ElementPageAdvanced()
+            PAGE_GLOBAL_STYLE -> GlobalStylePageAdvanced()
+            PAGE_COLLAPSE_TRANSITION -> CollapseTransitionPageAdvanced()
+            PAGE_DISCRETE -> DiscretePageAdvanced()
+            PAGE_SCROLLBAR -> ScrollbarPageAdvanced()
+            PAGE_VIRTUAL_LIST -> VirtualListPageAdvanced()
+            else -> ComingSoonPage(componentLabels[pageKey] ?: demoText(demoText("组件")))
+        }
     }
 }
 
@@ -829,6 +936,33 @@ private fun sidebarMenuItem(
         disabled = false,
         extra = if (available) null else ({ SidebarSoonTag() }),
     )
+}
+
+private fun localizeSidebarMenuOptions(
+    options: List<NativeMenuNode>,
+    locale: NativeLocale,
+): List<NativeMenuNode> {
+    return options.map { node ->
+        when (node) {
+            is NativeMenuOption -> node.copy(
+                label = locale.demoMessage(
+                    key = "demo.nav.items.${node.key}",
+                    fallback = locale.demoText(node.label),
+                ),
+                children = localizeSidebarMenuOptions(node.children, locale),
+            )
+
+            is NativeMenuGroupOption -> node.copy(
+                label = locale.demoMessage(
+                    key = "demo.nav.groups.${node.key.toString().removePrefix("group-")}",
+                    fallback = locale.demoText(node.label),
+                ),
+                children = localizeSidebarMenuOptions(node.children, locale).filterIsInstance<NativeMenuOption>(),
+            )
+
+            else -> node
+        }
+    }
 }
 
 private fun buildSidebarLabelMap(options: List<NativeMenuNode>): Map<String, String> {
@@ -934,7 +1068,7 @@ private fun SidebarSoonTag() {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Soon",
+            text = demoStaticText("Soon"),
             color = palette.textDisabled,
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
@@ -955,6 +1089,7 @@ private fun ComponentSearchOverlay(
     inputController: xyz.labmem.nativeui.components.NativeInputController,
 ) {
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
     val metrics = NativeThemeDefaults.metrics
     val panelShape = RoundedCornerShape(metrics.radiusMedium)
     val consumeClicks = remember { MutableInteractionSource() }
@@ -994,19 +1129,22 @@ private fun ComponentSearchOverlay(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "搜索组件",
+                            text = locale.demoMessage("demo.search.title", fallback = "搜索组件"),
                             color = palette.text,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "支持中文、英文名称查询，回车跳转，Esc 关闭。",
+                            text = locale.demoMessage(
+                                "demo.search.subtitle",
+                                fallback = "支持中文、英文名称查询，回车跳转，Esc 关闭。",
+                            ),
                             color = palette.textMuted,
                             fontSize = 12.sp,
                         )
                     }
                     Text(
-                        text = "Ctrl+F",
+                        text = demoStaticText("Ctrl+F"),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -1015,7 +1153,10 @@ private fun ComponentSearchOverlay(
                 NativeTextField(
                     value = query,
                     onValueChange = onQueryChange,
-                    placeholder = "输入组件名称，例如：滑动选择 / Slider / Color Picker",
+                    placeholder = locale.demoMessage(
+                        "demo.search.placeholder",
+                        fallback = "输入组件名称，例如：滑动选择 / Slider / Color Picker",
+                    ),
                     type = NativeInputType.Search,
                     controller = inputController,
                     onKeyDown = { key ->
@@ -1059,7 +1200,7 @@ private fun ComponentSearchOverlay(
                             .padding(horizontal = 16.dp, vertical = 18.dp),
                     ) {
                         Text(
-                            text = "没有匹配的组件",
+                            text = locale.demoMessage("demo.search.empty", fallback = "没有匹配的组件"),
                             color = palette.textMuted,
                             fontSize = 13.sp,
                         )
@@ -1139,32 +1280,66 @@ private fun SearchResultRow(
 @Composable
 private fun OverviewPage() {
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
     SelectionContainer {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("概览", color = palette.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
             Text(
-                "这里仅保留统一规范与本批重点；组件 API 和示例请查看对应组件页面。",
+                locale.demoMessage("demo.overview.title", fallback = "概览"),
+                color = palette.text,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                locale.demoMessage(
+                    "demo.overview.subtitle",
+                    fallback = "这里汇总当前底座、组件接入范围与 demo 约定；组件 API 和示例请查看对应组件页面。",
+                ),
                 color = palette.textMuted,
             )
         }
     }
 
-    NativeSection(title = "文档概述", subtitle = null) {
+    DocSection(title = locale.demoMessage("demo.overview.foundation.title", fallback = "底层能力")) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1. 文档结构统一为：组件说明 -> 组件示例（可切换代码）-> API 参数表 -> 概括。", color = palette.text)
-                Text("2. 术语与交互语义参考 Naive UI（如 type、placement、displayDirective、beforeChange 等）。", color = palette.text)
-                Text("3. 当前已完整覆盖：Button、Icon、Layout、Space、Grid、Flex、Split、Dropdown、Menu、Tabs、Auto Complete、Cascader、Checkbox、Color Picker、Date Picker、Dynamic Tags、Form、Input、Input Number、Mention、Radio、Rate、Select、Slider、Switch、Dialog、Message、Notification、Spin。", color = palette.text)
+                OverviewLine("demo.overview.foundation.config", "NativeConfigProvider 作为主题、组件默认值与 locale 的统一入口。")
+                OverviewLine("demo.overview.foundation.theme", "palette / metrics / motion / component tokens 支持全局合并与局部覆盖。")
+                OverviewLine("demo.overview.foundation.i18n", "NativeUI 内置文案与 demo 项目文案分包加载，应用侧可以继续注册自己的 JSON 语言包。")
+                OverviewLine("demo.overview.foundation.interaction", "组件状态、动效、弹层、controller 命名已经按统一底座收敛。")
             }
         }
     }
 
-    NativeSection(title = "组件协同检查（当前）", subtitle = null) {
+    DocSection(title = locale.demoMessage("demo.overview.demoI18n.title", fallback = "Demo 国际化")) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1. 组件协同状态：整体可协同，核心基础组件（Button / Input / Tabs）已在多个页面复用。", color = palette.text)
-                Text("2. Demo 互相使用：大部分组件页都复用了至少 1 个其它组件；Button 页主要保持单组件展示。", color = palette.text)
-                Text("3. 已纳入新规则：后续每个新组件页至少新增 1 个跨组件协同示例，确保组件体系互相咬合。", color = palette.text)
+                OverviewLine("demo.overview.demoI18n.runtime", "语言包使用 JSON + Unicode MessageFormat，在启动阶段动态载入。")
+                OverviewLine("demo.overview.demoI18n.scope", "nativeui 模块只保存组件默认文案；demo 模块保存文档、导航、示例与 API 文案。")
+                OverviewLine("demo.overview.demoI18n.switcher", "侧边栏语言切换会刷新导航、页面标题、示例标题、API 表头与 demo 页面文案。")
+            }
+        }
+    }
+
+    DocSection(title = locale.demoMessage("demo.overview.scope.title", fallback = "已接入范围")) {
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OverviewLine("demo.overview.scope.general", "通用：Button / Dropdown / Icon")
+                OverviewLine("demo.overview.scope.input", "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Tags / Form / Input / Input Number / Mention / Radio / Rate / Select / Slider / Switch / Time Picker")
+                OverviewLine("demo.overview.scope.navigation", "导航：Menu / Tabs")
+                OverviewLine("demo.overview.scope.feedback", "反馈：Dialog / Message / Notification / Spin")
+                OverviewLine("demo.overview.scope.layout", "布局：Flex / Grid / Layout / Space / Split")
+                OverviewLine("demo.overview.scope.display", "数据展示：Tree")
+            }
+        }
+    }
+
+    DocSection(title = locale.demoMessage("demo.overview.acceptance.title", fallback = "验收基线")) {
+        SelectionContainer {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OverviewLine("demo.overview.acceptance.compile", "compileKotlinDesktop 必须通过。")
+                OverviewLine("demo.overview.acceptance.demoRun", "demo 宿主必须可以启动，语言切换后页面文案即时刷新。")
+                OverviewLine("demo.overview.acceptance.visual", "light / dark 下核心组件视觉层级以 Naive UI 为参考。")
+                OverviewLine("demo.overview.acceptance.docs", "已实现组件页保持“组件说明 -> 示例 -> API”的结构。")
             }
         }
     }
@@ -1174,49 +1349,37 @@ private fun OverviewPage() {
     OverviewRuleSection(NativeComponentStandards.apiRules)
     OverviewRuleSection(NativeComponentStandards.demoRules)
     OverviewRuleSection(NativeComponentStandards.qualityRules)
+}
 
-    NativeSection(title = "本批重点", subtitle = null) {
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1. 依赖升级：Compose Plugin 已升级到 1.10.3。", color = palette.text)
-                Text("2. 架构收敛：已清理历史实现，仅保留 NativeUI Compose 方案。", color = palette.text)
-                Text("3. 文档站保持“组件示例 + API 表”结构，继续按 Naive UI 风格扩展。", color = palette.text)
-            }
-        }
-    }
-
-    NativeSection(title = "版本基线（2026-03-25）", subtitle = null) {
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1. compose-plugin：1.10.3", color = palette.text)
-                Text("2. kotlin：2.2.20（与当前项目配置保持一致）", color = palette.text)
-                Text("3. coroutines：1.10.1", color = palette.text)
-                Text("4. gradle wrapper：9.4.1", color = palette.text)
-            }
-        }
-    }
-
-    NativeSection(title = "代码审查结论", subtitle = null) {
-        SelectionContainer {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("1. 阻断级问题：未发现（编译通过，核心交互可用）。", color = palette.text)
-                Text("2. 已处理：升级后 API 变更导致的 mouseClickable 编译错误。", color = palette.text)
-                Text("3. 已处理：Dialog 已迁移到 DialogWindow，去掉旧接口弃用警告。", color = palette.text)
-                Text("4. 已处理：图片资源已迁移到 Compose Resources，去掉旧版 painterResource(resourcePath)。", color = palette.text)
-            }
-        }
-    }
+@Composable
+private fun OverviewLine(
+    key: String,
+    fallback: String,
+) {
+    val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
+    Text(
+        text = locale.demoMessage(key, fallback = fallback),
+        color = palette.text,
+    )
 }
 
 @Composable
 private fun OverviewRuleSection(group: NativeRuleGroup) {
     val palette = NativeThemeDefaults.palette
-    NativeSection(title = group.title, subtitle = null) {
+    DocSection(title = group.title, subtitle = null) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 group.rules.forEachIndexed { index, rule ->
-                    Text("${index + 1}. ${rule.title}：${rule.requirement}", color = palette.text)
-                    Text("示例：${rule.example}", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        "${index + 1}. ${demoText(rule.title)}: ${demoText(rule.requirement)}",
+                        color = palette.text,
+                    )
+                    Text(
+                        "${demoText("示例")}: ${demoText(rule.example)}",
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 }
             }
         }
@@ -1226,18 +1389,34 @@ private fun OverviewRuleSection(group: NativeRuleGroup) {
 @Composable
 private fun ComingSoonPage(componentName: String) {
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
     SelectionContainer {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(componentName, color = palette.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-            Text("该组件尚未实现，菜单骨架已预留。", color = palette.textMuted)
+            Text(
+                locale.demoMessage(
+                    "demo.comingSoon.subtitle",
+                    fallback = "该组件尚未实现，菜单骨架已预留。",
+                ),
+                color = palette.textMuted,
+            )
         }
     }
 
-    NativeSection(title = "Coming Soon", subtitle = null) {
+    DocSection(title = "Coming Soon", subtitle = null) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("当前页面为文档占位。", color = palette.text)
-                Text("后续会补齐组件实现、示例区和 API 参数表。", color = palette.textMuted)
+                Text(
+                    locale.demoMessage("demo.comingSoon.placeholder", fallback = "当前页面为文档占位。"),
+                    color = palette.text,
+                )
+                Text(
+                    locale.demoMessage(
+                        "demo.comingSoon.detail",
+                        fallback = "后续会补齐组件实现、示例区和 API 参数表。",
+                    ),
+                    color = palette.textMuted,
+                )
             }
         }
     }

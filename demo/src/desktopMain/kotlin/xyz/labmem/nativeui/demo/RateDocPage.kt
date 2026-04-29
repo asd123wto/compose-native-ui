@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
@@ -24,17 +24,8 @@ fun RatePageAdvanced(
         subtitle = "没有把握的话不要给星星换颜色，那会是个灾难。",
     )
 
-    DocIntroSection(
-        summary = "本页按 naive-ui-ref/src/rate/demos/zhCN 的顺序整理：basic、size、color、icon、allow-half、readonly、clearable。",
-        notes = listOf(
-            "NativeRate 的默认激活色是 #FFCC33，对齐 Naive UI Rate light theme。",
-            "size 默认跟随 NativeFormItem 的尺寸；不在表单内时使用 medium。",
-            "Naive UI 的 number size 在 Compose 中用 NativeRateSize.Custom(dp) 表达。",
-            "需要受控空值时使用 value = null 与 controlled = true，避免和非受控模式混淆。",
-        ),
-    )
 
-    NativeSection(title = "演示", subtitle = "示例顺序与 Naive UI Rate 文档一致") {
+    DocSection(title = "演示") {
         DocCardGrid {
             listOf(
                 rateCard(
@@ -115,7 +106,7 @@ fun RatePageAdvanced(
             DocApiRow("defaultValue", "Float?", "null", "默认已激活图标个数，对应 default-value"),
             DocApiRow("icon", "@Composable ((Int) -> Unit)?", "null", "自定义评分图标；也可以用尾随 lambda 写成 slot 形式"),
             DocApiRow("readonly", "Boolean", "false", "只读，交互失效"),
-            DocApiRow("size", "NativeRateSize?", "null", "Small / Medium / Large / Custom(dp)；null 时跟随 FormItem 或 medium"),
+            DocApiRow("size", "NativeRateSize?", "null", "Small / Medium / Large / Custom(dp)；null 时继承 FormItem 或 Rate 全局默认，最终默认 Medium"),
             DocApiRow("value", "Float?", "null", "受控值；Naive UI 类型是 number | null"),
             DocApiRow("modifier", "Modifier", "Modifier", "Compose 布局修饰符"),
         ),
@@ -132,14 +123,6 @@ fun RatePageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Rate 已按 Naive UI 的 7 个官方示例补齐示例代码和 API。组件层同步修正了受控 null、FormItem 校验触发、FormItem 尺寸继承和颜色过渡。",
-        highlights = listOf(
-            "已对齐：demo 顺序、默认颜色、small/medium/large 尺寸、半颗、只读、可清空、自定义图标、默认 StarIcon SVG。",
-            "Compose 化差异：color 使用 Color，不是 CSS color string；number size 使用 NativeRateSize.Custom(dp)。",
-            "仍不直接照搬：Naive UI 的 ConfigProvider 默认组件 props 属于 Web 全局配置机制，当前项目暂无对应全局组件 props 注入。",
-        ),
-    )
 }
 
 private fun rateCard(

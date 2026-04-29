@@ -72,10 +72,12 @@ fun NativeRate(
     icon: (@Composable (index: Int) -> Unit)? = null,
 ) {
     val palette = NativeThemeDefaults.palette
+    val motion = NativeThemeDefaults.motion
     val density = LocalDensity.current
     val formItemState = LocalNativeFormItemState.current
+    val rateDefaults = NativeThemeDefaults.componentDefaults.rate
     val controlledMode = controlled || value != null
-    val resolvedSize = size ?: formItemState?.size?.toRateSize() ?: NativeRateSize.Medium
+    val resolvedSize = size ?: formItemState?.size?.toRateSize() ?: rateDefaults?.size?.toRateSize() ?: NativeRateSize.Medium
     val itemSize = remember(resolvedSize) { resolvedSize.toDp() }
     val itemSizePx = with(density) { itemSize.toPx() }
     val countValue = count.coerceAtLeast(0)
@@ -102,8 +104,8 @@ fun NativeRate(
         if (!controlledMode) uncontrolledValue = next
         committedValue = next
         onUpdateValue?.invoke(next)
-        formItemState?.requestValidation?.invoke("change")
-        formItemState?.requestValidation?.invoke("input")
+        formItemState?.triggerChange()
+        formItemState?.triggerInput()
     }
 
     fun commitDerived(index: Int, derived: Float) {
@@ -144,12 +146,12 @@ fun NativeRate(
             val pressed = index == pressedIndex
             val fullActiveAlpha by animateFloatAsState(
                 targetValue = if (fullActive) 1f else 0f,
-                animationSpec = tween(durationMillis = 300),
+                animationSpec = tween(durationMillis = motion.durationMid),
                 label = "nativeRateFullActiveAlpha$index",
             )
             val halfActiveAlpha by animateFloatAsState(
                 targetValue = if (halfActive) 1f else 0f,
-                animationSpec = tween(durationMillis = 300),
+                animationSpec = tween(durationMillis = motion.durationMid),
                 label = "nativeRateHalfActiveAlpha$index",
             )
             val scale by animateFloatAsState(
@@ -159,7 +161,7 @@ fun NativeRate(
                     hovered -> 1.05f
                     else -> 1f
                 },
-                animationSpec = tween(durationMillis = 100),
+                animationSpec = tween(durationMillis = motion.durationFast),
                 label = "nativeRateScale$index",
             )
             Box(

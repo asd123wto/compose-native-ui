@@ -473,9 +473,10 @@ private fun NativeTreeRow(
         hovered && clickable -> tokens.nodeHover
         else -> Color.Transparent
     }
+    val motion = NativeThemeDefaults.motion
     val switcherRotation by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
-        animationSpec = tween(150, easing = NativeTreeEasing),
+        animationSpec = tween(motion.durationFast, easing = NativeTreeEasing),
         label = "nativeTreeSwitcherRotation",
     )
     val rowClickModifier = if (blockLine) {
@@ -753,11 +754,12 @@ private fun NativeTreeLoadingSpinner(
     color: Color,
     size: Dp,
 ) {
+    val motion = NativeThemeDefaults.motion
     val transition = rememberInfiniteTransition(label = "nativeTreeLoading")
     val rotation by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 900, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(durationMillis = motion.durationMid * 3, easing = LinearEasing)),
         label = "nativeTreeLoadingRotation",
     )
     Canvas(modifier = Modifier.size(size)) {

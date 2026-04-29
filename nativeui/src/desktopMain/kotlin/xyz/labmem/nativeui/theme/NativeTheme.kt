@@ -10,73 +10,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.Font
 import try_compose_desktop.generated.resources.Res
 import try_compose_desktop.generated.resources.nativeui_main_regular
-
-internal val LightPalette = NativePalette(
-    isDark = false,
-    body = Color(0xFFFFFFFF),
-    card = Color(0xFFFFFFFF),
-    cardAlt = Color(0xFFFAFAFC),
-    cardPressed = Color(0xFFF3F3F5),
-    border = Color(0xFFE0E0E6),
-    borderHover = Color(0xFF36AD6A),
-    text = Color(0xFF333639),
-    textMuted = Color(0xFF767C82),
-    textDisabled = Color(0xFFC2C2C7),
-    primary = Color(0xFF18A058),
-    primaryHover = Color(0xFF36AD6A),
-    primaryPressed = Color(0xFF0C7A43),
-    primarySuppl = Color(0xFF36AD6A),
-    info = Color(0xFF2080F0),
-    success = Color(0xFF18A058),
-    warning = Color(0xFFF0A020),
-    error = Color(0xFFD03050),
-    shadow = Color(0x1A000000),
-)
-
-internal val DarkPalette = NativePalette(
-    isDark = true,
-    body = Color(0xFF101014),
-    card = Color(0xFF18181C),
-    cardAlt = Color(0xFF24242A),
-    cardPressed = Color(0x17FFFFFF),
-    border = Color(0x3DFFFFFF),
-    borderHover = Color(0xFF63E2B7),
-    text = Color(0xFFD1D1D6),
-    textMuted = Color(0xFF85858A),
-    textDisabled = Color(0xFF616166),
-    primary = Color(0xFF63E2B7),
-    primaryHover = Color(0xFF7FE7C4),
-    primaryPressed = Color(0xFF5ACEA7),
-    primarySuppl = Color(0xFF2A947D),
-    info = Color(0xFF70C0E8),
-    success = Color(0xFF63E2B7),
-    warning = Color(0xFFF2C97D),
-    error = Color(0xFFE88080),
-    shadow = Color(0x29000000),
-)
-
-internal val DefaultMetrics = NativeMetrics(
-    radiusTiny = 2.dp,
-    radiusSmall = 3.dp,
-    radiusMedium = 4.dp,
-    radiusLarge = 8.dp,
-    heightTiny = 24.dp,
-    heightSmall = 28.dp,
-    heightMedium = 34.dp,
-    heightLarge = 40.dp,
-)
-
-internal val DefaultMotion = NativeMotion(
-    durationFast = 150,
-    durationMid = 300,
-)
 
 @Composable
 private fun rememberNativeTypography(): Typography {
@@ -104,44 +42,57 @@ private fun rememberNativeTypography(): Typography {
     }
 }
 
+private val DefaultResolvedConfig = resolveNativeConfig(
+    palette = LightPalette,
+    metrics = DefaultMetrics,
+    motion = DefaultMotion,
+    themeOverrides = NativeThemeOverrides(),
+    componentDefaults = NativeComponentDefaults(),
+    locale = NativeLocale.zhCN(),
+)
+
+private val LocalNativeResolvedConfig = staticCompositionLocalOf { DefaultResolvedConfig }
 private val LocalNativePalette = staticCompositionLocalOf { LightPalette }
 private val LocalNativeMetrics = staticCompositionLocalOf { DefaultMetrics }
 private val LocalNativeMotion = staticCompositionLocalOf { DefaultMotion }
 private val LocalNativeSemantic = staticCompositionLocalOf { buildSemanticTokens(LightPalette) }
+private val LocalNativeComponentDefaults = staticCompositionLocalOf { NativeComponentDefaults() }
+private val LocalNativeLocale = staticCompositionLocalOf { NativeLocale.zhCN() }
 
 @Composable
-fun NativeTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+private fun ProvideNativeTheme(
+    resolved: NativeResolvedConfig,
     content: @Composable () -> Unit,
 ) {
-    val palette = if (darkTheme) DarkPalette else LightPalette
-    val semantic = remember(palette) { buildSemanticTokens(palette) }
     val typography = rememberNativeTypography()
-    val materialScheme = remember(palette, darkTheme) {
-        if (darkTheme) {
+    val materialScheme = remember(resolved.palette) {
+        if (resolved.palette.isDark) {
             darkColorScheme(
-                primary = palette.primary,
-                background = palette.body,
-                surface = palette.card,
-                onBackground = palette.text,
-                onSurface = palette.text,
+                primary = resolved.palette.primary,
+                background = resolved.palette.body,
+                surface = resolved.palette.card,
+                onBackground = resolved.palette.text,
+                onSurface = resolved.palette.text,
             )
         } else {
             lightColorScheme(
-                primary = palette.primary,
-                background = palette.body,
-                surface = palette.card,
-                onBackground = palette.text,
-                onSurface = palette.text,
+                primary = resolved.palette.primary,
+                background = resolved.palette.body,
+                surface = resolved.palette.card,
+                onBackground = resolved.palette.text,
+                onSurface = resolved.palette.text,
             )
         }
     }
 
     CompositionLocalProvider(
-        LocalNativePalette provides palette,
-        LocalNativeMetrics provides DefaultMetrics,
-        LocalNativeMotion provides DefaultMotion,
-        LocalNativeSemantic provides semantic,
+        LocalNativeResolvedConfig provides resolved,
+        LocalNativePalette provides resolved.palette,
+        LocalNativeMetrics provides resolved.metrics,
+        LocalNativeMotion provides resolved.motion,
+        LocalNativeSemantic provides resolved.semantic,
+        LocalNativeComponentDefaults provides resolved.componentDefaults,
+        LocalNativeLocale provides resolved.locale,
     ) {
         MaterialTheme(
             colorScheme = materialScheme,
@@ -151,7 +102,41 @@ fun NativeTheme(
     }
 }
 
+@Composable
+fun NativeTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    config: NativeConfig = NativeConfig(),
+    content: @Composable () -> Unit,
+) {
+    val resolved = remember(darkTheme, config) {
+        resolveNativeConfig(
+            palette = config.palette ?: if (darkTheme) DarkPalette else LightPalette,
+            metrics = config.metrics ?: DefaultMetrics,
+            motion = config.motion ?: DefaultMotion,
+            themeOverrides = config.themeOverrides ?: NativeThemeOverrides(),
+            componentDefaults = config.componentDefaults ?: NativeComponentDefaults(),
+            locale = config.locale ?: NativeLocale.zhCN(),
+        )
+    }
+    ProvideNativeTheme(resolved = resolved, content = content)
+}
+
+@Composable
+fun NativeConfigProvider(
+    config: NativeConfig,
+    content: @Composable () -> Unit,
+) {
+    val parent = LocalNativeResolvedConfig.current
+    val resolved = remember(parent, config) { parent.merge(config) }
+    ProvideNativeTheme(resolved = resolved, content = content)
+}
+
 object NativeThemeDefaults {
+    val config: NativeResolvedConfig
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalNativeResolvedConfig.current
+
     val palette: NativePalette
         @Composable
         @ReadOnlyComposable
@@ -171,5 +156,15 @@ object NativeThemeDefaults {
         @Composable
         @ReadOnlyComposable
         get() = LocalNativeSemantic.current
+
+    val componentDefaults: NativeComponentDefaults
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalNativeComponentDefaults.current
+
+    val locale: NativeLocale
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalNativeLocale.current
 }
 

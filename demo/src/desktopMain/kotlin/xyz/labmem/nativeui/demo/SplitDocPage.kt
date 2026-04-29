@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -49,21 +49,12 @@ fun SplitPageAdvanced() {
 
     DocPageHeader(
         title = "分割面板 Split",
-        subtitle = "按 Naive UI 文档结构展示，并补充 Compose Desktop 增强能力。",
+        subtitle = "灵活的布局工具，提供了用户自定义界面布局的可能性。",
     )
 
-    DocIntroSection(
-        summary = "Split 用于把容器拆成两个可调区域，用户可通过拖拽分隔条调整占比或像素尺寸。",
-        notes = listOf(
-            "官方示例顺序已对齐：basic / vertical / nest / event / slot / controlled / pixel-value。",
-            "语义一致：default-size、size、min、max、resize-trigger-size、watch-props。",
-            "本页增加 Compose 扩展：双击重置、吸附点、键盘步进。",
-        ),
-    )
 
-    NativeSection(
+    DocSection(
         title = "组件示例",
-        subtitle = "每个官方用法单独卡片展示，可切换查看当前示例代码",
     ) {
         DocCardGrid(
             cards = { listOf(
@@ -93,7 +84,10 @@ fun SplitPageAdvanced() {
                         )
                     }
                     Text(
-                        text = "当前 size：${splitValueLabel(basicSize)}",
+                        text = demoText(
+                            "当前 size：{size}",
+                            mapOf("size" to splitValueLabel(basicSize)),
+                        ),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -287,7 +281,7 @@ fun SplitPageAdvanced() {
                             }
                         },
                         type = NativeInputType.Number,
-                        placeholder = "请输入 0 ~ 1 之间的比例值",
+                        placeholder = demoText("请输入 0 ~ 1 之间的比例值"),
                     )
                     SplitPanelLane {
                         NativeSplit(
@@ -328,7 +322,7 @@ fun SplitPageAdvanced() {
         )
     }
 
-    NativeSection(title = "Compose 增强", subtitle = "不破坏 Naive 对齐语义，增强桌面交互体验") {
+    DocSection(title = "Compose 增强", subtitle = "不破坏 Naive 对齐语义，增强桌面交互体验") {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -384,7 +378,10 @@ fun SplitPageAdvanced() {
                         )
                     }
                     Text(
-                        text = "当前 size：${splitValueLabel(enhancedSize)}（支持双击重置）",
+                        text = demoText(
+                            "当前 size：{size}（支持双击重置）",
+                            mapOf("size" to splitValueLabel(enhancedSize)),
+                        ),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -423,7 +420,10 @@ fun SplitPageAdvanced() {
                         )
                     }
                     Text(
-                        text = "当前 size：${splitValueLabel(snapSize)}（吸附阈值 18dp）",
+                        text = demoText(
+                            "当前 size：{size}（吸附阈值 18dp）",
+                            mapOf("size" to splitValueLabel(snapSize)),
+                        ),
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -472,14 +472,6 @@ fun SplitPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Split 已完成官方语义对齐，并加上桌面端高频交互增强。",
-        highlights = listOf(
-            "官方 7 个核心示例全部覆盖，顺序一致。",
-            "关键参数默认值、事件语义、插槽能力全部可对照。",
-            "新增双击重置、吸附点、键盘步进，提升 Compose Desktop 可用性。",
-        ),
-    )
 }
 
 @Composable

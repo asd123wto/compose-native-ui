@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -39,16 +39,8 @@ fun InputNumberPageAdvanced(
         subtitle = "输入数字就用它。",
     )
 
-    DocIntroSection(
-        summary = "顺序对照 naive-ui-ref/src/input-number/demos/zhCN，展示基础输入、解析格式化、精度、事件、前后缀、按钮位置、加载、范围、尺寸、步进、校验、键盘控制和状态等能力。",
-        notes = listOf(
-            "Compose 版本不照搬 Web 的 input-props 与 default-value，公开能力收敛为受控 value、显式参数和 slot。",
-            "parse、format、precision 任意一项生效后，会像 naive-ui 一样关闭输入中的即时提交，等 Enter 或 blur 再提交。",
-            "buttonPlacement、prefix、suffix、addIcon、minusIcon 都保持 slot 形式，便于对齐项目现有组件模式。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对照 naive-ui-ref/src/input-number/demos/zhCN") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 inputNumberCard(
@@ -335,8 +327,8 @@ fun InputNumberPageAdvanced(
                 ) {
                     var value by remember { mutableStateOf<Double?>(null) }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NativeInputNumber(value = value, onValueChange = { value = it }, placeholder = "最小值 -3，最大值 5", min = -3.0, max = 5.0)
-                        NativeInputNumber(value = value, onValueChange = { value = it }, placeholder = "最小值 -5，最大值 3", min = -5.0, max = 3.0)
+                        NativeInputNumber(value = value, onValueChange = { value = it }, placeholder = demoText("最小值 -3，最大值 5"), min = -3.0, max = 5.0)
+                        NativeInputNumber(value = value, onValueChange = { value = it }, placeholder = demoText("最小值 -5，最大值 3"), min = -5.0, max = 3.0)
                     }
                 },
                 inputNumberCard(
@@ -398,7 +390,7 @@ fun InputNumberPageAdvanced(
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeInputNumber(value = value, onValueChange = { value = it }, validator = { it > 0 })
-                        Text("仅允许大于 0 的值。", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+                        Text(demoText("仅允许大于 0 的值。"), color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
                     }
                 },
                 inputNumberCard(
@@ -564,14 +556,14 @@ fun InputNumberPageAdvanced(
             DocApiRow("onValueChange", "(Double?) -> Unit", "-", "值变化回调，对齐 on-update:value。"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局、尺寸和外层修饰。"),
             DocApiRow("autofocus", "Boolean", "false", "是否自动获取焦点。"),
-            DocApiRow("placeholder", "String", "\"请输入\"", "占位文本。"),
-            DocApiRow("size", "NativeSize", "Medium", "输入框尺寸：Tiny / Small / Medium / Large。"),
-            DocApiRow("status", "NativeStatus", "Default", "状态色：Default / Success / Warning / Error。"),
-            DocApiRow("disabled", "Boolean", "false", "是否禁用。"),
+            DocApiRow("placeholder", "String?", "locale.inputNumberPlaceholder", "占位文本。"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem 或 Input 全局默认，最终默认 Medium。"),
+            DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default。"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
             DocApiRow("readOnly", "Boolean", "false", "是否只读。"),
-            DocApiRow("bordered", "Boolean", "true", "是否显示边框。"),
+            DocApiRow("bordered", "Boolean?", "null", "显式值优先；null 时读取 Input 全局默认，最终默认 true。"),
             DocApiRow("round", "Boolean", "false", "是否启用圆角输入框。"),
-            DocApiRow("clearable", "Boolean", "false", "是否显示清除按钮。"),
+            DocApiRow("clearable", "Boolean?", "null", "显式值优先；null 时读取 Input 全局默认，最终默认 false。"),
             DocApiRow("loading", "Boolean", "false", "是否显示加载图标。"),
             DocApiRow("min / max", "Double?", "null", "允许输入的最小值和最大值。"),
             DocApiRow("step", "Double", "1.0", "每次增减的步长，可以为小数。"),
@@ -595,14 +587,6 @@ fun InputNumberPageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Input Number 页现在按当前 Compose 实现补齐了示例代码和 API，示例顺序对齐 naive-ui 主 demo，文案只保留 Compose 侧真实可用能力。",
-        highlights = listOf(
-            "示例覆盖基础、禁用、解析格式化、精度、事件、前后缀、按钮位置、加载、范围、尺寸、步进、校验、隐藏按钮、键盘控制、提交时机、状态和自定义图标。",
-            "API 明确标注了 Compose 侧保留项与未搬运项，避免再把 Web-only 属性展示成公开能力。",
-            "代码块补了状态定义和关键注释，能直接对应当前 demo 页面行为。",
-        ),
-    )
 }
 
 private fun inputNumberCard(

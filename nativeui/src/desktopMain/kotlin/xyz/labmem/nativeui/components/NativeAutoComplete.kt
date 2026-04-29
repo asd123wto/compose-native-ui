@@ -219,16 +219,16 @@ fun NativeAutoComplete(
     append: Boolean = false,
     blurAfterSelect: Boolean = false,
     clearAfterSelect: Boolean = false,
-    bordered: Boolean = true,
-    clearable: Boolean = false,
-    disabled: Boolean = false,
+    bordered: Boolean? = null,
+    clearable: Boolean? = null,
+    disabled: Boolean? = null,
     loading: Boolean = false,
-    placeholder: String = "请输入",
+    placeholder: String? = null,
     placement: NativeAutoCompletePlacement = NativeAutoCompletePlacement.BottomStart,
     getShow: ((String) -> Boolean)? = null,
     showEmpty: Boolean = false,
-    size: NativeSize = NativeSize.Medium,
-    status: NativeStatus = NativeStatus.Default,
+    size: NativeSize? = null,
+    status: NativeStatus? = null,
     zIndex: Float = 0f,
     menuMaxHeight: Dp = 320.dp,
     onSelect: ((String) -> Unit)? = null,
@@ -242,16 +242,30 @@ fun NativeAutoComplete(
     input: (@Composable (NativeAutoCompleteInputScope) -> Unit)? = null,
     controller: NativeAutoCompleteController? = null,
 ) {
+    val inputDefaults = NativeThemeDefaults.componentDefaults.input
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = status,
+        defaultSize = inputDefaults?.size ?: NativeSize.Medium,
+    )
     val inputController = rememberNativeInputController()
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
+    val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.select
+    val locale = NativeThemeDefaults.locale
     val density = androidx.compose.ui.platform.LocalDensity.current
     var widthPx by remember { mutableIntStateOf(0) }
     var canBeActivated by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     var pendingIndex by remember { mutableIntStateOf(0) }
     val displayValue = value.orEmpty()
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedSize = formFieldState.size
+    val resolvedStatus = formFieldState.status
+    val resolvedBordered = bordered ?: inputDefaults?.bordered ?: true
+    val resolvedClearable = clearable ?: inputDefaults?.clearable ?: false
 
     val nodes = remember(options) {
         buildList {
@@ -272,7 +286,7 @@ fun NativeAutoComplete(
         }
     }
     val shouldShowByValue = getShow?.invoke(displayValue) ?: displayValue.isNotEmpty()
-    val expanded = !disabled && canBeActivated && focused && shouldShowByValue && (showEmpty || nodes.isNotEmpty())
+    val expanded = !resolvedDisabled && canBeActivated && focused && shouldShowByValue && (showEmpty || nodes.isNotEmpty())
     val menuPositionProvider = remember(placement) {
         NativeAutoCompletePopupPositionProvider(placement = placement, gapPx = 6, marginPx = 8)
     }
@@ -280,26 +294,29 @@ fun NativeAutoComplete(
     LaunchedEffect(expanded, selectableOptions) {
         if (expanded) pendingIndex = selectableOptions.indexOfFirst { !it.disabled }.coerceAtLeast(0)
     }
-    LaunchedEffect(controller, disabled) {
-        controller?.focusAction = { if (!disabled) inputController.focus() }
+    LaunchedEffect(controller, resolvedDisabled) {
+        controller?.focusAction = { if (!resolvedDisabled) inputController.focus() }
         controller?.blurAction = { inputController.blur() }
     }
 
     fun handleInput(next: String) {
         canBeActivated = true
         onValueChange(next)
+        formFieldState.triggerInput()
     }
 
     fun handleFocus() {
         focused = true
         canBeActivated = true
         onFocus?.invoke()
+        formFieldState.triggerFocus()
     }
 
     fun handleBlur() {
         focused = false
         canBeActivated = false
         onBlur?.invoke()
+        formFieldState.triggerBlur()
     }
 
     fun select(option: NativeAutoCompleteOption) {
@@ -310,6 +327,8 @@ fun NativeAutoComplete(
             append -> onValueChange(displayValue + option.label)
             else -> onValueChange(option.label)
         }
+        formFieldState.triggerInput()
+        formFieldState.triggerChange()
         canBeActivated = false
         if (blurAfterSelect) inputController.blur()
     }
@@ -324,50 +343,56 @@ fun NativeAutoComplete(
         modifier = modifier.onSizeChanged { widthPx = it.width },
     ) {
         if (input != null) {
-            input(
-                NativeAutoCompleteInputScope(
-                    value = value,
-                    handleInput = ::handleInput,
-                    handleFocus = ::handleFocus,
-                    handleBlur = ::handleBlur,
-                ),
-            )
+            NativeFormIsolatedContent {
+                input(
+                    NativeAutoCompleteInputScope(
+                        value = value,
+                        handleInput = ::handleInput,
+                        handleFocus = ::handleFocus,
+                        handleBlur = ::handleBlur,
+                    ),
+                )
+            }
         } else {
-            NativeTextField(
-                value = displayValue,
-                onValueChange = ::handleInput,
-                placeholder = placeholder,
-                size = size,
-                status = status,
-                disabled = disabled,
-                bordered = bordered,
-                clearable = clearable,
-                loading = loading,
-                onClear = {
-                    onValueChange(null)
-                    canBeActivated = false
-                },
-                onFocus = ::handleFocus,
-                onBlur = ::handleBlur,
-                onKeyDown = { key ->
-                    when (key) {
-                        Key.DirectionDown -> movePending(1)
-                        Key.DirectionUp -> movePending(-1)
-                        Key.Enter, Key.NumPadEnter -> {
-                            val option = selectableOptions.getOrNull(pendingIndex)
-                            if (expanded && option != null) {
-                                select(option)
-                                true
-                            } else {
-                                false
+            NativeFormIsolatedContent {
+                NativeTextField(
+                    value = displayValue,
+                    onValueChange = ::handleInput,
+                    placeholder = placeholder ?: locale.inputPlaceholder,
+                    size = resolvedSize,
+                    status = resolvedStatus,
+                    disabled = resolvedDisabled,
+                    bordered = resolvedBordered,
+                    clearable = resolvedClearable,
+                    loading = loading,
+                    onClear = {
+                        onValueChange(null)
+                        canBeActivated = false
+                        formFieldState.triggerInput()
+                        formFieldState.triggerChange()
+                    },
+                    onFocus = ::handleFocus,
+                    onBlur = ::handleBlur,
+                    onKeyDown = { key ->
+                        when (key) {
+                            Key.DirectionDown -> movePending(1)
+                            Key.DirectionUp -> movePending(-1)
+                            Key.Enter, Key.NumPadEnter -> {
+                                val option = selectableOptions.getOrNull(pendingIndex)
+                                if (expanded && option != null) {
+                                    select(option)
+                                    true
+                                } else {
+                                    false
+                                }
                             }
+                            else -> false
                         }
-                        else -> false
-                    }
-                },
-                slots = NativeFieldSlots(prefix = prefix, suffix = suffix),
-                controller = inputController,
-            )
+                    },
+                    slots = NativeFieldSlots(prefix = prefix, suffix = suffix),
+                    controller = inputController,
+                )
+            }
         }
 
         if (expanded) {
@@ -390,15 +415,15 @@ fun NativeAutoComplete(
                     menuVisibleState.targetState = true
                     AnimatedVisibility(
                         visibleState = menuVisibleState,
-                        enter = fadeIn(tween(90, easing = NativeAutoCompleteEaseOut)) +
+                        enter = fadeIn(tween(motion.durationFast, easing = NativeAutoCompleteEaseOut)) +
                             scaleIn(
-                                animationSpec = tween(160, easing = NativeAutoCompleteEaseOut),
+                                animationSpec = tween(motion.durationFast, easing = NativeAutoCompleteEaseOut),
                                 initialScale = 0.98f,
                                 transformOrigin = transformOrigin,
                             ),
-                        exit = fadeOut(tween(130, easing = NativeAutoCompleteEaseIn)) +
+                        exit = fadeOut(tween(motion.durationFast, easing = NativeAutoCompleteEaseIn)) +
                             scaleOut(
-                                animationSpec = tween(140, easing = NativeAutoCompleteEaseIn),
+                                animationSpec = tween(motion.durationFast, easing = NativeAutoCompleteEaseIn),
                                 targetScale = 0.94f,
                                 transformOrigin = transformOrigin,
                             ),
@@ -418,7 +443,7 @@ fun NativeAutoComplete(
                             ) {
                         if (nodes.isEmpty() && !loading) {
                             Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp)) {
-                                if (empty != null) empty() else Text("暂无数据", color = tokens.emptyText, fontSize = 12.sp)
+                            if (empty != null) empty() else Text(locale.emptyDescription, color = tokens.emptyText, fontSize = 12.sp)
                             }
                         } else {
                             LazyColumn(

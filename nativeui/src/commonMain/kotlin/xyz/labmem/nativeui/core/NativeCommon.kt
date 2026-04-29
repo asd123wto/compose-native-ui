@@ -6,6 +6,10 @@ enum class NativeSize {
     Tiny, Small, Medium, Large
 }
 
+enum class NativeCardSize {
+    Small, Medium, Large, Huge
+}
+
 enum class NativeStatus {
     Default, Success, Warning, Error
 }

@@ -1,13 +1,15 @@
-﻿package xyz.labmem.nativeui.theme
+package xyz.labmem.nativeui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 @Immutable
 data class NativeMotion(
     val durationFast: Int,
     val durationMid: Int,
+    val durationSlow: Int,
 )
 
 @Immutable
@@ -324,6 +326,38 @@ data class NativeTreeTokens(
 )
 
 @Immutable
+data class NativeScrollbarTokens(
+    val width: Dp,
+    val height: Dp,
+    val borderRadius: Dp,
+    val color: Color,
+    val colorHover: Color,
+)
+
+@Immutable
+data class NativeCardTokens(
+    val color: Color,
+    val colorEmbedded: Color,
+    val colorTarget: Color,
+    val textColor: Color,
+    val titleTextColor: Color,
+    val borderColor: Color,
+    val actionColor: Color,
+    val boxShadow: Color,
+    val closeIconColor: Color,
+    val closeIconColorHover: Color,
+    val closeIconColorPressed: Color,
+    val closeColorHover: Color,
+    val closeColorPressed: Color,
+)
+
+@Immutable
+data class NativeSkeletonTokens(
+    val color: Color,
+    val colorEnd: Color,
+)
+
+@Immutable
 data class NativeSemanticTokens(
     val button: NativeButtonTokens,
     val input: NativeInputTokens,
@@ -340,5 +374,68 @@ data class NativeSemanticTokens(
     val dialog: NativeDialogTokens,
     val split: NativeSplitTokens,
     val tree: NativeTreeTokens,
+    val scrollbar: NativeScrollbarTokens,
+    val card: NativeCardTokens,
+    val skeleton: NativeSkeletonTokens,
 )
 
+internal val LightPalette = NativePalette(
+    isDark = false,
+    body = Color(0xFFFFFFFF),
+    card = Color(0xFFFFFFFF),
+    cardAlt = Color(0xFFFAFAFC),
+    cardPressed = Color(0xFFF3F3F5),
+    border = Color(0xFFE0E0E6),
+    borderHover = Color(0xFF36AD6A),
+    text = Color(0xFF333639),
+    textMuted = Color(0xFF767C82),
+    textDisabled = Color(0xFFC2C2C7),
+    primary = Color(0xFF18A058),
+    primaryHover = Color(0xFF36AD6A),
+    primaryPressed = Color(0xFF0C7A43),
+    primarySuppl = Color(0xFF36AD6A),
+    info = Color(0xFF2080F0),
+    success = Color(0xFF18A058),
+    warning = Color(0xFFF0A020),
+    error = Color(0xFFD03050),
+    shadow = Color(0x1A000000),
+)
+
+internal val DarkPalette = NativePalette(
+    isDark = true,
+    body = Color(0xFF101014),
+    card = Color(0xFF18181C),
+    cardAlt = Color(0xFF24242A),
+    cardPressed = Color(0x17FFFFFF),
+    border = Color(0x3DFFFFFF),
+    borderHover = Color(0xFF63E2B7),
+    text = Color(0xFFD1D1D6),
+    textMuted = Color(0xFF85858A),
+    textDisabled = Color(0xFF616166),
+    primary = Color(0xFF63E2B7),
+    primaryHover = Color(0xFF7FE7C4),
+    primaryPressed = Color(0xFF5ACEA7),
+    primarySuppl = Color(0xFF2A947D),
+    info = Color(0xFF70C0E8),
+    success = Color(0xFF63E2B7),
+    warning = Color(0xFFF2C97D),
+    error = Color(0xFFE88080),
+    shadow = Color(0x29000000),
+)
+
+internal val DefaultMetrics = NativeMetrics(
+    radiusTiny = 2.dp,
+    radiusSmall = 3.dp,
+    radiusMedium = 4.dp,
+    radiusLarge = 8.dp,
+    heightTiny = 24.dp,
+    heightSmall = 28.dp,
+    heightMedium = 34.dp,
+    heightLarge = 40.dp,
+)
+
+internal val DefaultMotion = NativeMotion(
+    durationFast = 150,
+    durationMid = 300,
+    durationSlow = 1600,
+)

@@ -81,7 +81,7 @@ data class NativeNotificationItem(
     val title: String,
     val content: String? = null,
     val type: NativeNotificationType = NativeNotificationType.Default,
-    val closable: Boolean = true,
+    val closable: Boolean? = null,
     val durationMillis: Long? = 4500L,
     val keepAliveOnHover: Boolean = true,
     val showIcon: Boolean = true,
@@ -120,7 +120,7 @@ class NativeNotificationHostState {
         title: String,
         content: String? = null,
         type: NativeNotificationType = NativeNotificationType.Default,
-        closable: Boolean = true,
+        closable: Boolean? = null,
         durationMillis: Long? = 4500L,
         keepAliveOnHover: Boolean = true,
         showIcon: Boolean = true,
@@ -207,7 +207,6 @@ fun rememberNativeNotificationHostState(): NativeNotificationHostState {
 }
 
 private val NotificationEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-private const val NotificationExitCleanupMillis = 240L
 private enum class NativeNotificationPhase {
     Visible,
     Exiting,
@@ -244,8 +243,11 @@ fun NativeNotification(
 ) {
     val palette = NativeThemeDefaults.palette
     val notificationTokens = NativeThemeDefaults.semantic.notification
+    val motion = NativeThemeDefaults.motion
+    val notificationDefaults = NativeThemeDefaults.componentDefaults.notification
     val typeTokens = notificationTokensOf(item.type, notificationTokens)
     val metrics = NativeThemeDefaults.metrics
+    val resolvedClosable = item.closable ?: notificationDefaults?.closable ?: true
     val transitionState = remember { MutableTransitionState(false) }
     var hovered by remember { mutableStateOf(false) }
     var remainingMillis by remember(visible, item.durationMillis) { mutableLongStateOf(item.durationMillis ?: 0L) }
@@ -303,18 +305,18 @@ fun NativeNotification(
 
     AnimatedVisibility(
         visibleState = transitionState,
-        enter = fadeIn(tween(160, easing = NotificationEasing)) +
+        enter = fadeIn(tween(motion.durationFast, easing = NotificationEasing)) +
             slideInVertically(
-                tween(220, easing = NotificationEasing),
+                tween(motion.durationMid, easing = NotificationEasing),
                 initialOffsetY = { if (fromBottom) 24 else -24 },
             ) +
-            scaleIn(tween(220, easing = NotificationEasing), initialScale = 0.96f),
-        exit = fadeOut(tween(180, easing = NotificationEasing)) +
+            scaleIn(tween(motion.durationMid, easing = NotificationEasing), initialScale = 0.96f),
+        exit = fadeOut(tween(motion.durationFast, easing = NotificationEasing)) +
             slideOutVertically(
-                tween(190, easing = NotificationEasing),
+                tween(motion.durationFast, easing = NotificationEasing),
                 targetOffsetY = { if (fromBottom) 18 else -18 },
             ) +
-            scaleOut(tween(190, easing = NotificationEasing), targetScale = 0.98f),
+            scaleOut(tween(motion.durationFast, easing = NotificationEasing), targetScale = 0.98f),
         modifier = modifier,
     ) {
         Row(
@@ -390,7 +392,7 @@ fun NativeNotification(
                 }
             }
 
-            if (item.closable) {
+            if (resolvedClosable) {
                 val closeInteraction = remember { MutableInteractionSource() }
                 val closeHovered by closeInteraction.collectIsHoveredAsState()
                 val closePressed by closeInteraction.collectIsPressedAsState()
@@ -534,6 +536,8 @@ fun NativeNotificationViewport(
     maxHeight: Dp = 560.dp,
 ) {
     var nodes by remember { mutableStateOf(listOf<NativeNotificationNode>()) }
+    val motion = NativeThemeDefaults.motion
+    val exitCleanupMillis = motion.durationMid.toLong()
     val viewportScrollState = rememberScrollState()
     val fromBottom = remember(placement) {
         placement == NativeNotificationPlacement.BottomLeft ||
@@ -598,7 +602,7 @@ fun NativeNotificationViewport(
                         Modifier
                     },
                 )
-                .animateContentSize(animationSpec = tween(220, easing = NotificationEasing)),
+                .animateContentSize(animationSpec = tween(motion.durationMid, easing = NotificationEasing)),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -608,7 +612,7 @@ fun NativeNotificationViewport(
 
                     LaunchedEffect(node.phase, node.item.id) {
                         if (node.phase == NativeNotificationPhase.Exiting) {
-                            delay(NotificationExitCleanupMillis)
+                            delay(exitCleanupMillis)
                             nodes = nodes.filterNot { it.item.id == node.item.id }
                         }
                     }
@@ -616,13 +620,13 @@ fun NativeNotificationViewport(
                     AnimatedVisibility(
                         visible = isVisible,
                         enter = expandVertically(
-                            animationSpec = tween(220, easing = NotificationEasing),
+                            animationSpec = tween(motion.durationMid, easing = NotificationEasing),
                             expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                        ) + fadeIn(tween(170, easing = NotificationEasing)),
+                        ) + fadeIn(tween(motion.durationFast, easing = NotificationEasing)),
                         exit = shrinkVertically(
-                            animationSpec = tween(220, easing = NotificationEasing),
+                            animationSpec = tween(motion.durationMid, easing = NotificationEasing),
                             shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                        ) + fadeOut(tween(170, easing = NotificationEasing)),
+                        ) + fadeOut(tween(motion.durationFast, easing = NotificationEasing)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         NativeNotification(

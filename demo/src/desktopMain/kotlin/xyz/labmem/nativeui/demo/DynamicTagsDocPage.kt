@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,19 +46,11 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 fun DynamicTagsPageAdvanced() {
     DocPageHeader(
         title = "动态标签 Dynamic Tags",
-        subtitle = "把标签变成可以输入。文档页按 Naive UI dynamic-tags 的 zhCN demo 顺序组织。",
+        subtitle = "把标签变得可以输入。",
     )
 
-    DocIntroSection(
-        summary = "NativeDynamicTags 复用了 Tag、Input、Button、AutoComplete 和 Form 的已有实现，核心语义按 Naive UI 的 value/defaultValue/max/onCreate/renderTag/input/trigger 对齐。",
-        notes = listOf(
-            "value 支持 String 与 NativeDynamicTagsOption 两种格式，和 Naive UI 一样建议在单个实例里保持同一类型。",
-            "DOM 专属的 inputClass、inputStyle、tagClass、tagStyle、inputProps 没有 1:1 搬运，Compose 侧使用 inputModifier、tagModifier 和 slot 替代。",
-            "默认触发器与 Naive UI 一致，为一个仅含加号图标的 dashed button。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI dynamic-tags zhCN demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 dynamicTagsCard(
@@ -134,7 +126,7 @@ fun DynamicTagsPageAdvanced() {
                                 options = mailOptions(inputValue),
                                 modifier = Modifier.width(108.dp),
                                 size = NativeSize.Small,
-                                placeholder = "邮箱",
+                                placeholder = demoText("邮箱"),
                                 clearAfterSelect = true,
                                 controller = autoCompleteController,
                                 onSelect = {
@@ -149,7 +141,7 @@ fun DynamicTagsPageAdvanced() {
                         },
                         trigger = { scope ->
                             NativeButton(
-                                text = "添加",
+                                text = demoText("添加"),
                                 size = NativeSize.Tiny,
                                 type = NativeButtonType.Primary,
                                 dashed = true,
@@ -194,10 +186,10 @@ fun DynamicTagsPageAdvanced() {
                     var tags by remember {
                         mutableStateOf(
                             listOf<Any>(
-                                NativeDynamicTagsOption("你没见过不等于没有", "hello world 1"),
-                                NativeDynamicTagsOption("不要给自己设限", "hello world 2"),
-                                NativeDynamicTagsOption("不要说连升两级", "hello world 3"),
-                                NativeDynamicTagsOption("直接升到 CEO 都是有可能的", "hello world 4"),
+                                NativeDynamicTagsOption(demoStaticText("你没见过不等于没有"), "hello world 1"),
+                                NativeDynamicTagsOption(demoStaticText("不要给自己设限"), "hello world 2"),
+                                NativeDynamicTagsOption(demoStaticText("不要说连升两级"), "hello world 3"),
+                                NativeDynamicTagsOption(demoStaticText("直接升到 CEO 都是有可能的"), "hello world 4"),
                             ),
                         )
                     }
@@ -237,11 +229,11 @@ fun DynamicTagsPageAdvanced() {
             DocApiRow("value", "List<Any>?", "null", "受控值，元素支持 String 或 NativeDynamicTagsOption。"),
             DocApiRow("defaultValue", "List<Any>", "emptyList()", "非受控模式下的默认值。"),
             DocApiRow("type", "NativeTagType", "Default", "标签类型：default / primary / success / info / warning / error。"),
-            DocApiRow("size", "NativeSize", "Medium", "标签尺寸；建议使用 Small / Medium / Large。"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时读取 DynamicTags 全局默认，最终默认 Medium。"),
             DocApiRow("color", "NativeTagColor?", "null", "自定义标签颜色，设置后 type 不再生效。"),
             DocApiRow("round", "Boolean", "false", "是否圆角。"),
             DocApiRow("closable", "Boolean", "true", "是否显示关闭按钮。"),
-            DocApiRow("disabled", "Boolean", "false", "是否禁用。"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
             DocApiRow("max", "Int?", "null", "最大标签数量。"),
             DocApiRow("onCreate", "(String) -> Any", "{ it }", "根据输入值创建标签；返回 String 或 NativeDynamicTagsOption。"),
             DocApiRow("renderTag", "Composable slot", "null", "自定义每一个标签的渲染。"),
@@ -255,14 +247,6 @@ fun DynamicTagsPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Dynamic Tags 已按 Naive UI 的 7 个 zhCN demo 接入，基础触发器、slot、自定义渲染、对象格式值和 Form 集成都覆盖了。",
-        highlights = listOf(
-            "默认交互与 Naive UI 一致：显示标签、点击加号切换输入、输入失焦或回车确认创建。",
-            "renderTag、input、trigger 三个关键扩展点都已经接入，可直接复用现有 Tag / AutoComplete / Button。",
-            "Compose 专属补充只保留 Modifier 与 controller，不把 DOM 专属 class/style/props 生硬照搬。",
-        ),
-    )
 }
 
 private fun dynamicTagsCard(

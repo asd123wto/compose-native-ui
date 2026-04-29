@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,19 +34,11 @@ private const val demoTimeValue = 1183135260000L
 fun TimePickerPageAdvanced() {
     DocPageHeader(
         title = "时间选择器 Time Picker",
-        subtitle = "按 Naive UI time-picker 的 zhCN demo 顺序组织，保留 Compose Desktop 可直接使用的公开能力。",
+        subtitle = "就像一块数码表。",
     )
 
-    DocIntroSection(
-        summary = "NativeTimePicker 对齐了基础时间输入、确认操作、尺寸、禁用时间、步进或指定候选值、格式化、底部 actions、12 小时制、formattedValue、focus/blur、状态与时区示例。",
-        notes = listOf(
-            "当前严格按 Naive UI 单值时间选择器实现，不扩展 range。",
-            "Web / DOM 专属能力如 to 不做 1:1 搬运，文档按 Compose 可用能力说明。",
-            "hours / minutes / seconds 在 Kotlin 里用 NativeTimePickerUnitSpec.Step / Values 表达 Naive UI 的 number | number[]。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI time-picker zhCN demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 timePickerCard("基础用法", "基础时间选择器，分别演示 defaultFormattedValue 与 defaultValue。", basicCode()) {
@@ -151,7 +143,7 @@ fun TimePickerPageAdvanced() {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         NativeButton(
-                            text = "聚焦后失焦",
+                            text = demoText("聚焦后失焦"),
                             onClick = {
                                 controller.focus()
                                 scope.launch {
@@ -174,7 +166,7 @@ fun TimePickerPageAdvanced() {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("上海", color = NativeThemeDefaults.palette.textMuted)
+                                Text(demoText("上海"), color = NativeThemeDefaults.palette.textMuted)
                                 NativeTimePicker(
                                     value = value,
                                     onUpdateValue = { next, _ -> if (next != null) value = next },
@@ -182,7 +174,7 @@ fun TimePickerPageAdvanced() {
                                 )
                             }
                             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("纽约", color = NativeThemeDefaults.palette.textMuted)
+                                Text(demoText("纽约"), color = NativeThemeDefaults.palette.textMuted)
                                 NativeTimePicker(
                                     value = value,
                                     onUpdateValue = { next, _ -> if (next != null) value = next },
@@ -218,10 +210,13 @@ fun TimePickerPageAdvanced() {
             DocApiRow("use12Hours", "Boolean", "false", "是否使用 12 小时制面板"),
             DocApiRow("timeZone", "String?", "null", "IANA 时区，如 Asia/Shanghai"),
             DocApiRow("clearable", "Boolean", "false", "是否允许清空"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false"),
             DocApiRow("show", "Boolean?", "null", "受控面板显示状态"),
             DocApiRow("showIcon", "Boolean", "true", "是否显示时钟图标"),
             DocApiRow("inputReadonly", "Boolean", "false", "输入框是否只读"),
-            DocApiRow("status", "NativeStatus", "Default", "状态色"),
+            DocApiRow("placeholder", "String?", "locale.date.timePlaceholder", "占位文本；默认读取 NativeDateLocale"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem，最终默认 Medium"),
+            DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default"),
             DocApiRow("controller", "NativeTimePickerController?", "null", "focus / blur / open / close"),
         ),
         eventRows = listOf(
@@ -234,14 +229,6 @@ fun TimePickerPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "这轮 Time Picker 没有另起一套时间列逻辑，而是把 DatePicker 里原本私有的时间编辑路径统一成共享实现，再暴露成独立的 NativeTimePicker。",
-        highlights = listOf(
-            "组件层覆盖了 Naive UI time-picker zhCN demo 的核心公开能力，未实现 timezone-debug。",
-            "DatePicker 的 datetime 时间编辑区已经回接到这套共享时间输入核心。",
-            "Kotlin 下的 union 型 hours / minutes / seconds 配置用 Step / Values 明确表达，避免 API 歧义。",
-        ),
-    )
 }
 
 private fun timePickerCard(

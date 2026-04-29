@@ -201,9 +201,9 @@ fun NativeButton(
     textMode: Boolean = false, // compatibility shortcut; prefer level = Text
     color: Color? = null,
     textColor: Color? = null,
-    size: NativeSize = NativeSize.Medium,
-    bordered: Boolean = true,
-    strong: Boolean = false,
+    size: NativeSize? = null,
+    bordered: Boolean? = null,
+    strong: Boolean? = null,
     dashed: Boolean = false,
     block: Boolean = false,
     round: Boolean = false,
@@ -231,6 +231,7 @@ fun NativeButton(
     val motion = NativeThemeDefaults.motion
     val semanticTokens = NativeThemeDefaults.semantic.button
     val semantic = NativeThemeDefaults.semantic
+    val buttonDefaults = NativeThemeDefaults.componentDefaults.button
     val scope = rememberCoroutineScope()
     val groupedSize = LocalNativeButtonGroupSize.current
     val groupWaveOverflowPadding = LocalNativeButtonGroupWaveOverflowPadding.current
@@ -249,7 +250,9 @@ fun NativeButton(
     val groupCount = groupContext?.count ?: 0
     val isGroupFirst = inButtonGroup && groupIndex == 0
     val isGroupLast = inButtonGroup && groupIndex == groupCount - 1 && groupIndex >= 0
-    val resolvedSize = groupedSize ?: size
+    val resolvedSize = groupedSize ?: size ?: buttonDefaults?.size ?: NativeSize.Medium
+    val resolvedBordered = bordered ?: buttonDefaults?.bordered ?: true
+    val resolvedStrong = strong ?: buttonDefaults?.strong ?: false
     val resolvedTone = when (type) {
         NativeButtonType.Default, null -> tone
         NativeButtonType.Primary -> NativeButtonTone.Primary
@@ -361,7 +364,7 @@ fun NativeButton(
         NativeButtonLevel.Ghost -> Color.Transparent
         NativeButtonLevel.Text -> Color.Transparent
     }
-    val baseBorder = if (!bordered) {
+    val baseBorder = if (!resolvedBordered) {
         Color.Transparent
     } else when {
         isSecondaryButton || isTertiaryButton || isQuaternaryButton || isTextButton -> Color.Transparent
@@ -374,13 +377,13 @@ fun NativeButton(
     val defaultText = when {
         textColor != null -> textColor
         isSecondaryButton && resolvedTone == NativeButtonTone.Default -> {
-            if (typeIsTertiary) palette.textMuted else palette.text
+            if (typeIsTertiary && !resolvedStrong) palette.textMuted else palette.text
         }
-        isTertiaryButton && resolvedTone == NativeButtonTone.Default -> palette.textMuted
+        isTertiaryButton && resolvedTone == NativeButtonTone.Default -> if (resolvedStrong) palette.text else palette.textMuted
         isQuaternaryButton && resolvedTone == NativeButtonTone.Default -> palette.text
         (isSecondaryButton || isTertiaryButton || isQuaternaryButton) -> toneTokens.accent
         isPlainSolid && (resolvedTone != NativeButtonTone.Default || isCustomColor) -> toneTokens.onSolid
-        isPlainSolid && resolvedTone == NativeButtonTone.Default -> if (typeIsTertiary) palette.textMuted else palette.text
+        isPlainSolid && resolvedTone == NativeButtonTone.Default -> if (typeIsTertiary && !resolvedStrong) palette.textMuted else palette.text
         resolvedTone == NativeButtonTone.Default -> palette.text
         else -> toneTokens.accent
     }

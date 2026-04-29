@@ -1,0 +1,401 @@
+package xyz.labmem.nativeui.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import xyz.labmem.nativeui.theme.NativeThemeDefaults
+
+private val NativeScrollbarRailInlineInset = 2.dp
+private val NativeScrollbarRailEdgeInset = 4.dp
+
+enum class NativeScrollbarTrigger {
+    Hover,
+    None,
+}
+
+enum class NativeScrollbarXPlacement {
+    Top,
+    Bottom,
+}
+
+enum class NativeScrollbarYPlacement {
+    Left,
+    Right,
+}
+
+@Stable
+class NativeScrollbarState internal constructor(
+    val verticalScrollState: ScrollState,
+    val horizontalScrollState: ScrollState,
+) {
+    suspend fun scrollTo(top: Int? = null, left: Int? = null) {
+        top?.let { verticalScrollState.scrollTo(it.coerceAtLeast(0)) }
+        left?.let { horizontalScrollState.scrollTo(it.coerceAtLeast(0)) }
+    }
+
+    suspend fun scrollBy(top: Int = 0, left: Int = 0) {
+        if (top != 0) {
+            verticalScrollState.scrollTo((verticalScrollState.value + top).coerceIn(0, verticalScrollState.maxValue))
+        }
+        if (left != 0) {
+            horizontalScrollState.scrollTo((horizontalScrollState.value + left).coerceIn(0, horizontalScrollState.maxValue))
+        }
+    }
+
+    suspend fun scrollToTop() {
+        verticalScrollState.scrollTo(0)
+    }
+
+    suspend fun scrollToBottom() {
+        verticalScrollState.scrollTo(verticalScrollState.maxValue)
+    }
+}
+
+@Composable
+fun rememberNativeScrollbarState(
+    verticalScrollState: ScrollState = rememberScrollState(),
+    horizontalScrollState: ScrollState = rememberScrollState(),
+): NativeScrollbarState {
+    return remember(verticalScrollState, horizontalScrollState) {
+        NativeScrollbarState(
+            verticalScrollState = verticalScrollState,
+            horizontalScrollState = horizontalScrollState,
+        )
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun NativeScrollbar(
+    modifier: Modifier = Modifier,
+    state: NativeScrollbarState = rememberNativeScrollbarState(),
+    xScrollable: Boolean = false,
+    size: Dp = Dp.Unspecified,
+    trigger: NativeScrollbarTrigger = NativeScrollbarTrigger.Hover,
+    xPlacement: NativeScrollbarXPlacement = NativeScrollbarXPlacement.Bottom,
+    yPlacement: NativeScrollbarYPlacement = NativeScrollbarYPlacement.Right,
+    contentPadding: Dp = 0.dp,
+    onScroll: ((top: Int, left: Int) -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val motion = NativeThemeDefaults.motion
+    val tokens = NativeThemeDefaults.semantic.scrollbar
+    var hovered by remember { mutableStateOf(false) }
+    var containerWidth by remember { mutableStateOf(0) }
+    var containerHeight by remember { mutableStateOf(0) }
+    val showTracks = trigger == NativeScrollbarTrigger.None || hovered
+
+    LaunchedEffect(state.verticalScrollState.value, state.horizontalScrollState.value) {
+        onScroll?.invoke(state.verticalScrollState.value, state.horizontalScrollState.value)
+    }
+
+    Box(
+        modifier = modifier
+            .onSizeChanged {
+                containerWidth = it.width
+                containerHeight = it.height
+            }
+            .onPointerEvent(PointerEventType.Enter) { hovered = true }
+            .onPointerEvent(PointerEventType.Exit) { hovered = false },
+    ) {
+        val scrollModifier = if (xScrollable) {
+            Modifier
+                .fillMaxSize()
+                .horizontalScroll(state.horizontalScrollState)
+                .verticalScroll(state.verticalScrollState)
+        } else {
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(state.verticalScrollState)
+        }
+
+        Box(
+            modifier = scrollModifier.padding(contentPadding),
+            content = content,
+        )
+
+        AnimatedVisibility(
+            visible = showTracks && state.verticalScrollState.maxValue > 0,
+            enter = fadeIn(tween(motion.durationFast)),
+            exit = fadeOut(tween(motion.durationFast)),
+            modifier = Modifier
+                .align(if (yPlacement == NativeScrollbarYPlacement.Right) Alignment.CenterEnd else Alignment.CenterStart)
+                .padding(
+                    start = if (yPlacement == NativeScrollbarYPlacement.Left) NativeScrollbarRailEdgeInset else 0.dp,
+                    end = if (yPlacement == NativeScrollbarYPlacement.Right) NativeScrollbarRailEdgeInset else 0.dp,
+                ),
+        ) {
+            NativeVerticalScrollbarThumb(
+                state = state.verticalScrollState,
+                containerHeight = containerHeight,
+                size = size.takeOrElse { tokens.width },
+            )
+        }
+
+        AnimatedVisibility(
+            visible = showTracks && xScrollable && state.horizontalScrollState.maxValue > 0,
+            enter = fadeIn(tween(motion.durationFast)),
+            exit = fadeOut(tween(motion.durationFast)),
+            modifier = Modifier
+                .align(if (xPlacement == NativeScrollbarXPlacement.Bottom) Alignment.BottomCenter else Alignment.TopCenter)
+                .padding(
+                    top = if (xPlacement == NativeScrollbarXPlacement.Top) NativeScrollbarRailEdgeInset else 0.dp,
+                    bottom = if (xPlacement == NativeScrollbarXPlacement.Bottom) NativeScrollbarRailEdgeInset else 0.dp,
+                ),
+        ) {
+            NativeHorizontalScrollbarThumb(
+                state = state.horizontalScrollState,
+                containerWidth = containerWidth,
+                size = size.takeOrElse { tokens.height },
+            )
+        }
+    }
+}
+
+private fun Dp.takeOrElse(fallback: () -> Dp): Dp = if (this == Dp.Unspecified) fallback() else this
+
+@Composable
+internal fun NativeLazyVerticalScrollbar(
+    state: LazyListState,
+    modifier: Modifier = Modifier,
+    size: Dp = Dp.Unspecified,
+    yPlacement: NativeScrollbarYPlacement = NativeScrollbarYPlacement.Right,
+) {
+    val tokens = NativeThemeDefaults.semantic.scrollbar
+    val resolvedSize = size.takeOrElse { tokens.width }
+    Box(
+        modifier = modifier
+            .width(resolvedSize + NativeScrollbarRailEdgeInset)
+            .padding(
+                start = if (yPlacement == NativeScrollbarYPlacement.Left) NativeScrollbarRailEdgeInset else 0.dp,
+                end = if (yPlacement == NativeScrollbarYPlacement.Right) NativeScrollbarRailEdgeInset else 0.dp,
+            ),
+    ) {
+        NativeLazyVerticalScrollbarThumb(
+            state = state,
+            size = resolvedSize,
+        )
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun NativeVerticalScrollbarThumb(
+    state: ScrollState,
+    containerHeight: Int,
+    size: Dp,
+) {
+    if (containerHeight <= 0 || state.maxValue <= 0) return
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val tokens = NativeThemeDefaults.semantic.scrollbar
+    var hovered by remember { mutableStateOf(false) }
+    val railHeightPx = (containerHeight - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
+    if (railHeightPx <= 0) return
+    val totalScrollable = railHeightPx + state.maxValue
+    val thumbHeightPx = ((railHeightPx.toFloat() / totalScrollable) * railHeightPx)
+        .roundToInt()
+        .coerceAtLeast(with(density) { 24.dp.roundToPx() })
+        .coerceAtMost(railHeightPx)
+    val maxOffset = (railHeightPx - thumbHeightPx).coerceAtLeast(0)
+    val offsetPx = ((state.value.toFloat() / state.maxValue.toFloat()) * maxOffset).roundToInt()
+    fun scrollByThumb(delta: Float) {
+        if (maxOffset <= 0) return
+        val scrollDelta = (delta / maxOffset.toFloat()) * state.maxValue.toFloat()
+        scope.launch {
+            state.scrollTo((state.value + scrollDelta).roundToInt().coerceIn(0, state.maxValue))
+        }
+    }
+    Box(
+        modifier = Modifier
+            .width(size)
+            .fillMaxHeight()
+            .padding(vertical = NativeScrollbarRailInlineInset),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(0, offsetPx) }
+                .width(size)
+                .height(with(density) { thumbHeightPx.toDp() })
+                .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .pointerInput(state.maxValue, maxOffset) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        scrollByThumb(dragAmount.y)
+                    }
+                }
+                .background(if (hovered) tokens.colorHover else tokens.color, RoundedCornerShape(tokens.borderRadius)),
+        )
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun NativeLazyVerticalScrollbarThumb(
+    state: LazyListState,
+    size: Dp,
+) {
+    val layoutInfo = state.layoutInfo
+    val totalItemsCount = layoutInfo.totalItemsCount
+    val visibleItems = layoutInfo.visibleItemsInfo
+    if (totalItemsCount <= 0 || visibleItems.isEmpty()) return
+
+    val viewportHeightPx = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).coerceAtLeast(0)
+    if (viewportHeightPx <= 0) return
+
+    val averageItemSizePx = visibleItems
+        .map { it.size }
+        .average()
+        .takeIf { !it.isNaN() && it > 0.0 }
+        ?: return
+    val estimatedContentHeightPx = max(
+        viewportHeightPx.toFloat(),
+        (averageItemSizePx * totalItemsCount).toFloat(),
+    )
+    if (estimatedContentHeightPx <= viewportHeightPx) return
+
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val tokens = NativeThemeDefaults.semantic.scrollbar
+    var hovered by remember { mutableStateOf(false) }
+    val railHeightPx = (viewportHeightPx - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
+    if (railHeightPx <= 0) return
+
+    val scrolledPx = (state.firstVisibleItemIndex * averageItemSizePx + state.firstVisibleItemScrollOffset).coerceAtLeast(0.0)
+    val maxScrollPx = (estimatedContentHeightPx - viewportHeightPx).coerceAtLeast(1f)
+    val scrollFraction = (scrolledPx / maxScrollPx).toFloat().coerceIn(0f, 1f)
+    val thumbHeightPx = ((viewportHeightPx / estimatedContentHeightPx) * railHeightPx)
+        .roundToInt()
+        .coerceAtLeast(with(density) { 24.dp.roundToPx() })
+        .coerceAtMost(railHeightPx)
+    val maxOffset = (railHeightPx - thumbHeightPx).coerceAtLeast(0)
+    val offsetPx = (scrollFraction * maxOffset).roundToInt()
+
+    fun scrollByThumb(delta: Float) {
+        if (maxOffset <= 0 || averageItemSizePx <= 0.0) return
+        val targetScrollPx = (scrolledPx + (delta / maxOffset.toFloat()) * maxScrollPx)
+            .coerceIn(0.0, maxScrollPx.toDouble())
+        val targetIndex = floor(targetScrollPx / averageItemSizePx).toInt().coerceIn(0, (totalItemsCount - 1).coerceAtLeast(0))
+        val targetOffset = (targetScrollPx - targetIndex * averageItemSizePx).roundToInt().coerceAtLeast(0)
+        scope.launch {
+            state.scrollToItem(targetIndex, targetOffset)
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .width(size)
+            .fillMaxHeight()
+            .padding(vertical = NativeScrollbarRailInlineInset),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(0, offsetPx) }
+                .width(size)
+                .height(with(density) { thumbHeightPx.toDp() })
+                .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .pointerInput(totalItemsCount, maxOffset, averageItemSizePx) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        scrollByThumb(dragAmount.y)
+                    }
+                }
+                .background(if (hovered) tokens.colorHover else tokens.color, RoundedCornerShape(tokens.borderRadius)),
+        )
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun NativeHorizontalScrollbarThumb(
+    state: ScrollState,
+    containerWidth: Int,
+    size: Dp,
+) {
+    if (containerWidth <= 0 || state.maxValue <= 0) return
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val tokens = NativeThemeDefaults.semantic.scrollbar
+    var hovered by remember { mutableStateOf(false) }
+    val railWidthPx = (containerWidth - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
+    if (railWidthPx <= 0) return
+    val totalScrollable = railWidthPx + state.maxValue
+    val thumbWidthPx = ((railWidthPx.toFloat() / totalScrollable) * railWidthPx)
+        .roundToInt()
+        .coerceAtLeast(with(density) { 24.dp.roundToPx() })
+        .coerceAtMost(railWidthPx)
+    val maxOffset = (railWidthPx - thumbWidthPx).coerceAtLeast(0)
+    val offsetPx = ((state.value.toFloat() / state.maxValue.toFloat()) * maxOffset).roundToInt()
+    fun scrollByThumb(delta: Float) {
+        if (maxOffset <= 0) return
+        val scrollDelta = (delta / maxOffset.toFloat()) * state.maxValue.toFloat()
+        scope.launch {
+            state.scrollTo((state.value + scrollDelta).roundToInt().coerceIn(0, state.maxValue))
+        }
+    }
+    Box(
+        modifier = Modifier
+            .height(size)
+            .fillMaxWidth()
+            .padding(horizontal = NativeScrollbarRailInlineInset),
+    ) {
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetPx, 0) }
+                .width(with(density) { thumbWidthPx.toDp() })
+                .height(size)
+                .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                .pointerInput(state.maxValue, maxOffset) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        scrollByThumb(dragAmount.x)
+                    }
+                }
+                .background(if (hovered) tokens.colorHover else tokens.color, RoundedCornerShape(tokens.borderRadius)),
+        )
+    }
+}

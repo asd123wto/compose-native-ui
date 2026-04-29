@@ -253,8 +253,8 @@ fun NativeMention(
     autosize: NativeMentionAutosize? = null,
     type: NativeMentionType = NativeMentionType.Text,
     separator: String = " ",
-    bordered: Boolean = true,
-    disabled: Boolean = false,
+    bordered: Boolean? = null,
+    disabled: Boolean? = null,
     value: String? = null,
     defaultValue: String = "",
     loading: Boolean = false,
@@ -263,9 +263,9 @@ fun NativeMention(
     placement: NativeMentionPlacement = NativeMentionPlacement.BottomStart,
     menuMaxHeight: Dp = 224.dp,
     menuScrollConfig: NativeMentionMenuScrollConfig = NativeMentionMenuScrollConfig(),
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     renderLabel: (@Composable (NativeMentionRenderState) -> Unit)? = null,
-    status: NativeStatus = NativeStatus.Default,
+    status: NativeStatus? = null,
     filter: (pattern: String, option: NativeMentionOption) -> Boolean = { pattern, option ->
         if (pattern.isEmpty()) true else option.label.startsWith(pattern) || option.value.startsWith(pattern)
     },
@@ -316,8 +316,8 @@ fun NativeMention(
     autosize: NativeMentionAutosize? = null,
     type: NativeMentionType = NativeMentionType.Text,
     separator: String = " ",
-    bordered: Boolean = true,
-    disabled: Boolean = false,
+    bordered: Boolean? = null,
+    disabled: Boolean? = null,
     value: String? = null,
     defaultValue: String = "",
     loading: Boolean = false,
@@ -326,9 +326,9 @@ fun NativeMention(
     placement: NativeMentionPlacement = NativeMentionPlacement.BottomStart,
     menuMaxHeight: Dp = 224.dp,
     menuScrollConfig: NativeMentionMenuScrollConfig = NativeMentionMenuScrollConfig(),
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     renderLabel: (@Composable (NativeMentionRenderState) -> Unit)? = null,
-    status: NativeStatus = NativeStatus.Default,
+    status: NativeStatus? = null,
     filter: (pattern: String, option: NativeMentionOption) -> Boolean = { pattern, option ->
         if (pattern.isEmpty()) true else option.label.startsWith(pattern) || option.value.startsWith(pattern)
     },
@@ -379,8 +379,8 @@ private fun NativeMentionImpl(
     autosize: NativeMentionAutosize? = null,
     type: NativeMentionType = NativeMentionType.Text,
     separator: String = " ",
-    bordered: Boolean = true,
-    disabled: Boolean = false,
+    bordered: Boolean? = null,
+    disabled: Boolean? = null,
     value: String? = null,
     defaultValue: String = "",
     loading: Boolean = false,
@@ -389,9 +389,9 @@ private fun NativeMentionImpl(
     placement: NativeMentionPlacement = NativeMentionPlacement.BottomStart,
     menuMaxHeight: Dp = 224.dp,
     menuScrollConfig: NativeMentionMenuScrollConfig = NativeMentionMenuScrollConfig(),
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     renderLabel: (@Composable (NativeMentionRenderState) -> Unit)? = null,
-    status: NativeStatus = NativeStatus.Default,
+    status: NativeStatus? = null,
     filter: (pattern: String, option: NativeMentionOption) -> Boolean = { pattern, option ->
         if (pattern.isEmpty()) true else option.label.startsWith(pattern) || option.value.startsWith(pattern)
     },
@@ -409,6 +409,18 @@ private fun NativeMentionImpl(
     val motion = NativeThemeDefaults.motion
     val inputTokens = NativeThemeDefaults.semantic.input
     val selectTokens = NativeThemeDefaults.semantic.select
+    val inputDefaults = NativeThemeDefaults.componentDefaults.input
+    val locale = NativeThemeDefaults.locale
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = status,
+        defaultSize = inputDefaults?.size ?: NativeSize.Medium,
+    )
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedSize = formFieldState.size
+    val resolvedStatus = formFieldState.status
+    val resolvedBordered = bordered ?: inputDefaults?.bordered ?: true
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
     val textMeasurer = rememberTextMeasurer()
@@ -440,25 +452,25 @@ private fun NativeMentionImpl(
     val multiline = type == NativeMentionType.Textarea
     val autosizeEnabled = autosize != null
     val currentText = if (multiline) multilineState.text.toString() else fieldValue.text
-    val focused = !disabled && focusedActual
-    val hovered = !disabled && pointerHovered
-    val statusColor = when (status) {
+    val focused = !resolvedDisabled && focusedActual
+    val hovered = !resolvedDisabled && pointerHovered
+    val statusColor = when (resolvedStatus) {
         NativeStatus.Default -> inputTokens.border
         NativeStatus.Success -> palette.success
         NativeStatus.Warning -> palette.warning
         NativeStatus.Error -> palette.error
     }
-    val activeBorderColor = if (status == NativeStatus.Default) palette.primary else statusColor
-    val caretColor = if (status == NativeStatus.Default) palette.primary else statusColor
+    val activeBorderColor = if (resolvedStatus == NativeStatus.Default) palette.primary else statusColor
+    val caretColor = if (resolvedStatus == NativeStatus.Default) palette.primary else statusColor
     val borderColor = when {
-        disabled -> inputTokens.borderDisabled
+        resolvedDisabled -> inputTokens.borderDisabled
         focused -> activeBorderColor
-        status != NativeStatus.Default -> statusColor
+        resolvedStatus != NativeStatus.Default -> statusColor
         hovered -> inputTokens.borderHover
         else -> inputTokens.border
     }
     val backgroundColor = when {
-        disabled -> inputTokens.backgroundDisabled
+        resolvedDisabled -> inputTokens.backgroundDisabled
         hovered && !focused -> inputTokens.backgroundHover
         else -> inputTokens.background
     }
@@ -468,17 +480,17 @@ private fun NativeMentionImpl(
         label = "nativeMentionFocusAlpha",
     )
     val hoverAlpha by animateFloatAsState(
-        targetValue = if (hovered && !focused && status == NativeStatus.Default) 1f else 0f,
+        targetValue = if (hovered && !focused && resolvedStatus == NativeStatus.Default) 1f else 0f,
         animationSpec = tween(motion.durationMid, easing = NativeMentionInputEasing),
         label = "nativeMentionHoverAlpha",
     )
-    val lineHeight = when (size) {
+    val lineHeight = when (resolvedSize) {
         NativeSize.Tiny -> 16.dp
         NativeSize.Small -> 18.dp
         NativeSize.Medium -> 20.dp
         NativeSize.Large -> 22.dp
     }
-    val singleMinHeight = when (size) {
+    val singleMinHeight = when (resolvedSize) {
         NativeSize.Tiny -> metrics.heightTiny
         NativeSize.Small -> metrics.heightSmall
         NativeSize.Medium -> metrics.heightMedium
@@ -492,21 +504,21 @@ private fun NativeMentionImpl(
     val minInputHeight = if (autosizeEnabled) lineHeight * minRowsValue else fixedInputHeight
     val maxInputHeight = if (autosizeEnabled) maxRowsValue?.let { lineHeight * it } else fixedInputHeight
     val minHeight = if (multiline) minInputHeight + 20.dp else singleMinHeight
-    val horizontalPadding = when (size) {
+    val horizontalPadding = when (resolvedSize) {
         NativeSize.Tiny -> 8.dp
         NativeSize.Small -> 10.dp
         NativeSize.Medium -> 12.dp
         NativeSize.Large -> 14.dp
     }
     val verticalPadding = if (multiline) {
-        if (size == NativeSize.Tiny) 8.dp else 10.dp
-    } else when (size) {
+        if (resolvedSize == NativeSize.Tiny) 8.dp else 10.dp
+    } else when (resolvedSize) {
         NativeSize.Tiny -> 3.dp
         NativeSize.Small -> 5.dp
         NativeSize.Medium -> 9.dp
         NativeSize.Large -> 11.dp
     }
-    var resizedHeight by remember(multiline, autosizeEnabled, size) { mutableStateOf<Dp?>(null) }
+    var resizedHeight by remember(multiline, autosizeEnabled, resolvedSize) { mutableStateOf<Dp?>(null) }
     val currentTextareaHeight = if (multiline && !autosizeEnabled) {
         (resizedHeight ?: minHeight).coerceAtLeast(minHeight)
     } else {
@@ -518,8 +530,8 @@ private fun NativeMentionImpl(
     } else {
         fixedInputHeight
     }
-    val canResizeTextarea = multiline && !autosizeEnabled && !disabled
-    val textFontSize = when (size) {
+    val canResizeTextarea = multiline && !autosizeEnabled && !resolvedDisabled
+    val textFontSize = when (resolvedSize) {
         NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
@@ -568,6 +580,8 @@ private fun NativeMentionImpl(
     fun doUpdateValue(next: String) {
         if (value == null) uncontrolledValue = next
         onUpdateValue?.invoke(next)
+        formFieldState.triggerInput()
+        formFieldState.triggerChange()
     }
 
     fun activeSelection(): TextRange = if (multiline) multilineState.selection else fieldValue.selection
@@ -587,7 +601,7 @@ private fun NativeMentionImpl(
     }
 
     fun deriveMenu(text: String = currentText, selection: TextRange = activeSelection()) {
-        if (!focusedActual || disabled || !selection.collapsed) {
+        if (!focusedActual || resolvedDisabled || !selection.collapsed) {
             setShowMenu(false)
             return
         }
@@ -676,8 +690,8 @@ private fun NativeMentionImpl(
         }
     }
 
-    LaunchedEffect(controller, disabled) {
-        controller?.focusAction = { if (!disabled) focusRequester.requestFocus() }
+    LaunchedEffect(controller, resolvedDisabled) {
+        controller?.focusAction = { if (!resolvedDisabled) focusRequester.requestFocus() }
         controller?.blurAction = {
             setShowMenu(false)
             focusManager.clearFocus(force = true)
@@ -701,9 +715,9 @@ private fun NativeMentionImpl(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(backgroundColor, shape)
-                .border(if (bordered) 1.dp else 0.dp, borderColor, shape)
+                .border(if (resolvedBordered) 1.dp else 0.dp, borderColor, shape)
                 .onPointerEvent(PointerEventType.Release) {
-                    if (!disabled) {
+                    if (!resolvedDisabled) {
                         focusRequester.requestFocus()
                         deriveMenu(currentText, activeSelection())
                     }
@@ -712,7 +726,7 @@ private fun NativeMentionImpl(
                     drawContent()
                     val ringStroke = 2.dp.toPx()
                     val ringColor = when {
-                        focusAlpha > 0f -> if (status == NativeStatus.Default) {
+                        focusAlpha > 0f -> if (resolvedStatus == NativeStatus.Default) {
                             inputTokens.focusRing.copy(alpha = focusAlpha)
                         } else {
                             activeBorderColor.copy(alpha = 0.24f * focusAlpha)
@@ -748,7 +762,7 @@ private fun NativeMentionImpl(
             if (multiline) {
                 androidx.compose.foundation.text.BasicTextField(
                     state = multilineState,
-                    enabled = !disabled,
+                    enabled = !resolvedDisabled,
                     lineLimits = if (autosizeEnabled) {
                         TextFieldLineLimits.MultiLine(minRowsValue, maxRowsValue ?: Int.MAX_VALUE)
                     } else {
@@ -757,7 +771,7 @@ private fun NativeMentionImpl(
                     interactionSource = interactionSource,
                     cursorBrush = SolidColor(caretColor),
                     textStyle = TextStyle(
-                        color = if (disabled) palette.textDisabled else palette.text,
+                        color = if (resolvedDisabled) palette.textDisabled else palette.text,
                         lineHeight = lineHeight.value.sp,
                         fontSize = textFontSize,
                     ),
@@ -815,20 +829,20 @@ private fun NativeMentionImpl(
                 BasicTextField(
                     value = fieldValue,
                     onValueChange = { next ->
-                        if (disabled) return@BasicTextField
+                        if (resolvedDisabled) return@BasicTextField
                         val previousText = fieldValue.text
                         fieldValue = next
                         if (next.text != previousText) doUpdateValue(next.text)
                         deriveMenu(next.text, next.selection)
                     },
-                    enabled = !disabled,
+                    enabled = !resolvedDisabled,
                     singleLine = true,
                     minLines = 1,
                     maxLines = 1,
                     interactionSource = interactionSource,
                     cursorBrush = SolidColor(caretColor),
                     textStyle = TextStyle(
-                        color = if (disabled) palette.textDisabled else palette.text,
+                        color = if (resolvedDisabled) palette.textDisabled else palette.text,
                         lineHeight = lineHeight.value.sp,
                         fontSize = textFontSize,
                     ),
@@ -876,9 +890,11 @@ private fun NativeMentionImpl(
         LaunchedEffect(focusedActual) {
             if (focusedActual) {
                 onFocus?.invoke(NativeMentionFocusEvent(currentText, type))
+                formFieldState.triggerFocus()
                 deriveMenu(currentText, activeSelection())
             } else {
                 onBlur?.invoke(NativeMentionFocusEvent(currentText, type))
+                formFieldState.triggerBlur()
                 setShowMenu(false)
             }
         }
@@ -924,15 +940,15 @@ private fun NativeMentionImpl(
                     menuVisibleState.targetState = true
                     AnimatedVisibility(
                         visibleState = menuVisibleState,
-                        enter = fadeIn(tween(90, easing = NativeMentionEaseOut)) +
+                        enter = fadeIn(tween(motion.durationFast, easing = NativeMentionEaseOut)) +
                             scaleIn(
-                                animationSpec = tween(160, easing = NativeMentionEaseOut),
+                                animationSpec = tween(motion.durationFast, easing = NativeMentionEaseOut),
                                 initialScale = 0.98f,
                                 transformOrigin = menuTransformOrigin,
                             ),
-                        exit = fadeOut(tween(130, easing = NativeMentionEaseIn)) +
+                        exit = fadeOut(tween(motion.durationFast, easing = NativeMentionEaseIn)) +
                             scaleOut(
-                                animationSpec = tween(140, easing = NativeMentionEaseIn),
+                                animationSpec = tween(motion.durationFast, easing = NativeMentionEaseIn),
                                 targetScale = 0.94f,
                                 transformOrigin = menuTransformOrigin,
                             ),
@@ -957,12 +973,12 @@ private fun NativeMentionImpl(
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
                                             NativeLoadingSpinner(size = 14.dp, color = palette.primary)
-                                            Text("加载中", color = selectTokens.emptyText, fontSize = 12.sp)
+                                            Text(locale.loadingText, color = selectTokens.emptyText, fontSize = 12.sp)
                                         }
                                     }
                                     filteredOptions.isEmpty() -> {
                                         Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                            if (empty != null) empty() else Text("暂无数据", color = selectTokens.emptyText, fontSize = 12.sp)
+                                            if (empty != null) empty() else Text(locale.emptyDescription, color = selectTokens.emptyText, fontSize = 12.sp)
                                         }
                                     }
                                     else -> {

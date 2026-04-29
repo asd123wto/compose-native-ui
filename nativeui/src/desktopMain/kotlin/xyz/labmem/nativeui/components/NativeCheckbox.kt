@@ -113,6 +113,7 @@ fun rememberNativeCheckboxController(): NativeCheckboxController = remember { Na
 private data class NativeCheckboxGroupState(
     val values: List<Any>,
     val disabled: Boolean,
+    val size: NativeSize,
     val min: Int?,
     val max: Int?,
     val update: (List<Any>, NativeCheckboxGroupMeta) -> Unit,
@@ -148,9 +149,10 @@ private val LocalNativeCheckboxGroup = staticCompositionLocalOf<NativeCheckboxGr
 fun NativeCheckboxGroup(
     value: List<Any>? = null,
     defaultValue: List<Any> = emptyList(),
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     min: Int? = null,
     max: Int? = null,
+    size: NativeSize? = null,
     modifier: Modifier = Modifier,
     onUpdateValue: ((List<Any>, NativeCheckboxGroupMeta) -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -159,16 +161,26 @@ fun NativeCheckboxGroup(
     val mergedValues = value ?: uncontrolledValues
     val safeMin = min?.coerceAtLeast(0)
     val safeMax = max?.coerceAtLeast(0)
+    val checkboxDefaults = NativeThemeDefaults.componentDefaults.checkbox
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = null,
+        defaultSize = checkboxDefaults?.size ?: NativeSize.Medium,
+    )
 
-    val groupState = remember(mergedValues, disabled, safeMin, safeMax, value, onUpdateValue) {
+    val groupState = remember(mergedValues, formFieldState, safeMin, safeMax, value, onUpdateValue) {
         NativeCheckboxGroupState(
             values = mergedValues,
-            disabled = disabled,
+            disabled = formFieldState.disabled,
+            size = formFieldState.size,
             min = safeMin,
             max = safeMax,
             update = { next, meta ->
                 if (value == null) uncontrolledValues = next
                 onUpdateValue?.invoke(next, meta)
+                formFieldState.triggerInput()
+                formFieldState.triggerChange()
             },
         )
     }
@@ -188,11 +200,11 @@ fun NativeCheckbox(
     uncheckedValue: Any = false,
     value: Any? = null,
     modifier: Modifier = Modifier,
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     focusable: Boolean = true,
     indeterminate: Boolean = false,
     label: String? = null,
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     onUpdateChecked: ((Any) -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     controller: NativeCheckboxController? = null,
@@ -200,7 +212,13 @@ fun NativeCheckbox(
 ) {
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.checkbox
-    val spec = nativeCheckboxSpec(size)
+    val checkboxDefaults = NativeThemeDefaults.componentDefaults.checkbox
+    val formFieldState = rememberNativeFormFieldState(
+        size = size,
+        disabled = disabled,
+        status = null,
+        defaultSize = checkboxDefaults?.size ?: NativeSize.Medium,
+    )
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val pressed by interactionSource.collectIsPressedAsState()
@@ -209,6 +227,8 @@ fun NativeCheckbox(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
     val groupState = LocalNativeCheckboxGroup.current
+    val resolvedSize = groupState?.size ?: formFieldState.size
+    val spec = nativeCheckboxSpec(resolvedSize)
     val inGroup = groupState != null && value != null
     val checkedByGroup = if (inGroup) groupState!!.contains(value!!) else false
     var uncontrolledChecked by remember(defaultChecked) { mutableStateOf(defaultChecked) }
@@ -222,7 +242,7 @@ fun NativeCheckbox(
     val activeMark = checkedState || indeterminate
 
     val limitedByGroup = inGroup && !groupState!!.canToggle(checkedState)
-    val effectiveDisabled = disabled || (groupState?.disabled == true) || limitedByGroup
+    val effectiveDisabled = (disabled ?: groupState?.disabled ?: formFieldState.disabled) || limitedByGroup
     val interactive = !effectiveDisabled
 
     DisposableEffect(controller, focusable, effectiveDisabled, focusRequester, focusManager) {
@@ -250,6 +270,8 @@ fun NativeCheckbox(
         if (checked == null) uncontrolledChecked = next
         onUpdateChecked?.invoke(next)
         onCheckedChange?.invoke(next == checkedValue)
+        formFieldState.triggerInput()
+        formFieldState.triggerChange()
     }
 
     val boxBackground by animateColorAsState(

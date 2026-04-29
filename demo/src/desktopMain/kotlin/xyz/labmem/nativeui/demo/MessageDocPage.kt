@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,19 +38,11 @@ fun MessagePageAdvanced(
 
     DocPageHeader(
         title = "消息 Message",
-        subtitle = "消息用于给出轻量反馈，不打断用户当前流程。",
+        subtitle = "（一般是）从浏览器顶部降下来的神谕。",
     )
 
-    DocIntroSection(
-        summary = "Message 适合提示操作结果、状态变化和短时通知，默认应简洁明确。",
-        notes = listOf(
-            "语义类型建议与业务场景一致：成功/警告/错误应一眼可辨。",
-            "复杂内容可使用 renderContent；需要用户决策时应切换到 Dialog。",
-            "队列场景建议限制可见数量，避免消息堆叠影响主流程。",
-        ),
-    )
 
-    NativeSection(title = "演示", subtitle = "代码为当前卡片实现（省略 import）") {
+    DocSection(title = "演示") {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -88,11 +80,11 @@ fun MessagePageAdvanced(
                         NativeButton(text = "top-right") { onMessagePlacementChange(NativeMessagePlacement.TopRight) }
                     }
                     DocDemoRow {
-                        NativeButton(text = "bottom") { onMessagePlacementChange(NativeMessagePlacement.Bottom) }
+                        NativeButton(text = demoStaticText("bottom")) { onMessagePlacementChange(NativeMessagePlacement.Bottom) }
                         NativeButton(text = "bottom-left") { onMessagePlacementChange(NativeMessagePlacement.BottomLeft) }
                         NativeButton(text = "bottom-right") { onMessagePlacementChange(NativeMessagePlacement.BottomRight) }
                     }
-                    NativeButton(text = "触发一条消息预览", tone = NativeButtonTone.Primary) {
+                    NativeButton(text = demoText("触发一条消息预览"), tone = NativeButtonTone.Primary) {
                         push(
                             NativeMessageItem(
                                 id = 0,
@@ -127,18 +119,18 @@ fun MessagePageAdvanced(
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "信息", tone = NativeButtonTone.Info) {
+                        NativeButton(text = demoText("信息"), tone = NativeButtonTone.Info) {
                             push(NativeMessageItem(id = 0, content = "信息提示", type = NativeMessageType.Info))
                         }
-                        NativeButton(text = "成功", tone = NativeButtonTone.Success) {
+                        NativeButton(text = demoText("成功"), tone = NativeButtonTone.Success) {
                             push(NativeMessageItem(id = 0, content = "操作成功", type = NativeMessageType.Success))
                         }
                     }
                     DocDemoRow {
-                        NativeButton(text = "警告", tone = NativeButtonTone.Warning) {
+                        NativeButton(text = demoText("警告"), tone = NativeButtonTone.Warning) {
                             push(NativeMessageItem(id = 0, content = "请检查参数", type = NativeMessageType.Warning))
                         }
-                        NativeButton(text = "加载中") {
+                        NativeButton(text = demoText("加载中")) {
                             push(
                                 NativeMessageItem(
                                     id = 0,
@@ -150,7 +142,7 @@ fun MessagePageAdvanced(
                         }
                     }
                     DocDemoRow {
-                        NativeButton(text = "错误", tone = NativeButtonTone.Error) {
+                        NativeButton(text = demoText("错误"), tone = NativeButtonTone.Error) {
                             push(NativeMessageItem(id = 0, content = "请求失败", type = NativeMessageType.Error))
                         }
                     }
@@ -165,10 +157,10 @@ fun MessagePageAdvanced(
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "1 秒自动关闭", tone = NativeButtonTone.Primary) {
+                        NativeButton(text = demoText("1 秒自动关闭"), tone = NativeButtonTone.Primary) {
                             push(NativeMessageItem(id = 0, content = "1 秒后关闭", durationMillis = 1000L))
                         }
-                        NativeButton(text = "悬浮不中断计时") {
+                        NativeButton(text = demoText("悬浮不中断计时")) {
                             push(
                                 NativeMessageItem(
                                     id = 0,
@@ -178,7 +170,7 @@ fun MessagePageAdvanced(
                             )
                         }
                     }
-                    NativeButton(text = "常驻消息") {
+                    NativeButton(text = demoText("常驻消息")) {
                         push(
                             NativeMessageItem(
                                 id = 0,
@@ -206,7 +198,7 @@ fun MessagePageAdvanced(
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "不可关闭", tone = NativeButtonTone.Warning) {
+                        NativeButton(text = demoText("不可关闭"), tone = NativeButtonTone.Warning) {
                             push(
                                 NativeMessageItem(
                                     id = 0,
@@ -215,7 +207,7 @@ fun MessagePageAdvanced(
                                 ),
                             )
                         }
-                        NativeButton(text = "隐藏图标") {
+                        NativeButton(text = demoText("隐藏图标")) {
                             push(
                                 NativeMessageItem(
                                     id = 0,
@@ -225,7 +217,7 @@ fun MessagePageAdvanced(
                             )
                         }
                     }
-                    NativeButton(text = "自定义图标") {
+                    NativeButton(text = demoText("自定义图标")) {
                         push(
                             NativeMessageItem(
                                 id = 0,
@@ -253,7 +245,7 @@ fun MessagePageAdvanced(
                         )
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "多行消息", tone = NativeButtonTone.Primary) {
+                    NativeButton(text = demoText("多行消息"), tone = NativeButtonTone.Primary) {
                         push(
                             NativeMessageItem(
                                 id = 0,
@@ -286,7 +278,7 @@ fun MessagePageAdvanced(
                         )
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "自定义内容", tone = NativeButtonTone.Info) {
+                    NativeButton(text = demoText("自定义内容"), tone = NativeButtonTone.Info) {
                         push(
                             NativeMessageItem(
                                 id = 0,
@@ -294,17 +286,21 @@ fun MessagePageAdvanced(
                                 content = "占位",
                                 multiline = true,
                                 renderContent = {
-                                    Text("已完成 2 / 3 个文件上传", color = palette.textMuted)
+                                    Text(demoText("已完成 2 / 3 个文件上传"), color = palette.textMuted)
                                     DocDemoRow {
-                                        Text("查看详情", color = palette.primary, fontSize = 12.sp)
-                                        Text("重试失败项", color = palette.primary, fontSize = 12.sp)
+                                        Text(demoText("查看详情"), color = palette.primary, fontSize = 12.sp)
+                                        Text(demoText("重试失败项"), color = palette.primary, fontSize = 12.sp)
                                     }
                                 },
                                 durationMillis = 5200L,
                             ),
                         )
                     }
-                    Text("onClose 次数：$closeCount", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        demoText("onClose 次数：{count}", mapOf("count" to closeCount)),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 },
                 DocDemoCardSpec(
                     title = "队列展示",
@@ -328,7 +324,7 @@ fun MessagePageAdvanced(
                         }
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "连续触发 8 条", tone = NativeButtonTone.Primary) {
+                    NativeButton(text = demoText("连续触发 8 条"), tone = NativeButtonTone.Primary) {
                         repeat(8) { idx ->
                             val type = when (idx % 5) {
                                 0 -> NativeMessageType.Info
@@ -359,7 +355,7 @@ fun MessagePageAdvanced(
             DocApiRow("type", "NativeMessageType", "Info", "消息类型（Info/Success/Warning/Error/Loading）"),
             DocApiRow("visible", "Boolean", "true", "显示状态"),
             DocApiRow("durationMillis", "Long?", "2400L", "自动关闭时长"),
-            DocApiRow("closable", "Boolean", "true", "是否显示关闭按钮"),
+            DocApiRow("closable", "Boolean?", "null", "显式值优先；null 时读取 Message 全局默认，最终默认 true"),
             DocApiRow("showIcon", "Boolean", "true", "是否显示图标"),
             DocApiRow("icon", "@Composable (() -> Unit)?", "null", "自定义图标"),
             DocApiRow("timestampText", "String?", "null", "时间文本"),
@@ -393,12 +389,4 @@ fun MessagePageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Message 页面已覆盖通知类反馈的主要能力，包含类型、位置、时长、队列与自定义内容。",
-        highlights = listOf(
-            "placement 支持六种方位，且入场与退场方向自动联动。",
-            "type、closable、icon、renderContent 等能力均提供对应示例代码。",
-            "队列示例覆盖高频触发场景，便于验证并发显示与退出节奏。",
-        ),
-    )
 }

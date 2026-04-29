@@ -44,10 +44,11 @@ fun NativeLoadingSpinner(
     color: Color,
     strokeWidth: Float = 1.8f,
     sweepAngle: Float = 300f,
-    durationMillis: Int = 1600,
+    durationMillis: Int? = null,
     scale: Float = 1f,
     trackAlpha: Float = 0f,
 ) {
+    val resolvedDurationMillis = durationMillis ?: NativeThemeDefaults.motion.durationSlow
     val safeScale = scale.coerceAtLeast(0.6f)
     val safeStroke = strokeWidth.coerceIn(1f, 5f)
     val safeSweep = sweepAngle.coerceIn(20f, 340f)
@@ -57,7 +58,7 @@ fun NativeLoadingSpinner(
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(animation = tween(durationMillis, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(animation = tween(resolvedDurationMillis, easing = LinearEasing)),
         label = "nativeLoadingSpinnerPhase",
     )
 
@@ -233,11 +234,12 @@ private fun NativeSpinIndicator(
         return
     }
 
+    val motion = NativeThemeDefaults.motion
     val transition = rememberInfiniteTransition(label = "nativeSpinIcon")
     val rotation by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(1600, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(animation = tween(motion.durationSlow, easing = LinearEasing)),
         label = "nativeSpinIconRotation",
     )
 

@@ -1,6 +1,7 @@
-﻿package xyz.labmem.nativeui.theme
+package xyz.labmem.nativeui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 internal fun buildButtonToneTokens(
     accent: Color,
@@ -499,6 +500,41 @@ internal fun buildTreeTokens(palette: NativePalette): NativeTreeTokens {
     )
 }
 
+internal fun buildScrollbarTokens(palette: NativePalette): NativeScrollbarTokens {
+    return NativeScrollbarTokens(
+        width = 5.dp,
+        height = 5.dp,
+        borderRadius = 5.dp,
+        color = if (palette.isDark) Color(0x66FFFFFF) else Color(0x40000000),
+        colorHover = if (palette.isDark) Color(0x80FFFFFF) else Color(0x66000000),
+    )
+}
+
+internal fun buildCardTokens(palette: NativePalette): NativeCardTokens {
+    return NativeCardTokens(
+        color = palette.card,
+        colorEmbedded = if (palette.isDark) palette.card else palette.cardAlt,
+        colorTarget = palette.primary,
+        textColor = palette.textMuted,
+        titleTextColor = palette.text,
+        borderColor = palette.border,
+        actionColor = palette.cardAlt,
+        boxShadow = if (palette.isDark) Color.Black.copy(alpha = 0.36f) else Color.Black.copy(alpha = 0.13f),
+        closeIconColor = palette.textMuted,
+        closeIconColorHover = palette.text,
+        closeIconColorPressed = palette.text,
+        closeColorHover = if (palette.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f),
+        closeColorPressed = if (palette.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.10f),
+    )
+}
+
+internal fun buildSkeletonTokens(palette: NativePalette): NativeSkeletonTokens {
+    return NativeSkeletonTokens(
+        color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFEEEEEE),
+        colorEnd = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFDDDDDD),
+    )
+}
+
 internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
     return NativeSemanticTokens(
         button = buildButtonTokens(palette),
@@ -516,6 +552,8 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         dialog = buildDialogTokens(palette),
         split = buildSplitTokens(palette),
         tree = buildTreeTokens(palette),
+        scrollbar = buildScrollbarTokens(palette),
+        card = buildCardTokens(palette),
+        skeleton = buildSkeletonTokens(palette),
     )
 }
-

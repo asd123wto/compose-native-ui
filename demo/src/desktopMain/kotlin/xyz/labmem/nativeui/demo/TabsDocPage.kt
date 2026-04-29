@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -99,19 +99,11 @@ fun TabsPageAdvanced() {
 
     DocPageHeader(
         title = "标签页 Tabs",
-        subtitle = "用于同级内容分组与切换，支持类型、尺寸、触发方式、切换拦截与动态增删。",
+        subtitle = "在同一块区域切换内容。",
     )
 
-    DocIntroSection(
-        summary = "本页覆盖 Tabs 的核心交互语义，重点包含 card 可关闭和滚动、展示指令、手动更新指示条，以及 Too Simple 登录注册示例。",
-        notes = listOf(
-            "展示指令：同一个 Tabs 中分别演示 show / if / show:lazy 的状态保留差异。",
-            "手动更新指示条：在手动修改标签与内容后，通过 indicatorVersion 主动刷新。",
-            "card：支持关闭按钮与滚轮横向滚动，标签过多时可继续浏览。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
+    DocSection(title = "组件示例") {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -431,7 +423,7 @@ fun TabsPageAdvanced() {
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeButton(
-                            text = "反转标签和内容",
+                            text = demoText("反转标签和内容"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                         ) {
@@ -452,7 +444,7 @@ fun TabsPageAdvanced() {
                             }
                         }
                         NativeButton(
-                            text = "手动同步指示条",
+                            text = demoText("手动同步指示条"),
                             size = NativeSize.Small,
                             tone = NativeButtonTone.Primary,
                         ) { manualVersion += 1 }
@@ -555,7 +547,7 @@ fun TabsPageAdvanced() {
                             NativeTextField(
                                 value = dynamicContents[activeTab.id].orEmpty(),
                                 onValueChange = { dynamicContents[activeTab.id] = it },
-                                placeholder = "编辑当前标签内容",
+                                placeholder = demoText("编辑当前标签内容"),
                                 clearable = true,
                             )
                         )
@@ -590,7 +582,10 @@ fun TabsPageAdvanced() {
                         NativeTextField(
                             value = dynamicContents[activeTab.id].orEmpty(),
                             onValueChange = { dynamicContents[activeTab.id] = it },
-                            placeholder = "编辑 ${activeTab.title} 的内容",
+                            placeholder = demoText(
+                                "编辑 {title} 的内容",
+                                mapOf("title" to activeTab.title),
+                            ),
                             modifier = Modifier.padding(top = 8.dp),
                             clearable = true,
                         )
@@ -677,18 +672,18 @@ fun TabsPageAdvanced() {
                             if (index == 0) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     AuthFormItem(
-                                        label = "用户名",
+                                        label = demoStaticText("用户名"),
                                         value = loginUser,
                                         onValueChange = { loginUser = it },
                                     )
                                     AuthFormItem(
-                                        label = "密码",
+                                        label = demoStaticText("密码"),
                                         value = loginPwd,
                                         onValueChange = { loginPwd = it },
                                         password = true,
                                     )
                                     NativeButton(
-                                        text = "登录",
+                                        text = demoText("登录"),
                                         tone = NativeButtonTone.Primary,
                                         level = NativeButtonLevel.Secondary,
                                         strong = true,
@@ -699,24 +694,24 @@ fun TabsPageAdvanced() {
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     AuthFormItem(
-                                        label = "用户名",
+                                        label = demoStaticText("用户名"),
                                         value = regUser,
                                         onValueChange = { regUser = it },
                                     )
                                     AuthFormItem(
-                                        label = "密码",
+                                        label = demoStaticText("密码"),
                                         value = regPwd,
                                         onValueChange = { regPwd = it },
                                         password = true,
                                     )
                                     AuthFormItem(
-                                        label = "重复密码",
+                                        label = demoStaticText("重复密码"),
                                         value = regConfirm,
                                         onValueChange = { regConfirm = it },
                                         password = true,
                                     )
                                     NativeButton(
-                                        text = "注册",
+                                        text = demoText("注册"),
                                         tone = NativeButtonTone.Primary,
                                         level = NativeButtonLevel.Secondary,
                                         strong = true,
@@ -735,11 +730,11 @@ fun TabsPageAdvanced() {
     DocApiSection(
         title = "NativeTabs API",
         rows = listOf(
-            DocApiRow("items", "List<String>", "-", "标签项"),
-            DocApiRow("selectedIndex", "Int", "-", "当前选中索引"),
-            DocApiRow("type", "NativeTabsType", "Line", "类型（Bar/Line/Segment/Card）"),
-            DocApiRow("size", "NativeTabsSize", "Medium", "尺寸（Small/Medium/Large）"),
-            DocApiRow("trigger", "NativeTabsTrigger", "Click", "触发方式（Click/Hover）"),
+            DocApiRow("panes / value / onValueChange", "List<NativeTabPane> / String / (String) -> Unit", "-", "推荐的 key/name 驱动模型，对齐 Naive UI pane name"),
+            DocApiRow("items / selectedIndex", "List<String> / Int", "-", "便利适配层；内部会收敛到 pane/key 模型"),
+            DocApiRow("type", "NativeTabsType?", "null", "显式值优先；null 时读取 Tabs 全局默认，最终默认 Line"),
+            DocApiRow("size", "NativeTabsSize?", "null", "显式值优先；null 时读取 Tabs 全局默认，最终默认 Medium"),
+            DocApiRow("trigger", "NativeTabsTrigger?", "null", "显式值优先；null 时读取 Tabs 全局默认，最终默认 Click"),
             DocApiRow("disabledIndices", "Set<Int>", "emptySet()", "禁用索引集合"),
             DocApiRow("fullWidth", "Boolean", "false", "标签是否等宽铺满"),
             DocApiRow("beforeChange", "((Int, Int) -> Boolean)?", "null", "切换前回调，返回 false 阻止切换"),
@@ -753,7 +748,7 @@ fun TabsPageAdvanced() {
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
         ),
         eventRows = listOf(
-            DocApiRow("onSelectedChange", "(Int) -> Unit", "-", "切换回调"),
+            DocApiRow("onValueChange / onSelectedChange", "(String) -> Unit / (Int) -> Unit", "-", "key 模型和 index 便利适配层的切换回调"),
         ),
     )
 
@@ -770,14 +765,6 @@ fun TabsPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Tabs 页面已覆盖从基础切换到复杂业务容器的主要能力，示例以真实交互路径组织。",
-        highlights = listOf(
-            "Card、Segment、触发方式、展示指令、切换前回调均提供单独演示。",
-            "动态增删标签支持自动滚动到选中项与最新项，便于多页签场景。",
-            "NativeTabs 与 NativeTabsContent 的 API 已按职责拆分，文档映射清晰。",
-        ),
-    )
 }
 
 @Composable
@@ -790,7 +777,10 @@ private fun DirectiveStatePane(
     NativeTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = "在 $mode 面板输入后切换观察",
+        placeholder = demoText(
+            "在 {mode} 面板输入后切换观察",
+            mapOf("mode" to mode),
+        ),
         clearable = true,
     )
     Text(

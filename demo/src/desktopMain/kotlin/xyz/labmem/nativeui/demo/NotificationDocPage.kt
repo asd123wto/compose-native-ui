@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,19 +65,11 @@ fun NotificationPageAdvanced(
 
     DocPageHeader(
         title = "通知 Notification",
-        subtitle = "用于展示可堆叠的系统级反馈，支持标题、描述、动作区与位置管理。",
+        subtitle = "通知某人。",
     )
 
-    DocIntroSection(
-        summary = "Notification 适合较完整的信息反馈，常用于任务状态、发布结果、跨页面提示等场景。",
-        notes = listOf(
-            "支持 provider 级位置、最大数量、滚动策略和批量销毁。",
-            "每条通知支持 meta、action、avatar、自定义内容和动态更新。",
-            "额外提供系统级通知能力，用于调用操作系统托盘通知。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
+    DocSection(title = "组件示例") {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -96,7 +88,7 @@ fun NotificationPageAdvanced(
                         }
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "打开默认通知", tone = NativeButtonTone.Primary) {
+                    NativeButton(text = demoText("打开默认通知"), tone = NativeButtonTone.Primary) {
                         push(
                             NativeNotificationItem(
                                 title = "默认通知",
@@ -118,7 +110,7 @@ fun NotificationPageAdvanced(
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "默认") {
+                        NativeButton(text = demoText("默认")) {
                             push(
                                 NativeNotificationItem(
                                     title = "默认通知",
@@ -127,21 +119,21 @@ fun NotificationPageAdvanced(
                                 ),
                             )
                         }
-                        NativeButton(text = "信息", tone = NativeButtonTone.Info) {
+                        NativeButton(text = demoText("信息"), tone = NativeButtonTone.Info) {
                             hostState.info(title = "信息通知", content = "系统配置已同步")
                         }
-                        NativeButton(text = "成功", tone = NativeButtonTone.Success) {
+                        NativeButton(text = demoText("成功"), tone = NativeButtonTone.Success) {
                             hostState.success(title = "成功通知", content = "版本发布成功")
                         }
                     }
                     DocDemoRow {
-                        NativeButton(text = "警告", tone = NativeButtonTone.Warning) {
+                        NativeButton(text = demoText("警告"), tone = NativeButtonTone.Warning) {
                             hostState.warning(title = "警告通知", content = "资源即将耗尽")
                         }
-                        NativeButton(text = "错误", tone = NativeButtonTone.Error) {
+                        NativeButton(text = demoText("错误"), tone = NativeButtonTone.Error) {
                             hostState.error(title = "错误通知", content = "请求失败，请稍后重试")
                         }
-                        NativeButton(text = "加载中") {
+                        NativeButton(text = demoText("加载中")) {
                             hostState.loading(title = "加载通知", content = "任务处理中，请稍候")
                         }
                     }
@@ -159,12 +151,12 @@ fun NotificationPageAdvanced(
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "左上") { onPlacementChange(NativeNotificationPlacement.TopLeft) }
-                        NativeButton(text = "右上") { onPlacementChange(NativeNotificationPlacement.TopRight) }
-                        NativeButton(text = "左下") { onPlacementChange(NativeNotificationPlacement.BottomLeft) }
-                        NativeButton(text = "右下") { onPlacementChange(NativeNotificationPlacement.BottomRight) }
+                        NativeButton(text = demoText("左上")) { onPlacementChange(NativeNotificationPlacement.TopLeft) }
+                        NativeButton(text = demoText("右上")) { onPlacementChange(NativeNotificationPlacement.TopRight) }
+                        NativeButton(text = demoText("左下")) { onPlacementChange(NativeNotificationPlacement.BottomLeft) }
+                        NativeButton(text = demoText("右下")) { onPlacementChange(NativeNotificationPlacement.BottomRight) }
                     }
-                    NativeButton(text = "触发位置预览") {
+                    NativeButton(text = demoText("触发位置预览")) {
                         push(
                             NativeNotificationItem(
                                 title = "位置预览",
@@ -202,7 +194,7 @@ fun NotificationPageAdvanced(
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "2 秒自动关闭", tone = NativeButtonTone.Primary) {
+                        NativeButton(text = demoText("2 秒自动关闭"), tone = NativeButtonTone.Primary) {
                             push(
                                 NativeNotificationItem(
                                     title = "2 秒自动关闭",
@@ -211,7 +203,7 @@ fun NotificationPageAdvanced(
                                 ),
                             )
                         }
-                        NativeButton(text = "悬浮不中断计时") {
+                        NativeButton(text = demoText("悬浮不中断计时")) {
                             push(
                                 NativeNotificationItem(
                                     title = "悬浮不中断计时",
@@ -221,7 +213,7 @@ fun NotificationPageAdvanced(
                             )
                         }
                     }
-                    NativeButton(text = "常驻通知", level = NativeButtonLevel.Secondary) {
+                    NativeButton(text = demoText("常驻通知"), level = NativeButtonLevel.Secondary) {
                         push(
                             NativeNotificationItem(
                                 title = "常驻通知",
@@ -259,7 +251,7 @@ fun NotificationPageAdvanced(
                         )
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "打开复杂通知", tone = NativeButtonTone.Info) {
+                    NativeButton(text = demoText("打开复杂通知"), tone = NativeButtonTone.Info) {
                         push(
                             NativeNotificationItem(
                                 title = "发布任务",
@@ -275,15 +267,15 @@ fun NotificationPageAdvanced(
                                         Text("A", color = Color.White, fontWeight = FontWeight.Bold)
                                     }
                                 },
-                                meta = { Text("刚刚", color = palette.textMuted, fontSize = 12.sp) },
+                                meta = { Text(demoText("刚刚"), color = palette.textMuted, fontSize = 12.sp) },
                                 action = {
                                     NativeButton(
-                                        text = "查看详情",
+                                        text = demoText("查看详情"),
                                         size = NativeSize.Small,
                                         level = NativeButtonLevel.Secondary,
                                     ) {}
                                     NativeButton(
-                                        text = "标记已读",
+                                        text = demoText("标记已读"),
                                         size = NativeSize.Small,
                                         tone = NativeButtonTone.Primary,
                                         level = NativeButtonLevel.Secondary,
@@ -334,7 +326,7 @@ fun NotificationPageAdvanced(
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "开始上传", tone = NativeButtonTone.Primary) {
+                        NativeButton(text = demoText("开始上传"), tone = NativeButtonTone.Primary) {
                             if (updatingId == 0L) {
                                 updatingId = push(
                                     NativeNotificationItem(
@@ -351,7 +343,7 @@ fun NotificationPageAdvanced(
                                 }
                             }
                         }
-                        NativeButton(text = "标记完成", tone = NativeButtonTone.Success) {
+                        NativeButton(text = demoText("标记完成"), tone = NativeButtonTone.Success) {
                             if (updatingId != 0L) {
                                 hostState.update(updatingId) {
                                     it.copy(
@@ -391,9 +383,9 @@ fun NotificationPageAdvanced(
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "max=3", size = NativeSize.Small) { onMaxChange(3) }
-                        NativeButton(text = "max=5", size = NativeSize.Small) { onMaxChange(5) }
-                        NativeButton(text = "max=8", size = NativeSize.Small) { onMaxChange(8) }
+                        NativeButton(text = demoStaticText("max=3"), size = NativeSize.Small) { onMaxChange(3) }
+                        NativeButton(text = demoStaticText("max=5"), size = NativeSize.Small) { onMaxChange(5) }
+                        NativeButton(text = demoStaticText("max=8"), size = NativeSize.Small) { onMaxChange(8) }
                     }
                     DocDemoRow {
                         NativeButton(
@@ -402,7 +394,7 @@ fun NotificationPageAdvanced(
                             level = NativeButtonLevel.Secondary,
                             onClick = { onScrollableChange(!scrollable) },
                         )
-                        NativeButton(text = "连续触发 8 条", tone = NativeButtonTone.Primary, size = NativeSize.Small) {
+                        NativeButton(text = demoText("连续触发 8 条"), tone = NativeButtonTone.Primary, size = NativeSize.Small) {
                             repeat(8) { idx ->
                                 val type = when (idx % 5) {
                                     0 -> NativeNotificationType.Info
@@ -421,7 +413,14 @@ fun NotificationPageAdvanced(
                             }
                         }
                     }
-                    Text("当前配置：max=$max，scrollable=$scrollable", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        demoText(
+                            "当前配置：max={max}，scrollable={scrollable}",
+                            mapOf("max" to max, "scrollable" to scrollable),
+                        ),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 },
                 DocDemoCardSpec(
                     title = "销毁控制",
@@ -439,7 +438,7 @@ fun NotificationPageAdvanced(
                 ) {
                     var lastId by remember { mutableLongStateOf(0L) }
                     DocDemoRow {
-                        NativeButton(text = "创建可销毁通知", size = NativeSize.Small) {
+                        NativeButton(text = demoText("创建可销毁通知"), size = NativeSize.Small) {
                             val createdId = push(
                                 NativeNotificationItem(
                                     title = "可手动销毁",
@@ -450,7 +449,7 @@ fun NotificationPageAdvanced(
                             hostState.update(createdId) { it.copy(content = "通知 id = $createdId") }
                         }
                         NativeButton(
-                            text = "按 id 销毁",
+                            text = demoText("按 id 销毁"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                             onClick = {
@@ -458,14 +457,18 @@ fun NotificationPageAdvanced(
                             },
                         )
                         NativeButton(
-                            text = "全部清空",
+                            text = demoText("全部清空"),
                             size = NativeSize.Small,
                             tone = NativeButtonTone.Warning,
                             level = NativeButtonLevel.Secondary,
                             onClick = { hostState.destroyAll() },
                         )
                     }
-                    Text("onClose 次数：$closeCount", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        demoText("onClose 次数：{count}", mapOf("count" to closeCount)),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 },
                 DocDemoCardSpec(
                     title = "系统级通知",
@@ -489,7 +492,7 @@ fun NotificationPageAdvanced(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        NativeButton(text = "发送系统通知", tone = NativeButtonTone.Primary) {
+                        NativeButton(text = demoText("发送系统通知"), tone = NativeButtonTone.Primary) {
                             val ok = NativeSystemNotificationManager.notify(
                                 title = "NativeUI 桌面通知",
                                 content = "系统级通知已触发",
@@ -504,7 +507,7 @@ fun NotificationPageAdvanced(
                             }
                         }
                         NativeButton(
-                            text = "发送系统警告",
+                            text = demoText("发送系统警告"),
                             tone = NativeButtonTone.Warning,
                             level = NativeButtonLevel.Secondary,
                             onClick = {
@@ -523,7 +526,11 @@ fun NotificationPageAdvanced(
                             .border(1.dp, palette.border, RoundedCornerShape(NativeThemeDefaults.metrics.radiusMedium))
                             .padding(10.dp),
                     ) {
-                        Text("系统通知结果：$systemResult", color = palette.textMuted, fontSize = 12.sp)
+                        Text(
+                            demoText("系统通知结果：{result}", mapOf("result" to systemResult)),
+                            color = palette.textMuted,
+                            fontSize = 12.sp,
+                        )
                     }
                 },
             ) },
@@ -536,7 +543,7 @@ fun NotificationPageAdvanced(
             DocApiRow("id", "Long", "0L", "通知唯一标识（create 时自动分配）"),
             DocApiRow("title / content", "String / String?", "- / null", "标题与正文"),
             DocApiRow("type", "NativeNotificationType", "Default", "类型（Default/Info/Success/Warning/Error/Loading）"),
-            DocApiRow("closable", "Boolean", "true", "是否显示关闭按钮"),
+            DocApiRow("closable", "Boolean?", "null", "显式值优先；null 时读取 Notification 全局默认，最终默认 true"),
             DocApiRow("durationMillis", "Long?", "4500L", "自动关闭时长；null 表示常驻"),
             DocApiRow("keepAliveOnHover", "Boolean", "true", "悬浮时是否暂停倒计时"),
             DocApiRow("showIcon", "Boolean", "true", "是否显示图标"),
@@ -587,12 +594,4 @@ fun NotificationPageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Notification 已按统一标准完成：组件能力、示例代码、API 表与系统级通知均已落地。",
-        highlights = listOf(
-            "支持 placement、max、scrollable、destroyAll 等 provider 级能力。",
-            "支持 action/meta/avatar/custom content 与动态更新的复杂通知形态。",
-            "增加了系统级通知（托盘通知）并提供不可用时的应用内回退方案。",
-        ),
-    )
 }

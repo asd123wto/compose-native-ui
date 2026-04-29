@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,19 +52,11 @@ fun ColorPickerPageAdvanced(
 ) {
     DocPageHeader(
         title = "颜色选择器 Color Picker",
-        subtitle = "选择颜色时使用它，文档页按 Naive UI color-picker 的 zhCN demo 顺序组织，并保留 Compose Desktop 的可实现差异说明。",
+        subtitle = "和真实世界比起来，它的空间是不连续的。",
     )
 
-    DocIntroSection(
-        summary = "NativeColorPicker 对齐 Naive UI 的触发器、调色板、色相条、透明度条、模式切换、色板和动作区结构，实现了数据录入组件所需的主线行为。",
-        notes = listOf(
-            "支持 rgb / hex / hsl / hsv 四种模式；一旦在某个模式下确认颜色，组件值会跟随该模式输出。",
-            "show-preview 在 Compose Desktop 中通过系统颜色选择器近似浏览器原生颜色输入，不是 DOM 的 input[type=color] 原样实现。",
-            "Naive UI 的 to 和 trigger 插槽 ref 属于 DOM/Teleport 能力，Compose Desktop 没有 1:1 对应 API，文档页会在 API 表里单独标注。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI color-picker zhCN demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 colorPickerCard(
@@ -184,7 +176,7 @@ fun ColorPickerPageAdvanced(
                     var color by remember { mutableStateOf("#18A058") }
                     NativeForm(model = mapOf("color" to color)) {
                         NativeFormItem(
-                            label = "颜色（#18A058）",
+                            label = demoStaticText("颜色（#18A058）"),
                             path = "color",
                             rule = NativeFormRule(
                                 trigger = setOf("change"),
@@ -328,7 +320,7 @@ fun ColorPickerPageAdvanced(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         NativeColorPicker()
-                        NativeButton(text = "Stop mousedown", level = NativeButtonLevel.Secondary, onClick = {})
+                        NativeButton(text = demoStaticText("Stop mousedown"), level = NativeButtonLevel.Secondary, onClick = {})
                     }
                 },
             )
@@ -345,8 +337,8 @@ fun ColorPickerPageAdvanced(
             DocApiRow("placement", "NativeColorPickerPlacement", "BottomStart", "面板弹出位置。"),
             DocApiRow("showAlpha", "Boolean", "true", "是否显示 alpha 通道滑块。"),
             DocApiRow("showPreview", "Boolean", "false", "是否显示颜色预览块，并可触发桌面原生选色。"),
-            DocApiRow("size", "NativeSize", "Medium", "触发器尺寸。"),
-            DocApiRow("disabled", "Boolean", "false", "是否禁用。"),
+            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem 或 ColorPicker 全局默认，最终默认 Medium。"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
             DocApiRow("swatches", "List<String>?", "null", "底部预设色板。"),
             DocApiRow("actions", "List<NativeColorPickerAction>?", "null", "显示确认、清除动作。"),
             DocApiRow("renderLabel / label", "Composable slot", "null", "自定义触发器内部文本内容。"),
@@ -365,14 +357,6 @@ fun ColorPickerPageAdvanced(
         ),
     )
 
-    DocSummarySection(
-        summary = "Color Picker 的 demo 已按 Naive UI 的 zhCN 页面顺序落齐，并补充了 Compose Desktop 下无法 1:1 对应的 API 差异说明。",
-        highlights = listOf(
-            "主线 demo 已覆盖：基础、不透明度、尺寸、禁用、模式、可清除、表单、色板、自定义触发器、原生预览和 close debug。",
-            "原生颜色选择器能力在桌面端用系统颜色选择器近似实现，保留了“点击预览块唤起系统选色”的使用路径。",
-            "Compose 扩展能力没有混进 Naive UI demo 卡片里，而是集中放在 API 中说明，避免文档页偏离参考实现。",
-        ),
-    )
 }
 
 private fun colorPickerCard(

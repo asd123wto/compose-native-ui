@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,19 +26,11 @@ fun DialogPageAdvanced() {
 
     DocPageHeader(
         title = "对话框 Dialog",
-        subtitle = "用于关键操作前的确认与阻断式交互。",
+        subtitle = "执行之前，请确认。",
     )
 
-    DocIntroSection(
-        summary = "Dialog 用于承载删除、发布、覆盖等高风险操作前的确认流程，支持主窗口内弹层和屏幕居中独立窗口两种模式。",
-        notes = listOf(
-            "默认不允许通过 ESC 和遮罩点击关闭，避免误触打断流程。",
-            "可通过 confirmText、cancelText、closable、closeOnEsc、closeOnClickOutside 调整交互策略。",
-            "推荐将高风险操作的确认按钮语义写清楚，避免仅用“确定/取消”。",
-        ),
-    )
 
-    NativeSection(title = "组件实例", subtitle = "代码展示为当前卡片实际实现（省略 import）") {
+    DocSection(title = "组件实例", subtitle = "代码展示为当前卡片实际实现（省略 import）") {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -65,8 +57,12 @@ fun DialogPageAdvanced() {
                     """.trimIndent() },
                 ) {
                     DocDemoRow {
-                        NativeButton(text = "打开基础弹窗", tone = NativeButtonTone.Primary) { basicOpen = true }
-                        Text("状态：$status", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+                        NativeButton(text = demoText("打开基础弹窗"), tone = NativeButtonTone.Primary) { basicOpen = true }
+                        Text(
+                            demoText("状态：{status}", mapOf("status" to status)),
+                            color = NativeThemeDefaults.palette.textMuted,
+                            fontSize = 12.sp,
+                        )
                     }
                 },
                 DocDemoCardSpec(
@@ -90,7 +86,7 @@ fun DialogPageAdvanced() {
                         )
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "打开自定义文案", tone = NativeButtonTone.Info) { customTextOpen = true }
+                    NativeButton(text = demoText("打开自定义文案"), tone = NativeButtonTone.Info) { customTextOpen = true }
                 },
                 DocDemoCardSpec(
                     title = "隐藏右上角关闭",
@@ -106,7 +102,7 @@ fun DialogPageAdvanced() {
                         )
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "打开不可右上角关闭", tone = NativeButtonTone.Warning) { noCloseOpen = true }
+                    NativeButton(text = demoText("打开不可右上角关闭"), tone = NativeButtonTone.Warning) { noCloseOpen = true }
                 },
                 DocDemoCardSpec(
                     title = "默认关闭策略",
@@ -121,7 +117,7 @@ fun DialogPageAdvanced() {
                         )
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "打开默认关闭策略") { dismissOpen = true }
+                    NativeButton(text = demoText("打开默认关闭策略")) { dismissOpen = true }
                 },
                 DocDemoCardSpec(
                     title = "允许 ESC 与遮罩关闭",
@@ -139,7 +135,7 @@ fun DialogPageAdvanced() {
                         )
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "打开 ESC/遮罩可关闭示例") { softCloseOpen = true }
+                    NativeButton(text = demoText("打开 ESC/遮罩可关闭示例")) { softCloseOpen = true }
                 },
                 DocDemoCardSpec(
                     title = "屏幕居中弹窗",
@@ -155,7 +151,7 @@ fun DialogPageAdvanced() {
                         )
                     """.trimIndent() },
                 ) {
-                    NativeButton(text = "打开屏幕居中弹窗", tone = NativeButtonTone.Success) { screenCenterOpen = true }
+                    NativeButton(text = demoText("打开屏幕居中弹窗"), tone = NativeButtonTone.Success) { screenCenterOpen = true }
                 },
             ) },
         )
@@ -168,11 +164,11 @@ fun DialogPageAdvanced() {
             DocApiRow("mode", "NativeDialogMode", "InWindow", "弹窗模式：主窗口内或屏幕居中"),
             DocApiRow("title", "String", "-", "弹窗标题"),
             DocApiRow("content", "String", "-", "弹窗正文"),
-            DocApiRow("confirmText", "String", "\"确定\"", "确认按钮文案"),
-            DocApiRow("cancelText", "String", "\"取消\"", "取消按钮文案"),
-            DocApiRow("closable", "Boolean", "true", "是否显示右上角关闭按钮"),
-            DocApiRow("closeOnEsc", "Boolean", "false", "是否允许按 ESC 关闭"),
-            DocApiRow("closeOnClickOutside", "Boolean", "false", "是否允许点击遮罩关闭"),
+            DocApiRow("confirmText", "String?", "locale.dialogConfirmText", "确认按钮文案"),
+            DocApiRow("cancelText", "String?", "locale.dialogCancelText", "取消按钮文案"),
+            DocApiRow("closable", "Boolean?", "null", "显式值优先；null 时读取 Dialog 全局默认，最终默认 true"),
+            DocApiRow("closeOnEsc", "Boolean?", "null", "显式值优先；null 时读取 Dialog 全局默认，最终默认 false"),
+            DocApiRow("closeOnClickOutside", "Boolean?", "null", "显式值优先；null 时读取 Dialog 全局默认，最终默认 false"),
             DocApiRow("modifier", "Modifier", "Modifier", "面板修饰符"),
         ),
         eventRows = listOf(
@@ -182,14 +178,6 @@ fun DialogPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Dialog 页面覆盖了默认确认、自定义文案、关闭策略和两种弹窗模式，适合用作整个框架里阻断式交互的参考实现。",
-        highlights = listOf(
-            "默认交互偏安全，不会因为 ESC 或遮罩误触而中断流程。",
-            "支持主窗口内弹层与屏幕居中独立弹窗两种展示方式。",
-            "所有示例代码都对应当前页面真实可运行的实现。",
-        ),
-    )
 
     NativeDialog(
         show = basicOpen,

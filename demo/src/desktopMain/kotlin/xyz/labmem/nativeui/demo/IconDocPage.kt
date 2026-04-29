@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,19 +52,11 @@ import xyz.labmem.nativexicons.NativeXIcons
 fun IconPageAdvanced() {
     DocPageHeader(
         title = "图标 Icon",
-        subtitle = "按 Naive UI icon 的 zhCN demo 与 API 实现，并补充全量 xicons 图标预览选择。",
+        subtitle = "naive-ui 推荐使用 [xicons](https://xicons.org) 作为图标库。",
     )
 
-    DocIntroSection(
-        summary = "NativeIcon 对齐 Naive UI 的 n-icon。xicons 全量 SVG 现在以单 bundle 形式打包，运行时先安装到本地缓存，再按需读取。",
-        notes = listOf(
-            "进入 Icon 页不会立刻读取全量 manifest，只有点击“加载图标库”后才会访问 NativeXIcons.all。",
-            "Naive UI 的 component: Component 在 Compose 侧对应为 DrawableResource 或 NativeXIcon 图标引用。",
-            "全量图标资源不再以 2 万多个散文件直接进入 runtime classpath。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "顺序对齐 Naive UI icon zhCN demo") {
+    DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
                 iconCard(
@@ -121,7 +113,7 @@ fun IconPageAdvanced() {
         }
     }
 
-    NativeSection(title = "图标预览选择", subtitle = "点击后加载全量 xicons 注册表，再筛选、预览并选取图标") {
+    DocSection(title = "图标预览选择", subtitle = "点击后加载全量 xicons 注册表，再筛选、预览并选取图标") {
         DocCardColumn {
             listOf(
                 iconCard(
@@ -167,14 +159,6 @@ fun IconPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Icon 当前对齐了 Naive UI icon 页的 4 张 demo 卡，并补充了全量 xicons 图标注册表和预览选择器。",
-        highlights = listOf(
-            "基础用法、深度、自定义图标、图标背景容器均已接通。",
-            "全量 xicons 以单 bundle 资源打包，首次运行安装到本地缓存，再按需读取。",
-            "进入 Icon 页不会立刻读取 manifest，只有点击加载图标库后才会访问 NativeXIcons.all。",
-        ),
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -191,7 +175,7 @@ private fun IconPickerDemo() {
     var selectedIcon by remember { mutableStateOf<NativeXIconRef?>(null) }
 
     val packOptions = remember(packs) {
-        listOf(NativeSelectOption(label = "全部", value = "__all__")) +
+        listOf(NativeSelectOption(label = demoStaticText("全部"), value = "__all__")) +
             packs.map { NativeSelectOption(label = it, value = it) }
     }
 
@@ -211,7 +195,7 @@ private fun IconPickerDemo() {
         if (!libraryLoaded) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "图标预览不会在进入页面时自动读取全量 manifest。点击下方按钮后才开始加载图标库。",
+                    text = demoText("图标预览不会在进入页面时自动读取全量 manifest。点击下方按钮后才开始加载图标库。"),
                     color = palette.textMuted,
                     fontSize = 12.sp,
                 )
@@ -248,7 +232,7 @@ private fun IconPickerDemo() {
                 modifier = Modifier.width(320.dp),
                 value = keyword,
                 onValueChange = { keyword = it },
-                placeholder = "输入图标名称或包名筛选",
+                placeholder = demoText("输入图标名称或包名筛选"),
                 clearable = true,
             )
             NativeSelect(
@@ -293,7 +277,10 @@ private fun IconPickerDemo() {
         }
 
         Text(
-            text = "匹配 ${matchedIcons.size} 个，当前展示 ${visibleIcons.size} 个",
+            text = demoText(
+                "匹配 {matched} 个，当前展示 {visible} 个",
+                mapOf("matched" to matchedIcons.size, "visible" to visibleIcons.size),
+            ),
             color = palette.textMuted,
             fontSize = 12.sp,
         )

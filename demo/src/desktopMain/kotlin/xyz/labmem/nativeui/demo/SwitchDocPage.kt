@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,19 +43,11 @@ fun SwitchPageAdvanced() {
 
     DocPageHeader(
         title = "开关 Switch",
-        subtitle = "开关用于在两个状态之间切换，支持尺寸、内容、图标、加载、自定义值与轨道样式。",
+        subtitle = "我有一个 Switch，不过没时间玩。每每这个时候，我都会回忆起童年玩 NDS 的快乐时光。",
     )
 
-    DocIntroSection(
-        summary = "Switch 适合承载“即时生效”的开关行为，例如配置启停、功能打开/关闭、策略切换等场景。",
-        notes = listOf(
-            "默认提供布尔值模式，也支持 checkedValue / uncheckedValue 的自定义值模式。",
-            "可通过 railStyle 按 focused/checked 状态动态改轨道颜色，接近 Naive UI 的颜色自定义能力。",
-            "加载态下会阻止切换，并支持 spinProps 调整加载图标。",
-        ),
-    )
 
-    NativeSection(title = "组件示例", subtitle = "代码为当前卡片实现（省略 import）") {
+    DocSection(title = "组件示例") {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -84,7 +76,11 @@ fun SwitchPageAdvanced() {
                             disabled = true,
                         )
                     }
-                    Text("当前值：$basicValue", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        demoText("当前值：{value}", mapOf("value" to basicValue)),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 },
                 DocDemoCardSpec(
                     title = "尺寸",
@@ -118,8 +114,8 @@ fun SwitchPageAdvanced() {
                     NativeSwitch(
                         value = contentValue,
                         onValueChange = { contentValue = it as Boolean },
-                        checkedContent = { Text("自然赠予你，树冠 微风 肩头的暴雨", fontWeight = FontWeight.Medium) },
-                        uncheckedContent = { Text("片刻后生成，平衡 忠诚 不息的身体", fontWeight = FontWeight.Medium) },
+                        checkedContent = { Text(demoText("自然赠予你，树冠 微风 肩头的暴雨"), fontWeight = FontWeight.Medium) },
+                        uncheckedContent = { Text(demoText("片刻后生成，平衡 忠诚 不息的身体"), fontWeight = FontWeight.Medium) },
                     )
                 },
                 DocDemoCardSpec(
@@ -167,7 +163,11 @@ fun SwitchPageAdvanced() {
                         )
                     }
                     Text(
-                text = if (loading) "异步更新中，请稍候" else "当前值：$loadingValue",
+                text = if (loading) {
+                    demoText("异步更新中，请稍候")
+                } else {
+                    demoText("当前值：{value}", mapOf("value" to loadingValue))
+                },
                         color = palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -201,7 +201,7 @@ fun SwitchPageAdvanced() {
                             },
                         )
                         NativeButton(
-                            text = "重置",
+                            text = demoText("重置"),
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Secondary,
                             onClick = {
@@ -210,7 +210,11 @@ fun SwitchPageAdvanced() {
                             },
                         )
                     }
-                    Text("最近一次回调值：$eventValue", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        demoText("最近一次回调值：{value}", mapOf("value" to eventValue)),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 },
                 DocDemoCardSpec(
                     title = "非受控模式",
@@ -233,7 +237,11 @@ fun SwitchPageAdvanced() {
                                 uncontrolledValueText = next.toString()
                             },
                         )
-                        Text("当前内部值：$uncontrolledValueText", color = palette.textMuted, fontSize = 12.sp)
+                        Text(
+                            demoText("当前内部值：{value}", mapOf("value" to uncontrolledValueText)),
+                            color = palette.textMuted,
+                            fontSize = 12.sp,
+                        )
                     }
                 },
                 DocDemoCardSpec(
@@ -256,7 +264,11 @@ fun SwitchPageAdvanced() {
                         uncheckedValue = "周末支持一下",
                         onValueChange = { customValue = it },
                     )
-                    Text("当前值：$customValue", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        demoText("当前值：{value}", mapOf("value" to customValue)),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 },
                 DocDemoCardSpec(
                     title = "形状与橡皮筋",
@@ -286,7 +298,7 @@ fun SwitchPageAdvanced() {
                             onValueChange = { shapeRound = it as Boolean },
                         )
                     }
-                    Text("左侧为方形，右侧关闭橡皮筋。", color = palette.textMuted, fontSize = 12.sp)
+                    Text(demoText("左侧为方形，右侧关闭橡皮筋。"), color = palette.textMuted, fontSize = 12.sp)
                 },
                 DocDemoCardSpec(
                     title = "自定义轨道颜色",
@@ -335,8 +347,8 @@ fun SwitchPageAdvanced() {
                                 )
                             }
                         },
-                        checkedContent = { Text("傍晚六点下班", fontWeight = FontWeight.Medium) },
-                        uncheckedContent = { Text("午夜零点下班", fontWeight = FontWeight.Medium) },
+                        checkedContent = { Text(demoText("傍晚六点下班"), fontWeight = FontWeight.Medium) },
+                        uncheckedContent = { Text(demoText("午夜零点下班"), fontWeight = FontWeight.Medium) },
                     )
                 },
                 DocDemoCardSpec(
@@ -461,9 +473,9 @@ fun SwitchPageAdvanced() {
             DocApiRow("defaultValue", "Any", "false", "非受控模式默认值"),
             DocApiRow("checkedValue", "Any", "true", "选中值"),
             DocApiRow("uncheckedValue", "Any", "false", "未选中值"),
-            DocApiRow("disabled", "Boolean", "false", "禁用状态"),
+            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false"),
             DocApiRow("loading", "Boolean", "false", "加载状态（阻止切换）"),
-            DocApiRow("size", "NativeSwitchSize", "Medium", "开关尺寸：Small/Medium/Large"),
+            DocApiRow("size", "NativeSwitchSize?", "null", "显式值优先；null 时继承 FormItem 或 Switch 全局默认，最终默认 Medium"),
             DocApiRow("round", "Boolean", "true", "是否圆角开关"),
             DocApiRow("rubberBand", "Boolean", "true", "按压时是否启用橡皮筋形变"),
             DocApiRow(
@@ -493,12 +505,4 @@ fun SwitchPageAdvanced() {
         ),
     )
 
-    DocSummarySection(
-        summary = "Switch 已按当前项目规范接入：文档结构、示例代码、API 表格和主题 token 全量打通。",
-        highlights = listOf(
-            "覆盖 Naive UI Switch 主要能力：尺寸、内容、加载、事件、自定义值、形状、颜色、图标。",
-            "支持受控/非受控两种用法，并提供 onUpdateValue 兼容 Naive 命名习惯。",
-            "轨道与按钮颜色统一走主题语义 token，避免组件内硬编码。",
-        ),
-    )
 }

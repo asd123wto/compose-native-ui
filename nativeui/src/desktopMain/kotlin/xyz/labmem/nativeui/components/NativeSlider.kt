@@ -120,7 +120,7 @@ fun NativeSlider(
     modifier: Modifier = Modifier,
     defaultValue: NativeSliderValue = NativeSliderSingleValue(0f),
     marks: Map<Float, NativeSliderMark> = emptyMap(),
-    disabled: Boolean = false,
+    disabled: Boolean? = null,
     formatTooltip: ((Float) -> String)? = null,
     keyboard: Boolean = true,
     min: Float = 0f,
@@ -131,7 +131,7 @@ fun NativeSlider(
     reverse: Boolean = false,
     tooltip: Boolean = true,
     showTooltip: Boolean = false,
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     onUpdateValue: ((NativeSliderValue) -> Unit)? = null,
     onDragStart: (() -> Unit)? = null,
     onDragEnd: (() -> Unit)? = null,
@@ -139,7 +139,16 @@ fun NativeSlider(
 ) {
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.slider
-    val spec = remember(size) { nativeSliderSpec(size) }
+    val sliderDefaults = NativeThemeDefaults.componentDefaults.slider
+    val formFieldState = rememberNativeFormFieldState(
+        size = null,
+        disabled = disabled,
+        status = null,
+        defaultSize = sliderDefaults?.size ?: NativeSize.Medium,
+    )
+    val resolvedDisabled = formFieldState.disabled
+    val resolvedSize = size ?: sliderDefaults?.size ?: NativeSize.Medium
+    val spec = remember(resolvedSize) { nativeSliderSpec(resolvedSize) }
     val thumbPx = with(LocalDensity.current) { spec.thumbSize.toPx() }
     val focusRequesters = remember { listOf(FocusRequester(), FocusRequester()) }
     val effectiveRange = range
@@ -162,6 +171,8 @@ fun NativeSlider(
         if (value == null) uncontrolledValue = next
         onValueChange?.invoke(next)
         onUpdateValue?.invoke(next)
+        formFieldState.triggerInput()
+        formFieldState.triggerChange()
     }
 
     fun updateHandle(index: Int, rawValue: Float) {
@@ -187,14 +198,14 @@ fun NativeSlider(
     }
 
     fun updateFromPosition(index: Int, primary: Float) {
-        if (disabled) return
+        if (resolvedDisabled) return
         val railLength = if (vertical) railSize.height.toFloat() else railSize.width.toFloat()
         val next = nativeSliderPositionToValue(primary, railLength, vertical, reverse, min, max, thumbPx)
         updateHandle(index, next)
     }
 
     fun beginDrag(index: Int, primary: Float) {
-        if (disabled) return
+        if (resolvedDisabled) return
         focusHandle(index)
         if (!dragging) {
             dragging = true
@@ -213,7 +224,7 @@ fun NativeSlider(
 
     val railColor by animateColorAsState(
         targetValue = when {
-            disabled -> tokens.railDisabled
+            resolvedDisabled -> tokens.railDisabled
             dragging -> tokens.rail.pressed
             hoverIndex >= 0 -> tokens.rail.hover
             else -> tokens.rail.rest
@@ -223,7 +234,7 @@ fun NativeSlider(
     )
     val fillColor by animateColorAsState(
         targetValue = when {
-            disabled -> tokens.fillDisabled
+            resolvedDisabled -> tokens.fillDisabled
             dragging -> tokens.fill.pressed
             hoverIndex >= 0 -> tokens.fill.hover
             else -> tokens.fill.rest
@@ -236,7 +247,7 @@ fun NativeSlider(
         NativeVerticalSliderLayout(
             modifier = modifier,
             spec = spec,
-            disabled = disabled,
+            disabled = resolvedDisabled,
             tooltip = tooltip,
             showTooltip = showTooltip,
             marks = marks,
@@ -277,7 +288,7 @@ fun NativeSlider(
         NativeHorizontalSliderLayout(
             modifier = modifier,
             spec = spec,
-            disabled = disabled,
+            disabled = resolvedDisabled,
             tooltip = tooltip,
             showTooltip = showTooltip,
             marks = marks,

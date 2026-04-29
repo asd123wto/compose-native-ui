@@ -1,4 +1,4 @@
-package xyz.labmem.nativeui.demo
+﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,26 +52,18 @@ fun GridPageAdvanced() {
     DocLazyPage {
         item {
             DocPageHeader(
-        title = "栅格 Grid",
-        subtitle = "按 Naive UI Grid 文档顺序重排：single-column 页面，每个示例单独成卡片并可直接操作。",
-    )
+                title = "栅格 Grid",
+                subtitle = "基于 CSS Grid，响应式，远离 IE。",
+            )
 
         }
 
         item {
-            DocIntroSection(
-        summary = "本页结构已对齐 Naive UI：basic、gap、offset、responsive、responsive-item、collapse、layout-shift-disabled、grid-basic-debug。",
-        notes = listOf(
-            "基础示例统一使用绿色色块，优先保证“占位关系”一眼可见。",
-            "响应式示例分别演示 Self 与 Screen 两种模式；Screen 模式按屏幕宽度断点计算。",
-            "折叠示例补齐动态项数、折叠行数与 suffix 行尾节点，交互与文档语义一致。",
-        ),
-    )
 
         }
 
         item {
-            NativeSection(title = "组件示例", subtitle = "单列展示，和 Naive UI Grid 页面阅读方式一致") {
+            DocSection(title = "组件示例") {
         DocCardColumn(
             cards = { listOf(
                 DocDemoCardSpec(
@@ -129,10 +121,10 @@ fun GridPageAdvanced() {
                     GridPanel {
                         NativeGrid(cols = 4, xGap = 12.dp) {
                             NativeGridItem(offset = 1) {
-                                GridBlock(label = "offset=1", toneIndex = 0)
+                                GridBlock(label = demoStaticText("offset=1"), toneIndex = 0)
                             }
                             NativeGridItem(offset = 1) {
-                                GridBlock(label = "offset=1", toneIndex = 1)
+                                GridBlock(label = demoStaticText("offset=1"), toneIndex = 1)
                             }
                         }
                     }
@@ -162,27 +154,31 @@ fun GridPageAdvanced() {
                         }
                     """.trimIndent() },
                 ) {
-                    Text("Self 响应式", color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
+                    Text(demoText("Self 响应式"), color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
                     DocDemoRow {
                         NativeButton(
-                            text = "窄容器",
+                            text = demoText("窄容器"),
                             size = NativeSize.Small,
                             level = if (selfResponsiveWidth == 560) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { selfResponsiveWidth = 560 },
                         )
                         NativeButton(
-                            text = "中容器",
+                            text = demoText("中容器"),
                             size = NativeSize.Small,
                             level = if (selfResponsiveWidth == 760) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { selfResponsiveWidth = 760 },
                         )
                         NativeButton(
-                            text = "宽容器",
+                            text = demoText("宽容器"),
                             size = NativeSize.Small,
                             level = if (selfResponsiveWidth == 980) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { selfResponsiveWidth = 980 },
                         )
-                        Text("预览宽度：${selfResponsiveWidth}dp", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+                        Text(
+                            demoText("预览宽度：{width}dp", mapOf("width" to selfResponsiveWidth)),
+                            color = NativeThemeDefaults.palette.textMuted,
+                            fontSize = 12.sp,
+                        )
                     }
                     Box(
                         modifier = Modifier
@@ -207,7 +203,7 @@ fun GridPageAdvanced() {
                             }
                         }
                     }
-                    Text("Screen 响应式（按屏幕断点）", color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
+                    Text(demoText("Screen 响应式（按屏幕断点）"), color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
                     GridPanel {
                         NativeGrid(
                             cols = 2,
@@ -243,26 +239,30 @@ fun GridPageAdvanced() {
                 ) {
                     DocDemoRow {
                         NativeButton(
-                            text = "窄",
+                            text = demoText("窄"),
                             size = NativeSize.Small,
                             level = if (itemResponsiveWidth == 380) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { itemResponsiveWidth = 380 },
                         )
                         NativeButton(
-                            text = "中",
+                            text = demoText("中"),
                             size = NativeSize.Small,
                             level = if (itemResponsiveWidth == 620) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { itemResponsiveWidth = 620 },
                         )
                         NativeButton(
-                            text = "宽",
+                            text = demoText("宽"),
                             size = NativeSize.Small,
                             level = if (itemResponsiveWidth == 860) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { itemResponsiveWidth = 860 },
                         )
-                        Text("当前容器：${itemResponsiveWidth}dp", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+                        Text(
+                            demoText("当前容器：{width}dp", mapOf("width" to itemResponsiveWidth)),
+                            color = NativeThemeDefaults.palette.textMuted,
+                            fontSize = 12.sp,
+                        )
                     }
-                    Text("Self 响应式项", color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
+                    Text(demoText("Self 响应式项"), color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -286,12 +286,12 @@ fun GridPageAdvanced() {
                                     )
                                 }
                                 NativeGridItem {
-                                    GridBlock(label = "固定项 2", toneIndex = 1, height = 140.dp)
+                                    GridBlock(label = demoStaticText("固定项 2"), toneIndex = 1, height = 140.dp)
                                 }
                             }
                         }
                     }
-                    Text("Screen 响应式项", color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
+                    Text(demoText("Screen 响应式项"), color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
                     GridPanel {
                         NativeGrid(
                             cols = 4,
@@ -310,7 +310,7 @@ fun GridPageAdvanced() {
                                 )
                             }
                             NativeGridItem {
-                                GridBlock(label = "固定项 2", toneIndex = 1, height = 140.dp)
+                                GridBlock(label = demoStaticText("固定项 2"), toneIndex = 1, height = 140.dp)
                             }
                         }
                     }
@@ -345,32 +345,39 @@ fun GridPageAdvanced() {
                             onClick = { showSuffix = !showSuffix },
                         )
                         NativeButton(
-                            text = "项数 -",
+                            text = demoText("项数 -"),
                             size = NativeSize.Tiny,
                             level = NativeButtonLevel.Secondary,
                             onClick = { collapseItemCount = (collapseItemCount - 1).coerceAtLeast(1) },
                         )
                         NativeButton(
-                            text = "项数 +",
+                            text = demoText("项数 +"),
                             size = NativeSize.Tiny,
                             level = NativeButtonLevel.Secondary,
                             onClick = { collapseItemCount = (collapseItemCount + 1).coerceAtMost(40) },
                         )
                         NativeButton(
-                            text = "行数 -",
+                            text = demoText("行数 -"),
                             size = NativeSize.Tiny,
                             level = NativeButtonLevel.Secondary,
                             onClick = { collapseRows = (collapseRows - 1).coerceAtLeast(1) },
                         )
                         NativeButton(
-                            text = "行数 +",
+                            text = demoText("行数 +"),
                             size = NativeSize.Tiny,
                             level = NativeButtonLevel.Secondary,
                             onClick = { collapseRows = (collapseRows + 1).coerceAtMost(8) },
                         )
                     }
                     Text(
-                        text = "当前：$collapseItemCount 项，折叠行数 $collapseRows，${if (collapseOverflow) "存在溢出" else "不存在溢出"}",
+                        text = demoText(
+                            "当前：{count} 项，折叠行数 {rows}，{overflow}",
+                            mapOf(
+                                "count" to collapseItemCount,
+                                "rows" to collapseRows,
+                                "overflow" to if (collapseOverflow) demoText("存在溢出") else demoText("不存在溢出"),
+                            ),
+                        ),
                         color = NativeThemeDefaults.palette.textMuted,
                         fontSize = 12.sp,
                     )
@@ -421,13 +428,13 @@ fun GridPageAdvanced() {
                             onClick = { disableLayoutShift = !disableLayoutShift },
                         )
                         NativeButton(
-                            text = "窄预览",
+                            text = demoText("窄预览"),
                             size = NativeSize.Tiny,
                             level = if (shiftPreviewWidth == 640) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { shiftPreviewWidth = 640 },
                         )
                         NativeButton(
-                            text = "宽预览",
+                            text = demoText("宽预览"),
                             size = NativeSize.Tiny,
                             level = if (shiftPreviewWidth == 920) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { shiftPreviewWidth = 920 },
@@ -510,7 +517,7 @@ fun GridPageAdvanced() {
                             level = if (debugCollapsed) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { debugCollapsed = !debugCollapsed },
                         )
-                        Text("用于调试复杂 span/offset 组合", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+                        Text(demoText("用于调试复杂 span/offset 组合"), color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
                     }
                     GridPanel {
                         NativeGrid(
@@ -613,14 +620,6 @@ fun GridPageAdvanced() {
         }
 
         item {
-            DocSummarySection(
-        summary = "Grid 页面已按 Layout 同等级标准重做：官方顺序、单列阅读结构、可交互参数面板与完整 API 表。",
-        highlights = listOf(
-            "补齐并重排 8 个核心示例，和 Naive UI Grid 页面语义一致。",
-            "Self 与 Screen 响应式分开展示，便于直观看到断点行为差异。",
-            "折叠、suffix、layout-shift-disabled 都提供实时操作与状态反馈，排查布局问题更直接。",
-        ),
-    )
         }
     }
 }

@@ -113,7 +113,7 @@ fun NativeMenu(
     iconSize: Dp = 20.dp,
     collapsedIconSize: Dp = 24.dp,
     accordion: Boolean = false,
-    inverted: Boolean = false,
+    inverted: Boolean? = null,
     responsive: Boolean = false,
     indent: Dp = 32.dp,
     rootIndent: Dp = 32.dp,
@@ -142,6 +142,7 @@ fun NativeMenu(
 
     val mergedValue = value ?: innerValue
     val mergedExpanded = (expandedKeys ?: innerExpanded).distinct()
+    val resolvedInverted = inverted ?: NativeThemeDefaults.componentDefaults.menu?.inverted ?: false
 
     fun setExpanded(next: List<Any>) {
         val normalized = next.distinct()
@@ -226,7 +227,7 @@ fun NativeMenu(
             responsive = responsive,
             dropdownPlacement = dropdownPlacement,
             dropdownSize = dropdownSize,
-            inverted = inverted,
+            inverted = resolvedInverted,
             iconSize = iconSize,
             renderLabel = renderLabel,
             renderIcon = renderIcon,
@@ -255,7 +256,7 @@ fun NativeMenu(
                         collapsedWidth = collapsedWidth,
                         iconSize = iconSize,
                         collapsedIconSize = collapsedIconSize,
-                        inverted = inverted,
+                        inverted = resolvedInverted,
                         indent = indent,
                         rootIndent = rootIndent,
                         dropdownSize = dropdownSize,
@@ -907,9 +908,10 @@ private fun NativeMenuChevron(
     expanded: Boolean,
     rotate: Float = 0f,
 ) {
+    val motion = NativeThemeDefaults.motion
     val rotation by animateFloatAsState(
         targetValue = if (rotate == 90f) 90f else if (expanded) 180f else 0f,
-        animationSpec = tween(160, easing = NativeMenuEasing),
+        animationSpec = tween(motion.durationFast, easing = NativeMenuEasing),
         label = "nativeMenuChevronRotation",
     )
     Canvas(
