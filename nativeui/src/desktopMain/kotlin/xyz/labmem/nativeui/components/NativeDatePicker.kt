@@ -12,7 +12,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +34,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -2110,6 +2108,7 @@ private data class NativeDatePickerColumnItem(
     val onClick: () -> Unit,
 )
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun NativeDatePickerColumn(
     items: List<NativeDatePickerColumnItem>,
@@ -2118,7 +2117,7 @@ private fun NativeDatePickerColumn(
 ) {
     val palette = NativeThemeDefaults.palette
     val listState = rememberLazyListState()
-    val scrollbarAdapter = rememberScrollbarAdapter(listState)
+    var columnHovered by remember { mutableStateOf(false) }
     LaunchedEffect(items, initialIndex) {
         if (items.isNotEmpty()) {
             listState.scrollToItem((initialIndex - 2).coerceAtLeast(0))
@@ -2127,7 +2126,9 @@ private fun NativeDatePickerColumn(
     Box(
         modifier = Modifier
             .width(width)
-            .height(216.dp),
+            .height(216.dp)
+            .onPointerEvent(PointerEventType.Enter) { columnHovered = true }
+            .onPointerEvent(PointerEventType.Exit) { columnHovered = false },
     ) {
         LazyColumn(
             state = listState,
@@ -2167,12 +2168,12 @@ private fun NativeDatePickerColumn(
                 }
             }
         }
-        VerticalScrollbar(
-            adapter = scrollbarAdapter,
+        NativeLazyVerticalScrollbar(
+            state = listState,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .height(216.dp)
-                .width(4.dp),
+                .height(216.dp),
+            visible = columnHovered,
         )
     }
 }
@@ -2661,6 +2662,7 @@ private fun NativeInlineTimePickerField(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun NativeTimePickerColumn(
     range: IntRange,
@@ -2670,12 +2672,17 @@ private fun NativeTimePickerColumn(
 ) {
     val palette = NativeThemeDefaults.palette
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = selected.coerceAtLeast(0))
+    var columnHovered by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .width(48.dp)
             .height(188.dp)
     ) {
-        Box {
+        Box(
+            modifier = Modifier
+                .onPointerEvent(PointerEventType.Enter) { columnHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { columnHovered = false },
+        ) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -2708,9 +2715,10 @@ private fun NativeTimePickerColumn(
                     }
                 }
             }
-            VerticalScrollbar(
-                adapter = rememberScrollbarAdapter(listState),
-                modifier = Modifier.align(Alignment.CenterEnd).height(182.dp).width(4.dp),
+            NativeLazyVerticalScrollbar(
+                state = listState,
+                modifier = Modifier.align(Alignment.CenterEnd).height(182.dp),
+                visible = columnHovered,
             )
         }
     }

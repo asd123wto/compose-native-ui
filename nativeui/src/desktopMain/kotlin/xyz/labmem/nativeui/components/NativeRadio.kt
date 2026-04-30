@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -23,6 +24,8 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,7 +82,7 @@ private fun nativeRadioSpec(size: NativeSize): NativeRadioSpec {
             innerDotSize = 6.dp,
             textSizeSp = 12,
             buttonHeight = 24.dp,
-            buttonHorizontalPadding = 9.dp,
+            buttonHorizontalPadding = 14.dp,
             buttonRadius = 2.dp,
         )
 
@@ -88,7 +91,7 @@ private fun nativeRadioSpec(size: NativeSize): NativeRadioSpec {
             innerDotSize = 6.dp,
             textSizeSp = 14,
             buttonHeight = 28.dp,
-            buttonHorizontalPadding = 12.dp,
+            buttonHorizontalPadding = 14.dp,
             buttonRadius = 3.dp,
         )
 
@@ -106,7 +109,7 @@ private fun nativeRadioSpec(size: NativeSize): NativeRadioSpec {
             innerDotSize = 10.dp,
             textSizeSp = 15,
             buttonHeight = 40.dp,
-            buttonHorizontalPadding = 16.dp,
+            buttonHorizontalPadding = 14.dp,
             buttonRadius = 4.dp,
         )
     }
@@ -319,6 +322,7 @@ fun NativeRadio(
             checkedState && hovered -> tokens.dotBorderChecked.hover
             checkedState -> tokens.dotBorderChecked.rest
             pressed -> tokens.dotBorder.pressed
+            focused -> tokens.dotBorderChecked.rest
             hovered -> tokens.dotBorder.hover
             else -> tokens.dotBorder.rest
         },
@@ -331,7 +335,7 @@ fun NativeRadio(
         label = "nativeRadioLabelColor",
     )
     val focusRingAlpha by animateFloatAsState(
-        targetValue = if (focused && interactive) 1f else 0f,
+        targetValue = if (focused && interactive && !pressed) 1f else 0f,
         animationSpec = tween(motion.durationFast, easing = NativeRadioEasing),
         label = "nativeRadioFocusRingAlpha",
     )
@@ -363,6 +367,7 @@ fun NativeRadio(
             }
             .focusRequester(focusRequester)
             .focusable(enabled = focusable && interactive, interactionSource = interactionSource)
+            .hoverable(interactionSource = interactionSource, enabled = true)
             .clickable(
                 enabled = interactive,
                 indication = null,
@@ -386,10 +391,10 @@ fun NativeRadio(
             if (focusRingAlpha > 0f) {
                 Box(
                     modifier = Modifier
-                        .size(spec.dotSize + 5.dp)
+                        .size(spec.dotSize + 4.dp)
                         .border(
                             width = 2.dp,
-                            color = tokens.focusRing.copy(alpha = focusRingAlpha),
+                            color = tokens.focusRing.copy(alpha = tokens.focusRing.alpha * focusRingAlpha),
                             shape = RoundedCornerShape(999.dp),
                         ),
                 )
@@ -398,8 +403,8 @@ fun NativeRadio(
                 modifier = Modifier
                     .size(spec.innerDotSize)
                     .graphicsLayer(
-                        scaleX = dotScale,
-                        scaleY = dotScale,
+                        scaleX = 0.8f + dotScale * 0.2f,
+                        scaleY = 0.8f + dotScale * 0.2f,
                         alpha = dotScale,
                     )
                     .background(
@@ -416,7 +421,9 @@ fun NativeRadio(
             ) {
                 if (content != null) {
                     CompositionLocalProvider(LocalContentColor provides labelColor) {
-                        content()
+                        ProvideTextStyle(LocalTextStyle.current.copy(color = labelColor)) {
+                            content()
+                        }
                     }
                 } else if (label != null) {
                     Text(
@@ -620,6 +627,7 @@ fun NativeRadioButton(
             }
             .focusRequester(focusRequester)
             .focusable(enabled = focusable && interactive, interactionSource = interactionSource)
+            .hoverable(interactionSource = interactionSource, enabled = true)
             .clickable(
                 enabled = interactive,
                 indication = null,
@@ -645,7 +653,9 @@ fun NativeRadioButton(
         if (label != null || content != null) {
             if (content != null) {
                 CompositionLocalProvider(LocalContentColor provides textColor) {
-                    content()
+                    ProvideTextStyle(LocalTextStyle.current.copy(color = textColor)) {
+                        content()
+                    }
                 }
             } else if (label != null) {
                 Text(

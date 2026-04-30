@@ -11,7 +11,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
@@ -34,9 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -59,10 +59,6 @@ import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeSwitchEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-
-private fun autoContrastTextColor(background: Color): Color {
-    return if (background.luminance() >= 0.54f) Color(0xFF1F2225) else Color.White
-}
 
 enum class NativeSwitchSize {
     Small,
@@ -94,42 +90,38 @@ private data class NativeSwitchSpec(
     val width: Dp,
     val height: Dp,
     val knobSize: Dp,
+    val knobPressedWidth: Dp,
     val inset: Dp,
-    val contentPadding: Dp,
     val textSizeSp: Int,
-    val rubberBandExtra: Dp,
 )
 
 private fun nativeSwitchSpec(size: NativeSwitchSize): NativeSwitchSpec {
     return when (size) {
         NativeSwitchSize.Small -> NativeSwitchSpec(
-            width = 40.dp,
-            height = 22.dp,
-            knobSize = 18.dp,
+            width = 32.dp,
+            height = 18.dp,
+            knobSize = 14.dp,
+            knobPressedWidth = 20.dp,
             inset = 2.dp,
-            contentPadding = 4.dp,
-            textSizeSp = 10,
-            rubberBandExtra = 3.dp,
+            textSizeSp = 14,
         )
 
         NativeSwitchSize.Medium -> NativeSwitchSpec(
-            width = 46.dp,
-            height = 24.dp,
-            knobSize = 20.dp,
+            width = 40.dp,
+            height = 22.dp,
+            knobSize = 18.dp,
+            knobPressedWidth = 24.dp,
             inset = 2.dp,
-            contentPadding = 5.dp,
-            textSizeSp = 11,
-            rubberBandExtra = 4.dp,
+            textSizeSp = 14,
         )
 
         NativeSwitchSize.Large -> NativeSwitchSpec(
-            width = 52.dp,
-            height = 28.dp,
-            knobSize = 24.dp,
+            width = 48.dp,
+            height = 26.dp,
+            knobSize = 22.dp,
+            knobPressedWidth = 28.dp,
             inset = 3.dp,
-            contentPadding = 6.dp,
-            textSizeSp = 12,
-            rubberBandExtra = 4.dp,
+            textSizeSp = 14,
         )
     }
 }
@@ -167,6 +159,7 @@ fun NativeSwitch(
 ) {
     val density = LocalDensity.current
     val motion = NativeThemeDefaults.motion
+    val metrics = NativeThemeDefaults.metrics
     val tokens = NativeThemeDefaults.semantic.switch
     val switchDefaults = NativeThemeDefaults.componentDefaults.switch
     val formFieldState = rememberNativeFormFieldState(
@@ -179,7 +172,6 @@ fun NativeSwitch(
     val resolvedSize = size ?: nativeSwitchSizeFromNativeSize(formFieldState.size)
     val spec = nativeSwitchSpec(resolvedSize)
     val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
     val pressedByMouse by interactionSource.collectIsPressedAsState()
     var pressedByKey by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -200,25 +192,14 @@ fun NativeSwitch(
         formFieldState.triggerChange()
     }
 
-    val railInactiveColor by animateColorAsState(
-        targetValue = railStyleUnchecked?.background ?: when {
-            resolvedDisabled -> tokens.railDisabled
-            pressed -> tokens.rail.pressed
-            hovered -> tokens.rail.hover
-            else -> tokens.rail.rest
+    val railBackground by animateColorAsState(
+        targetValue = if (checked) {
+            railStyleChecked?.background ?: tokens.railActive.rest
+        } else {
+            railStyleUnchecked?.background ?: tokens.rail.rest
         },
         animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
-        label = "nativeSwitchRailInactive",
-    )
-    val railActiveColor by animateColorAsState(
-        targetValue = railStyleChecked?.background ?: when {
-            resolvedDisabled -> tokens.railDisabled
-            pressed -> tokens.railActive.pressed
-            hovered -> tokens.railActive.hover
-            else -> tokens.railActive.rest
-        },
-        animationSpec = snap(),
-        label = "nativeSwitchRailActive",
+        label = "nativeSwitchRailBackground",
     )
     val railBorder by animateColorAsState(
         targetValue = when {
@@ -234,41 +215,31 @@ fun NativeSwitch(
         animationSpec = tween(motion.durationFast, easing = NativeSwitchEasing),
         label = "nativeSwitchFocusAlpha",
     )
-    val checkedTextAlpha by animateFloatAsState(
-        targetValue = if (checked) 1f else 0f,
-        animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
-        label = "nativeSwitchCheckedTextAlpha",
-    )
-    val uncheckedTextAlpha by animateFloatAsState(
-        targetValue = if (checked) 0f else 1f,
-        animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
-        label = "nativeSwitchUncheckedTextAlpha",
-    )
 
     val checkedTextColor = when {
         resolvedDisabled -> tokens.textDisabled
         railStyleChecked?.checkedTextColor != null -> railStyleChecked.checkedTextColor
-        railStyleChecked?.background != null -> autoContrastTextColor(railStyleChecked.background)
         else -> tokens.textActive
     }
     val uncheckedTextColor = when {
         resolvedDisabled -> tokens.textDisabled
         railStyleUnchecked?.uncheckedTextColor != null -> railStyleUnchecked.uncheckedTextColor
-        railStyleUnchecked?.background != null -> autoContrastTextColor(railStyleUnchecked.background)
         else -> tokens.text
     }
-    val trackShape = RoundedCornerShape(if (round) 999.dp else 6.dp)
-    val knobShape = RoundedCornerShape(if (round) 999.dp else 5.dp)
+    val trackShape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)
+    val knobShape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)
     val focusBaseColor = (if (checked) railStyleChecked?.focusRing else railStyleUnchecked?.focusRing)
         ?: tokens.focusRing
-    val focusColor = focusBaseColor.copy(alpha = focusRingAlpha)
-    val buttonColor = if (resolvedDisabled) tokens.buttonDisabled else tokens.button
+    val focusColor = focusBaseColor.copy(alpha = focusBaseColor.alpha * focusRingAlpha)
+    val railOpacity = if (resolvedDisabled) 0.5f else 1f
+    val buttonColor = tokens.button
     val buttonIconColor = if (resolvedDisabled) tokens.textDisabled else tokens.buttonIcon
     val spinnerColor = spinProps.color ?: if (resolvedDisabled) tokens.textDisabled else tokens.loading
 
     val defaultRailWidthPx = with(density) { spec.width.roundToPx() }
     val fixedRailHeightPx = with(density) { spec.height.roundToPx() }
-    val iconTextSize = (spec.knobSize.value * 0.54f).sp
+    val iconSize = spec.knobSize - 4.dp
+    val iconTextSize = iconSize.value.coerceAtLeast(10f).sp
 
     SubcomposeLayout(
         modifier = modifier
@@ -287,12 +258,12 @@ fun NativeSwitch(
             .onPreviewKeyEvent { event ->
                 if (!interactive) return@onPreviewKeyEvent false
                 when {
-                    event.type == KeyEventType.KeyDown && (event.key == Key.Spacebar || event.key == Key.Enter) -> {
+                    event.type == KeyEventType.KeyDown && event.key == Key.Spacebar -> {
                         pressedByKey = true
                         true
                     }
 
-                    event.type == KeyEventType.KeyUp && (event.key == Key.Spacebar || event.key == Key.Enter) -> {
+                    event.type == KeyEventType.KeyUp && event.key == Key.Spacebar -> {
                         pressedByKey = false
                         updateValue(if (checked) uncheckedValue else checkedValue)
                         true
@@ -311,16 +282,15 @@ fun NativeSwitch(
             },
     ) { constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val sidePlaceholderWidth = spec.knobSize + spec.inset + spec.contentPadding
-        val iconHorizontalPadding = 6.dp
+        val sidePlaceholderWidth = spec.height * 1.75f
         val baseKnobSizePx = with(density) { spec.knobSize.roundToPx() }
         val knobDrivenMinTrackPx = with(density) { (spec.inset * 2f).roundToPx() } + baseKnobSizePx
-        val oppositeTextPadding = spec.contentPadding + 4.dp
+        val contentPadding = spec.height * 1.25f - spec.inset
         val checkedMeasureWidth = if (checkedContent != null) {
             subcompose("switch-measure-checked") {
-                ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
+                ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp, lineHeight = spec.textSizeSp.sp)) {
                     Row {
-                        Box(modifier = Modifier.width(oppositeTextPadding))
+                        Box(modifier = Modifier.width(contentPadding))
                         checkedContent()
                         Box(modifier = Modifier.width(sidePlaceholderWidth))
                     }
@@ -331,36 +301,18 @@ fun NativeSwitch(
         }
         val uncheckedMeasureWidth = if (uncheckedContent != null) {
             subcompose("switch-measure-unchecked") {
-                ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
+                ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp, lineHeight = spec.textSizeSp.sp)) {
                     Row {
                         Box(modifier = Modifier.width(sidePlaceholderWidth))
                         uncheckedContent()
-                        Box(modifier = Modifier.width(oppositeTextPadding))
+                        Box(modifier = Modifier.width(contentPadding))
                     }
                 }
             }.maxOfOrNull { it.measure(loose).width } ?: 0
         } else {
             0
         }
-        val iconMeasureWidth = if (icon != null || checkedIcon != null || uncheckedIcon != null) {
-            subcompose("switch-measure-icons") {
-                CompositionLocalProvider(LocalContentColor provides buttonIconColor) {
-                    ProvideTextStyle(TextStyle(fontSize = iconTextSize, lineHeight = iconTextSize)) {
-                        Column {
-                            if (icon != null) Box { icon() }
-                            if (checkedIcon != null) Box { checkedIcon() }
-                            if (uncheckedIcon != null) Box { uncheckedIcon() }
-                        }
-                    }
-                }
-            }.maxOfOrNull { it.measure(loose).width } ?: 0
-        } else {
-            0
-        }
-        val knobBaseWidthPx = max(
-            baseKnobSizePx,
-            iconMeasureWidth + with(density) { iconHorizontalPadding.roundToPx() },
-        )
+        val knobBaseWidthPx = baseKnobSizePx
 
         val contentRailWidthPx = max(checkedMeasureWidth, uncheckedMeasureWidth)
         val resolvedTrackWidthPx = max(defaultRailWidthPx, max(contentRailWidthPx, knobDrivenMinTrackPx))
@@ -370,29 +322,42 @@ fun NativeSwitch(
         val placeables = subcompose("switch-main") {
             val resolvedTrackWidthDp = with(density) { resolvedTrackWidthPx.toDp() }
             val knobBaseWidthDp = with(density) { knobBaseWidthPx.toDp() }
+            val knobTargetWidth = if (
+                pressed &&
+                rubberBand &&
+                icon == null &&
+                checkedIcon == null &&
+                uncheckedIcon == null
+            ) {
+                spec.knobPressedWidth.coerceAtLeast(knobBaseWidthDp)
+            } else {
+                knobBaseWidthDp
+            }
             val knobWidth by animateDpAsState(
-                targetValue = knobBaseWidthDp + if (pressed && rubberBand) spec.rubberBandExtra else 0.dp,
-                animationSpec = tween(motion.durationFast, easing = NativeSwitchEasing),
+                targetValue = knobTargetWidth,
+                animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
                 label = "nativeSwitchKnobWidth",
             )
             val knobOffset by animateDpAsState(
                 targetValue = if (checked) {
-                    (resolvedTrackWidthDp - spec.inset - knobWidth).coerceAtLeast(spec.inset)
+                    (resolvedTrackWidthDp - spec.inset - knobTargetWidth).coerceAtLeast(spec.inset)
                 } else {
                     spec.inset
                 },
-                animationSpec = tween(motion.durationFast, easing = NativeSwitchEasing),
+                animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
                 label = "nativeSwitchKnobOffset",
             )
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .alpha(railOpacity)
+                    .clip(trackShape),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(trackShape)
-                        .background(if (checked) railActiveColor else railInactiveColor),
+                        .background(railBackground),
                 )
 
                 Box(
@@ -405,21 +370,27 @@ fun NativeSwitch(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .border(2.dp, focusColor, trackShape),
+                            .border(1.dp, focusColor, trackShape),
                     )
                 }
 
                 if (checkedContent != null || uncheckedContent != null) {
-                    val sidePadding = spec.knobSize + spec.inset + spec.contentPadding
                     if (uncheckedContent != null) {
                         CompositionLocalProvider(LocalContentColor provides uncheckedTextColor) {
-                            ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
+                            ProvideTextStyle(
+                                TextStyle(
+                                    color = uncheckedTextColor,
+                                    fontSize = spec.textSizeSp.sp,
+                                    lineHeight = spec.textSizeSp.sp,
+                                ),
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(start = sidePadding, end = oppositeTextPadding)
-                                        .alpha(uncheckedTextAlpha),
-                                    contentAlignment = Alignment.Center,
+                                        .offset(x = knobOffset)
+                                        .width(resolvedTrackWidthDp)
+                                        .height(spec.knobSize)
+                                        .padding(start = contentPadding),
+                                    contentAlignment = Alignment.CenterStart,
                                 ) {
                                     uncheckedContent()
                                 }
@@ -427,14 +398,22 @@ fun NativeSwitch(
                         }
                     }
                     if (checkedContent != null) {
+                        val checkedContentOffset = knobOffset + knobWidth - resolvedTrackWidthDp
                         CompositionLocalProvider(LocalContentColor provides checkedTextColor) {
-                            ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp)) {
+                            ProvideTextStyle(
+                                TextStyle(
+                                    color = checkedTextColor,
+                                    fontSize = spec.textSizeSp.sp,
+                                    lineHeight = spec.textSizeSp.sp,
+                                ),
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(start = oppositeTextPadding, end = sidePadding)
-                                        .alpha(checkedTextAlpha),
-                                    contentAlignment = Alignment.Center,
+                                        .offset(x = checkedContentOffset)
+                                        .width(resolvedTrackWidthDp)
+                                        .height(spec.knobSize)
+                                        .padding(end = contentPadding),
+                                    contentAlignment = Alignment.CenterEnd,
                                 ) {
                                     checkedContent()
                                 }
@@ -448,8 +427,8 @@ fun NativeSwitch(
                         .padding(start = knobOffset)
                         .width(knobWidth)
                         .height(spec.knobSize)
-                        .background(buttonColor, knobShape)
-                        .border(1.dp, tokens.buttonBorder, knobShape),
+                        .shadow(1.dp, knobShape, clip = false)
+                        .background(buttonColor, knobShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (loading) {
@@ -458,6 +437,8 @@ fun NativeSwitch(
                             strokeWidth = spinProps.strokeWidth,
                             scale = spinProps.scale,
                             radius = spinProps.radius,
+                            defaultSize = spec.knobSize - 4.dp,
+                            defaultStrokeWidth = iconSize.value * 0.10f,
                         )
                     } else {
                         val iconSlot = when {
@@ -467,11 +448,15 @@ fun NativeSwitch(
                         }
                         if (iconSlot != null) {
                             CompositionLocalProvider(LocalContentColor provides buttonIconColor) {
-                                ProvideTextStyle(TextStyle(fontSize = iconTextSize, lineHeight = iconTextSize)) {
+                                ProvideTextStyle(
+                                    TextStyle(
+                                        fontSize = iconTextSize,
+                                        lineHeight = spec.knobSize.value.sp,
+                                    ),
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(horizontal = 2.dp),
+                                            .fillMaxSize(),
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         iconSlot()
@@ -503,15 +488,20 @@ private fun NativeSwitchSpinner(
     strokeWidth: Float,
     scale: Float,
     radius: Dp,
+    defaultSize: Dp,
+    defaultStrokeWidth: Float,
 ) {
     val motion = NativeThemeDefaults.motion
+    val defaultSpinProps = NativeSwitchSpinProps()
+    val usesDefaultRadius = radius == defaultSpinProps.radius
+    val usesDefaultStrokeWidth = strokeWidth == defaultSpinProps.strokeWidth
     NativeLoadingSpinner(
-        size = (radius * 2f).coerceAtLeast(8.dp),
+        size = if (usesDefaultRadius) defaultSize else (radius * 2f).coerceAtLeast(8.dp),
         color = color,
-        strokeWidth = strokeWidth,
+        strokeWidth = if (usesDefaultStrokeWidth) defaultStrokeWidth else strokeWidth,
         scale = scale,
         sweepAngle = 300f,
-        durationMillis = motion.durationMid * 3,
-        trackAlpha = 0.22f,
+        durationMillis = motion.durationSlow,
+        trackAlpha = 0f,
     )
 }

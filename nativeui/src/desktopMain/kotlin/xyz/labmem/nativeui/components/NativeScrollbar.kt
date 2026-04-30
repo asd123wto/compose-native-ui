@@ -195,27 +195,85 @@ fun NativeScrollbar(
 
 private fun Dp.takeOrElse(fallback: () -> Dp): Dp = if (this == Dp.Unspecified) fallback() else this
 
+private fun nativeScrollbarThumbSizePx(
+    railSizePx: Int,
+    viewportSizePx: Float,
+    contentSizePx: Float,
+    scrollbarSizePx: Float,
+): Int {
+    if (railSizePx <= 0 || viewportSizePx <= 0f || contentSizePx <= viewportSizePx) return railSizePx
+    return ((railSizePx * viewportSizePx) / contentSizePx + scrollbarSizePx * 1.5f)
+        .roundToInt()
+        .coerceIn(0, railSizePx)
+}
+
 @Composable
 internal fun NativeLazyVerticalScrollbar(
     state: LazyListState,
     modifier: Modifier = Modifier,
     size: Dp = Dp.Unspecified,
     yPlacement: NativeScrollbarYPlacement = NativeScrollbarYPlacement.Right,
+    visible: Boolean = true,
 ) {
     val tokens = NativeThemeDefaults.semantic.scrollbar
     val resolvedSize = size.takeOrElse { tokens.width }
-    Box(
+    val motion = NativeThemeDefaults.motion
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(motion.durationFast)),
+        exit = fadeOut(tween(motion.durationFast)),
         modifier = modifier
-            .width(resolvedSize + NativeScrollbarRailEdgeInset)
-            .padding(
-                start = if (yPlacement == NativeScrollbarYPlacement.Left) NativeScrollbarRailEdgeInset else 0.dp,
-                end = if (yPlacement == NativeScrollbarYPlacement.Right) NativeScrollbarRailEdgeInset else 0.dp,
-            ),
     ) {
-        NativeLazyVerticalScrollbarThumb(
-            state = state,
-            size = resolvedSize,
-        )
+        Box(
+            modifier = Modifier
+                .width(resolvedSize + NativeScrollbarRailEdgeInset)
+                .fillMaxHeight()
+                .padding(
+                    start = if (yPlacement == NativeScrollbarYPlacement.Left) NativeScrollbarRailEdgeInset else 0.dp,
+                    end = if (yPlacement == NativeScrollbarYPlacement.Right) NativeScrollbarRailEdgeInset else 0.dp,
+                ),
+        ) {
+            NativeLazyVerticalScrollbarThumb(
+                state = state,
+                size = resolvedSize,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun NativeScrollStateVerticalScrollbar(
+    state: ScrollState,
+    modifier: Modifier = Modifier,
+    size: Dp = Dp.Unspecified,
+    yPlacement: NativeScrollbarYPlacement = NativeScrollbarYPlacement.Right,
+    visible: Boolean = true,
+) {
+    val tokens = NativeThemeDefaults.semantic.scrollbar
+    val resolvedSize = size.takeOrElse { tokens.width }
+    val motion = NativeThemeDefaults.motion
+    var containerHeight by remember { mutableStateOf(0) }
+    AnimatedVisibility(
+        visible = visible && state.maxValue > 0,
+        enter = fadeIn(tween(motion.durationFast)),
+        exit = fadeOut(tween(motion.durationFast)),
+        modifier = modifier.onSizeChanged { containerHeight = it.height },
+    ) {
+        Box(
+            modifier = Modifier
+                .width(resolvedSize + NativeScrollbarRailEdgeInset)
+                .fillMaxHeight()
+                .padding(
+                    start = if (yPlacement == NativeScrollbarYPlacement.Left) NativeScrollbarRailEdgeInset else 0.dp,
+                    end = if (yPlacement == NativeScrollbarYPlacement.Right) NativeScrollbarRailEdgeInset else 0.dp,
+                ),
+        ) {
+            NativeVerticalScrollbarThumb(
+                state = state,
+                containerHeight = containerHeight,
+                size = resolvedSize,
+            )
+        }
     }
 }
 
@@ -233,11 +291,13 @@ private fun NativeVerticalScrollbarThumb(
     var hovered by remember { mutableStateOf(false) }
     val railHeightPx = (containerHeight - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
     if (railHeightPx <= 0) return
-    val totalScrollable = railHeightPx + state.maxValue
-    val thumbHeightPx = ((railHeightPx.toFloat() / totalScrollable) * railHeightPx)
-        .roundToInt()
-        .coerceAtLeast(with(density) { 24.dp.roundToPx() })
-        .coerceAtMost(railHeightPx)
+    val contentHeightPx = containerHeight.toFloat() + state.maxValue.toFloat()
+    val thumbHeightPx = nativeScrollbarThumbSizePx(
+        railSizePx = railHeightPx,
+        viewportSizePx = containerHeight.toFloat(),
+        contentSizePx = contentHeightPx,
+        scrollbarSizePx = with(density) { size.toPx() },
+    )
     val maxOffset = (railHeightPx - thumbHeightPx).coerceAtLeast(0)
     val offsetPx = ((state.value.toFloat() / state.maxValue.toFloat()) * maxOffset).roundToInt()
     fun scrollByThumb(delta: Float) {
@@ -306,10 +366,12 @@ private fun NativeLazyVerticalScrollbarThumb(
     val scrolledPx = (state.firstVisibleItemIndex * averageItemSizePx + state.firstVisibleItemScrollOffset).coerceAtLeast(0.0)
     val maxScrollPx = (estimatedContentHeightPx - viewportHeightPx).coerceAtLeast(1f)
     val scrollFraction = (scrolledPx / maxScrollPx).toFloat().coerceIn(0f, 1f)
-    val thumbHeightPx = ((viewportHeightPx / estimatedContentHeightPx) * railHeightPx)
-        .roundToInt()
-        .coerceAtLeast(with(density) { 24.dp.roundToPx() })
-        .coerceAtMost(railHeightPx)
+    val thumbHeightPx = nativeScrollbarThumbSizePx(
+        railSizePx = railHeightPx,
+        viewportSizePx = viewportHeightPx.toFloat(),
+        contentSizePx = estimatedContentHeightPx,
+        scrollbarSizePx = with(density) { size.toPx() },
+    )
     val maxOffset = (railHeightPx - thumbHeightPx).coerceAtLeast(0)
     val offsetPx = (scrollFraction * maxOffset).roundToInt()
 
@@ -362,11 +424,13 @@ private fun NativeHorizontalScrollbarThumb(
     var hovered by remember { mutableStateOf(false) }
     val railWidthPx = (containerWidth - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
     if (railWidthPx <= 0) return
-    val totalScrollable = railWidthPx + state.maxValue
-    val thumbWidthPx = ((railWidthPx.toFloat() / totalScrollable) * railWidthPx)
-        .roundToInt()
-        .coerceAtLeast(with(density) { 24.dp.roundToPx() })
-        .coerceAtMost(railWidthPx)
+    val contentWidthPx = containerWidth.toFloat() + state.maxValue.toFloat()
+    val thumbWidthPx = nativeScrollbarThumbSizePx(
+        railSizePx = railWidthPx,
+        viewportSizePx = containerWidth.toFloat(),
+        contentSizePx = contentWidthPx,
+        scrollbarSizePx = with(density) { size.toPx() },
+    )
     val maxOffset = (railWidthPx - thumbWidthPx).coerceAtLeast(0)
     val offsetPx = ((state.value.toFloat() / state.maxValue.toFloat()) * maxOffset).roundToInt()
     fun scrollByThumb(delta: Float) {

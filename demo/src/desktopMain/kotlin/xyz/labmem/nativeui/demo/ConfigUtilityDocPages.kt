@@ -591,6 +591,7 @@ fun CollapseTransitionPageAdvanced() {
                 rows = listOf(
                     DocApiRow("appear", "Boolean", "false", "是否在首次出现时播放动画"),
                     DocApiRow("show", "Boolean", "true", "是否展示内容"),
+                    DocApiRow("durationMillis", "Int?", "null", "动画时长；null 时读取 NativeThemeDefaults.motion.durationMid"),
                     DocApiRow("content", "@Composable BoxScope.() -> Unit", "-", "渐变的内容"),
                 ),
             )
@@ -1167,6 +1168,7 @@ fun VirtualListPageAdvanced() {
                     DocApiRow("defaultScrollIndex", "Int?", "null", "默认滚动的 Index"),
                     DocApiRow("defaultScrollKey", "Any?", "null", "默认滚动的 Key"),
                     DocApiRow("itemResizable", "Boolean", "false", "是否启用动态尺寸；Compose LazyColumn 天然支持动态高度"),
+                    DocApiRow("scrollbarTrigger", "NativeScrollbarTrigger", "Hover", "显示滚动条的时机"),
                     DocApiRow("onScroll", "((index, offset) -> Unit)?", "null", "滚动的回调函数"),
                     DocApiRow("state.scrollToIndex", "(index: Int, scrollOffset: Int) -> Unit", "-", "滚动到指定 Index"),
                     DocApiRow("state.scrollToBottom", "(totalItems: Int) -> Unit", "-", "滚动到列表底部"),

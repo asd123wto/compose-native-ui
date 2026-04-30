@@ -21,6 +21,13 @@ internal fun buildButtonToneTokens(
 }
 
 internal fun buildButtonTokens(palette: NativePalette): NativeButtonTokens {
+    val buttonBaseColor = if (palette.isDark) Color.Black else Color.White
+    val infoHover = if (palette.isDark) Color(0xFF8ACBEC) else Color(0xFF4098FC)
+    val infoPressed = if (palette.isDark) Color(0xFF66AFD3) else Color(0xFF1060C9)
+    val warningHover = if (palette.isDark) Color(0xFFF5D599) else Color(0xFFFFB040)
+    val warningPressed = if (palette.isDark) Color(0xFFE6C260) else Color(0xFFC97C10)
+    val errorHover = if (palette.isDark) Color(0xFFE98B8B) else Color(0xFFDE576D)
+    val errorPressed = if (palette.isDark) Color(0xFFE57272) else Color(0xFFAB1F3F)
     val defaultSecondaryBackground = if (palette.isDark) {
         NativeInteractionColors(
             rest = Color(0x14FFFFFF),
@@ -47,35 +54,35 @@ internal fun buildButtonTokens(palette: NativePalette): NativeButtonTokens {
             accent = palette.primary,
             accentHover = palette.primaryHover,
             accentPressed = palette.primaryPressed,
-            onSolid = Color.White,
+            onSolid = buttonBaseColor,
             palette = palette,
         ),
         infoTone = buildButtonToneTokens(
             accent = palette.info,
-            accentHover = palette.info.copy(alpha = 0.92f),
-            accentPressed = palette.info.copy(alpha = 0.84f),
-            onSolid = Color.White,
+            accentHover = infoHover,
+            accentPressed = infoPressed,
+            onSolid = buttonBaseColor,
             palette = palette,
         ),
         successTone = buildButtonToneTokens(
             accent = palette.success,
-            accentHover = palette.success.copy(alpha = 0.92f),
-            accentPressed = palette.success.copy(alpha = 0.84f),
-            onSolid = Color.White,
+            accentHover = palette.primaryHover,
+            accentPressed = palette.primaryPressed,
+            onSolid = buttonBaseColor,
             palette = palette,
         ),
         warningTone = buildButtonToneTokens(
             accent = palette.warning,
-            accentHover = palette.warning.copy(alpha = 0.92f),
-            accentPressed = palette.warning.copy(alpha = 0.84f),
-            onSolid = Color.White,
+            accentHover = warningHover,
+            accentPressed = warningPressed,
+            onSolid = buttonBaseColor,
             palette = palette,
         ),
         errorTone = buildButtonToneTokens(
             accent = palette.error,
-            accentHover = palette.error.copy(alpha = 0.92f),
-            accentPressed = palette.error.copy(alpha = 0.84f),
-            onSolid = Color.White,
+            accentHover = errorHover,
+            accentPressed = errorPressed,
+            onSolid = buttonBaseColor,
             palette = palette,
         ),
         defaultSolidBackground = defaultSecondaryBackground,
@@ -239,23 +246,23 @@ internal fun buildSwitchTokens(palette: NativePalette): NativeSwitchTokens {
     return NativeSwitchTokens(
         rail = NativeInteractionColors(
             rest = if (palette.isDark) Color(0x33FFFFFF) else Color(0x24000000),
-            hover = if (palette.isDark) Color(0x3DFFFFFF) else Color(0x2E000000),
-            pressed = if (palette.isDark) Color(0x2BFFFFFF) else Color(0x26000000),
+            hover = if (palette.isDark) Color(0x33FFFFFF) else Color(0x24000000),
+            pressed = if (palette.isDark) Color(0x33FFFFFF) else Color(0x24000000),
         ),
         railActive = NativeInteractionColors(
             rest = if (palette.isDark) palette.primarySuppl else palette.primary,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            hover = if (palette.isDark) palette.primarySuppl else palette.primary,
+            pressed = if (palette.isDark) palette.primarySuppl else palette.primary,
         ),
-        railDisabled = if (palette.isDark) Color(0x0FFFFFFF) else Color(0x1A000000),
+        railDisabled = if (palette.isDark) Color(0x33FFFFFF) else Color(0x24000000),
         railBorder = Color.Transparent,
         railBorderActive = Color.Transparent,
         railBorderDisabled = Color.Transparent,
         focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.30f else 0.20f),
         button = Color(0xFFFFFFFF),
         buttonBorder = if (palette.isDark) Color(0x29000000) else Color(0x22000000),
-        buttonDisabled = if (palette.isDark) Color(0xFFE0E0E6) else Color(0xFFF2F3F5),
-        buttonIcon = if (palette.isDark) Color(0xFF000000) else palette.textMuted,
+        buttonDisabled = Color(0xFFFFFFFF),
+        buttonIcon = if (palette.isDark) palette.card else palette.textMuted,
         loading = if (palette.isDark) palette.primarySuppl else palette.primary,
         text = if (palette.isDark) palette.text else Color.White,
         textActive = Color(0xFFFFFFFF),
@@ -267,27 +274,27 @@ internal fun buildCheckboxTokens(palette: NativePalette): NativeCheckboxTokens {
     return NativeCheckboxTokens(
         box = NativeInteractionColors(
             rest = if (palette.isDark) Color.Transparent else palette.card,
-            hover = if (palette.isDark) Color(0x1FFFFFFF) else Color(0xFFF8F8FA),
-            pressed = if (palette.isDark) Color(0x17FFFFFF) else Color(0xFFEDEDF1),
+            hover = if (palette.isDark) Color.Transparent else palette.card,
+            pressed = if (palette.isDark) Color.Transparent else palette.card,
         ),
         boxChecked = NativeInteractionColors(
             rest = palette.primary,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            hover = palette.primary,
+            pressed = palette.primary,
         ),
         boxDisabled = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFFAFAFC),
         border = NativeInteractionColors(
             rest = palette.border,
-            hover = palette.primaryHover,
+            hover = palette.primary,
             pressed = palette.primary,
         ),
         borderChecked = NativeInteractionColors(
             rest = palette.primary,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            hover = palette.primary,
+            pressed = palette.primary,
         ),
         borderDisabled = palette.border,
-        focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.30f else 0.24f),
+        focusRing = palette.primary.copy(alpha = 0.30f),
         mark = if (palette.isDark) palette.card else Color.White,
         markDisabled = palette.textDisabled,
         label = palette.text,
@@ -298,70 +305,74 @@ internal fun buildCheckboxTokens(palette: NativePalette): NativeCheckboxTokens {
 internal fun buildRadioTokens(palette: NativePalette): NativeRadioTokens {
     val buttonBackground = if (palette.isDark) {
         NativeInteractionColors(
-            rest = Color(0x1AFFFFFF),
-            hover = Color(0x26FFFFFF),
-            pressed = Color(0x14FFFFFF),
+            rest = Color.Transparent,
+            hover = Color.Transparent,
+            pressed = Color.Transparent,
         )
     } else {
         NativeInteractionColors(
             rest = Color(0xFFFFFFFF),
-            hover = Color(0xFFFCFCFD),
-            pressed = Color(0xFFF6F7F9),
+            hover = Color(0xFFFFFFFF),
+            pressed = Color(0xFFFFFFFF),
         )
     }
+    val buttonBackgroundChecked = if (palette.isDark) palette.primary else buttonBackground.rest
+    val buttonBorderHover = if (palette.isDark) palette.primary else palette.border
+    val buttonTextChecked = if (palette.isDark) Color.Black else palette.primary
+    val dotBackground = if (palette.isDark) Color.Transparent else palette.card
     return NativeRadioTokens(
         dotBackground = NativeInteractionColors(
-            rest = if (palette.isDark) Color.Transparent else palette.card,
-            hover = if (palette.isDark) Color(0x14FFFFFF) else Color(0xFFF8F8FA),
-            pressed = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFEDEDF1),
+            rest = dotBackground,
+            hover = dotBackground,
+            pressed = dotBackground,
         ),
         dotBackgroundChecked = NativeInteractionColors(
-            rest = if (palette.isDark) Color.Transparent else palette.card,
-            hover = if (palette.isDark) Color(0x14FFFFFF) else Color(0xFFF8F8FA),
-            pressed = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFEDEDF1),
+            rest = dotBackground,
+            hover = dotBackground,
+            pressed = dotBackground,
         ),
         dotBorder = NativeInteractionColors(
             rest = palette.border,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            hover = palette.primary,
+            pressed = palette.primary,
         ),
         dotBorderChecked = NativeInteractionColors(
             rest = palette.primary,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            hover = palette.primary,
+            pressed = palette.primary,
         ),
         dotBackgroundDisabled = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFFAFAFC),
         dotBorderDisabled = palette.border,
         dotInner = palette.primary,
-        dotInnerDisabled = palette.textDisabled,
-        focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.30f else 0.24f),
+        dotInnerDisabled = palette.border,
+        focusRing = palette.primary.copy(alpha = if (palette.isDark) 0.30f else 0.20f),
         label = palette.text,
         labelDisabled = palette.textDisabled,
         buttonBackground = buttonBackground,
         buttonBackgroundChecked = NativeInteractionColors(
-            rest = buttonBackground.rest,
-            hover = buttonBackground.hover,
-            pressed = buttonBackground.pressed,
+            rest = buttonBackgroundChecked,
+            hover = buttonBackgroundChecked,
+            pressed = buttonBackgroundChecked,
         ),
         buttonBorder = NativeInteractionColors(
             rest = palette.border,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            hover = buttonBorderHover,
+            pressed = buttonBorderHover,
         ),
         buttonBorderChecked = NativeInteractionColors(
             rest = palette.primary,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            hover = palette.primary,
+            pressed = palette.primary,
         ),
         buttonText = NativeInteractionColors(
             rest = palette.text,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            hover = palette.primary,
+            pressed = palette.primary,
         ),
         buttonTextChecked = NativeInteractionColors(
-            rest = palette.primary,
-            hover = palette.primaryHover,
-            pressed = palette.primaryPressed,
+            rest = buttonTextChecked,
+            hover = buttonTextChecked,
+            pressed = buttonTextChecked,
         ),
         buttonBackgroundDisabled = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFF5F5F7),
         buttonBorderDisabled = palette.border,

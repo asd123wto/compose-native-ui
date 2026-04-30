@@ -14,11 +14,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.NumberFormat
 import java.util.Locale
+import xyz.labmem.nativeui.components.LocalNativeButtonContentColor
 import xyz.labmem.nativeui.components.NativeInputNumber
 import xyz.labmem.nativeui.components.NativeInputNumberButtonPlacement
 import xyz.labmem.nativeui.components.NativeInputNumberKeyboard
@@ -45,7 +47,7 @@ fun InputNumberPageAdvanced(
             listOf(
                 inputNumberCard(
                     title = "基础用法",
-                    description = "最基础的数字输入。",
+                    description = "",
                     code = {
                         """
                         // 受控值；输入框只负责展示和交互。
@@ -68,7 +70,7 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "禁用",
-                    description = "通过外部开关控制禁用状态。",
+                    description = "",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(0.0) }
@@ -107,50 +109,32 @@ fun InputNumberPageAdvanced(
                     }
                 },
                 inputNumberCard(
-                    title = "解析与格式化",
-                    description = "通过 parse 和 format 自定义展示文本，例如千分位与货币格式。",
+                    title = "自定义解析",
+                    description = "你可以使用 `parse` 和 `format` 来自定义解析和展示内容，例如增加千位分隔符。通常这两个要一起设定，尤其是当你使用了自定义的 `validator` 时。使用 `parse` 和 `format` 会使 `update-value-on-input` 失效。",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(1075.0) }
 
-                        // 千分位格式。
                         NativeInputNumber(
                             value = value,
                             onValueChange = { value = it },
                             parse = ::parseCommaNumber,
                             format = ::formatCommaNumber,
-                        )
-
-                        // 货币格式。
-                        NativeInputNumber(
-                            value = value,
-                            onValueChange = { value = it },
-                            parse = ::parseCurrencyNumber,
-                            format = ::formatCurrencyNumber,
                         )
                         """.trimIndent()
                     },
                 ) {
-                    var value1 by remember { mutableStateOf<Double?>(1075.0) }
-                    var value2 by remember { mutableStateOf<Double?>(1075.0) }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NativeInputNumber(
-                            value = value1,
-                            onValueChange = { value1 = it },
-                            parse = ::parseCommaNumber,
-                            format = ::formatCommaNumber,
-                        )
-                        NativeInputNumber(
-                            value = value2,
-                            onValueChange = { value2 = it },
-                            parse = ::parseCurrencyNumber,
-                            format = ::formatCurrencyNumber,
-                        )
-                    }
+                    var value by remember { mutableStateOf<Double?>(1075.0) }
+                    NativeInputNumber(
+                        value = value,
+                        onValueChange = { value = it },
+                        parse = ::parseCommaNumber,
+                        format = ::formatCommaNumber,
+                    )
                 },
                 inputNumberCard(
                     title = "精度",
-                    description = "通过 precision 控制保留的小数位数。",
+                    description = "设置 `precision` 属性可以控制数值精度。使用 `precision` 会使 `update-value-on-input` 失效。",
                     code = {
                         """
                         var value1 by remember { mutableStateOf<Double?>(null) }
@@ -183,7 +167,7 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "事件",
-                    description = "展示 update:value、focus 和 blur 事件。",
+                    description = "",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(0.0) }
@@ -215,8 +199,8 @@ fun InputNumberPageAdvanced(
                     )
                 },
                 inputNumberCard(
-                    title = "前缀与后缀",
-                    description = "在输入框前后区域添加说明内容。",
+                    title = "前缀 & 后缀",
+                    description = "在前缀后缀添加内容",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(0.0) }
@@ -266,10 +250,9 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "加载状态",
-                    description = "加载状态可以和开关组合使用。",
+                    description = "",
                     code = {
                         """
-                        // 开关在左，Input Number 在右，对齐 naive-ui demo。
                         var value by remember { mutableStateOf<Double?>(11111111111.0) }
                         var loading by remember { mutableStateOf(true) }
 
@@ -277,16 +260,16 @@ fun InputNumberPageAdvanced(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            NativeSwitch(
-                                value = loading,
-                                onValueChange = { loading = it as Boolean },
-                            )
                             NativeInputNumber(
                                 value = value,
                                 onValueChange = { value = it },
                                 modifier = Modifier.width(236.dp),
                                 clearable = true,
                                 loading = loading,
+                            )
+                            NativeSwitch(
+                                value = loading,
+                                onValueChange = { loading = it as Boolean },
                             )
                         }
                         """.trimIndent()
@@ -298,7 +281,6 @@ fun InputNumberPageAdvanced(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        NativeSwitch(value = loading, onValueChange = { loading = it as Boolean })
                         NativeInputNumber(
                             value = value,
                             onValueChange = { value = it },
@@ -306,11 +288,12 @@ fun InputNumberPageAdvanced(
                             clearable = true,
                             loading = loading,
                         )
+                        NativeSwitch(value = loading, onValueChange = { loading = it as Boolean })
                     }
                 },
                 inputNumberCard(
-                    title = "最小值与最大值",
-                    description = "设置合法范围。",
+                    title = "最小值 & 最大值",
+                    description = "你可以设定最小值和最大值。",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(null) }
@@ -333,7 +316,7 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "尺寸",
-                    description = "支持 tiny、small、medium 和 large 四种尺寸。",
+                    description = "",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(0.0) }
@@ -355,8 +338,8 @@ fun InputNumberPageAdvanced(
                     }
                 },
                 inputNumberCard(
-                    title = "步进",
-                    description = "通过 step 控制每次增减的步长。",
+                    title = "间隔（step）",
+                    description = "",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(0.0) }
@@ -374,7 +357,7 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "自定义验证",
-                    description = "通过 validator 限制输入值是否合法。",
+                    description = "",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(0.0) }
@@ -395,7 +378,7 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "隐藏按钮",
-                    description = "通过 showButton 控制是否显示加减按钮。",
+                    description = "使用 `show-button` 属性来控制是否展示按钮。",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(0.0) }
@@ -435,7 +418,7 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "禁用键盘上下",
-                    description = "通过 keyboard 禁用方向键调节。",
+                    description = "设定 `:keyboard=\"{ ArrowUp: false, ArrowDown: false }\"` 来禁用键盘上下键。",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(null) }
@@ -460,7 +443,7 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "改变值的时机",
-                    description = "把 updateValueOnInput 设为 false，输入中不立即提交。",
+                    description = "将 `update-value-on-input` 设为 `false`，则在输入的过程中不会改变值。",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(35.0) }
@@ -484,19 +467,12 @@ fun InputNumberPageAdvanced(
                 },
                 inputNumberCard(
                     title = "验证状态",
-                    description = "输入框也可以独立展示 success、warning、error 状态。",
+                    description = "输入的验证状态可以脱离表单使用。",
                     code = {
                         """
-                        var success by remember { mutableStateOf<Double?>(null) }
                         var warning by remember { mutableStateOf<Double?>(null) }
                         var error by remember { mutableStateOf<Double?>(null) }
 
-                        NativeInputNumber(
-                            value = success,
-                            onValueChange = { success = it },
-                            status = NativeStatus.Success,
-                            placeholder = "",
-                        )
                         NativeInputNumber(
                             value = warning,
                             onValueChange = { warning = it },
@@ -512,18 +488,16 @@ fun InputNumberPageAdvanced(
                         """.trimIndent()
                     },
                 ) {
-                    var success by remember { mutableStateOf<Double?>(null) }
                     var warning by remember { mutableStateOf<Double?>(null) }
                     var error by remember { mutableStateOf<Double?>(null) }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NativeInputNumber(value = success, onValueChange = { success = it }, status = NativeStatus.Success, placeholder = "")
                         NativeInputNumber(value = warning, onValueChange = { warning = it }, status = NativeStatus.Warning, placeholder = "")
                         NativeInputNumber(value = error, onValueChange = { error = it }, status = NativeStatus.Error, placeholder = "")
                     }
                 },
                 inputNumberCard(
                     title = "自定义图标",
-                    description = "通过 slot 覆盖默认加减图标。",
+                    description = "自定义加减图标会作为按钮的 icon slot 渲染。使用 LocalNativeButtonContentColor 可以跟随 hover / pressed / disabled 状态色。",
                     code = {
                         """
                         var value by remember { mutableStateOf<Double?>(0.0) }
@@ -531,8 +505,18 @@ fun InputNumberPageAdvanced(
                         NativeInputNumber(
                             value = value,
                             onValueChange = { value = it },
-                            minusIcon = { InputNumberSvgIcon("tabler:ArrowDownCircle") },
-                            addIcon = { InputNumberSvgIcon("tabler:ArrowUpCircle") },
+                            minusIcon = {
+                                InputNumberSvgIcon(
+                                    key = "tabler:ArrowDownCircle",
+                                    color = LocalNativeButtonContentColor.current,
+                                )
+                            },
+                            addIcon = {
+                                InputNumberSvgIcon(
+                                    key = "tabler:ArrowUpCircle",
+                                    color = LocalNativeButtonContentColor.current,
+                                )
+                            },
                         )
                         """.trimIndent()
                     },
@@ -541,8 +525,18 @@ fun InputNumberPageAdvanced(
                     NativeInputNumber(
                         value = value,
                         onValueChange = { value = it },
-                        minusIcon = { InputNumberSvgIcon("tabler:ArrowDownCircle") },
-                        addIcon = { InputNumberSvgIcon("tabler:ArrowUpCircle") },
+                        minusIcon = {
+                            InputNumberSvgIcon(
+                                key = "tabler:ArrowDownCircle",
+                                color = LocalNativeButtonContentColor.current,
+                            )
+                        },
+                        addIcon = {
+                            InputNumberSvgIcon(
+                                key = "tabler:ArrowUpCircle",
+                                color = LocalNativeButtonContentColor.current,
+                            )
+                        },
                     )
                 },
             )
@@ -564,7 +558,7 @@ fun InputNumberPageAdvanced(
             DocApiRow("bordered", "Boolean?", "null", "显式值优先；null 时读取 Input 全局默认，最终默认 true。"),
             DocApiRow("round", "Boolean", "false", "是否启用圆角输入框。"),
             DocApiRow("clearable", "Boolean?", "null", "显式值优先；null 时读取 Input 全局默认，最终默认 false。"),
-            DocApiRow("loading", "Boolean", "false", "是否显示加载图标。"),
+            DocApiRow("loading", "Boolean?", "null", "null 对齐 Naive UI undefined，不占加载位；false / true 会预留加载位。"),
             DocApiRow("min / max", "Double?", "null", "允许输入的最小值和最大值。"),
             DocApiRow("step", "Double", "1.0", "每次增减的步长，可以为小数。"),
             DocApiRow("precision", "Int?", "null", "保留的小数位数；设置后会关闭 updateValueOnInput。"),
@@ -577,7 +571,7 @@ fun InputNumberPageAdvanced(
             DocApiRow("validator", "((Double) -> Boolean)?", "null", "自定义合法性校验。"),
             DocApiRow("controller", "NativeInputController?", "null", "复用通用输入控制器，支持 focus / blur / selectAll。"),
             DocApiRow("prefix / suffix", "Composable slot", "null", "前缀与后缀 slot。"),
-            DocApiRow("addIcon / minusIcon", "Composable slot", "null", "覆盖默认加减图标。"),
+            DocApiRow("addIcon / minusIcon", "Composable slot", "null", "覆盖默认加减图标；slot 位于 icon-only text button 内，读取 LocalNativeButtonContentColor 可跟随按钮状态色。"),
             DocApiRow("Int? 重载", "value: Int?", "-", "提供 Int 版本重载，适合纯整数场景。"),
             DocApiRow("未搬运项", "defaultValue / inputProps", "-", "Web DOM 专属能力未直接搬运，Compose 统一走受控状态和显式参数。"),
         ),
@@ -609,8 +603,8 @@ private fun InputNumberAffix(text: String) {
 }
 
 @Composable
-private fun InputNumberSvgIcon(key: String) {
-    DemoXIcon(key = key, size = 16.dp)
+private fun InputNumberSvgIcon(key: String, color: Color) {
+    DemoXIcon(key = key, size = 16.dp, tint = color)
 }
 
 private fun pushInputNumberMessage(onPushMessage: ((NativeMessageItem) -> Unit)?, content: String) {
@@ -635,20 +629,6 @@ private fun parseCommaNumber(input: String): Double? {
 private fun formatCommaNumber(value: Double?): String {
     if (value == null) return ""
     return NumberFormat.getNumberInstance(Locale.US).format(value)
-}
-
-private fun parseCurrencyNumber(input: String): Double? {
-    val numeric = input.replace(",", "").replace("元", "").trim()
-    return when {
-        numeric.isEmpty() -> null
-        Regex("^\\d+(\\.(\\d+)?)?$").matches(numeric) -> numeric.toDouble()
-        else -> Double.NaN
-    }
-}
-
-private fun formatCurrencyNumber(value: Double?): String {
-    if (value == null) return ""
-    return "${NumberFormat.getNumberInstance(Locale.US).format(value)} 元"
 }
 
 private fun formatDemoNumber(value: Double?): String {

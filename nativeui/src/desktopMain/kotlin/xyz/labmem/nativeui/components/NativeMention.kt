@@ -34,12 +34,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -985,10 +983,13 @@ private fun NativeMentionImpl(
                                         val listState = rememberLazyListState()
                                         val showMenuScrollbar = menuScrollConfig.enabled &&
                                             (listState.canScrollBackward || listState.canScrollForward)
+                                        var menuHovered by remember { mutableStateOf(false) }
                                         Box(
                                             modifier = Modifier
                                                 .width(menuWidth)
-                                                .heightIn(max = menuMaxHeight),
+                                                .heightIn(max = menuMaxHeight)
+                                                .onPointerEvent(PointerEventType.Enter) { menuHovered = true }
+                                                .onPointerEvent(PointerEventType.Exit) { menuHovered = false },
                                         ) {
                                             LazyColumn(
                                                 state = listState,
@@ -1007,12 +1008,13 @@ private fun NativeMentionImpl(
                                                 }
                                             }
                                             if (showMenuScrollbar) {
-                                                VerticalScrollbar(
-                                                    adapter = rememberScrollbarAdapter(listState),
+                                                NativeLazyVerticalScrollbar(
+                                                    state = listState,
                                                     modifier = Modifier
                                                         .align(Alignment.CenterEnd)
-                                                        .width(menuScrollConfig.width)
                                                         .fillMaxHeight(),
+                                                    size = menuScrollConfig.width,
+                                                    visible = menuHovered,
                                                 )
                                             }
                                         }

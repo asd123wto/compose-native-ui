@@ -26,20 +26,22 @@ fun NativeCollapseTransition(
     show: Boolean = true,
     modifier: Modifier = Modifier,
     appear: Boolean = false,
+    durationMillis: Int? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val motion = NativeThemeDefaults.motion
+    val resolvedDuration = durationMillis ?: motion.durationMid
     val heightProgress = remember { Animatable(if (show && !appear) 1f else 0f) }
     val opacityProgress = remember { Animatable(if (show && !appear) 1f else 0f) }
     var renderContent by remember { mutableStateOf(show) }
 
-    LaunchedEffect(show, appear, motion.durationMid) {
+    LaunchedEffect(show, appear, resolvedDuration) {
         if (show) {
             renderContent = true
             if (appear || heightProgress.value < 1f) {
                 heightProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(motion.durationMid, easing = NativeCollapseHeightEasing),
+                    animationSpec = tween(resolvedDuration, easing = NativeCollapseHeightEasing),
                 )
             } else {
                 heightProgress.snapTo(1f)
@@ -47,18 +49,18 @@ fun NativeCollapseTransition(
         } else {
             heightProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(motion.durationMid, easing = NativeCollapseHeightEasing),
+                animationSpec = tween(resolvedDuration, easing = NativeCollapseHeightEasing),
             )
             renderContent = false
         }
     }
 
-    LaunchedEffect(show, appear, motion.durationMid) {
+    LaunchedEffect(show, appear, resolvedDuration) {
         if (show) {
             if (appear || opacityProgress.value < 1f) {
                 opacityProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(motion.durationMid, easing = NativeCollapseOpacityEnterEasing),
+                    animationSpec = tween(resolvedDuration, easing = NativeCollapseOpacityEnterEasing),
                 )
             } else {
                 opacityProgress.snapTo(1f)
@@ -66,7 +68,7 @@ fun NativeCollapseTransition(
         } else {
             opacityProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(motion.durationMid, easing = NativeCollapseOpacityLeaveEasing),
+                animationSpec = tween(resolvedDuration, easing = NativeCollapseOpacityLeaveEasing),
             )
         }
     }

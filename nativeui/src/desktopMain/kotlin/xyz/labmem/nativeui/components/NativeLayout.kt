@@ -6,7 +6,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
@@ -223,6 +221,60 @@ private fun BindNativeLayoutScrollController(
 }
 
 @Composable
+private fun NativeLayoutScrollableBox(
+    modifier: Modifier,
+    scrollable: Boolean,
+    scrollbarMode: NativeLayoutScrollbarMode,
+    scrollState: ScrollState,
+    contentPadding: Dp = 0.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    when {
+        !scrollable -> {
+            Box(
+                modifier = modifier.then(if (contentPadding > 0.dp) Modifier.padding(contentPadding) else Modifier),
+                content = content,
+            )
+        }
+
+        scrollbarMode == NativeLayoutScrollbarMode.Hidden -> {
+            Box(
+                modifier = modifier
+                    .verticalScroll(scrollState)
+                    .then(if (contentPadding > 0.dp) Modifier.padding(contentPadding) else Modifier),
+                content = content,
+            )
+        }
+
+        scrollbarMode == NativeLayoutScrollbarMode.Native -> {
+            Box(
+                modifier = modifier
+                    .verticalScroll(scrollState)
+                    .then(if (contentPadding > 0.dp) Modifier.padding(contentPadding) else Modifier),
+                content = content,
+            )
+        }
+
+        else -> {
+            val scrollbarState = rememberNativeScrollbarState(verticalScrollState = scrollState)
+            NativeScrollbar(
+                modifier = modifier,
+                state = scrollbarState,
+                trigger = NativeScrollbarTrigger.Hover,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(end = 8.dp)
+                        .then(if (contentPadding > 0.dp) Modifier.padding(contentPadding) else Modifier),
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun NativeLayout(
     modifier: Modifier = Modifier,
     hasSider: Boolean = false,
@@ -271,32 +323,13 @@ fun NativeLayout(
         CompositionLocalProvider(
             LocalNativeLayoutContainerWidthPx provides containerWidthPx.takeIf { it > 0 },
         ) {
-            if (scrollable) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .then(
-                            if (scrollbarMode == NativeLayoutScrollbarMode.Custom) {
-                                Modifier.padding(end = 8.dp)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    content = content,
-                )
-                if (scrollbarMode == NativeLayoutScrollbarMode.Custom) {
-                    VerticalScrollbar(
-                        adapter = rememberScrollbarAdapter(scrollState),
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .padding(vertical = 2.dp),
-                    )
-                }
-            } else {
-                Box(modifier = Modifier.fillMaxSize(), content = content)
-            }
+            NativeLayoutScrollableBox(
+                modifier = Modifier.fillMaxSize(),
+                scrollable = scrollable,
+                scrollbarMode = scrollbarMode,
+                scrollState = scrollState,
+                content = content,
+            )
         }
     }
 }
@@ -385,38 +418,14 @@ fun NativeLayoutContent(
             .background(layoutLayerColor(embedded = embedded, inverted = inverted))
             .clipToBounds(),
     ) {
-        if (scrollable) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .then(
-                        if (scrollbarMode == NativeLayoutScrollbarMode.Custom) {
-                            Modifier.padding(end = 8.dp)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .then(if (padded) Modifier.padding(padding) else Modifier),
-                content = content,
-            )
-            if (scrollbarMode == NativeLayoutScrollbarMode.Custom) {
-                VerticalScrollbar(
-                    adapter = rememberScrollbarAdapter(scrollState),
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .padding(vertical = 2.dp),
-                )
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (padded) Modifier.padding(padding) else Modifier),
-                content = content,
-            )
-        }
+        NativeLayoutScrollableBox(
+            modifier = Modifier.fillMaxSize(),
+            scrollable = scrollable,
+            scrollbarMode = scrollbarMode,
+            scrollState = scrollState,
+            contentPadding = if (padded) padding else 0.dp,
+            content = content,
+        )
     }
 }
 
@@ -585,32 +594,13 @@ fun NativeLayoutSider(
                 .graphicsLayer { this.translationX = translationX }
                 .alpha(if (isCollapsed && !showCollapsedContent) 0f else 1f),
         ) {
-            if (scrollable) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .then(
-                            if (scrollbarMode == NativeLayoutScrollbarMode.Custom) {
-                                Modifier.padding(end = 8.dp)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    content = content,
-                )
-                if (scrollbarMode == NativeLayoutScrollbarMode.Custom) {
-                    VerticalScrollbar(
-                        adapter = rememberScrollbarAdapter(scrollState),
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .fillMaxHeight()
-                            .padding(vertical = 2.dp),
-                    )
-                }
-            } else {
-                Box(modifier = Modifier.fillMaxSize(), content = content)
-            }
+            NativeLayoutScrollableBox(
+                modifier = Modifier.fillMaxSize(),
+                scrollable = scrollable,
+                scrollbarMode = scrollbarMode,
+                scrollState = scrollState,
+                content = content,
+            )
         }
 
         if (resizable && !isCollapsed) {

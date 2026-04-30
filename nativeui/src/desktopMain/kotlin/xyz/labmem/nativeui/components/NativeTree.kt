@@ -9,7 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -34,7 +33,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -1084,6 +1082,7 @@ private fun nativeTreeDefaultAllowDrop(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun NativeTree(
     data: List<NativeTreeOption>,
@@ -1536,20 +1535,27 @@ fun NativeTree(
             lazyListState.animateScrollToItem(index)
         }
         if (boundedHeight) {
-            Box(modifier = Modifier.fillMaxWidth().padding(end = 8.dp)) {
+            var treeHovered by remember { mutableStateOf(false) }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 8.dp)
+                    .onPointerEvent(PointerEventType.Enter) { treeHovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { treeHovered = false },
+            ) {
                 LazyColumn(state = lazyListState, modifier = Modifier.fillMaxWidth()) {
                     itemsIndexed(visibleNodes, key = { _, item -> item.node.key }) { _, item ->
                         renderTreeItem(item)
                     }
                 }
             }
-            VerticalScrollbar(
-                adapter = rememberScrollbarAdapter(lazyListState),
+            NativeLazyVerticalScrollbar(
+                state = lazyListState,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
-                    .width(4.dp)
                     .padding(vertical = 6.dp),
+                visible = treeHovered,
             )
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {

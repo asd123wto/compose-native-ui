@@ -82,7 +82,7 @@ fun CheckboxPageAdvanced(
             listOf(
                 checkboxCard(
                     title = "基础用法",
-                    description = "最基础的复选框用法，同时包含无标签模式和禁用状态切换。",
+                    description = "",
                     code = {
                         """
                         var value by remember { mutableStateOf(false) }
@@ -134,7 +134,7 @@ fun CheckboxPageAdvanced(
                 },
                 checkboxCard(
                     title = "尺寸",
-                    description = "支持 small、medium、large 三种尺寸。",
+                    description = "",
                     code = {
                         """
                         NativeCheckbox(label = "小", size = NativeSize.Small)
@@ -165,8 +165,8 @@ fun CheckboxPageAdvanced(
                     }
                 },
                 checkboxCard(
-                    title = "选项组",
-                    description = "复选框可以和 Checkbox Group 一起使用。",
+                    title = "复选框组",
+                    description = "",
                     code = {
                         """
                         var cities by remember { mutableStateOf<List<Any>?>(null) }
@@ -224,7 +224,7 @@ fun CheckboxPageAdvanced(
                 },
                 checkboxCard(
                     title = "部分选中",
-                    description = "通过 indeterminate 表示部分选中状态。",
+                    description = "",
                     code = {
                         """
                         var checked by remember { mutableStateOf(false) }
@@ -285,8 +285,8 @@ fun CheckboxPageAdvanced(
                     }
                 },
                 checkboxCard(
-                    title = "受控状态",
-                    description = "通过外部状态完全控制 Checkbox 的勾选结果。",
+                    title = "受控复选框",
+                    description = "",
                     code = {
                         """
                         var value by remember { mutableStateOf(false) }
@@ -308,7 +308,7 @@ fun CheckboxPageAdvanced(
                 },
                 checkboxCard(
                     title = "事件",
-                    description = "演示单个 Checkbox 的 update:checked 和 Checkbox Group 的 update:value 事件。",
+                    description = "",
                     code = {
                         """
                         NativeCheckbox(
@@ -356,7 +356,7 @@ fun CheckboxPageAdvanced(
                 },
                 checkboxCard(
                     title = "自定义选中的值",
-                    description = "使用 checked-value 和 unchecked-value 指定选中时的业务值。",
+                    description = "使用 `checked-value` 和 `unchecked-value` 来自定义值。",
                     code = {
                         """
                         NativeCheckbox(
@@ -388,7 +388,7 @@ fun CheckboxPageAdvanced(
                 },
                 checkboxCard(
                     title = "手动 focus & blur",
-                    description = "通过实例方法手动让 Checkbox 聚焦，并在一秒后失焦。",
+                    description = "",
                     code = {
                         """
                         val controller = rememberNativeCheckboxController()
@@ -501,8 +501,8 @@ fun CheckboxPageAdvanced(
             DocApiRow("defaultValue", "List<Any>", "emptyList()", "非受控默认选中值。"),
             DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
             DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem 或 Checkbox 全局默认，最终默认 Medium。"),
-            DocApiRow("min", "Int?", "null", "项目扩展：最少勾选数量。"),
-            DocApiRow("max", "Int?", "null", "项目扩展：最多勾选数量。"),
+            DocApiRow("min", "Int?", "null", "最少可被勾选的 checkbox 的数量。"),
+            DocApiRow("max", "Int?", "null", "最多可被勾选的 checkbox 的数量。"),
             DocApiRow("content", "@Composable () -> Unit", "-", "组选项内容。"),
         ),
         eventRows = listOf(

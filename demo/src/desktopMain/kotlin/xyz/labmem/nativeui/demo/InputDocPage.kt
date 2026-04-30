@@ -30,6 +30,8 @@ import xyz.labmem.nativeui.components.NativeButtonType
 import xyz.labmem.nativeui.components.NativeCascader
 import xyz.labmem.nativeui.components.NativeCascaderOption
 import xyz.labmem.nativeui.components.NativeDatePicker
+import xyz.labmem.nativeui.components.NativeInputGroup
+import xyz.labmem.nativeui.components.NativeInputGroupLabel
 import xyz.labmem.nativeui.components.NativeInputNumber
 import xyz.labmem.nativeui.components.NativeMessageItem
 import xyz.labmem.nativeui.components.NativeMessageType
@@ -508,17 +510,17 @@ fun InputPageAdvanced(
                         """.trimIndent(),
                     ) {
                         InputStack {
-                            InputGroupRow {
+                            NativeInputGroup {
                                 NativeTextField(modifier = Modifier.weight(1f), value = groupLeft, onValueChange = { groupLeft = it })
                                 NativeInputNumber(modifier = Modifier.weight(1f), value = groupNumber, onValueChange = { groupNumber = it })
                                 NativeTextField(modifier = Modifier.weight(1f), value = groupRight, onValueChange = { groupRight = it })
                             }
-                            InputGroupRow {
-                                InputGroupLabel("https://www.")
+                            NativeInputGroup {
+                                NativeInputGroupLabel("https://www.")
                                 NativeTextField(modifier = Modifier.weight(1f), value = groupLeft, onValueChange = { groupLeft = it })
-                                InputGroupLabel(".com")
+                                NativeInputGroupLabel(".com")
                             }
-                            InputGroupRow {
+                            NativeInputGroup {
                                 NativeSelect(modifier = Modifier.weight(1f), options = selectOptions, value = groupSelect, onValueChange = { groupSelect = it })
                                 NativeCascader(modifier = Modifier.weight(1f), options = cascaderOptions, value = groupCascader, onValueChange = { groupCascader = it })
                                 NativeSelect(
@@ -531,12 +533,12 @@ fun InputPageAdvanced(
                                     onValuesChange = { groupMultiSelect = it },
                                 )
                             }
-                            InputGroupRow {
+                            NativeInputGroup {
                                 NativeButton(text = demoText("搜索"), type = NativeButtonType.Primary) {}
                                 NativeTextField(modifier = Modifier.weight(1f), value = groupLeft, onValueChange = { groupLeft = it })
                                 NativeButton(text = demoText("搜索"), type = NativeButtonType.Primary, level = NativeButtonLevel.Ghost) {}
                             }
-                            InputGroupRow {
+                            NativeInputGroup {
                                 NativeDatePicker(modifier = Modifier.weight(1f), value = groupDate, onUpdateValue = { value, _ -> groupDate = value })
                                 NativeTimePicker(modifier = Modifier.weight(1f), value = groupTime, onUpdateValue = { value, _ -> groupTime = value })
                             }
@@ -660,11 +662,11 @@ fun InputPageAdvanced(
                     ) {
                         InputStack {
                             DocDemoRow {
-                                NativeButton(text = demoStaticText("Clear"), level = NativeButtonLevel.Secondary) { focusController.clear() }
-                                NativeButton(text = demoStaticText("Focus"), level = NativeButtonLevel.Secondary) { focusController.focus() }
-                                NativeButton(text = demoStaticText("Blur"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.blur() }
-                                NativeButton(text = demoStaticText("Select"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.selectAll() }
-                                NativeButton(text = demoStaticText("ScrollToEnd"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.scrollToEnd() }
+                                NativeButton(text = demoText("清除"), level = NativeButtonLevel.Secondary) { focusController.clear() }
+                                NativeButton(text = demoText("聚焦"), level = NativeButtonLevel.Secondary) { focusController.focus() }
+                                NativeButton(text = demoText("失焦"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.blur() }
+                                NativeButton(text = demoText("全选"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.selectAll() }
+                                NativeButton(text = demoText("滚动到末尾"), level = NativeButtonLevel.Secondary, focusable = false) { focusController.scrollToEnd() }
                             }
                             NativeTextField(value = focusValue, onValueChange = { focusValue = it }, controller = focusController)
                             InputDemoNote("scrollToEnd 对齐 Native UI：单行输入滚动到末尾；Textarea 仍额外提供 scrollToTop / scrollToBottom。")
@@ -815,7 +817,7 @@ fun InputPageAdvanced(
             DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default。"),
             DocApiRow("disabled / readOnly", "Boolean? / Boolean", "null / false", "disabled 可继承 FormItem；readOnly 为显式参数。"),
             DocApiRow("round / bordered", "Boolean / Boolean?", "false / null", "bordered 为 null 时读取 Input 全局默认，最终默认 true。"),
-            DocApiRow("clearable / loading", "Boolean? / Boolean", "null / false", "clearable 为 null 时读取 Input 全局默认，最终默认 false。"),
+            DocApiRow("clearable / loading", "Boolean? / Boolean?", "null / null", "clearable 为 null 时读取 Input 全局默认；loading 为 null 时不占后缀空间，false/true 时按 Naive UI 预留加载位。"),
             DocApiRow("showCount / maxLength", "Boolean / Int?", "false / null", "字数统计与最大输入长度。"),
             DocApiRow("countGraphemes", "((String) -> Int)?", "null", "按字素计数字符；设定后 maxLength 改为按字素判断。"),
             DocApiRow("allowInput", "((String) -> Boolean)?", "null", "输入前校验。"),
@@ -826,8 +828,8 @@ fun InputPageAdvanced(
             DocApiRow("passivelyActivated", "Boolean", "false", "外层先获得焦点，按 Enter 或点击后再激活内部输入框。"),
             DocApiRow("previewState", "NativeInputPreviewState?", "null", "文档预览态覆盖：Hover / Focused。"),
             DocApiRow("slots", "NativeFieldSlots", "NativeFieldSlots()", "prefix / suffix / clearIcon / clearIconPlaceholder 插槽。"),
-            DocApiRow("showPasswordToggle", "Boolean", "true", "密码输入是否显示可见性切换按钮。"),
-            DocApiRow("showPasswordOn", "NativePasswordShowOn", "Click", "密码显示触发方式：Click / MouseDown。"),
+            DocApiRow("showPasswordToggle", "Boolean", "false", "旧版兼容开关；为 true 时等价于 showPasswordOn = Click。"),
+            DocApiRow("showPasswordOn", "NativePasswordShowOn?", "null", "密码显示触发方式：Click / MouseDown；null 时不显示切换按钮。"),
             DocApiRow("passwordVisibleIcon / passwordInvisibleIcon", "Composable slot", "null", "自定义密码明文/密文图标。"),
             DocApiRow("controller", "NativeInputController?", "null", "clear / focus / blur / selectAll / scrollToEnd / scrollToTop / scrollToBottom。"),
         ),
@@ -846,16 +848,16 @@ fun InputPageAdvanced(
             DocApiRow("NativeTextArea.modifier / placeholder", "Modifier / String?", "Modifier / locale.inputPlaceholder", "多行输入同样支持布局控制与占位文本。"),
             DocApiRow("NativeTextArea.size / status", "NativeSize? / NativeStatus?", "null / null", "Textarea 与单行输入共用 provider、FormItem 和显式参数优先级。"),
             DocApiRow("NativeTextArea.disabled / readOnly / round / bordered", "Boolean? / Boolean / Boolean / Boolean?", "null / false / false / null", "禁用可继承 FormItem；bordered 可读取 Input 全局默认。"),
-            DocApiRow("NativeTextArea.clearable / loading / showCount", "Boolean", "false", "清除、加载与字数统计。"),
+            DocApiRow("NativeTextArea.clearable / loading / showCount", "Boolean? / Boolean? / Boolean", "null / null / false", "清除、加载与字数统计；loading 的 null/false/true 语义与 NativeTextField 一致。"),
             DocApiRow("NativeTextArea.maxLength / countGraphemes / countFormatter", "Int? / ((String) -> Int)? / ((Int, Int?) -> String)?", "null / null / null", "最大长度、字素计数和统计文本格式化。"),
             DocApiRow("NativeTextArea.rows / autosize / resizable / minRows / maxRows", "Int / Boolean / Boolean / Int / Int?", "3 / false / true / 3 / null", "多行尺寸、自动高度与拖拽缩放。"),
             DocApiRow("NativeTextArea.controller", "NativeInputController?", "null", "支持 clear / focus / blur / selectAll / scrollToEnd / scrollToTop / scrollToBottom。"),
             DocApiRow("NativeTextArea.passivelyActivated", "Boolean", "false", "外层先聚焦，Enter 再激活内部多行输入。"),
             DocApiRow("NativePairInput.startValue / endValue", "String", "-", "左右输入值。"),
-            DocApiRow("NativePairInput.modifier / size / status", "Modifier / NativeSize / NativeStatus", "Modifier / Medium / Default", "成对输入的布局、尺寸和状态。"),
+            DocApiRow("NativePairInput.modifier / size / status", "Modifier / NativeSize? / NativeStatus?", "Modifier / null / null", "成对输入的布局、尺寸和状态；size/status 可继承 FormItem 或 Input 全局默认。"),
             DocApiRow("NativePairInput.separator", "String", "\"to\"", "中间分隔符。"),
             DocApiRow("NativePairInput.placeholderStart / placeholderEnd", "String", "\"\"", "左右占位文本。"),
-            DocApiRow("NativePairInput.disabled / readOnly / round / clearable", "Boolean", "false", "禁用、只读、圆角与整体清除。"),
+            DocApiRow("NativePairInput.disabled / readOnly / round / bordered / clearable / loading", "Boolean? / Boolean / Boolean / Boolean? / Boolean / Boolean?", "null / false / false / null / false / null", "禁用可继承 FormItem；bordered 可读取 Input 全局默认；loading 为 null 时不占位。"),
             DocApiRow("NativePairInput.allowInput", "((String) -> Boolean)?", "null", "左右输入共用的输入前校验。"),
             DocApiRow("NativePairInput.suffix", "Composable slot", "null", "成对输入右侧后缀插槽。"),
             DocApiRow("NativePairInput.onValueChange", "((String, String, NativePairInputMeta) -> Unit)?", "null", "左/右输入或清除时触发，对应 Naive UI update:value，meta.source 映射 0 / 1 / clear。"),
@@ -865,6 +867,18 @@ fun InputPageAdvanced(
             DocApiRow("NativePairInput.onFocus / onBlur / onClear", "(() -> Unit)?", "null", "成对输入整体焦点和清除事件。"),
             DocApiRow("NativePairInput.onKeyDown / onKeyUp / onFocusChange", "((Key) -> Boolean)? / ((Key) -> Boolean)? / ((Boolean) -> Unit)?", "null", "按键与整体焦点状态变化事件。"),
             DocApiRow("NativeTextArea", "NativeTextField wrapper", "-", "Textarea 使用 NativeTextField 的多行模式，参数语义保持一致，也支持 countGraphemes。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "NativeInputGroup / NativeInputGroupLabel API",
+        rows = listOf(
+            DocApiRow("NativeInputGroup.modifier", "Modifier", "Modifier", "输入组外层布局；内部按 Naive UI 使用 -1px 合并相邻边框。"),
+            DocApiRow("NativeInputGroup.content", "@Composable () -> Unit", "-", "输入组内容，可放入 Input、InputNumber、Select、Button 等组件。"),
+            DocApiRow("NativeInputGroupLabel.text", "String", "-", "标签文本。"),
+            DocApiRow("NativeInputGroupLabel.size", "NativeSize?", "null", "标签尺寸；null 时读取 Input 全局默认，最终默认 Medium。"),
+            DocApiRow("NativeInputGroupLabel.bordered", "Boolean?", "null", "是否显示边框；null 时读取 Input 全局默认，最终默认 true。"),
+            DocApiRow("NativeInputGroupLabel.content", "Composable slot", "null", "自定义标签内容。"),
         ),
     )
 
@@ -887,31 +901,6 @@ private fun InputDemoNote(text: String) {
 
 private fun pushInputMessage(onPushMessage: ((NativeMessageItem) -> Unit)?, content: String) {
     onPushMessage?.invoke(NativeMessageItem(0L, content, type = NativeMessageType.Info))
-}
-
-@Composable
-private fun InputGroupRow(content: @Composable () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy((-1).dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = { content() },
-    )
-}
-
-@Composable
-private fun InputGroupLabel(text: String) {
-    val palette = NativeThemeDefaults.palette
-    Box(
-        modifier = Modifier
-            .heightIn(min = NativeThemeDefaults.metrics.heightMedium)
-            .background(palette.cardAlt, RoundedCornerShape(NativeThemeDefaults.metrics.radiusSmall))
-            .border(1.dp, palette.border, RoundedCornerShape(NativeThemeDefaults.metrics.radiusSmall))
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text = text, color = palette.text, fontSize = 14.sp)
-    }
 }
 
 @Composable

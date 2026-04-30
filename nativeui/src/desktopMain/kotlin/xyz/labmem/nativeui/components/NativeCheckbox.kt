@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,11 +30,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -64,25 +68,25 @@ private fun nativeCheckboxSpec(size: NativeSize): NativeCheckboxSpec {
     return when (size) {
         NativeSize.Tiny -> NativeCheckboxSpec(
             boxSize = 14.dp,
-            iconStroke = 1.75f,
+            iconStroke = 1.65f,
             labelSizeSp = 12,
         )
 
         NativeSize.Small -> NativeCheckboxSpec(
+            boxSize = 14.dp,
+            iconStroke = 1.65f,
+            labelSizeSp = 14,
+        )
+
+        NativeSize.Medium -> NativeCheckboxSpec(
             boxSize = 16.dp,
             iconStroke = 1.9f,
             labelSizeSp = 14,
         )
 
-        NativeSize.Medium -> NativeCheckboxSpec(
-            boxSize = 18.dp,
-            iconStroke = 2f,
-            labelSizeSp = 14,
-        )
-
         NativeSize.Large -> NativeCheckboxSpec(
-            boxSize = 20.dp,
-            iconStroke = 2.15f,
+            boxSize = 18.dp,
+            iconStroke = 2.05f,
             labelSizeSp = 15,
         )
     }
@@ -301,6 +305,7 @@ fun NativeCheckbox(
             }
             else -> when {
                 pressed -> tokens.border.pressed
+                focused -> tokens.borderChecked.rest
                 hovered -> tokens.border.hover
                 else -> tokens.border.rest
             }
@@ -319,7 +324,7 @@ fun NativeCheckbox(
         label = "nativeCheckboxLabel",
     )
     val focusRingAlpha by animateFloatAsState(
-        targetValue = if (focused && interactive) 1f else 0f,
+        targetValue = if (focused && interactive && !pressed) 1f else 0f,
         animationSpec = tween(motion.durationFast, easing = NativeCheckboxEasing),
         label = "nativeCheckboxFocusRingAlpha",
     )
@@ -338,14 +343,13 @@ fun NativeCheckbox(
             }
             .onPreviewKeyEvent { event ->
                 if (!interactive || !focusable) return@onPreviewKeyEvent false
-                if (
-                    event.type == KeyEventType.KeyDown &&
-                    (event.key == Key.Spacebar || event.key == Key.Enter)
-                ) {
-                    toggle()
-                    true
-                } else {
-                    false
+                when {
+                    event.type == KeyEventType.KeyDown && event.key == Key.Spacebar -> true
+                    event.type == KeyEventType.KeyUp && (event.key == Key.Spacebar || event.key == Key.Enter) -> {
+                        toggle()
+                        true
+                    }
+                    else -> false
                 }
             }
             .focusRequester(focusRequester)
@@ -376,54 +380,63 @@ fun NativeCheckbox(
                         .size(spec.boxSize + 5.dp)
                         .border(
                             width = 2.dp,
-                            color = tokens.focusRing.copy(alpha = focusRingAlpha),
+                            color = tokens.focusRing.copy(alpha = tokens.focusRing.alpha * focusRingAlpha),
                             shape = RoundedCornerShape(4.dp),
                         ),
                 )
             }
-            Canvas(modifier = Modifier.size(spec.boxSize - 3.dp)) {
-                if (markProgress <= 0f) return@Canvas
-                if (indeterminate) {
-                    val cx = this.size.width / 2f
-                    val cy = this.size.height / 2f
-                    val halfWidth = this.size.width * 0.26f
-                    drawLine(
-                        color = markColor,
-                        start = Offset(cx - halfWidth, cy),
-                        end = Offset(cx + halfWidth, cy),
-                        strokeWidth = spec.iconStroke,
-                        cap = StrokeCap.Round,
-                        alpha = markProgress,
-                    )
-                    return@Canvas
-                }
+            Box(
+                modifier = Modifier
+                    .size(spec.boxSize - 3.dp)
+                    .drawWithCache {
+                        val cacheSize = this.size
+                        val checkPath = Path().apply {
+                            moveTo(cacheSize.width * 0.2f, cacheSize.height * 0.54f)
+                            lineTo(cacheSize.width * 0.44f, cacheSize.height * 0.74f)
+                            lineTo(cacheSize.width * 0.8f, cacheSize.height * 0.3f)
+                        }
+                        val checkSegment = Path()
+                        val checkMeasure = PathMeasure().apply {
+                            setPath(checkPath, false)
+                        }
+                        val lineStart = Offset(cacheSize.width * 0.24f, cacheSize.height / 2f)
+                        val lineEnd = Offset(cacheSize.width * 0.76f, cacheSize.height / 2f)
+                        val markStroke = Stroke(
+                            width = spec.iconStroke,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round,
+                        )
 
-                val start = Offset(this.size.width * 0.2f, this.size.height * 0.54f)
-                val mid = Offset(this.size.width * 0.44f, this.size.height * 0.74f)
-                val end = Offset(this.size.width * 0.8f, this.size.height * 0.3f)
+                        onDrawBehind {
+                            if (markProgress <= 0f) return@onDrawBehind
+                            if (indeterminate) {
+                                drawLine(
+                                    color = markColor,
+                                    start = lineStart,
+                                    end = lineEnd,
+                                    strokeWidth = spec.iconStroke,
+                                    cap = StrokeCap.Round,
+                                    alpha = markProgress,
+                                )
+                                return@onDrawBehind
+                            }
 
-                val firstSegment = (markProgress * 2f).coerceIn(0f, 1f)
-                val secondSegment = ((markProgress - 0.5f) * 2f).coerceIn(0f, 1f)
-
-                drawLine(
-                    color = markColor,
-                    start = start,
-                    end = lerpOffset(start, mid, firstSegment),
-                    strokeWidth = spec.iconStroke,
-                    cap = StrokeCap.Round,
-                    alpha = markProgress,
-                )
-                if (secondSegment > 0f) {
-                    drawLine(
-                        color = markColor,
-                        start = mid,
-                        end = lerpOffset(mid, end, secondSegment),
-                        strokeWidth = spec.iconStroke,
-                        cap = StrokeCap.Round,
-                        alpha = markProgress,
-                    )
-                }
-            }
+                            checkSegment.reset()
+                            checkMeasure.getSegment(
+                                startDistance = 0f,
+                                stopDistance = checkMeasure.length * markProgress.coerceIn(0f, 1f),
+                                destination = checkSegment,
+                                startWithMoveTo = true,
+                            )
+                            drawPath(
+                                path = checkSegment,
+                                color = markColor,
+                                style = markStroke,
+                                alpha = markProgress,
+                            )
+                        }
+                    },
+            )
         }
 
         if (label != null || content != null) {
@@ -444,12 +457,4 @@ fun NativeCheckbox(
             }
         }
     }
-}
-
-private fun lerpOffset(start: Offset, end: Offset, fraction: Float): Offset {
-    val t = fraction.coerceIn(0f, 1f)
-    return Offset(
-        x = start.x + (end.x - start.x) * t,
-        y = start.y + (end.y - start.y) * t,
-    )
 }

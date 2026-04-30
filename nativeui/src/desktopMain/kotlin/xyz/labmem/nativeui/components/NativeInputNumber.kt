@@ -1,19 +1,11 @@
 package xyz.labmem.nativeui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,20 +17,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.math.BigDecimal
 import java.math.RoundingMode
 import kotlin.math.abs
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.core.NativeFieldSlots
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
@@ -76,7 +60,7 @@ fun NativeInputNumber(
     readOnly: Boolean = false,
     bordered: Boolean? = null,
     clearable: Boolean? = null,
-    loading: Boolean = false,
+    loading: Boolean? = null,
     round: Boolean = false,
     min: Double? = null,
     max: Double? = null,
@@ -134,6 +118,11 @@ fun NativeInputNumber(
     }
 
     fun updateValue(next: Double?) {
+        if (next == value) {
+            displayedValue = formatInputNumber(next, precision, format)
+            editedSinceFocus = false
+            return
+        }
         onValueChange(next)
         displayedValue = formatInputNumber(next, precision, format)
         editedSinceFocus = false
@@ -151,7 +140,7 @@ fun NativeInputNumber(
         val parsed = (parse ?: ::parseInputNumber)(displayedValue)
         if (parsed == null) {
             if (doUpdateIfValid) {
-                onValueChange(null)
+                updateValue(null)
             }
             return null
         }
@@ -369,7 +358,7 @@ fun NativeInputNumber(
     readOnly: Boolean = false,
     bordered: Boolean? = null,
     clearable: Boolean? = null,
-    loading: Boolean = false,
+    loading: Boolean? = null,
     round: Boolean = false,
     min: Int? = null,
     max: Int? = null,
@@ -432,54 +421,36 @@ private fun NativeInputNumberStepButton(
     onClick: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
-    val buttonSize = when (size) {
-        NativeSize.Tiny -> 14.dp
-        NativeSize.Small -> 16.dp
-        NativeSize.Medium -> 18.dp
-        NativeSize.Large -> 20.dp
-    }
-    val shape = RoundedCornerShape(6.dp)
-
-    Box(
-        modifier = Modifier
-            .size(buttonSize)
-            .defaultMinSize(minWidth = buttonSize, minHeight = buttonSize)
-            .background(Color.Transparent, shape)
-            .border(1.dp, Color.Transparent, shape)
-            .pointerInput(disabled) {
-                detectTapGestures(
-                    onPress = {
-                        if (disabled) return@detectTapGestures
-                        coroutineScope {
-                            var repeated = false
-                            val pressJob = launch {
-                                delay(NativeInputNumberHoldingChangeThreshold)
-                                while (true) {
-                                    delay(NativeInputNumberHoldingChangeInterval)
-                                    repeated = true
-                                    onClick()
-                                }
-                            }
-                            val released = tryAwaitRelease()
-                            pressJob.cancel()
-                            if (released && !repeated) {
-                                onClick()
-                            }
-                        }
-                    },
-                )
-            }
-            .then(if (!disabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (icon != null) {
-            icon()
-        } else {
-            NativeInputNumberStepIcon(
-                direction = direction,
-                color = if (disabled) palette.textDisabled else palette.textMuted,
-            )
-        }
+    val disabledOverride = NativeButtonDisabledContentOverride(
+        color = if (palette.isDark) Color.White else Color(0xFFC2C2C2),
+        opacity = if (palette.isDark) 0.38f else 1f,
+    )
+    CompositionLocalProvider(LocalNativeButtonDisabledContentOverride provides disabledOverride) {
+        NativeButton(
+            text = "",
+            level = NativeButtonLevel.Text,
+            size = size,
+            disabled = disabled,
+            focusable = false,
+            keyboard = false,
+            pressRepeat = NativeButtonPressRepeat(
+                thresholdMillis = NativeInputNumberHoldingChangeThreshold,
+                intervalMillis = NativeInputNumberHoldingChangeInterval,
+                onRepeat = onClick,
+            ),
+            icon = {
+                val contentColor = LocalNativeButtonContentColor.current
+                if (icon != null) {
+                    icon()
+                } else {
+                    NativeInputNumberStepIcon(
+                        direction = direction,
+                        color = contentColor,
+                    )
+                }
+            },
+            onClick = onClick,
+        )
     }
 }
 
@@ -487,16 +458,22 @@ private fun NativeInputNumberStepButton(
 private fun NativeInputNumberStepIcon(direction: NativeInputNumberStepDirection, color: Color) {
     when (direction) {
         NativeInputNumberStepDirection.Add -> {
-            Canvas(modifier = Modifier.size(12.dp)) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = size.width / 2f
-                drawLine(color, Offset(center, 2.5f), Offset(center, size.height - 2.5f), 1.6f, cap = StrokeCap.Round)
-                drawLine(color, Offset(2.5f, center), Offset(size.width - 2.5f, center), 1.6f, cap = StrokeCap.Round)
+                val start = size.width * 112f / 512f
+                val end = size.width * 400f / 512f
+                val strokeWidth = size.width * 32f / 512f
+                drawLine(color, Offset(center, start), Offset(center, end), strokeWidth, cap = StrokeCap.Round)
+                drawLine(color, Offset(start, center), Offset(end, center), strokeWidth, cap = StrokeCap.Round)
             }
         }
         NativeInputNumberStepDirection.Minus -> {
-            Canvas(modifier = Modifier.size(12.dp)) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = size.height / 2f
-                drawLine(color, Offset(2.5f, center), Offset(size.width - 2.5f, center), 1.6f, cap = StrokeCap.Round)
+                val start = size.width * 112f / 512f
+                val end = size.width * 400f / 512f
+                val strokeWidth = size.width * 32f / 512f
+                drawLine(color, Offset(start, center), Offset(end, center), strokeWidth, cap = StrokeCap.Round)
             }
         }
     }

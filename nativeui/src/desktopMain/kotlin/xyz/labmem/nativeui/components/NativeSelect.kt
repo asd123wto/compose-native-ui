@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -1190,65 +1191,102 @@ private fun SelectMenu(
                 listState.scrollToItem(targetIndex)
             }
         }
-        LazyColumn(
-            state = listState,
+        var listHovered by remember { mutableStateOf(false) }
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxHeight)
-                .padding(vertical = 4.dp)
-                .onPointerEvent(PointerEventType.Scroll) { event ->
-                    val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                    onScroll?.invoke(delta)
-                },
+                .onPointerEvent(PointerEventType.Enter) { listHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { listHovered = false },
         ) {
-            items(
-                items = nodes,
-                key = { node ->
-                    when (node) {
-                        is NativeSelectMenuNode.Group -> "group-${node.key}"
-                        is NativeSelectMenuNode.Option -> "option-${node.item.value}"
-                        is NativeSelectMenuNode.Create -> "create-${node.label}"
-                    }
-                },
-            ) { node ->
-                SelectMenuNode(
-                    node = node,
-                    selectedValues = selectedValues,
-                    pending = nativeSelectMenuNodeKey(node) == pendingKey,
-                    itemHeight = itemHeight,
-                    itemFontSize = itemFontSize,
-                    showCheckmark = showCheckmark,
-                    renderOption = renderOption,
-                    onPending = { onPendingChange(nativeSelectMenuNodeKey(node)) },
-                    onOptionSelect = onOptionSelect,
-                    onCreateSelect = onCreateSelect,
-                )
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight)
+                    .padding(end = 8.dp, top = 4.dp, bottom = 4.dp)
+                    .onPointerEvent(PointerEventType.Scroll) { event ->
+                        val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                        onScroll?.invoke(delta)
+                    },
+            ) {
+                items(
+                    items = nodes,
+                    key = { node ->
+                        when (node) {
+                            is NativeSelectMenuNode.Group -> "group-${node.key}"
+                            is NativeSelectMenuNode.Option -> "option-${node.item.value}"
+                            is NativeSelectMenuNode.Create -> "create-${node.label}"
+                        }
+                    },
+                ) { node ->
+                    SelectMenuNode(
+                        node = node,
+                        selectedValues = selectedValues,
+                        pending = nativeSelectMenuNodeKey(node) == pendingKey,
+                        itemHeight = itemHeight,
+                        itemFontSize = itemFontSize,
+                        showCheckmark = showCheckmark,
+                        renderOption = renderOption,
+                        onPending = { onPendingChange(nativeSelectMenuNodeKey(node)) },
+                        onOptionSelect = onOptionSelect,
+                        onCreateSelect = onCreateSelect,
+                    )
+                }
             }
+            NativeLazyVerticalScrollbar(
+                state = listState,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight(),
+                visible = listHovered,
+            )
         }
     } else {
-        Column(
+        val showScrollbar = menuScrollState.maxValue > 0
+        var menuHovered by remember { mutableStateOf(false) }
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = maxHeight)
-                .padding(vertical = 4.dp)
-                .verticalScroll(menuScrollState)
-                .onPointerEvent(PointerEventType.Scroll) { event ->
-                    val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                    onScroll?.invoke(delta)
-                },
+                .onPointerEvent(PointerEventType.Enter) { menuHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { menuHovered = false },
         ) {
-            nodes.forEach { node ->
-                SelectMenuNode(
-                    node = node,
-                    selectedValues = selectedValues,
-                    pending = nativeSelectMenuNodeKey(node) == pendingKey,
-                    itemHeight = itemHeight,
-                    itemFontSize = itemFontSize,
-                    showCheckmark = showCheckmark,
-                    renderOption = renderOption,
-                    onPending = { onPendingChange(nativeSelectMenuNodeKey(node)) },
-                    onOptionSelect = onOptionSelect,
-                    onCreateSelect = onCreateSelect,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = maxHeight)
+                    .padding(vertical = 4.dp)
+                    .padding(end = if (showScrollbar) 8.dp else 0.dp)
+                    .verticalScroll(menuScrollState)
+                    .onPointerEvent(PointerEventType.Scroll) { event ->
+                        val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                        onScroll?.invoke(delta)
+                    },
+            ) {
+                nodes.forEach { node ->
+                    SelectMenuNode(
+                        node = node,
+                        selectedValues = selectedValues,
+                        pending = nativeSelectMenuNodeKey(node) == pendingKey,
+                        itemHeight = itemHeight,
+                        itemFontSize = itemFontSize,
+                        showCheckmark = showCheckmark,
+                        renderOption = renderOption,
+                        onPending = { onPendingChange(nativeSelectMenuNodeKey(node)) },
+                        onOptionSelect = onOptionSelect,
+                        onCreateSelect = onCreateSelect,
+                    )
+                }
+            }
+            if (showScrollbar) {
+                NativeScrollStateVerticalScrollbar(
+                    state = menuScrollState,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(vertical = 2.dp),
+                    visible = menuHovered,
                 )
             }
         }

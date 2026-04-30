@@ -1,6 +1,12 @@
 ﻿package xyz.labmem.nativeui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,14 +16,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
@@ -48,12 +59,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -70,12 +83,40 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NaiveEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private val NaiveEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+
+val LocalNativeButtonContentColor = staticCompositionLocalOf { Color.Unspecified }
+
+internal data class NativeButtonDisabledContentOverride(
+    val color: Color,
+    val opacity: Float,
+)
+
+internal val LocalNativeButtonDisabledContentOverride =
+    staticCompositionLocalOf<NativeButtonDisabledContentOverride?> { null }
+
+private fun naiveCompositeColor(base: Color, overlay: Color, overlayAlpha: Float): Color {
+    val baseAlpha = base.alpha
+    val outAlpha = overlayAlpha + baseAlpha * (1f - overlayAlpha)
+    if (outAlpha <= 0f) return Color.Transparent
+    return Color(
+        red = (overlay.red * overlayAlpha + base.red * baseAlpha * (1f - overlayAlpha)) / outAlpha,
+        green = (overlay.green * overlayAlpha + base.green * baseAlpha * (1f - overlayAlpha)) / outAlpha,
+        blue = (overlay.blue * overlayAlpha + base.blue * baseAlpha * (1f - overlayAlpha)) / outAlpha,
+        alpha = outAlpha,
+    )
+}
+
+private fun createNaiveHoverColor(color: Color): Color = naiveCompositeColor(color, Color.White, 0.16f)
+
+private fun createNaivePressedColor(color: Color): Color = naiveCompositeColor(color, Color.Black, 0.12f)
 
 enum class NativeButtonTone {
     Default, Primary, Info, Success, Warning, Error
@@ -106,23 +147,55 @@ data class NativeButtonSpinProps(
     val scale: Float = 1f,
 )
 
+data class NativeButtonPressRepeat(
+    val thresholdMillis: Long = 800L,
+    val intervalMillis: Long = 100L,
+    val onRepeat: () -> Unit,
+)
+
 private val LocalNativeButtonGroupSize = staticCompositionLocalOf<NativeSize?> { null }
 private val LocalNativeButtonGroupWaveOverflowPadding = staticCompositionLocalOf<Dp?> { null }
+
+private enum class NativeButtonGroupCollapseType {
+    Default, Primary, Info, Success, Warning, Error
+}
+
+private data class NativeButtonGroupItem(
+    val key: Any,
+    val type: NativeButtonGroupCollapseType = NativeButtonGroupCollapseType.Default,
+    val ghost: Boolean = false,
+)
+
 private class NativeButtonGroupContext(val vertical: Boolean) {
-    private val itemKeys = mutableStateListOf<Any>()
+    private val items = mutableStateListOf<NativeButtonGroupItem>()
 
     fun register(key: Any) {
-        if (!itemKeys.contains(key)) itemKeys.add(key)
+        if (items.none { it.key === key }) items.add(NativeButtonGroupItem(key = key))
     }
 
     fun unregister(key: Any) {
-        itemKeys.remove(key)
+        items.removeAll { it.key === key }
     }
 
-    fun indexOf(key: Any): Int = itemKeys.indexOf(key)
+    fun update(key: Any, type: NativeButtonGroupCollapseType, ghost: Boolean) {
+        val index = items.indexOfFirst { it.key === key }
+        if (index >= 0) {
+            val item = items[index]
+            if (item.type != type || item.ghost != ghost) {
+                items[index] = item.copy(type = type, ghost = ghost)
+            }
+        }
+    }
+
+    fun indexOf(key: Any): Int = items.indexOfFirst { it.key === key }
+
+    fun previousOf(key: Any): NativeButtonGroupItem? {
+        val index = indexOf(key)
+        return if (index > 0) items[index - 1] else null
+    }
 
     val count: Int
-        get() = itemKeys.size
+        get() = items.size
 }
 private val LocalNativeButtonGroupContext = staticCompositionLocalOf<NativeButtonGroupContext?> { null }
 
@@ -143,7 +216,7 @@ fun NativeButtonGroup(
         if (vertical) {
             Column(
                 modifier = modifier,
-                verticalArrangement = Arrangement.spacedBy((-1).dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
                 horizontalAlignment = Alignment.Start,
             ) {
                 content()
@@ -151,7 +224,7 @@ fun NativeButtonGroup(
         } else {
             Row(
                 modifier = modifier,
-                horizontalArrangement = Arrangement.spacedBy((-1).dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 content()
@@ -218,12 +291,14 @@ fun NativeButton(
     iconPlacement: NativeButtonIconPlacement = NativeButtonIconPlacement.Left,
     icon: (@Composable () -> Unit)? = null,
     spinProps: NativeButtonSpinProps = NativeButtonSpinProps(),
+    pressRepeat: NativeButtonPressRepeat? = null,
     waveOverflowPadding: Dp = 6.dp,
     tag: String? = null,
     tagOnHover: Boolean = false,
     previewState: NativeButtonPreviewState? = null,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    content: (@Composable RowScope.() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -236,21 +311,39 @@ fun NativeButton(
     val groupedSize = LocalNativeButtonGroupSize.current
     val groupWaveOverflowPadding = LocalNativeButtonGroupWaveOverflowPadding.current
     val groupContext = LocalNativeButtonGroupContext.current
+    val disabledContentOverride = LocalNativeButtonDisabledContentOverride.current
     val inButtonGroup = groupContext != null
+    val inputGroupContext = LocalNativeInputGroupContext.current
+    val inInputGroup = inputGroupContext != null
     val effectiveCircle = circle
     val effectiveRound = round
     val groupItemKey = remember { Any() }
+    val inputGroupItemKey = remember { Any() }
     DisposableEffect(groupContext, groupItemKey) {
         groupContext?.register(groupItemKey)
         onDispose {
             groupContext?.unregister(groupItemKey)
         }
     }
+    DisposableEffect(inputGroupContext, inputGroupItemKey) {
+        inputGroupContext?.register(inputGroupItemKey)
+        onDispose {
+            inputGroupContext?.unregister(inputGroupItemKey)
+        }
+    }
     val groupIndex = groupContext?.indexOf(groupItemKey) ?: -1
     val groupCount = groupContext?.count ?: 0
     val isGroupFirst = inButtonGroup && groupIndex == 0
     val isGroupLast = inButtonGroup && groupIndex == groupCount - 1 && groupIndex >= 0
-    val resolvedSize = groupedSize ?: size ?: buttonDefaults?.size ?: NativeSize.Medium
+    val inputGroupIndex = inputGroupContext?.indexOf(inputGroupItemKey) ?: -1
+    val inputGroupCount = inputGroupContext?.count ?: 0
+    val formFieldState = rememberNativeFormFieldState(
+        size = size ?: groupedSize,
+        disabled = null,
+        status = null,
+        defaultSize = buttonDefaults?.size ?: NativeSize.Medium,
+    )
+    val resolvedSize = formFieldState.size
     val resolvedBordered = bordered ?: buttonDefaults?.bordered ?: true
     val resolvedStrong = strong ?: buttonDefaults?.strong ?: false
     val resolvedTone = when (type) {
@@ -270,6 +363,27 @@ fun NativeButton(
         secondary -> NativeButtonLevel.Secondary
         else -> level
     }
+    val groupCollapseType = when (resolvedTone) {
+        NativeButtonTone.Default -> NativeButtonGroupCollapseType.Default
+        NativeButtonTone.Primary -> NativeButtonGroupCollapseType.Primary
+        NativeButtonTone.Info -> NativeButtonGroupCollapseType.Info
+        NativeButtonTone.Success -> NativeButtonGroupCollapseType.Success
+        NativeButtonTone.Warning -> NativeButtonGroupCollapseType.Warning
+        NativeButtonTone.Error -> NativeButtonGroupCollapseType.Error
+    }
+    val groupCollapseGhost = resolvedLevel == NativeButtonLevel.Ghost
+    SideEffect {
+        groupContext?.update(groupItemKey, groupCollapseType, groupCollapseGhost)
+    }
+    val previousGroupItem = groupContext?.previousOf(groupItemKey)
+    val collapseLeadingGroupBorder = inButtonGroup &&
+        groupIndex > 0 &&
+        previousGroupItem != null &&
+        (
+            (groupCollapseType == NativeButtonGroupCollapseType.Default &&
+                previousGroupItem.type == NativeButtonGroupCollapseType.Default) ||
+                (previousGroupItem.ghost && previousGroupItem.type == groupCollapseType)
+            )
     val enabledNow = enabled && !disabled
     var keyPressed by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
@@ -287,11 +401,11 @@ fun NativeButton(
     }
 
     val toneTokens = color?.let { custom ->
-        val onSolidColor = if (custom.luminance() >= 0.58f) Color.Black else Color.White
+        val onSolidColor = if (palette.isDark) Color.Black else Color.White
         semanticTokens.primaryTone.copy(
             accent = custom,
-            accentHover = custom.copy(alpha = 0.92f),
-            accentPressed = custom.copy(alpha = 0.84f),
+            accentHover = createNaiveHoverColor(custom),
+            accentPressed = createNaivePressedColor(custom),
             onSolid = onSolidColor,
             ripple = custom,
             shadow = custom.copy(alpha = if (palette.isDark) 0.38f else 0.24f),
@@ -317,7 +431,7 @@ fun NativeButton(
         NativeButtonLevel.Solid -> when {
             isGhostLikeButton -> Color.Transparent
             isPlainSolid && (resolvedTone != NativeButtonTone.Default || isCustomColor) -> toneTokens.accent
-            resolvedTone == NativeButtonTone.Default -> palette.card
+            resolvedTone == NativeButtonTone.Default -> Color.Transparent
             else -> toneTokens.accent
         }
         NativeButtonLevel.Secondary -> if (resolvedTone == NativeButtonTone.Default) {
@@ -334,13 +448,13 @@ fun NativeButton(
         NativeButtonLevel.Solid -> when {
             isGhostLikeButton -> Color.Transparent
             isPlainSolid && (resolvedTone != NativeButtonTone.Default || isCustomColor) -> toneTokens.accentHover
-            resolvedTone == NativeButtonTone.Default -> palette.card
+            resolvedTone == NativeButtonTone.Default -> Color.Transparent
             else -> toneTokens.accentHover
         }
         NativeButtonLevel.Secondary -> if (resolvedTone == NativeButtonTone.Default) {
             semanticTokens.defaultSolidBackground.hover
         } else {
-            toneTokens.accent.copy(alpha = if (palette.isDark) 0.20f else 0.22f)
+            toneTokens.accent.copy(alpha = 0.22f)
         }
         NativeButtonLevel.Tertiary -> semanticTokens.defaultSolidBackground.hover
         NativeButtonLevel.Quaternary -> semanticTokens.defaultSolidBackground.hover
@@ -351,13 +465,13 @@ fun NativeButton(
         NativeButtonLevel.Solid -> when {
             isGhostLikeButton -> Color.Transparent
             isPlainSolid && (resolvedTone != NativeButtonTone.Default || isCustomColor) -> toneTokens.accentPressed
-            resolvedTone == NativeButtonTone.Default -> palette.card
+            resolvedTone == NativeButtonTone.Default -> Color.Transparent
             else -> toneTokens.accentPressed
         }
         NativeButtonLevel.Secondary -> if (resolvedTone == NativeButtonTone.Default) {
             semanticTokens.defaultSolidBackground.pressed
         } else {
-            toneTokens.accent.copy(alpha = if (palette.isDark) 0.12f else 0.28f)
+            toneTokens.accent.copy(alpha = 0.28f)
         }
         NativeButtonLevel.Tertiary -> semanticTokens.defaultSolidBackground.pressed
         NativeButtonLevel.Quaternary -> semanticTokens.defaultSolidBackground.pressed
@@ -387,9 +501,47 @@ fun NativeButton(
         resolvedTone == NativeButtonTone.Default -> palette.text
         else -> toneTokens.accent
     }
+    val propTextInteractionColor = when {
+        isTextButton || isGhostLikeButton -> textColor ?: color
+        else -> null
+    }
+    val disabledBackground = when {
+        isTextButton || isGhostLikeButton -> Color.Transparent
+        isSecondaryButton -> if (resolvedTone == NativeButtonTone.Default && !isCustomColor) {
+            semanticTokens.defaultSolidBackground.rest
+        } else {
+            toneTokens.accent.copy(alpha = 0.16f)
+        }
+        isTertiaryButton -> semanticTokens.defaultSolidBackground.rest
+        isQuaternaryButton -> Color.Transparent
+        isPlainSolid && (resolvedTone != NativeButtonTone.Default || isCustomColor) -> toneTokens.accent
+        else -> Color.Transparent
+    }
+    val disabledForeground = when {
+        disabledContentOverride != null -> disabledContentOverride.color
+        textColor != null -> textColor
+        isTextButton -> if (isCustomColor) toneTokens.accent else palette.text
+        isGhostLikeButton -> when {
+            isCustomColor -> toneTokens.accent
+            resolvedTone == NativeButtonTone.Default -> palette.text
+            else -> toneTokens.accent
+        }
+        isSecondaryButton || isTertiaryButton || isQuaternaryButton -> defaultText
+        isPlainSolid && (resolvedTone != NativeButtonTone.Default || isCustomColor) -> toneTokens.onSolid
+        else -> if (typeIsTertiary && !resolvedStrong) palette.textMuted else palette.text
+    }
+    val disabledBorder = when {
+        !resolvedBordered -> Color.Transparent
+        isTextButton || isSecondaryButton || isTertiaryButton || isQuaternaryButton -> Color.Transparent
+        isGhostLikeButton && resolvedTone == NativeButtonTone.Default && !isCustomColor -> semanticTokens.defaultSolidBorder.rest
+        isGhostLikeButton && (resolvedTone != NativeButtonTone.Default || isCustomColor) -> toneTokens.accent
+        isPlainSolid && resolvedTone == NativeButtonTone.Default && !isCustomColor -> semanticTokens.defaultSolidBorder.rest
+        isPlainSolid && (resolvedTone != NativeButtonTone.Default || isCustomColor) -> toneTokens.accent
+        else -> Color.Transparent
+    }
     val background by animateColorAsState(
         targetValue = when {
-            !enabledNow -> if (resolvedLevel == NativeButtonLevel.Solid) semanticTokens.disabledSolidBackground else semanticTokens.disabledSubtleBackground
+            !enabledNow -> disabledBackground
             pressed -> pressedBackground
             hovered -> hoverBackground
             else -> baseBackground
@@ -399,7 +551,9 @@ fun NativeButton(
     )
     val foreground by animateColorAsState(
         targetValue = when {
-            !enabledNow -> semanticTokens.disabledText
+            !enabledNow -> disabledForeground
+            propTextInteractionColor != null && pressed -> createNaivePressedColor(propTextInteractionColor)
+            propTextInteractionColor != null && hovered -> createNaiveHoverColor(propTextInteractionColor)
             textColor != null -> textColor
             (isSecondaryButton || isTertiaryButton || isQuaternaryButton) -> defaultText
             pressed && resolvedTone == NativeButtonTone.Default && !isCustomColor -> palette.primaryPressed
@@ -415,7 +569,7 @@ fun NativeButton(
     )
     val borderColor by animateColorAsState(
         targetValue = when {
-            !enabledNow -> semanticTokens.defaultSolidBorder.rest
+            !enabledNow -> disabledBorder
             baseBorder.alpha <= 0f -> Color.Transparent
             pressed && resolvedTone == NativeButtonTone.Default && !isCustomColor -> semanticTokens.defaultSolidBorder.pressed
             hovered && resolvedTone == NativeButtonTone.Default && !isCustomColor -> semanticTokens.defaultSolidBorder.hover
@@ -430,7 +584,7 @@ fun NativeButton(
     )
     val dashedStrokeColor by animateColorAsState(
         targetValue = when {
-            !enabledNow -> semanticTokens.disabledText.copy(alpha = 0.45f)
+            !enabledNow -> disabledBorder
             resolvedTone == NativeButtonTone.Default && pressed -> palette.primaryPressed
             resolvedTone == NativeButtonTone.Default && hovered -> palette.primaryHover
             resolvedTone == NativeButtonTone.Default -> semanticTokens.defaultSolidBorder.rest
@@ -465,14 +619,30 @@ fun NativeButton(
         NativeSize.Medium -> 6.dp
         NativeSize.Large -> 6.dp
     }
+    val iconSize = when (resolvedSize) {
+        NativeSize.Tiny -> 14.dp
+        NativeSize.Small -> 18.dp
+        NativeSize.Medium -> 18.dp
+        NativeSize.Large -> 20.dp
+    }
     val labelFontSize = when (resolvedSize) {
         NativeSize.Tiny -> 12.sp
         NativeSize.Small -> 14.sp
         NativeSize.Medium -> 14.sp
         NativeSize.Large -> 15.sp
     }
+    val labelFontWeight = if (resolvedStrong) FontWeight.SemiBold else FontWeight.Medium
     val baseCorner = if (effectiveCircle || effectiveRound) 999.dp else metrics.radiusSmall
     val (cornerTopStart, cornerTopEnd, cornerBottomEnd, cornerBottomStart) = when {
+        inInputGroup && inputGroupCount > 1 && inputGroupIndex == 0 -> {
+            listOf(baseCorner, 0.dp, 0.dp, baseCorner)
+        }
+        inInputGroup && inputGroupCount > 1 && inputGroupIndex == inputGroupCount - 1 && inputGroupIndex >= 0 -> {
+            listOf(0.dp, baseCorner, baseCorner, 0.dp)
+        }
+        inInputGroup && inputGroupCount > 1 -> {
+            listOf(0.dp, 0.dp, 0.dp, 0.dp)
+        }
         inButtonGroup && groupCount > 1 && groupContext?.vertical == true && isGroupFirst -> {
             listOf(baseCorner, baseCorner, 0.dp, 0.dp)
         }
@@ -514,10 +684,10 @@ fun NativeButton(
         !isQuaternaryButton
     val waveProgress = remember { Animatable(0f) }
     val waveAlpha = remember { Animatable(0f) }
-    val waveStroke = remember { Animatable(1f) }
     val waveColor = toneTokens.ripple
-    val waveStartAlpha = if (palette.isDark) 0.86f else 0.72f
+    val waveStartAlpha = if (palette.isDark) 0.8f else 0.6f
     val waveDuration = 600
+    val disabledOpacity = disabledContentOverride?.opacity ?: if (palette.isDark) 0.38f else 0.5f
     val resolvedWaveOverflowPadding = groupWaveOverflowPadding ?: waveOverflowPadding
     val wavePaddingStart = when {
         resolvedLevel == NativeButtonLevel.Text -> 0.dp
@@ -545,7 +715,7 @@ fun NativeButton(
         groupContext?.vertical == true -> if (isGroupLast) resolvedWaveOverflowPadding else 0.dp
         else -> resolvedWaveOverflowPadding
     }
-    val subtleShadowEnabled = !inButtonGroup && (isSecondaryButton || isTertiaryButton)
+    val subtleShadowEnabled = !inButtonGroup && !inInputGroup && (isSecondaryButton || isTertiaryButton)
     val groupBaseZIndex = when {
         !inButtonGroup -> 0f
         groupIndex < 0 || groupCount <= 1 -> 1f
@@ -557,6 +727,13 @@ fun NativeButton(
         0f
     }
     val groupZIndex = groupBaseZIndex + groupInteractionBoost
+    val inputGroupZIndex = when {
+        !inInputGroup -> 0f
+        inputGroupIndex < 0 || inputGroupCount <= 1 -> 1f
+        hovered || pressed || keyPressed -> (inputGroupCount + 2).toFloat()
+        else -> (inputGroupCount - inputGroupIndex).toFloat()
+    }
+    val resolvedZIndex = if (inInputGroup) inputGroupZIndex else groupZIndex
     val subtleShadowElevation by animateFloatAsState(
         targetValue = when {
             !subtleShadowEnabled || !enabledNow -> 0f
@@ -578,15 +755,11 @@ fun NativeButton(
         scope.launch {
             waveProgress.snapTo(0f)
             waveAlpha.snapTo(waveStartAlpha)
-            waveStroke.snapTo(if (resolvedTone == NativeButtonTone.Default) 2.2f else 2f)
             launch {
                 waveProgress.animateTo(1f, tween(waveDuration, easing = NaiveEaseOut))
             }
             launch {
                 waveAlpha.animateTo(0f, tween(waveDuration, easing = NaiveEaseOut))
-            }
-            launch {
-                waveStroke.animateTo(0.8f, tween(waveDuration, easing = NaiveEaseOut))
             }
         }
     }
@@ -615,9 +788,18 @@ fun NativeButton(
     } else {
         trailing
     }
+    val loadingOnLeft = loading && iconPlacement == NativeButtonIconPlacement.Left
+    val loadingOnRight = loading && iconPlacement == NativeButtonIconPlacement.Right
+    val showLeftSlot = leftSlot != null || loadingOnLeft
+    val showRightSlot = rightSlot != null || loadingOnRight
+    val hasMainContent = content != null || text.isNotEmpty() || showInlineTag
+    val iconOnlyTextButton = isTextButton && !effectiveCircle && !hasMainContent && (showLeftSlot || showRightSlot || loading)
+    val contentMinHeight = if (iconOnlyTextButton) 0.dp else minHeight
+    val contentHorizontalPadding = if (effectiveCircle || iconOnlyTextButton) 0.dp else horizontalPadding
+    val contentVerticalPadding = if (effectiveCircle || iconOnlyTextButton) 0.dp else verticalPadding
     Box(
         modifier = modifier
-            .zIndex(groupZIndex)
+            .zIndex(resolvedZIndex)
             .then(if (block && !effectiveCircle) Modifier.fillMaxWidth() else Modifier)
             .then(if (effectiveCircle) Modifier.size(minHeight) else Modifier),
         contentAlignment = Alignment.Center,
@@ -630,6 +812,7 @@ fun NativeButton(
                     end = wavePaddingEnd,
                     bottom = wavePaddingBottom,
                 )
+                .alpha(if (enabledNow) 1f else disabledOpacity)
                 .shadow(
                     elevation = subtleShadowElevation.dp,
                     shape = shape,
@@ -666,31 +849,72 @@ fun NativeButton(
                     interactionSource = interactionSource,
                     enabled = true,
                 )
-                .clickable(
-                    enabled = enabledNow && !loading,
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = {
-                        onClick()
-                        playReleaseWave()
+                .then(
+                    if (pressRepeat == null) {
+                        Modifier.clickable(
+                            enabled = enabledNow && !loading,
+                            interactionSource = interactionSource,
+                            indication = null,
+                            onClick = {
+                                onClick()
+                                playReleaseWave()
+                            },
+                        )
+                    } else {
+                        Modifier.pointerInput(enabledNow, loading, pressRepeat) {
+                            detectTapGestures(
+                                onPress = { offset ->
+                                    if (!enabledNow || loading) return@detectTapGestures
+                                    val press = PressInteraction.Press(offset)
+                                    interactionSource.emit(press)
+                                    coroutineScope {
+                                        var repeated = false
+                                        val repeatJob = launch {
+                                            delay(pressRepeat.thresholdMillis)
+                                            while (true) {
+                                                delay(pressRepeat.intervalMillis)
+                                                repeated = true
+                                                pressRepeat.onRepeat()
+                                            }
+                                        }
+                                        val released = tryAwaitRelease()
+                                        repeatJob.cancel()
+                                        if (released) {
+                                            interactionSource.emit(PressInteraction.Release(press))
+                                            if (!repeated) {
+                                                onClick()
+                                                playReleaseWave()
+                                            }
+                                        } else {
+                                            interactionSource.emit(PressInteraction.Cancel(press))
+                                        }
+                                    }
+                                },
+                            )
+                        }
                     },
                 )
                 .pointerHoverIcon(nativeClickablePointerIcon(enabledNow && !loading))
-                .defaultMinSize(minHeight = minHeight)
+                .then(if (contentMinHeight > 0.dp) Modifier.defaultMinSize(minHeight = contentMinHeight) else Modifier)
                 .drawWithContent {
                     drawContent()
                     val minDim = kotlin.math.min(this.size.width, this.size.height)
                     fun radiusPx(corner: Dp): Float = corner.toPx().coerceAtMost(minDim / 2f)
-                    fun roundRectPath(spread: Float): Path {
+                    fun roundRectPath(
+                        spread: Float,
+                        leadingExtension: Float = 0f,
+                    ): Path {
                         val ts = (radiusPx(cornerTopStart) + spread).coerceAtLeast(0f)
                         val te = (radiusPx(cornerTopEnd) + spread).coerceAtLeast(0f)
                         val be = (radiusPx(cornerBottomEnd) + spread).coerceAtLeast(0f)
                         val bs = (radiusPx(cornerBottomStart) + spread).coerceAtLeast(0f)
+                        val extendLeft = if (groupContext?.vertical == true) 0f else leadingExtension
+                        val extendTop = if (groupContext?.vertical == true) leadingExtension else 0f
                         return Path().apply {
                             addRoundRect(
                                 RoundRect(
-                                    left = -spread,
-                                    top = -spread,
+                                    left = -spread - extendLeft,
+                                    top = -spread - extendTop,
                                     right = this@drawWithContent.size.width + spread,
                                     bottom = this@drawWithContent.size.height + spread,
                                     topLeftCornerRadius = CornerRadius(ts, ts),
@@ -701,60 +925,77 @@ fun NativeButton(
                             )
                         }
                     }
-                    if (shouldDashedBorder) {
-                        val strokeWidth = when {
-                            pressed -> 1.6.dp.toPx()
-                            hovered -> 1.45.dp.toPx()
-                            else -> 1.35.dp.toPx()
+                    fun drawButtonBorder(color: Color, style: Stroke) {
+                        val shouldClipCollapsedSide = collapseLeadingGroupBorder && !hovered && !pressed && !keyPressed
+                        val activeLeadingExtension = if (collapseLeadingGroupBorder && !shouldClipCollapsedSide) {
+                            1.dp.toPx()
+                        } else {
+                            0f
                         }
-                        drawPath(
-                            path = roundRectPath(0f),
+                        val path = roundRectPath(0f, leadingExtension = activeLeadingExtension)
+                        when {
+                            shouldClipCollapsedSide && groupContext?.vertical == true -> {
+                                clipRect(top = 1.dp.toPx()) {
+                                    drawPath(path = path, color = color, style = style)
+                                }
+                            }
+                            shouldClipCollapsedSide -> {
+                                clipRect(left = 1.dp.toPx()) {
+                                    drawPath(path = path, color = color, style = style)
+                                }
+                            }
+                            else -> drawPath(path = path, color = color, style = style)
+                        }
+                    }
+                    if (shouldDashedBorder) {
+                        drawButtonBorder(
                             color = dashedStrokeColor,
                             style = Stroke(
-                                width = strokeWidth,
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f)),
+                                width = 1.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(
+                                    floatArrayOf(4.dp.toPx(), 3.dp.toPx()),
+                                ),
                             ),
                         )
                     }
                     if (!shouldDashedBorder && borderColor.alpha > 0f) {
-                        val borderStroke = when {
-                            pressed -> 1.55.dp.toPx()
-                            hovered -> 1.1.dp.toPx()
-                            else -> 1.dp.toPx()
-                        }
-                        drawPath(
-                            path = roundRectPath(0f),
+                        drawButtonBorder(
                             color = borderColor,
-                            style = Stroke(width = borderStroke),
+                            style = Stroke(width = 1.dp.toPx()),
                         )
                     }
                     if (supportsWave && waveAlpha.value > 0.001f) {
                         val spread = 4.5.dp.toPx() * waveProgress.value
-                        val waveStrokeWidth = waveStroke.value.dp.toPx()
+                        val ringStrokeWidth = (spread + 0.5.dp.toPx()).coerceAtLeast(0.5.dp.toPx())
                         drawPath(
-                            path = roundRectPath(spread),
+                            path = roundRectPath(spread / 2f),
                             color = waveColor.copy(alpha = waveAlpha.value),
-                            style = Stroke(width = waveStrokeWidth),
+                            style = Stroke(width = ringStrokeWidth),
                         )
                     }
                 }
                 .padding(
-                    horizontal = if (effectiveCircle) 0.dp else horizontalPadding,
-                    vertical = if (effectiveCircle) 0.dp else verticalPadding,
+                    horizontal = contentHorizontalPadding,
+                    vertical = contentVerticalPadding,
                 )
-                .defaultMinSize(minHeight = minHeight),
+                .then(if (contentMinHeight > 0.dp) Modifier.defaultMinSize(minHeight = contentMinHeight) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (effectiveCircle) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     when {
-                        loading -> NativeButtonSpinner(color = foreground, spinProps = spinProps)
+                        loading -> NativeButtonSpinner(size = iconSize, color = foreground, spinProps = spinProps)
+                        content != null -> Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = content,
+                        )
                         icon != null -> icon()
                         leading != null -> leading()
                         text.isNotEmpty() -> Text(
                         text = text,
                         color = foreground,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = labelFontWeight,
                         fontSize = labelFontSize,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -767,15 +1008,19 @@ fun NativeButton(
                 Row(
                     modifier = Modifier
                         .then(if (block) Modifier.fillMaxWidth() else Modifier)
-                        .defaultMinSize(minHeight = minHeight),
+                        .then(if (contentMinHeight > 0.dp) Modifier.defaultMinSize(minHeight = contentMinHeight) else Modifier),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(contentGap, Alignment.CenterHorizontally),
                 ) {
-                    if (loading) {
-                        NativeButtonSpinner(color = foreground, spinProps = spinProps)
-                    } else {
-                        leftSlot?.invoke()
-                    }
+                    NativeButtonVisualSlot(
+                        visible = showLeftSlot,
+                        loading = loadingOnLeft,
+                        iconSize = iconSize,
+                        foreground = foreground,
+                        spinProps = spinProps,
+                        durationMillis = motion.durationMid,
+                        content = leftSlot,
+                    )
 
                     if (showInlineTag) {
                         val isSolidAccent = resolvedLevel == NativeButtonLevel.Solid && resolvedTone != NativeButtonTone.Default
@@ -821,19 +1066,27 @@ fun NativeButton(
                         }
                     }
 
-                    if (text.isNotEmpty()) {
+                    if (content != null) {
+                        content()
+                    } else if (text.isNotEmpty()) {
                         Text(
                             text = text,
                             color = foreground,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = labelFontWeight,
                             fontSize = labelFontSize,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (!loading) {
-                        rightSlot?.invoke()
-                    }
+                    NativeButtonVisualSlot(
+                        visible = showRightSlot,
+                        loading = loadingOnRight,
+                        iconSize = iconSize,
+                        foreground = foreground,
+                        spinProps = spinProps,
+                        durationMillis = motion.durationMid,
+                        content = rightSlot,
+                    )
                 }
             }
         }
@@ -898,14 +1151,52 @@ fun NativeButton(
 
 @Composable
 private fun NativeButtonSpinner(
+    size: Dp,
     color: Color,
     spinProps: NativeButtonSpinProps,
 ) {
     NativeLoadingSpinner(
-        size = 14.dp,
+        size = size,
         color = color,
         strokeWidth = spinProps.strokeWidth,
         scale = spinProps.scale,
     )
 }
 
+@Composable
+private fun NativeButtonVisualSlot(
+    visible: Boolean,
+    loading: Boolean,
+    iconSize: Dp,
+    foreground: Color,
+    spinProps: NativeButtonSpinProps,
+    durationMillis: Int,
+    content: (@Composable () -> Unit)?,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(durationMillis, easing = NaiveEaseOut)) +
+            expandHorizontally(animationSpec = tween(durationMillis, easing = NaiveEaseOut), expandFrom = Alignment.Start),
+        exit = fadeOut(tween(durationMillis, easing = NaiveEasing)) +
+            shrinkHorizontally(animationSpec = tween(durationMillis, easing = NaiveEasing), shrinkTowards = Alignment.Start),
+    ) {
+        Crossfade(
+            targetState = loading,
+            animationSpec = tween(durationMillis, easing = NaiveEasing),
+            label = "nativeButtonIconSwitch",
+        ) { isLoading ->
+            Box(
+                modifier = Modifier.size(iconSize),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (isLoading) {
+                    NativeButtonSpinner(size = iconSize, color = foreground, spinProps = spinProps)
+                } else {
+                    CompositionLocalProvider(LocalNativeButtonContentColor provides foreground) {
+                        content?.invoke()
+                    }
+                }
+            }
+        }
+    }
+}

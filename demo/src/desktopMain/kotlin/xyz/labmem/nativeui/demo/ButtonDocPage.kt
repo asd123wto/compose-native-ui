@@ -21,6 +21,7 @@ import xyz.labmem.nativeui.components.NativeButtonIconPlacement
 import xyz.labmem.nativeui.components.NativeButtonPreviewState
 import xyz.labmem.nativeui.components.NativeButtonSpinProps
 import xyz.labmem.nativeui.components.NativeButtonType
+import xyz.labmem.nativeui.components.LocalNativeButtonContentColor
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
@@ -452,8 +453,7 @@ fun ButtonPageAdvanced() {
                         NativeButton(
                             text = "",
                             textMode = true,
-                            size = NativeSize.Large,
-                            icon = { SparkGlyph(palette.primary) },
+                            icon = { SparkGlyph(LocalNativeButtonContentColor.current) },
                         ) {}
                     """.trimIndent() },
                 ) {
@@ -461,8 +461,25 @@ fun ButtonPageAdvanced() {
                         NativeButton(
                             text = "",
                             textMode = true,
+                            size = NativeSize.Small,
+                            icon = { SparkGlyph(LocalNativeButtonContentColor.current) },
+                        ) {}
+                        NativeButton(
+                            text = "",
+                            textMode = true,
+                            icon = { SparkGlyph(LocalNativeButtonContentColor.current) },
+                        ) {}
+                        NativeButton(
+                            text = "",
+                            textMode = true,
                             size = NativeSize.Large,
-                            icon = { SparkGlyph(palette.primary) },
+                            icon = { SparkGlyph(LocalNativeButtonContentColor.current) },
+                        ) {}
+                        NativeButton(
+                            text = "",
+                            textMode = true,
+                            disabled = true,
+                            icon = { SparkGlyph(LocalNativeButtonContentColor.current) },
                         ) {}
                     }
                 },
@@ -592,6 +609,7 @@ fun ButtonPageAdvanced() {
             DocApiRow("loading", "Boolean", "false", "是否加载中"),
             DocApiRow("iconPlacement", "NativeButtonIconPlacement", "Left", "图标位置"),
             DocApiRow("icon", "@Composable (() -> Unit)?", "null", "图标插槽"),
+            DocApiRow("content", "@Composable RowScope.() -> Unit", "null", "自定义按钮内容；不传时使用 text"),
             DocApiRow("attrType", "NativeButtonAttrType", "Button", "按钮语义类型（Button / Submit / Reset）"),
             DocApiRow("tagName", "String", "\"button\"", "语义渲染标签（桌面端用于跨端 API 对齐）"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
@@ -608,6 +626,7 @@ fun ButtonPageAdvanced() {
             DocApiRow("tag", "String?", "null", "角标文本"),
             DocApiRow("tagOnHover", "Boolean", "false", "仅悬浮显示角标"),
             DocApiRow("spinProps", "NativeButtonSpinProps", "NativeButtonSpinProps()", "加载图标参数（线宽与缩放）"),
+            DocApiRow("pressRepeat", "NativeButtonPressRepeat?", "null", "按住后重复触发；用于 InputNumber 这类 icon-only text button 的连续动作。"),
             DocApiRow("tone / level", "NativeButtonTone / NativeButtonLevel", "Default / Solid", "旧版兼容参数（建议新代码优先使用 type + secondary/tertiary/quaternary 等）"),
             DocApiRow("leading / trailing", "@Composable (() -> Unit)?", "null", "旧版前后插槽兼容"),
             DocApiRow("enabled", "Boolean", "true", "旧版兼容开关，最终状态为 enabled && !disabled"),

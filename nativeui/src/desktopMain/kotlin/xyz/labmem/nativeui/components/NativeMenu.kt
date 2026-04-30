@@ -5,7 +5,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -38,10 +36,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,6 +98,7 @@ class NativeMenuController {
 @Composable
 fun rememberNativeMenuController(): NativeMenuController = remember { NativeMenuController() }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun NativeMenu(
     options: List<NativeMenuNode>,
@@ -236,7 +238,12 @@ fun NativeMenu(
         )
     } else {
         val scrollState = rememberScrollState()
-        Box(modifier = containerModifier) {
+        var menuHovered by remember { mutableStateOf(false) }
+        Box(
+            modifier = containerModifier
+                .onPointerEvent(PointerEventType.Enter) { menuHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { menuHovered = false },
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -271,13 +278,13 @@ fun NativeMenu(
                 }
             }
 
-            VerticalScrollbar(
-                adapter = rememberScrollbarAdapter(scrollState),
+            NativeScrollStateVerticalScrollbar(
+                state = scrollState,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
-                    .width(4.dp)
                     .padding(vertical = 6.dp),
+                visible = menuHovered,
             )
         }
     }
@@ -658,31 +665,38 @@ private fun NativeVerticalMenuNode(
                 },
             )
 
-            if (hasChildren && expanded) {
-                node.children.forEach { child ->
-                    NativeVerticalMenuNode(
-                        node = child,
-                        depth = depth + 1,
-                        selectedKey = selectedKey,
-                        expandedKeys = expandedKeys,
-                        descendantsMap = descendantsMap,
-                        disabled = disabled,
-                        collapsed = collapsed,
-                        collapsedWidth = collapsedWidth,
-                        iconSize = iconSize,
-                        collapsedIconSize = collapsedIconSize,
-                        inverted = inverted,
-                        indent = indent,
-                        rootIndent = rootIndent,
-                        dropdownSize = dropdownSize,
-                        renderLabel = renderLabel,
-                        renderIcon = renderIcon,
-                        renderExtra = renderExtra,
-                        expandIcon = expandIcon,
-                        optionMap = optionMap,
-                        onToggleExpand = onToggleExpand,
-                        onSelect = onSelect,
-                    )
+            if (hasChildren) {
+                NativeCollapseTransition(
+                    show = expanded,
+                    durationMillis = NativeThemeDefaults.motion.durationFast,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                        node.children.forEach { child ->
+                            NativeVerticalMenuNode(
+                                node = child,
+                                depth = depth + 1,
+                                selectedKey = selectedKey,
+                                expandedKeys = expandedKeys,
+                                descendantsMap = descendantsMap,
+                                disabled = disabled,
+                                collapsed = collapsed,
+                                collapsedWidth = collapsedWidth,
+                                iconSize = iconSize,
+                                collapsedIconSize = collapsedIconSize,
+                                inverted = inverted,
+                                indent = indent,
+                                rootIndent = rootIndent,
+                                dropdownSize = dropdownSize,
+                                renderLabel = renderLabel,
+                                renderIcon = renderIcon,
+                                renderExtra = renderExtra,
+                                expandIcon = expandIcon,
+                                optionMap = optionMap,
+                                onToggleExpand = onToggleExpand,
+                                onSelect = onSelect,
+                            )
+                        }
+                    }
                 }
             }
         }

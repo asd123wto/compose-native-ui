@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -446,42 +448,65 @@ fun NativeAutoComplete(
                             if (empty != null) empty() else Text(locale.emptyDescription, color = tokens.emptyText, fontSize = 12.sp)
                             }
                         } else {
-                            LazyColumn(
+                            val listState = rememberLazyListState()
+                            val showScrollbar = listState.canScrollBackward || listState.canScrollForward
+                            var listHovered by remember { mutableStateOf(false) }
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = menuMaxHeight),
+                                    .heightIn(max = menuMaxHeight)
+                                    .onPointerEvent(PointerEventType.Enter) { listHovered = true }
+                                    .onPointerEvent(PointerEventType.Exit) { listHovered = false },
                             ) {
-                                items(
-                                    items = nodes,
-                                    key = { node ->
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = menuMaxHeight)
+                                        .padding(end = if (showScrollbar) 8.dp else 0.dp),
+                                ) {
+                                    items(
+                                        items = nodes,
+                                        key = { node ->
+                                            when (node) {
+                                                is NativeAutoCompleteMenuNode.Group -> "group-${node.key}"
+                                                is NativeAutoCompleteMenuNode.Option -> "option-${node.item.value}"
+                                            }
+                                        },
+                                    ) { node ->
                                         when (node) {
-                                            is NativeAutoCompleteMenuNode.Group -> "group-${node.key}"
-                                            is NativeAutoCompleteMenuNode.Option -> "option-${node.item.value}"
-                                        }
-                                    },
-                                ) { node ->
-                                    when (node) {
-                                        is NativeAutoCompleteMenuNode.Group -> {
-                                            Text(
-                                                text = node.label,
-                                                color = tokens.groupText,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                                            )
-                                        }
-                                        is NativeAutoCompleteMenuNode.Option -> {
-                                            val optionIndex = selectableOptions.indexOfFirst { it.value == node.item.value }
-                                            NativeAutoCompleteOptionRow(
-                                                option = node.item,
-                                                selected = node.item.value == value,
-                                                pending = optionIndex == pendingIndex,
-                                                renderLabel = renderLabel,
-                                                renderOption = renderOption,
-                                                onSelect = { select(node.item) },
-                                            )
+                                            is NativeAutoCompleteMenuNode.Group -> {
+                                                Text(
+                                                    text = node.label,
+                                                    color = tokens.groupText,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+                                                )
+                                            }
+                                            is NativeAutoCompleteMenuNode.Option -> {
+                                                val optionIndex = selectableOptions.indexOfFirst { it.value == node.item.value }
+                                                NativeAutoCompleteOptionRow(
+                                                    option = node.item,
+                                                    selected = node.item.value == value,
+                                                    pending = optionIndex == pendingIndex,
+                                                    renderLabel = renderLabel,
+                                                    renderOption = renderOption,
+                                                    onSelect = { select(node.item) },
+                                                )
+                                            }
                                         }
                                     }
+                                }
+                                if (showScrollbar) {
+                                    NativeLazyVerticalScrollbar(
+                                        state = listState,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .fillMaxHeight()
+                                            .padding(vertical = 2.dp),
+                                        visible = listHovered,
+                                    )
                                 }
                             }
                         }

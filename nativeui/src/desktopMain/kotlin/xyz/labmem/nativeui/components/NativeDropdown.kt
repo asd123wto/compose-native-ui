@@ -7,7 +7,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
@@ -997,6 +996,7 @@ private fun NativeDropdownPopupMenu(
     val resolvedMaxHeight = resolvedMenuProps.maxHeight ?: maxHeight
     val widthModifier = Modifier.width(resolvedMenuWidth)
     val listState = rememberLazyListState()
+    var menuHovered by remember { mutableStateOf(false) }
 
     val panelShape = RoundedCornerShape(6.dp)
 
@@ -1058,7 +1058,9 @@ private fun NativeDropdownPopupMenu(
                 .padding(
                     horizontal = spec.panelPaddingHorizontal,
                     vertical = spec.panelPaddingVertical,
-                ),
+                )
+                .onPointerEvent(PointerEventType.Enter) { menuHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { menuHovered = false },
         ) {
             LazyColumn(
                 state = listState,
@@ -1141,12 +1143,13 @@ private fun NativeDropdownPopupMenu(
                 }
             }
             if (scrollable) {
-                VerticalScrollbar(
-                    adapter = rememberScrollbarAdapter(listState),
+                NativeLazyVerticalScrollbar(
+                    state = listState,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .heightIn(max = resolvedMaxHeight)
-                        .width(4.dp),
+                        .fillMaxHeight(),
+                    visible = menuHovered,
                 )
             }
         }

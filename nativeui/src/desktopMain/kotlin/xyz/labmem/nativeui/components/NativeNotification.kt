@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -523,6 +524,7 @@ private fun NativeNotificationGlyph(type: NativeNotificationType, color: Color) 
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun NativeNotificationViewport(
     items: List<NativeNotificationItem>,
@@ -587,62 +589,87 @@ fun NativeNotificationViewport(
         nodes = merged
     }
 
+    var viewportHovered by remember { mutableStateOf(false) }
     Box(modifier = modifier.fillMaxSize()) {
-        Column(
+        Box(
             modifier = Modifier
                 .align(viewportAlignment)
                 .padding(horizontal = edgePadding, vertical = 14.dp)
                 .width(width)
                 .then(
                     if (scrollable) {
-                        Modifier
-                            .heightIn(max = maxHeight)
-                            .verticalScroll(viewportScrollState)
+                        Modifier.heightIn(max = maxHeight)
                     } else {
                         Modifier
-                    },
+                    }
                 )
-                .animateContentSize(animationSpec = tween(motion.durationMid, easing = NotificationEasing)),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .onPointerEvent(PointerEventType.Enter) { viewportHovered = true }
+                .onPointerEvent(PointerEventType.Exit) { viewportHovered = false },
         ) {
-            nodes.forEach { node ->
-                key(node.item.id) {
-                    val isVisible = node.phase == NativeNotificationPhase.Visible
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (scrollable) {
+                            Modifier
+                                .verticalScroll(viewportScrollState)
+                                .padding(end = 8.dp)
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .animateContentSize(animationSpec = tween(motion.durationMid, easing = NotificationEasing)),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                nodes.forEach { node ->
+                    key(node.item.id) {
+                        val isVisible = node.phase == NativeNotificationPhase.Visible
 
-                    LaunchedEffect(node.phase, node.item.id) {
-                        if (node.phase == NativeNotificationPhase.Exiting) {
-                            delay(exitCleanupMillis)
-                            nodes = nodes.filterNot { it.item.id == node.item.id }
+                        LaunchedEffect(node.phase, node.item.id) {
+                            if (node.phase == NativeNotificationPhase.Exiting) {
+                                delay(exitCleanupMillis)
+                                nodes = nodes.filterNot { it.item.id == node.item.id }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = isVisible,
+                            enter = expandVertically(
+                                animationSpec = tween(motion.durationMid, easing = NotificationEasing),
+                                expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
+                            ) + fadeIn(tween(motion.durationFast, easing = NotificationEasing)),
+                            exit = shrinkVertically(
+                                animationSpec = tween(motion.durationMid, easing = NotificationEasing),
+                                shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
+                            ) + fadeOut(tween(motion.durationFast, easing = NotificationEasing)),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            NativeNotification(
+                                item = node.item,
+                                modifier = Modifier.fillMaxWidth(),
+                                visible = true,
+                                placement = placement,
+                                onClose = {
+                                    if (node.phase == NativeNotificationPhase.Visible) {
+                                        node.item.onClose?.invoke()
+                                        onDismiss(node.item.id)
+                                    }
+                                },
+                            )
                         }
                     }
-
-                    AnimatedVisibility(
-                        visible = isVisible,
-                        enter = expandVertically(
-                            animationSpec = tween(motion.durationMid, easing = NotificationEasing),
-                            expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                        ) + fadeIn(tween(motion.durationFast, easing = NotificationEasing)),
-                        exit = shrinkVertically(
-                            animationSpec = tween(motion.durationMid, easing = NotificationEasing),
-                            shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                        ) + fadeOut(tween(motion.durationFast, easing = NotificationEasing)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        NativeNotification(
-                            item = node.item,
-                            modifier = Modifier.fillMaxWidth(),
-                            visible = true,
-                            placement = placement,
-                            onClose = {
-                                if (node.phase == NativeNotificationPhase.Visible) {
-                                    node.item.onClose?.invoke()
-                                    onDismiss(node.item.id)
-                                }
-                            },
-                        )
-                    }
                 }
+            }
+            if (scrollable) {
+                NativeScrollStateVerticalScrollbar(
+                    state = viewportScrollState,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(vertical = 2.dp),
+                    visible = viewportHovered,
+                )
             }
         }
     }

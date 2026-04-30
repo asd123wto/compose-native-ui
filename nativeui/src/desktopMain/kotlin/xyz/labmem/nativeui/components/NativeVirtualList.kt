@@ -16,8 +16,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -49,6 +55,7 @@ fun rememberNativeVirtualListState(
     return remember(lazyListState) { NativeVirtualListState(lazyListState) }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun <T> NativeVirtualList(
     items: List<T>,
@@ -61,6 +68,7 @@ fun <T> NativeVirtualList(
     paddingBottom: Dp = 0.dp,
     itemResizable: Boolean = false,
     ignoreItemResize: Boolean = false,
+    scrollbarTrigger: NativeScrollbarTrigger = NativeScrollbarTrigger.Hover,
     key: ((item: T) -> Any)? = null,
     onScroll: ((firstVisibleIndex: Int, firstVisibleOffset: Int) -> Unit)? = null,
     itemContent: @Composable (item: T, index: Int) -> Unit,
@@ -86,7 +94,14 @@ fun <T> NativeVirtualList(
         }
     }
 
-    Box(modifier = modifier) {
+    var hovered by remember { mutableStateOf(false) }
+    val scrollbarVisible = scrollbarTrigger == NativeScrollbarTrigger.None || hovered
+
+    Box(
+        modifier = modifier
+            .onPointerEvent(PointerEventType.Enter) { hovered = true }
+            .onPointerEvent(PointerEventType.Exit) { hovered = false },
+    ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
@@ -107,6 +122,7 @@ fun <T> NativeVirtualList(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight(),
+            visible = scrollbarVisible,
         )
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +35,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -1083,7 +1081,14 @@ fun NativeCascader(
                                 filterable && query.isNotBlank() -> {
                                     val searchListState = rememberLazyListState()
                                     val showSearchScrollbar = searchListState.canScrollBackward || searchListState.canScrollForward
-                                    Box(modifier = Modifier.width(triggerWidth).heightIn(max = menuMaxHeight)) {
+                                    var searchMenuHovered by remember { mutableStateOf(false) }
+                                    Box(
+                                        modifier = Modifier
+                                            .width(triggerWidth)
+                                            .heightIn(max = menuMaxHeight)
+                                            .onPointerEvent(PointerEventType.Enter) { searchMenuHovered = true }
+                                            .onPointerEvent(PointerEventType.Exit) { searchMenuHovered = false },
+                                    ) {
                                         LazyColumn(
                                             state = searchListState,
                                             modifier = Modifier
@@ -1112,13 +1117,13 @@ fun NativeCascader(
                                             }
                                         }
                                         if (showSearchScrollbar) {
-                                            VerticalScrollbar(
-                                                adapter = rememberScrollbarAdapter(searchListState),
+                                            NativeLazyVerticalScrollbar(
+                                                state = searchListState,
                                                 modifier = Modifier
                                                     .align(Alignment.CenterEnd)
-                                                    .width(4.dp)
                                                     .fillMaxHeight()
                                                     .padding(vertical = 2.dp),
+                                                visible = searchMenuHovered,
                                             )
                                         }
                                     }
@@ -1146,7 +1151,12 @@ fun NativeCascader(
                                                 val columnListState = rememberLazyListState()
                                                 val showColumnScrollbar =
                                                     columnListState.canScrollBackward || columnListState.canScrollForward
-                                                Box(modifier = columnModifier) {
+                                                var columnHovered by remember { mutableStateOf(false) }
+                                                Box(
+                                                    modifier = columnModifier
+                                                        .onPointerEvent(PointerEventType.Enter) { columnHovered = true }
+                                                        .onPointerEvent(PointerEventType.Exit) { columnHovered = false },
+                                                ) {
                                                     LazyColumn(
                                                         state = columnListState,
                                                         modifier = Modifier
@@ -1183,13 +1193,13 @@ fun NativeCascader(
                                                         }
                                                     }
                                                     if (showColumnScrollbar) {
-                                                        VerticalScrollbar(
-                                                            adapter = rememberScrollbarAdapter(columnListState),
+                                                        NativeLazyVerticalScrollbar(
+                                                            state = columnListState,
                                                             modifier = Modifier
                                                                 .align(Alignment.CenterEnd)
-                                                                .width(4.dp)
                                                                 .fillMaxHeight()
                                                                 .padding(vertical = 2.dp),
+                                                            visible = columnHovered,
                                                         )
                                                     }
                                                 }
@@ -1197,7 +1207,12 @@ fun NativeCascader(
                                                 val columnScrollState = rememberScrollState()
                                                 val showColumnScrollbar =
                                                     columnScrollState.canScrollBackward || columnScrollState.canScrollForward
-                                                Box(modifier = columnModifier) {
+                                                var columnHovered by remember { mutableStateOf(false) }
+                                                Box(
+                                                    modifier = columnModifier
+                                                        .onPointerEvent(PointerEventType.Enter) { columnHovered = true }
+                                                        .onPointerEvent(PointerEventType.Exit) { columnHovered = false },
+                                                ) {
                                                     Column(
                                                         modifier = Modifier
                                                             .fillMaxSize()
@@ -1234,13 +1249,13 @@ fun NativeCascader(
                                                         }
                                                     }
                                                     if (showColumnScrollbar) {
-                                                        VerticalScrollbar(
-                                                            adapter = rememberScrollbarAdapter(columnScrollState),
+                                                        NativeScrollStateVerticalScrollbar(
+                                                            state = columnScrollState,
                                                             modifier = Modifier
                                                                 .align(Alignment.CenterEnd)
-                                                                .width(4.dp)
                                                                 .fillMaxHeight()
                                                                 .padding(vertical = 2.dp),
+                                                            visible = columnHovered,
                                                         )
                                                     }
                                                 }
