@@ -246,6 +246,15 @@ data class NativeRadioTokens(
 )
 
 @Immutable
+data class NativeRateTokens(
+    val itemColor: Color,
+    val itemColorActive: Color,
+    val itemSizeSmall: Dp,
+    val itemSizeMedium: Dp,
+    val itemSizeLarge: Dp,
+)
+
+@Immutable
 data class NativeTabsTokens(
     val lineHoverIndicator: Color,
     val lineSelectedIndicator: Color,
@@ -368,6 +377,7 @@ data class NativeSemanticTokens(
     val slider: NativeSliderTokens,
     val checkbox: NativeCheckboxTokens,
     val radio: NativeRadioTokens,
+    val rate: NativeRateTokens,
     val tabs: NativeTabsTokens,
     val message: NativeMessageTokens,
     val notification: NativeNotificationTokens,

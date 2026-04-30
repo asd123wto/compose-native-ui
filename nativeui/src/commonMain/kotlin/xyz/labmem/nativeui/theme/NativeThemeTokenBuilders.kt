@@ -380,6 +380,16 @@ internal fun buildRadioTokens(palette: NativePalette): NativeRadioTokens {
     )
 }
 
+internal fun buildRateTokens(palette: NativePalette): NativeRateTokens {
+    return NativeRateTokens(
+        itemColor = if (palette.isDark) Color(0x33FFFFFF) else Color(0x24000000),
+        itemColorActive = if (palette.isDark) Color(0xFFCCAA33) else Color(0xFFFFCC33),
+        itemSizeSmall = 16.dp,
+        itemSizeMedium = 20.dp,
+        itemSizeLarge = 24.dp,
+    )
+}
+
 internal fun buildSliderTokens(palette: NativePalette): NativeSliderTokens {
     return NativeSliderTokens(
         rail = NativeInteractionColors(
@@ -557,6 +567,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         slider = buildSliderTokens(palette),
         checkbox = buildCheckboxTokens(palette),
         radio = buildRadioTokens(palette),
+        rate = buildRateTokens(palette),
         tabs = buildTabsTokens(palette),
         message = buildMessageTokens(palette),
         notification = buildNotificationTokens(palette),

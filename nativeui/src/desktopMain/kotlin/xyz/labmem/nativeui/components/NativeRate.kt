@@ -71,18 +71,18 @@ fun NativeRate(
     onUpdateValue: ((Float?) -> Unit)? = null,
     icon: (@Composable (index: Int) -> Unit)? = null,
 ) {
-    val palette = NativeThemeDefaults.palette
     val motion = NativeThemeDefaults.motion
+    val tokens = NativeThemeDefaults.semantic.rate
     val density = LocalDensity.current
     val formItemState = LocalNativeFormItemState.current
     val rateDefaults = NativeThemeDefaults.componentDefaults.rate
     val controlledMode = controlled || value != null
     val resolvedSize = size ?: formItemState?.size?.toRateSize() ?: rateDefaults?.size?.toRateSize() ?: NativeRateSize.Medium
-    val itemSize = remember(resolvedSize) { resolvedSize.toDp() }
+    val itemSize = remember(resolvedSize, tokens) { resolvedSize.toDp(tokens) }
     val itemSizePx = with(density) { itemSize.toPx() }
     val countValue = count.coerceAtLeast(0)
-    val inactiveColor = palette.border
-    val activeColor = color ?: Color(0xFFFFCC33)
+    val inactiveColor = tokens.itemColor
+    val activeColor = color ?: tokens.itemColorActive
     var uncontrolledValue by remember { mutableStateOf(defaultValue) }
     val mergedValue = if (controlledMode) value else value ?: uncontrolledValue
     var hoverValue by remember { mutableStateOf<Float?>(null) }
@@ -307,11 +307,11 @@ private fun NativeSize.toRateSize(): NativeRateSize {
     }
 }
 
-private fun NativeRateSize.toDp(): Dp {
+private fun NativeRateSize.toDp(tokens: xyz.labmem.nativeui.theme.NativeRateTokens): Dp {
     return when (this) {
-        NativeRateSize.Small -> 16.dp
-        NativeRateSize.Medium -> 20.dp
-        NativeRateSize.Large -> 24.dp
+        NativeRateSize.Small -> tokens.itemSizeSmall
+        NativeRateSize.Medium -> tokens.itemSizeMedium
+        NativeRateSize.Large -> tokens.itemSizeLarge
         is NativeRateSize.Custom -> size
     }
 }

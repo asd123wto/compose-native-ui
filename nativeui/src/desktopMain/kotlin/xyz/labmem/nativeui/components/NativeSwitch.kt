@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,7 +12,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -50,7 +48,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
@@ -290,9 +287,8 @@ fun NativeSwitch(
             subcompose("switch-measure-checked") {
                 ProvideTextStyle(TextStyle(fontSize = spec.textSizeSp.sp, lineHeight = spec.textSizeSp.sp)) {
                     Row {
-                        Box(modifier = Modifier.width(contentPadding))
-                        checkedContent()
                         Box(modifier = Modifier.width(sidePlaceholderWidth))
+                        checkedContent()
                     }
                 }
             }.maxOfOrNull { it.measure(loose).width } ?: 0
@@ -305,7 +301,6 @@ fun NativeSwitch(
                     Row {
                         Box(modifier = Modifier.width(sidePlaceholderWidth))
                         uncheckedContent()
-                        Box(modifier = Modifier.width(contentPadding))
                     }
                 }
             }.maxOfOrNull { it.measure(loose).width } ?: 0

@@ -9,16 +9,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import xyz.labmem.nativeui.components.NativeMessageItem
 import xyz.labmem.nativeui.components.NativeRate
 import xyz.labmem.nativeui.components.NativeRateSize
-import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativexicons.NativeXIcon
 
 @Composable
-fun RatePageAdvanced(
-    onPushMessage: ((NativeMessageItem) -> Unit)? = null,
-) {
+fun RatePageAdvanced() {
     DocPageHeader(
         title = "评分 Rate",
         subtitle = "没有把握的话不要给星星换颜色，那会是个灾难。",
@@ -30,7 +26,7 @@ fun RatePageAdvanced(
             listOf(
                 rateCard(
                     title = "基础用法",
-                    description = "最基础的评分。",
+                    description = "",
                     code = basicRateCode(),
                 ) {
                     NativeRate()
@@ -72,14 +68,14 @@ fun RatePageAdvanced(
                 },
                 rateCard(
                     title = "允许半颗",
-                    description = "允许只激活一半图标。",
+                    description = "",
                     code = allowHalfRateCode(),
                 ) {
                     NativeRate(allowHalf = true)
                 },
                 rateCard(
                     title = "只读",
-                    description = "只读状态下交互失效。",
+                    description = "",
                     code = readonlyRateCode(),
                 ) {
                     NativeRate(readonly = true, defaultValue = 3f)
@@ -100,11 +96,11 @@ fun RatePageAdvanced(
         rows = listOf(
             DocApiRow("allowHalf", "Boolean", "false", "允许只激活一半图标，对应 allow-half"),
             DocApiRow("clearable", "Boolean", "false", "是否可清空；点击当前值对应图标后值会被设为 null"),
-            DocApiRow("color", "Color?", "null", "已激活图标颜色；Naive UI 是 CSS color string，Compose 侧使用 Color"),
+            DocApiRow("color", "Color?", "null", "已激活图标颜色"),
             DocApiRow("controlled", "Boolean", "false", "显式受控模式；用于表达 value = null 这种受控空值"),
             DocApiRow("count", "Int", "5", "图标个数"),
             DocApiRow("defaultValue", "Float?", "null", "默认已激活图标个数，对应 default-value"),
-            DocApiRow("icon", "@Composable ((Int) -> Unit)?", "null", "自定义评分图标；也可以用尾随 lambda 写成 slot 形式"),
+            DocApiRow("icon", "@Composable ((Int) -> Unit)?", "null", "自定义评分图标"),
             DocApiRow("readonly", "Boolean", "false", "只读，交互失效"),
             DocApiRow("size", "NativeRateSize?", "null", "Small / Medium / Large / Custom(dp)；null 时继承 FormItem 或 Rate 全局默认，最终默认 Medium"),
             DocApiRow("value", "Float?", "null", "受控值；Naive UI 类型是 number | null"),
@@ -140,17 +136,7 @@ private fun rateCard(
 }
 
 private fun basicRateCode(): String = """
-    // 对齐 Naive UI: <n-rate />
-    // 不传 value 时为非受控模式，组件内部维护当前评分。
     NativeRate()
-
-    // 受控模式：
-    var value by remember { mutableStateOf<Float?>(null) }
-    NativeRate(
-        value = value,
-        controlled = true,
-        onUpdateValue = { value = it },
-    )
 """.trimIndent()
 
 private fun sizeRateCode(): String = """
@@ -158,29 +144,20 @@ private fun sizeRateCode(): String = """
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 对齐 Naive UI: size="small"
         NativeRate(size = NativeRateSize.Small)
-
-        // 对齐 Naive UI: size="medium"
         NativeRate(size = NativeRateSize.Medium)
-
-        // 对齐 Naive UI: size="large"
         NativeRate(size = NativeRateSize.Large)
     }
 """.trimIndent()
 
 private fun colorRateCode(): String = """
-    // 对齐 Naive UI: <n-rate color="#4fb233" />
-    // Compose 侧使用 Color，而不是 CSS color string。
     NativeRate(color = Color(0xFF4FB233))
 """.trimIndent()
 
 private fun iconRateCode(): String = """
     val cashIcon = remember { requireDemoXIcon("ionicons5:CashOutline") }
 
-    NativeRate { index ->
-        // 默认 slot 会作为每一项的评分图标。
-        // index 从 0 开始，可用于按位置切换图标。
+    NativeRate {
         NativeXIcon(
             icon = cashIcon,
             size = 20.dp,
@@ -190,12 +167,10 @@ private fun iconRateCode(): String = """
 """.trimIndent()
 
 private fun allowHalfRateCode(): String = """
-    // allowHalf = true 时，鼠标落在图标左半区会得到 n + 0.5。
     NativeRate(allowHalf = true)
 """.trimIndent()
 
 private fun readonlyRateCode(): String = """
-    // 对齐 Naive UI: <n-rate readonly :default-value="3" />
     NativeRate(
         readonly = true,
         defaultValue = 3f,
@@ -203,7 +178,6 @@ private fun readonlyRateCode(): String = """
 """.trimIndent()
 
 private fun clearableRateCode(): String = """
-    // clearable: 再次点击当前值对应图标时清空为 null。
     NativeRate(
         clearable = true,
         allowHalf = true,
