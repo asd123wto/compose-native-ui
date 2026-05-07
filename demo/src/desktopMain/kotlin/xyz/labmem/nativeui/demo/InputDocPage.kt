@@ -30,6 +30,8 @@ import xyz.labmem.nativeui.components.NativeButtonType
 import xyz.labmem.nativeui.components.NativeCascader
 import xyz.labmem.nativeui.components.NativeCascaderOption
 import xyz.labmem.nativeui.components.NativeDatePicker
+import xyz.labmem.nativeui.components.NativeGrid
+import xyz.labmem.nativeui.components.NativeGridItem
 import xyz.labmem.nativeui.components.NativeInputGroup
 import xyz.labmem.nativeui.components.NativeInputGroupLabel
 import xyz.labmem.nativeui.components.NativeInputNumber
@@ -39,6 +41,7 @@ import xyz.labmem.nativeui.components.NativeInputType
 import xyz.labmem.nativeui.components.NativePasswordShowOn
 import xyz.labmem.nativeui.components.NativePairInput
 import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeResponsiveInt
 import xyz.labmem.nativeui.components.NativeSelect
 import xyz.labmem.nativeui.components.NativeSelectOption
 import xyz.labmem.nativeui.components.NativeSwitch
@@ -291,27 +294,35 @@ fun InputPageAdvanced(
                             )
                         """.trimIndent(),
                     ) {
-                        DocDemoRow {
-                            NativeTextField(
-                                value = passwordValue,
-                                onValueChange = { passwordValue = it },
-                                modifier = Modifier.weight(1f),
-                                type = NativeInputType.Password,
-                                placeholder = demoText("密码"),
-                                maxLength = 8,
-                                showPasswordOn = NativePasswordShowOn.MouseDown,
-                            )
-                            NativeTextField(
-                                value = passwordValue,
-                                onValueChange = { passwordValue = it },
-                                modifier = Modifier.weight(1f),
-                                type = NativeInputType.Password,
-                                placeholder = demoText("自定义密码图标"),
-                                maxLength = 8,
-                                showPasswordOn = NativePasswordShowOn.Click,
-                                passwordVisibleIcon = { InputPasswordVisibleIcon() },
-                                passwordInvisibleIcon = { InputPasswordInvisibleIcon() },
-                            )
+                        NativeGrid(
+                            modifier = Modifier.fillMaxWidth(),
+                            cols = 2,
+                            colsResponsive = NativeResponsiveInt(xs = 1, s = 1, m = 2),
+                            xGap = 10.dp,
+                            yGap = 10.dp,
+                        ) {
+                            NativeGridItem {
+                                NativeTextField(
+                                    value = passwordValue,
+                                    onValueChange = { passwordValue = it },
+                                    type = NativeInputType.Password,
+                                    placeholder = demoText("密码"),
+                                    maxLength = 8,
+                                    showPasswordOn = NativePasswordShowOn.MouseDown,
+                                )
+                            }
+                            NativeGridItem {
+                                NativeTextField(
+                                    value = passwordValue,
+                                    onValueChange = { passwordValue = it },
+                                    type = NativeInputType.Password,
+                                    placeholder = demoText("自定义密码图标"),
+                                    maxLength = 8,
+                                    showPasswordOn = NativePasswordShowOn.Click,
+                                    passwordVisibleIcon = { InputPasswordVisibleIcon() },
+                                    passwordInvisibleIcon = { InputPasswordInvisibleIcon() },
+                                )
+                            }
                         }
                     },
                     DocDemoCardSpec(

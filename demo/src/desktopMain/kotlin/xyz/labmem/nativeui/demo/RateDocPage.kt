@@ -1,16 +1,14 @@
 ﻿package xyz.labmem.nativeui.demo
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import xyz.labmem.nativeui.components.NativeRate
 import xyz.labmem.nativeui.components.NativeRateSize
+import xyz.labmem.nativeui.components.NativeSpace
 import xyz.labmem.nativexicons.NativeXIcon
 
 @Composable
@@ -36,10 +34,7 @@ fun RatePageAdvanced() {
                     description = "有 small、medium 和 large 尺寸。",
                     code = sizeRateCode(),
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    NativeSpace(size = 12.dp) {
                         NativeRate(size = NativeRateSize.Small)
                         NativeRate(size = NativeRateSize.Medium)
                         NativeRate(size = NativeRateSize.Large)
@@ -140,10 +135,7 @@ private fun basicRateCode(): String = """
 """.trimIndent()
 
 private fun sizeRateCode(): String = """
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    NativeSpace(size = 12.dp) {
         NativeRate(size = NativeRateSize.Small)
         NativeRate(size = NativeRateSize.Medium)
         NativeRate(size = NativeRateSize.Large)

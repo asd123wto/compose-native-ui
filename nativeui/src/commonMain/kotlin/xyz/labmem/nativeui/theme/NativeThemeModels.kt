@@ -3,6 +3,7 @@ package xyz.labmem.nativeui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 
 @Immutable
@@ -115,6 +116,81 @@ data class NativeSelectTokens(
     val tagText: Color,
     val groupText: Color,
     val emptyText: Color,
+    val fontSizeTiny: TextUnit,
+    val fontSizeSmall: TextUnit,
+    val fontSizeMedium: TextUnit,
+    val fontSizeLarge: TextUnit,
+    val menuFontSizeTiny: TextUnit,
+    val menuFontSizeSmall: TextUnit,
+    val menuFontSizeMedium: TextUnit,
+    val menuFontSizeLarge: TextUnit,
+    val paddingSingleStart: Dp,
+    val paddingSingleEnd: Dp,
+    val paddingMultipleStart: Dp,
+    val paddingMultipleEnd: Dp,
+    val paddingMultipleTop: Dp,
+    val paddingMultipleBottom: Dp,
+    val suffixRight: Dp,
+    val suffixReservedWidth: Dp,
+    val arrowSize: Dp,
+    val clearSize: Dp,
+    val menuVerticalPadding: Dp,
+    val menuOptionHorizontalPadding: Dp,
+    val menuOptionCheckExtraWidth: Dp,
+    val menuOptionBackgroundInset: Dp,
+    val menuMaxOptionCount: Float,
+    val loadingSize: Dp,
+    val loadingPaddingHorizontal: Dp,
+    val loadingPaddingVertical: Dp,
+    val headerActionPaddingHorizontal: Dp,
+    val headerActionPaddingVertical: Dp,
+)
+
+@Immutable
+data class NativeTagTypeTokens(
+    val color: Color,
+    val colorBordered: Color,
+    val border: Color,
+    val text: Color,
+    val closeIcon: Color,
+    val closeIconHover: Color,
+    val closeIconPressed: Color,
+    val closeColorHover: Color,
+    val closeColorPressed: Color,
+)
+
+@Immutable
+data class NativeTagTokens(
+    val default: NativeTagTypeTokens,
+    val primary: NativeTagTypeTokens,
+    val info: NativeTagTypeTokens,
+    val success: NativeTagTypeTokens,
+    val warning: NativeTagTypeTokens,
+    val error: NativeTagTypeTokens,
+    val checkableText: NativeInteractionColors,
+    val checkedText: Color,
+    val checkableBackground: NativeInteractionColors,
+    val checkedBackground: NativeInteractionColors,
+    val disabledOpacity: Float,
+    val borderRadius: Dp,
+    val closeBorderRadius: Dp,
+    val fontWeightStrong: Int,
+    val heightTiny: Dp,
+    val heightSmall: Dp,
+    val heightMedium: Dp,
+    val heightLarge: Dp,
+    val fontSizeTiny: TextUnit,
+    val fontSizeSmall: TextUnit,
+    val fontSizeMedium: TextUnit,
+    val fontSizeLarge: TextUnit,
+    val closeSizeTiny: Dp,
+    val closeSizeSmall: Dp,
+    val closeSizeMedium: Dp,
+    val closeSizeLarge: Dp,
+    val closeIconSizeTiny: Dp,
+    val closeIconSizeSmall: Dp,
+    val closeIconSizeMedium: Dp,
+    val closeIconSizeLarge: Dp,
 )
 
 @Immutable
@@ -190,6 +266,7 @@ data class NativeSliderTokens(
     val railDisabled: Color,
     val fill: NativeInteractionColors,
     val fillDisabled: Color,
+    val disabledOpacity: Float,
     val thumbBackground: Color,
     val thumbBorder: NativeInteractionColors,
     val thumbDisabledBackground: Color,
@@ -371,6 +448,7 @@ data class NativeSemanticTokens(
     val button: NativeButtonTokens,
     val input: NativeInputTokens,
     val select: NativeSelectTokens,
+    val tag: NativeTagTokens,
     val dropdown: NativeDropdownTokens,
     val menu: NativeMenuTokens,
     val switch: NativeSwitchTokens,

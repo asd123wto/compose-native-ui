@@ -27,6 +27,7 @@ import xyz.labmem.nativeui.components.NativeInputNumberKeyboard
 import xyz.labmem.nativeui.components.NativeMessageItem
 import xyz.labmem.nativeui.components.NativeMessageType
 import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeSpace
 import xyz.labmem.nativeui.components.NativeSwitch
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
@@ -76,10 +77,7 @@ fun InputNumberPageAdvanced(
                         var value by remember { mutableStateOf<Double?>(0.0) }
                         var disabled by remember { mutableStateOf(true) }
 
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        NativeSpace(size = 12.dp) {
                             NativeSwitch(
                                 value = disabled,
                                 onValueChange = { disabled = it as Boolean },
@@ -95,10 +93,7 @@ fun InputNumberPageAdvanced(
                 ) {
                     var value by remember { mutableStateOf<Double?>(0.0) }
                     var disabled by remember { mutableStateOf(true) }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
+                    NativeSpace(size = 12.dp) {
                         NativeSwitch(value = disabled, onValueChange = { disabled = it as Boolean })
                         NativeInputNumber(
                             value = value,

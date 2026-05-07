@@ -1,4 +1,4 @@
-﻿package xyz.labmem.nativeui.demo
+package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,36 +20,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.roundToInt
 import xyz.labmem.nativeui.components.NativeIcon
 import xyz.labmem.nativeui.components.NativeIconWrapper
 import xyz.labmem.nativeui.components.NativeInputNumber
-import xyz.labmem.nativeui.components.NativeMessageItem
-import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSlider
 import xyz.labmem.nativeui.components.NativeSliderMark
+import xyz.labmem.nativeui.components.NativeSliderMultiValue
 import xyz.labmem.nativeui.components.NativeSliderRangeValue
 import xyz.labmem.nativeui.components.NativeSliderSingleValue
 import xyz.labmem.nativeui.components.NativeSliderStep
+import xyz.labmem.nativeui.components.NativeSpace
+import xyz.labmem.nativeui.components.NativeSwitch
 import xyz.labmem.nativeui.core.NativeSize
-import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 @Composable
-fun SliderPageAdvanced(
-    onPushMessage: ((NativeMessageItem) -> Unit)? = null,
-) {
-    val palette = NativeThemeDefaults.palette
-
+fun SliderPageAdvanced() {
     DocPageHeader(
         title = "滑动选择 Slider",
         subtitle = "就我所知，这东西一般就用来控制音量。",
     )
 
-
-    DocSection(title = "组件示例") {
+    DocSection(title = "演示") {
         DocCardGrid {
             listOf(
-                sliderCard("基础用法", "单值滑动，配合数字输入联动。", basicSliderCode()) {
+                sliderCard("基础用法", "", basicSliderCode()) {
                     var value by remember { mutableStateOf(50f) }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         NativeSlider(
@@ -64,158 +58,135 @@ fun SliderPageAdvanced(
                         )
                     }
                 },
-                sliderCard("范围", "双 thumb 范围选择，保留两个 handle 的独立值。", rangeSliderCode()) {
-                    var start by remember { mutableStateOf(20f) }
-                    var end by remember { mutableStateOf(70f) }
+                sliderCard("范围", "", rangeSliderCode()) {
+                    var value by remember { mutableStateOf(NativeSliderRangeValue(50f, 70f)) }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         NativeSlider(
-                            value = NativeSliderRangeValue(start, end),
-                            onValueChange = {
-                                val range = it as NativeSliderRangeValue
-                                start = range.start
-                                end = range.end
-                            },
+                            value = value,
+                            onValueChange = { value = it as NativeSliderRangeValue },
                             range = true,
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(modifier = Modifier.width(150.dp)) {
-                                NativeInputNumber(
-                                    value = start.toDouble(),
-                                    onValueChange = { start = (it ?: 0.0).toFloat() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    size = NativeSize.Small,
-                                )
-                            }
-                            Box(modifier = Modifier.width(150.dp)) {
-                                NativeInputNumber(
-                                    value = end.toDouble(),
-                                    onValueChange = { end = (it ?: 0.0).toFloat() },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    size = NativeSize.Small,
-                                )
-                            }
-                        }
-                    }
-                },
-                sliderCard("标记", "marks 参与轨道显示，范围内的 mark 使用激活色。", markSliderCode()) {
-                    var start by remember { mutableStateOf(34f) }
-                    var end by remember { mutableStateOf(75f) }
-                    NativeSlider(
-                        value = NativeSliderRangeValue(start, end),
-                        onValueChange = {
-                            val range = it as NativeSliderRangeValue
-                            start = range.start
-                            end = range.end
-                        },
-                        range = true,
-                        step = NativeSliderStep.Fixed(10f),
-                        marks = mapOf(
-                            34f to NativeSliderMark.text("太棒了"),
-                            75f to NativeSliderMark.text("不错"),
-                        ),
-                    )
-                },
-                sliderCard("限制可选值", "step = Mark 时，只能选择 marks 中定义的值。", markOnlySliderCode()) {
-                    var value by remember { mutableStateOf(0f) }
-                    NativeSlider(
-                        value = NativeSliderSingleValue(value),
-                        onValueChange = { value = (it as NativeSliderSingleValue).value },
-                        marks = mapOf(
-                            0f to NativeSliderMark.text("0°C"),
-                            20f to NativeSliderMark.text("20°C"),
-                            37f to NativeSliderMark.text("37°C"),
-                            100f to NativeSliderMark.text("100°C"),
-                        ),
-                        step = NativeSliderStep.Mark,
-                    )
-                },
-                sliderCard("Tooltip", "支持禁用 tooltip、格式化 tooltip、单值常显 tooltip。", tooltipSliderCode()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NativeSlider(defaultValue = NativeSliderSingleValue(50f), tooltip = false, step = NativeSliderStep.Fixed(10f))
-                        NativeSlider(
-                            defaultValue = NativeSliderSingleValue(50f),
-                            step = NativeSliderStep.Fixed(10f),
-                            formatTooltip = { "强度 ${it.roundToInt()}%" },
-                        )
-                        NativeSlider(defaultValue = NativeSliderSingleValue(77f), showTooltip = true)
-                    }
-                },
-                sliderCard("禁用与反向", "禁用态与 reverse 轨道反转。", reverseSliderCode()) {
-                    var value by remember { mutableStateOf(30f) }
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NativeSlider(defaultValue = NativeSliderSingleValue(50f), disabled = true)
-                        NativeSlider(
-                            value = NativeSliderSingleValue(value),
-                            onValueChange = { value = (it as NativeSliderSingleValue).value },
-                            reverse = true,
-                            step = NativeSliderStep.Fixed(10f),
-                        )
-                        NativeInputNumber(
-                            value = value.toDouble(),
-                            onValueChange = { value = (it ?: 0.0).toFloat() },
-                            size = NativeSize.Small,
-                        )
-                    }
-                },
-                sliderCard("垂直", "支持 vertical、range、reverse 与 marks。", verticalSliderCode()) {
-                    var start by remember { mutableStateOf(20f) }
-                    var end by remember { mutableStateOf(70f) }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NativeSlider(
-                            defaultValue = NativeSliderSingleValue(77f),
-                            modifier = Modifier.height(236.dp),
-                            vertical = true,
-                        )
-                        NativeSlider(
-                            defaultValue = NativeSliderSingleValue(20f),
-                            modifier = Modifier.height(236.dp),
-                            vertical = true,
-                            reverse = true,
-                        )
-                        NativeSlider(
-                            defaultValue = NativeSliderSingleValue(30f),
-                            modifier = Modifier.height(236.dp),
-                            vertical = true,
-                            disabled = true,
-                        )
-                        Box(modifier = Modifier.width(102.dp).height(236.dp), contentAlignment = Alignment.Center) {
-                            NativeSlider(
-                                value = NativeSliderRangeValue(start, end),
-                                onValueChange = {
-                                    val range = it as NativeSliderRangeValue
-                                    start = range.start
-                                    end = range.end
-                                },
-                                vertical = true,
-                                range = true,
-                                marks = mapOf(
-                                    0f to NativeSliderMark.text("0°C"),
-                                    20f to NativeSliderMark.text("20°C"),
-                                    37f to NativeSliderMark.text("37°C"),
-                                    100f to NativeSliderMark.text("100°C"),
-                                ),
+                        NativeSpace(size = 10.dp) {
+                            NativeInputNumber(
+                                value = value.start.toDouble(),
+                                onValueChange = { value = value.copy(start = (it ?: 0.0).toFloat()) },
+                                size = NativeSize.Small,
+                            )
+                            NativeInputNumber(
+                                value = value.end.toDouble(),
+                                onValueChange = { value = value.copy(end = (it ?: 0.0).toFloat()) },
+                                size = NativeSize.Small,
                             )
                         }
                     }
                 },
-                sliderCard("自定义 Thumb", "thumb 插槽对齐 Naive UI 的 thumb slot。", customThumbCode()) {
+                sliderCard("标记", "", markSliderCode()) {
+                    var value by remember { mutableStateOf(NativeSliderRangeValue(50f, 70f)) }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NativeSlider(
+                            value = value,
+                            onValueChange = { value = it as NativeSliderRangeValue },
+                            range = true,
+                            step = NativeSliderStep.Fixed(10f),
+                            marks = sliderBasicMarks(),
+                        )
+                        NativeSpace(size = 10.dp) {
+                            NativeInputNumber(
+                                value = value.start.toDouble(),
+                                onValueChange = { value = value.copy(start = (it ?: 0.0).toFloat()) },
+                                size = NativeSize.Small,
+                            )
+                            NativeInputNumber(
+                                value = value.end.toDouble(),
+                                onValueChange = { value = value.copy(end = (it ?: 0.0).toFloat()) },
+                                size = NativeSize.Small,
+                            )
+                        }
+                    }
+                },
+                sliderCard("限制可选值", "设定 `step=\"mark\"` 将可选值限制为标记属性所提供的值。", restrictSliderCode()) {
+                    var value by remember { mutableStateOf(0f) }
+                    NativeSlider(
+                        value = NativeSliderSingleValue(value),
+                        onValueChange = { value = (it as NativeSliderSingleValue).value },
+                        marks = sliderTemperatureMarks(),
+                        step = NativeSliderStep.Mark,
+                    )
+                },
+                sliderCard("禁用", "", disabledSliderCode()) {
+                    NativeSlider(defaultValue = NativeSliderSingleValue(50f), disabled = true)
+                },
+                sliderCard("禁用 Tooltip", "设定 `:tooltip=\"false\"` 来禁用 tooltip。", disableTooltipCode()) {
+                    NativeSlider(
+                        defaultValue = NativeSliderSingleValue(50f),
+                        tooltip = false,
+                        step = NativeSliderStep.Fixed(10f),
+                    )
+                },
+                sliderCard("格式化弹出提示", "", formatSliderCode()) {
+                    NativeSlider(
+                        defaultValue = NativeSliderSingleValue(50f),
+                        step = NativeSliderStep.Fixed(10f),
+                        formatTooltip = { "${it.toInt()}%" },
+                    )
+                },
+                sliderCard("倒转", "设定 `reverse` 可以将轨道倒转过来。", reverseSliderCode()) {
+                    var value by remember { mutableStateOf(0f) }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NativeSlider(
+                            value = NativeSliderSingleValue(value),
+                            onValueChange = { value = (it as NativeSliderSingleValue).value },
+                            step = NativeSliderStep.Fixed(10f),
+                            reverse = true,
+                        )
+                        NativeInputNumber(
+                            value = value.toDouble(),
+                            onValueChange = { value = (it ?: 0.0).toFloat() },
+                            size = NativeSize.Small,
+                        )
+                    }
+                },
+                sliderCard("垂直", "设定 `vertical` 来启用垂直模式，它的高度默认依赖于容器的高度，你也可以自定义高度。", verticalSliderCode()) {
+                    var value by remember { mutableStateOf(NativeSliderRangeValue(20f, 70f)) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(300.dp),
+                        horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NativeSlider(defaultValue = NativeSliderSingleValue(77f), vertical = true)
+                        NativeSlider(defaultValue = NativeSliderSingleValue(20f), vertical = true, reverse = true)
+                        NativeSlider(defaultValue = NativeSliderSingleValue(30f), vertical = true, disabled = true)
+                        NativeSlider(
+                            value = value,
+                            onValueChange = { value = it as NativeSliderRangeValue },
+                            marks = sliderTemperatureMarks(),
+                            vertical = true,
+                            range = true,
+                        )
+                    }
+                },
+                sliderCard("始终显示 Tooltip", "设定 `show-tooltip` 来让 Tooltip 被一直显示。", showTooltipCode()) {
+                    NativeSlider(showTooltip = true)
+                },
+                sliderCard("多于两个滑块", "虽然我也不知道有啥用，但是这看起来很屌。", multipleSliderCode()) {
+                    var value by remember { mutableStateOf(listOf(50f, 70f, 80f, 90f)) }
+                    NativeSlider(
+                        value = NativeSliderMultiValue(value),
+                        onValueChange = { value = (it as NativeSliderMultiValue).values },
+                        range = true,
+                    )
+                },
+                sliderCard("自定义标识", "可以使用 `thumb` 插槽自定义滑块按钮。", customThumbCode()) {
                     var value by remember { mutableStateOf(50f) }
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         NativeSlider(
                             value = NativeSliderSingleValue(value),
                             onValueChange = { value = (it as NativeSliderSingleValue).value },
-                        ) { active ->
-                            NativeIconWrapper(
-                                size = 24.dp,
-                                borderRadius = 12.dp,
-                                color = if (active) palette.primary else palette.primary.copy(alpha = 0.92f),
-                            ) {
+                            step = NativeSliderStep.Fixed(10f),
+                        ) {
+                            NativeIconWrapper(size = 24.dp, borderRadius = 12.dp) {
                                 NativeIcon(size = 18.dp) {
-                                    DemoXIcon("fluent:AnimalCat24Regular", size = 18.dp, tint = Color.White)
+                                    DemoXIcon("fluent:AnimalCat24Regular", size = 18.dp)
                                 }
                             }
                         }
@@ -226,59 +197,49 @@ fun SliderPageAdvanced(
                         )
                     }
                 },
-                sliderCard("自定义 Marks", "同时展示普通 marks 与自定义 marks 内容。", customMarksCode()) {
-                    var start by remember { mutableStateOf(20f) }
-                    var end by remember { mutableStateOf(70f) }
+                sliderCard("自定义标记", "可以使用 `marks` 插槽自定义刻度。", customMarksCode()) {
+                    var value by remember { mutableStateOf(NativeSliderRangeValue(20f, 70f)) }
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(252.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier.fillMaxWidth().height(300.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(modifier = Modifier.width(94.dp).height(236.dp), contentAlignment = Alignment.Center) {
-                            NativeSlider(
-                                value = NativeSliderRangeValue(start, end),
-                                onValueChange = {
-                                    val range = it as NativeSliderRangeValue
-                                    start = range.start
-                                    end = range.end
-                                },
-                                vertical = true,
-                                range = true,
-                                marks = mapOf(
-                                    0f to NativeSliderMark.text("0°C"),
-                                    20f to NativeSliderMark.text("20°C"),
-                                    60f to NativeSliderMark.text("60°C"),
-                                    100f to NativeSliderMark.text("100°C"),
-                                ),
-                            )
-                        }
-                        Box(modifier = Modifier.width(142.dp).height(236.dp), contentAlignment = Alignment.Center) {
-                            NativeSlider(
-                                value = NativeSliderRangeValue(start, end),
-                                onValueChange = {
-                                    val range = it as NativeSliderRangeValue
-                                    start = range.start
-                                    end = range.end
-                                },
-                                vertical = true,
-                                range = true,
-                                marks = mapOf(
-                                    0f to NativeSliderMark.custom { SliderTempMark("0°C", Color(0xFF0048BA)) },
-                                    20f to NativeSliderMark.custom { SliderTempMark("20°C", Color(0xFF00BFFF)) },
-                                    60f to NativeSliderMark.custom { SliderTempMark("60°C", Color(0xFFFFA500)) },
-                                    100f to NativeSliderMark.custom { SliderTempMark("100°C", Color(0xFFFF4500)) },
-                                ),
-                            )
-                        }
+                        NativeSlider(
+                            value = value,
+                            onValueChange = { value = it as NativeSliderRangeValue },
+                            marks = sliderCustomBaseMarks(),
+                            vertical = true,
+                            range = true,
+                        )
+                        NativeSlider(
+                            value = value,
+                            onValueChange = { value = it as NativeSliderRangeValue },
+                            marks = sliderCustomMarks(),
+                            vertical = true,
+                            range = true,
+                        )
                     }
                 },
-                sliderCard("键盘", "聚焦 thumb 后可用方向键调节。", keyboardCode()) {
-                    Text(demoText("先点击 thumb 聚焦，再按方向键。"), color = palette.textMuted, fontSize = 12.sp)
-                    NativeSlider(
-                        defaultValue = NativeSliderSingleValue(40f),
-                        keyboard = true,
-                        step = NativeSliderStep.Fixed(5f),
-                    )
+                sliderCard("键盘事件", "", keyboardCode()) {
+                    var value by remember { mutableStateOf(50f) }
+                    var keyboard by remember { mutableStateOf(false) }
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NativeSwitch(
+                            value = keyboard,
+                            onUpdateValue = { keyboard = it as Boolean },
+                        )
+                        NativeSlider(
+                            value = NativeSliderSingleValue(value),
+                            onValueChange = { value = (it as NativeSliderSingleValue).value },
+                            step = NativeSliderStep.Fixed(10f),
+                            keyboard = keyboard,
+                        )
+                        NativeInputNumber(
+                            value = value.toDouble(),
+                            onValueChange = { value = (it ?: 0.0).toFloat() },
+                            size = NativeSize.Small,
+                        )
+                    }
                 },
             )
         }
@@ -287,28 +248,29 @@ fun SliderPageAdvanced(
     DocApiSection(
         title = "NativeSlider API",
         rows = listOf(
-            DocApiRow("value", "NativeSliderValue?", "null", "受控值；单值用 NativeSliderSingleValue，范围用 NativeSliderRangeValue"),
-            DocApiRow("defaultValue", "NativeSliderValue", "NativeSliderSingleValue(0f)", "非受控默认值"),
-            DocApiRow("marks", "Map<Float, NativeSliderMark>", "emptyMap()", "轨道标记，支持文本或自定义内容"),
-            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false"),
-            DocApiRow("formatTooltip", "((Float) -> String)?", "null", "格式化 tooltip 文案"),
-            DocApiRow("keyboard", "Boolean", "true", "是否允许方向键调节"),
+            DocApiRow("value", "NativeSliderValue?", "null", "受控值"),
+            DocApiRow("defaultValue", "NativeSliderValue", "NativeSliderSingleValue(0f)", "默认值"),
+            DocApiRow("marks", "Map<Float, NativeSliderMark>", "emptyMap()", "Slider 上的标记"),
+            DocApiRow("disabled", "Boolean?", "null", "是否禁用"),
+            DocApiRow("formatTooltip", "((Float) -> String)?", "null", "格式化 tooltip"),
+            DocApiRow("keyboard", "Boolean", "true", "是否可键盘控制"),
             DocApiRow("min / max", "Float", "0 / 100", "最小值和最大值"),
-            DocApiRow("step", "NativeSliderStep", "Fixed(1f)", "固定步进或仅允许 marks 值"),
-            DocApiRow("range", "Boolean", "false", "是否启用双 thumb 范围模式"),
-            DocApiRow("vertical", "Boolean", "false", "垂直模式"),
-            DocApiRow("reverse", "Boolean", "false", "轨道反向"),
-            DocApiRow("tooltip", "Boolean", "true", "是否显示 tooltip"),
-            DocApiRow("showTooltip", "Boolean", "false", "单值模式下常显 tooltip"),
-            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时读取 Slider 全局默认，最终默认 Medium"),
-            DocApiRow("thumb", "@Composable (Boolean) -> Unit", "null", "自定义 thumb 内容，参数表示当前是否活跃"),
+            DocApiRow("placement", "NativeSliderTooltipPlacement?", "null", "Tooltip 的弹出位置；null 时水平为 Top，垂直为 Right"),
+            DocApiRow("range", "Boolean", "false", "是否选择范围值"),
+            DocApiRow("reverse", "Boolean", "false", "是否倒转轨道"),
+            DocApiRow("showTooltip", "Boolean", "false", "是否一直显示 tooltip，仅对非 range 生效"),
+            DocApiRow("step", "NativeSliderStep", "Fixed(1f)", "步长或仅允许 marks 值"),
+            DocApiRow("tooltip", "Boolean", "true", "是否展示 tooltip"),
+            DocApiRow("vertical", "Boolean", "false", "是否启用垂直模式"),
+            DocApiRow("size", "NativeSize?", "null", "Compose 扩展尺寸；默认 Medium 对齐 Naive UI"),
+            DocApiRow("thumb", "@Composable (Boolean) -> Unit", "null", "滑块按钮插槽"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
         ),
         eventRows = listOf(
-            DocApiRow("onValueChange", "((NativeSliderValue) -> Unit)?", "null", "值变化回调"),
-            DocApiRow("onUpdateValue", "((NativeSliderValue) -> Unit)?", "null", "对齐 Naive UI 命名的更新回调"),
-            DocApiRow("onDragStart", "(() -> Unit)?", "null", "开始拖拽时触发"),
-            DocApiRow("onDragEnd", "(() -> Unit)?", "null", "结束拖拽时触发"),
+            DocApiRow("onValueChange", "((NativeSliderValue) -> Unit)?", "null", "值更新的回调"),
+            DocApiRow("onUpdateValue", "((NativeSliderValue) -> Unit)?", "null", "值更新的回调"),
+            DocApiRow("onDragStart", "(() -> Unit)?", "null", "开始拖拽的回调函数"),
+            DocApiRow("onDragEnd", "(() -> Unit)?", "null", "拖拽结束的回调函数"),
         ),
     )
 
@@ -316,12 +278,13 @@ fun SliderPageAdvanced(
         title = "辅助类型 API",
         rows = listOf(
             DocApiRow("NativeSliderSingleValue", "data class", "-", "单值模型"),
-            DocApiRow("NativeSliderRangeValue", "data class", "-", "范围模型，保留两个 handle 的原始顺序"),
+            DocApiRow("NativeSliderRangeValue", "data class", "-", "双滑块范围模型"),
+            DocApiRow("NativeSliderMultiValue", "data class", "-", "多于两个滑块的值模型"),
             DocApiRow("NativeSliderStep.Fixed / Mark", "sealed interface", "-", "固定步进 / 仅允许 marks"),
-            DocApiRow("NativeSliderMark", "data class", "-", "label 或 content 二选一"),
+            DocApiRow("NativeSliderMark", "data class", "-", "文本或自定义刻度"),
+            DocApiRow("NativeSliderTooltipPlacement", "enum", "-", "Top / Right / Bottom / Left"),
         ),
     )
-
 }
 
 @Composable
@@ -330,13 +293,13 @@ private fun SliderTempMark(
     color: Color,
 ) {
     Row(
-        modifier = Modifier.width(100.dp),
+        modifier = Modifier.width(120.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         DemoXIcon(
             key = "fluent:Temperature16Regular",
-            size = 14.dp,
+            size = 24.dp,
             tint = color,
         )
         Text(label, color = color, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
@@ -350,10 +313,35 @@ private fun sliderCard(
     content: @Composable ColumnScope.() -> Unit,
 ): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
 
+private fun sliderBasicMarks(): Map<Float, NativeSliderMark> = mapOf(
+    34f to NativeSliderMark.text("太棒了"),
+    75f to NativeSliderMark.text("不错"),
+)
+
+private fun sliderTemperatureMarks(): Map<Float, NativeSliderMark> = mapOf(
+    0f to NativeSliderMark.text("0°C"),
+    20f to NativeSliderMark.text("20°C"),
+    37f to NativeSliderMark.text("37°C"),
+    100f to NativeSliderMark.text("100°C"),
+)
+
+private fun sliderCustomBaseMarks(): Map<Float, NativeSliderMark> = mapOf(
+    0f to NativeSliderMark.text("0°C"),
+    20f to NativeSliderMark.text("20°C"),
+    60f to NativeSliderMark.text("60°C"),
+    100f to NativeSliderMark.text("100°C"),
+)
+
+private fun sliderCustomMarks(): Map<Float, NativeSliderMark> = mapOf(
+    0f to NativeSliderMark.custom { SliderTempMark("0°C", Color(0xFF0048BA)) },
+    20f to NativeSliderMark.custom { SliderTempMark("20°C", Color(0xFF00BFFF)) },
+    60f to NativeSliderMark.custom { SliderTempMark("60°C", Color(0xFFFFA500)) },
+    100f to NativeSliderMark.custom { SliderTempMark("100°C", Color(0xFFFF4500)) },
+)
+
 private fun basicSliderCode(): String = """
     var value by remember { mutableStateOf(50f) }
 
-    // 基础单值滑动，与输入框联动
     NativeSlider(
         value = NativeSliderSingleValue(value),
         onValueChange = { value = (it as NativeSliderSingleValue).value },
@@ -368,37 +356,21 @@ private fun basicSliderCode(): String = """
 """.trimIndent()
 
 private fun rangeSliderCode(): String = """
-    var start by remember { mutableStateOf(20f) }
-    var end by remember { mutableStateOf(70f) }
+    var value by remember { mutableStateOf(NativeSliderRangeValue(50f, 70f)) }
 
-    // 范围模式保留两个 handle 的独立值
     NativeSlider(
-        value = NativeSliderRangeValue(start, end),
-        onValueChange = {
-            val range = it as NativeSliderRangeValue
-            start = range.start
-            end = range.end
-        },
+        value = value,
+        onValueChange = { value = it as NativeSliderRangeValue },
         range = true,
     )
-
-    // 每个 handle 对应一个输入框
-    NativeInputNumber(value = start.toDouble(), onValueChange = { start = (it ?: 0.0).toFloat() }, size = NativeSize.Small)
-    NativeInputNumber(value = end.toDouble(), onValueChange = { end = (it ?: 0.0).toFloat() }, size = NativeSize.Small)
 """.trimIndent()
 
 private fun markSliderCode(): String = """
-    var start by remember { mutableStateOf(34f) }
-    var end by remember { mutableStateOf(75f) }
+    var value by remember { mutableStateOf(NativeSliderRangeValue(50f, 70f)) }
 
-    // marks 同时参与轨道刻度点与标签
     NativeSlider(
-        value = NativeSliderRangeValue(start, end),
-        onValueChange = {
-            val range = it as NativeSliderRangeValue
-            start = range.start
-            end = range.end
-        },
+        value = value,
+        onValueChange = { value = it as NativeSliderRangeValue },
         range = true,
         step = NativeSliderStep.Fixed(10f),
         marks = mapOf(
@@ -408,13 +380,8 @@ private fun markSliderCode(): String = """
     )
 """.trimIndent()
 
-private fun markOnlySliderCode(): String = """
-    var value by remember { mutableStateOf(0f) }
-
-    // step = Mark 时只允许吸附到 marks 定义值
+private fun restrictSliderCode(): String = """
     NativeSlider(
-        value = NativeSliderSingleValue(value),
-        onValueChange = { value = (it as NativeSliderSingleValue).value },
         marks = mapOf(
             0f to NativeSliderMark.text("0°C"),
             20f to NativeSliderMark.text("20°C"),
@@ -425,148 +392,94 @@ private fun markOnlySliderCode(): String = """
     )
 """.trimIndent()
 
-private fun tooltipSliderCode(): String = """
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 关闭 tooltip
-        NativeSlider(defaultValue = NativeSliderSingleValue(50f), tooltip = false, step = NativeSliderStep.Fixed(10f))
+private fun disabledSliderCode(): String = """
+    NativeSlider(
+        defaultValue = NativeSliderSingleValue(50f),
+        disabled = true,
+    )
+""".trimIndent()
 
-        // 自定义 tooltip 文案
-        NativeSlider(
-            defaultValue = NativeSliderSingleValue(50f),
-            step = NativeSliderStep.Fixed(10f),
-            formatTooltip = { "强度 ${'$'}{it.roundToInt()}%" },
-        )
+private fun disableTooltipCode(): String = """
+    NativeSlider(
+        step = NativeSliderStep.Fixed(10f),
+        tooltip = false,
+    )
+""".trimIndent()
 
-        // 单值常显 tooltip
-        NativeSlider(defaultValue = NativeSliderSingleValue(77f), showTooltip = true)
-    }
+private fun formatSliderCode(): String = """
+    NativeSlider(
+        defaultValue = NativeSliderSingleValue(50f),
+        step = NativeSliderStep.Fixed(10f),
+        formatTooltip = { "${'$'}{it.toInt()}%" },
+    )
 """.trimIndent()
 
 private fun reverseSliderCode(): String = """
-    var value by remember { mutableStateOf(30f) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        NativeSlider(defaultValue = NativeSliderSingleValue(50f), disabled = true)
-
-        // reverse 会反转轨道与键盘方向
-        NativeSlider(
-            value = NativeSliderSingleValue(value),
-            onValueChange = { value = (it as NativeSliderSingleValue).value },
-            reverse = true,
-            step = NativeSliderStep.Fixed(10f),
-        )
-
-        NativeInputNumber(
-            value = value.toDouble(),
-            onValueChange = { value = (it ?: 0.0).toFloat() },
-            size = NativeSize.Small,
-        )
-    }
-""".trimIndent()
-
-private fun verticalSliderCode(): String = """
-    var start by remember { mutableStateOf(20f) }
-    var end by remember { mutableStateOf(70f) }
-
-    Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        // 默认垂直
-        NativeSlider(defaultValue = NativeSliderSingleValue(77f), vertical = true)
-
-        // 反向垂直
-        NativeSlider(defaultValue = NativeSliderSingleValue(20f), vertical = true, reverse = true)
-
-        // 禁用垂直
-        NativeSlider(defaultValue = NativeSliderSingleValue(30f), vertical = true, disabled = true)
-
-        // 带 marks 的范围垂直
-        NativeSlider(
-            value = NativeSliderRangeValue(start, end),
-            onValueChange = {
-                val range = it as NativeSliderRangeValue
-                start = range.start
-                end = range.end
-            },
-            vertical = true,
-            range = true,
-            marks = mapOf(
-                0f to NativeSliderMark.text("0°C"),
-                20f to NativeSliderMark.text("20°C"),
-                37f to NativeSliderMark.text("37°C"),
-                100f to NativeSliderMark.text("100°C"),
-            ),
-        )
-    }
-""".trimIndent()
-
-private fun customThumbCode(): String = """
-    var value by remember { mutableStateOf(50f) }
+    var value by remember { mutableStateOf(0f) }
 
     NativeSlider(
         value = NativeSliderSingleValue(value),
         onValueChange = { value = (it as NativeSliderSingleValue).value },
         step = NativeSliderStep.Fixed(10f),
-    ) { active ->
-        // 自定义 thumb 内容放在圆钮内部，保留外圈留白
-        NativeIconWrapper(
-            size = 18.dp,
-            borderRadius = 9.dp,
-            color = if (active) palette.primary else palette.primary.copy(alpha = 0.92f),
-        ) {
-            NativeIcon(size = 15.dp) {
-                DemoXIcon("fluent:AnimalCat24Regular", size = 15.dp, tint = Color.White)
+        reverse = true,
+    )
+""".trimIndent()
+
+private fun verticalSliderCode(): String = """
+    NativeSlider(
+        defaultValue = NativeSliderSingleValue(77f),
+        vertical = true,
+    )
+""".trimIndent()
+
+private fun showTooltipCode(): String = """
+    NativeSlider(showTooltip = true)
+""".trimIndent()
+
+private fun multipleSliderCode(): String = """
+    var value by remember { mutableStateOf(listOf(50f, 70f, 80f, 90f)) }
+
+    NativeSlider(
+        value = NativeSliderMultiValue(value),
+        onValueChange = { value = (it as NativeSliderMultiValue).values },
+        range = true,
+    )
+""".trimIndent()
+
+private fun customThumbCode(): String = """
+    NativeSlider(step = NativeSliderStep.Fixed(10f)) {
+        NativeIconWrapper(size = 24.dp, borderRadius = 12.dp) {
+            NativeIcon(size = 18.dp) {
+                DemoXIcon("fluent:AnimalCat24Regular", size = 18.dp)
             }
         }
     }
 """.trimIndent()
 
 private fun customMarksCode(): String = """
-    var start by remember { mutableStateOf(20f) }
-    var end by remember { mutableStateOf(70f) }
+    var value by remember { mutableStateOf(NativeSliderRangeValue(20f, 70f)) }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-        // 普通文本 marks
-        NativeSlider(
-            value = NativeSliderRangeValue(start, end),
-            onValueChange = {
-                val range = it as NativeSliderRangeValue
-                start = range.start
-                end = range.end
-            },
-            vertical = true,
-            range = true,
-            marks = mapOf(
-                0f to NativeSliderMark.text("0°C"),
-                20f to NativeSliderMark.text("20°C"),
-                60f to NativeSliderMark.text("60°C"),
-                100f to NativeSliderMark.text("100°C"),
-            ),
-        )
-
-        // 自定义 marks 内容
-        NativeSlider(
-            value = NativeSliderRangeValue(start, end),
-            onValueChange = {
-                val range = it as NativeSliderRangeValue
-                start = range.start
-                end = range.end
-            },
-            vertical = true,
-            range = true,
-            marks = mapOf(
-                0f to NativeSliderMark.custom { SliderTempMark("0°C", Color(0xFF0048BA)) },
-                20f to NativeSliderMark.custom { SliderTempMark("20°C", Color(0xFF00BFFF)) },
-                60f to NativeSliderMark.custom { SliderTempMark("60°C", Color(0xFFFFA500)) },
-                100f to NativeSliderMark.custom { SliderTempMark("100°C", Color(0xFFFF4500)) },
-            ),
-        )
-    }
+    NativeSlider(
+        value = value,
+        onValueChange = { value = it as NativeSliderRangeValue },
+        marks = customMarks,
+        vertical = true,
+        range = true,
+    )
 """.trimIndent()
 
 private fun keyboardCode(): String = """
-    // 点击或聚焦 thumb 后，可以直接用方向键调整
+    var value by remember { mutableStateOf(50f) }
+    var keyboard by remember { mutableStateOf(false) }
+
+    NativeSwitch(
+        value = keyboard,
+        onUpdateValue = { keyboard = it as Boolean },
+    )
     NativeSlider(
-        defaultValue = NativeSliderSingleValue(40f),
-        keyboard = true,
-        step = NativeSliderStep.Fixed(5f),
+        value = NativeSliderSingleValue(value),
+        onValueChange = { value = (it as NativeSliderSingleValue).value },
+        step = NativeSliderStep.Fixed(10f),
+        keyboard = keyboard,
     )
 """.trimIndent()

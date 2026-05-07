@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -190,7 +191,8 @@ fun NativeXIcon(
     tint: Color = Color.Unspecified,
     contentDescription: String? = null,
 ) {
-    val effectiveTint = if (tint == Color.Unspecified) Color.Black else tint
+    val inheritedTint = LocalContentColor.current
+    val effectiveTint = if (tint == Color.Unspecified) inheritedTint else tint
     val painter = rememberNativeXIconPainter(icon.resourcePath, effectiveTint)
     Box(
         modifier = modifier.size(size),

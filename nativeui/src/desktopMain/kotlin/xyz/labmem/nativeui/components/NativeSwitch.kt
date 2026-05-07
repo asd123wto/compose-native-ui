@@ -7,10 +7,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -41,9 +41,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -168,8 +170,7 @@ fun NativeSwitch(
     val resolvedDisabled = formFieldState.disabled
     val resolvedSize = size ?: nativeSwitchSizeFromNativeSize(formFieldState.size)
     val spec = nativeSwitchSpec(resolvedSize)
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressedByMouse by interactionSource.collectIsPressedAsState()
+    var pressedByMouse by remember { mutableStateOf(false) }
     var pressedByKey by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     var uncontrolledValue by remember { mutableStateOf(defaultValue) }
@@ -242,10 +243,20 @@ fun NativeSwitch(
         modifier = modifier
             .height(spec.height)
             .pointerHoverIcon(nativeClickablePointerIcon(interactive))
-            .semantics { role = Role.Switch }
+            .semantics {
+                role = Role.Switch
+                onClick {
+                    if (!interactive) return@onClick false
+                    updateValue(if (checked) uncheckedValue else checkedValue)
+                    true
+                }
+            }
             .onFocusChanged {
                 focused = it.hasFocus
-                if (!it.hasFocus) pressedByKey = false
+                if (!it.hasFocus) {
+                    pressedByMouse = false
+                    pressedByKey = false
+                }
                 if (it.hasFocus) {
                     formFieldState.triggerFocus()
                 } else {
@@ -261,8 +272,8 @@ fun NativeSwitch(
                     }
 
                     event.type == KeyEventType.KeyUp && event.key == Key.Spacebar -> {
-                        pressedByKey = false
                         updateValue(if (checked) uncheckedValue else checkedValue)
+                        pressedByKey = false
                         true
                     }
 
@@ -270,13 +281,23 @@ fun NativeSwitch(
                 }
             }
             .focusable(enabled = !resolvedDisabled)
-            .clickable(
-                enabled = interactive,
-                indication = null,
-                interactionSource = interactionSource,
-            ) {
-                updateValue(if (checked) uncheckedValue else checkedValue)
-            },
+            .then(
+                if (interactive) {
+                    Modifier.pointerInput(checked, checkedValue, uncheckedValue) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            pressedByMouse = true
+                            val up = waitForUpOrCancellation()
+                            if (up != null) {
+                                updateValue(if (checked) uncheckedValue else checkedValue)
+                            }
+                            pressedByMouse = false
+                        }
+                    }
+                } else {
+                    Modifier
+                }
+            ),
     ) { constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val sidePlaceholderWidth = spec.height * 1.75f
@@ -317,16 +338,24 @@ fun NativeSwitch(
         val placeables = subcompose("switch-main") {
             val resolvedTrackWidthDp = with(density) { resolvedTrackWidthPx.toDp() }
             val knobBaseWidthDp = with(density) { knobBaseWidthPx.toDp() }
-            val knobTargetWidth = if (
+            val knobPressedActive =
                 pressed &&
-                rubberBand &&
-                icon == null &&
-                checkedIcon == null &&
-                uncheckedIcon == null
-            ) {
-                spec.knobPressedWidth.coerceAtLeast(knobBaseWidthDp)
-            } else {
-                knobBaseWidthDp
+                    rubberBand &&
+                    icon == null &&
+                    checkedIcon == null &&
+                    uncheckedIcon == null
+            val knobPressedWidthDp = spec.knobPressedWidth.coerceAtLeast(knobBaseWidthDp)
+            val knobTargetWidth = if (knobPressedActive) knobPressedWidthDp else knobBaseWidthDp
+            val knobTargetLeft = when {
+                checked && knobPressedActive -> {
+                    (resolvedTrackWidthDp - spec.inset - knobPressedWidthDp).coerceAtLeast(spec.inset)
+                }
+
+                checked -> {
+                    (resolvedTrackWidthDp - spec.inset - knobBaseWidthDp).coerceAtLeast(spec.inset)
+                }
+
+                else -> spec.inset
             }
             val knobWidth by animateDpAsState(
                 targetValue = knobTargetWidth,
@@ -334,11 +363,7 @@ fun NativeSwitch(
                 label = "nativeSwitchKnobWidth",
             )
             val knobOffset by animateDpAsState(
-                targetValue = if (checked) {
-                    (resolvedTrackWidthDp - spec.inset - knobTargetWidth).coerceAtLeast(spec.inset)
-                } else {
-                    spec.inset
-                },
+                targetValue = knobTargetLeft,
                 animationSpec = tween(motion.durationMid, easing = NativeSwitchEasing),
                 label = "nativeSwitchKnobOffset",
             )
@@ -419,7 +444,7 @@ fun NativeSwitch(
 
                 Box(
                     modifier = Modifier
-                        .padding(start = knobOffset)
+                        .offset(x = knobOffset)
                         .width(knobWidth)
                         .height(spec.knobSize)
                         .shadow(1.dp, knobShape, clip = false)

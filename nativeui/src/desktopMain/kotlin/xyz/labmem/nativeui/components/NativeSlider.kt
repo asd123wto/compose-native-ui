@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -80,9 +82,18 @@ data class NativeSliderSingleValue(val value: Float) : NativeSliderValue
 
 data class NativeSliderRangeValue(val start: Float, val end: Float) : NativeSliderValue
 
+data class NativeSliderMultiValue(val values: List<Float>) : NativeSliderValue
+
 sealed interface NativeSliderStep {
     data class Fixed(val value: Float) : NativeSliderStep
     data object Mark : NativeSliderStep
+}
+
+enum class NativeSliderTooltipPlacement {
+    Top,
+    Right,
+    Bottom,
+    Left,
 }
 
 data class NativeSliderMark(
@@ -130,6 +141,7 @@ fun NativeSlider(
     vertical: Boolean = false,
     reverse: Boolean = false,
     tooltip: Boolean = true,
+    placement: NativeSliderTooltipPlacement? = null,
     showTooltip: Boolean = false,
     size: NativeSize? = null,
     onUpdateValue: ((NativeSliderValue) -> Unit)? = null,
@@ -150,8 +162,8 @@ fun NativeSlider(
     val resolvedSize = size ?: sliderDefaults?.size ?: NativeSize.Medium
     val spec = remember(resolvedSize) { nativeSliderSpec(resolvedSize) }
     val thumbPx = with(LocalDensity.current) { spec.thumbSize.toPx() }
-    val focusRequesters = remember { listOf(FocusRequester(), FocusRequester()) }
     val effectiveRange = range
+    val resolvedPlacement = placement ?: if (vertical) NativeSliderTooltipPlacement.Right else NativeSliderTooltipPlacement.Top
     val markValues = remember(marks, min, max) { marks.keys.filter { it in min..max }.sorted() }
     var uncontrolledValue by remember(range, min, max) {
         mutableStateOf(nativeSliderNormalizeValue(defaultValue, effectiveRange, min, max, step, markValues))
@@ -165,7 +177,9 @@ fun NativeSlider(
     val mergedValue = value?.let { nativeSliderNormalizeValue(it, effectiveRange, min, max, step, markValues) }
         ?: nativeSliderNormalizeValue(uncontrolledValue, effectiveRange, min, max, step, markValues)
     val handleValues = nativeSliderValueToList(mergedValue, effectiveRange)
+    val focusRequesters = remember(handleValues.size) { List(handleValues.size.coerceAtLeast(1)) { FocusRequester() } }
     val displayFractions = handleValues.map { nativeSliderDisplayFraction(it, min, max, reverse) }
+    val activeRange = nativeSliderActiveRange(handleValues, effectiveRange, min)
     val latestHandleValues = rememberUpdatedState(handleValues)
     fun emitValue(next: NativeSliderValue) {
         if (value == null) uncontrolledValue = next
@@ -175,10 +189,10 @@ fun NativeSlider(
         formFieldState.triggerChange()
     }
 
-    fun updateHandle(index: Int, rawValue: Float) {
+    fun updateHandle(index: Int, rawValue: Float, direction: Int? = null) {
         val currentValues = latestHandleValues.value
         val current = currentValues.getOrElse(index) { min }
-        val next = nativeSliderSanitizeValue(rawValue, current, null, min, max, step, markValues)
+        val next = nativeSliderSanitizeValue(rawValue, current, direction, min, max, step, markValues)
         val nextValues = currentValues.toMutableList()
         nextValues[index] = next
         emitValue(nativeSliderListToValue(nextValues, effectiveRange))
@@ -224,7 +238,7 @@ fun NativeSlider(
 
     val railColor by animateColorAsState(
         targetValue = when {
-            resolvedDisabled -> tokens.railDisabled
+            resolvedDisabled -> tokens.rail.rest
             dragging -> tokens.rail.pressed
             hoverIndex >= 0 -> tokens.rail.hover
             else -> tokens.rail.rest
@@ -234,7 +248,7 @@ fun NativeSlider(
     )
     val fillColor by animateColorAsState(
         targetValue = when {
-            resolvedDisabled -> tokens.fillDisabled
+            resolvedDisabled -> tokens.fill.rest
             dragging -> tokens.fill.pressed
             hoverIndex >= 0 -> tokens.fill.hover
             else -> tokens.fill.rest
@@ -252,7 +266,7 @@ fun NativeSlider(
             showTooltip = showTooltip,
             marks = marks,
             markValues = markValues,
-            activeRange = nativeSliderActiveRange(handleValues, effectiveRange, min),
+            activeRange = activeRange,
             handleValues = handleValues,
             displayFractions = displayFractions,
             railSize = railSize,
@@ -262,6 +276,7 @@ fun NativeSlider(
             dragging = dragging,
             railColor = railColor,
             fillColor = fillColor,
+            placement = resolvedPlacement,
             formatTooltip = formatTooltip,
             focusRequesters = focusRequesters,
             keyboard = keyboard,
@@ -280,7 +295,11 @@ fun NativeSlider(
             onUpdateByKeyboard = { index, direction ->
                 activeIndex = index
                 val current = latestHandleValues.value.getOrElse(index) { min }
-                updateHandle(index, nativeSliderSteppedValue(current, direction, min, max, step, markValues))
+                val raw = when (step) {
+                    NativeSliderStep.Mark -> current
+                    is NativeSliderStep.Fixed -> if (step.value <= 0f) current else current + step.value * direction
+                }
+                updateHandle(index, raw, direction)
             },
             thumb = thumb,
         )
@@ -293,7 +312,7 @@ fun NativeSlider(
             showTooltip = showTooltip,
             marks = marks,
             markValues = markValues,
-            activeRange = nativeSliderActiveRange(handleValues, effectiveRange, min),
+            activeRange = activeRange,
             handleValues = handleValues,
             displayFractions = displayFractions,
             railSize = railSize,
@@ -303,6 +322,7 @@ fun NativeSlider(
             dragging = dragging,
             railColor = railColor,
             fillColor = fillColor,
+            placement = resolvedPlacement,
             formatTooltip = formatTooltip,
             focusRequesters = focusRequesters,
             keyboard = keyboard,
@@ -321,7 +341,11 @@ fun NativeSlider(
             onUpdateByKeyboard = { index, direction ->
                 activeIndex = index
                 val current = latestHandleValues.value.getOrElse(index) { min }
-                updateHandle(index, nativeSliderSteppedValue(current, direction, min, max, step, markValues))
+                val raw = when (step) {
+                    NativeSliderStep.Mark -> current
+                    is NativeSliderStep.Fixed -> if (step.value <= 0f) current else current + step.value * direction
+                }
+                updateHandle(index, raw, direction)
             },
             thumb = thumb,
         )
@@ -337,7 +361,7 @@ private fun NativeHorizontalSliderLayout(
     showTooltip: Boolean,
     marks: Map<Float, NativeSliderMark>,
     markValues: List<Float>,
-    activeRange: ClosedFloatingPointRange<Float>,
+    activeRange: ClosedFloatingPointRange<Float>?,
     handleValues: List<Float>,
     displayFractions: List<Float>,
     railSize: IntSize,
@@ -347,6 +371,7 @@ private fun NativeHorizontalSliderLayout(
     dragging: Boolean,
     railColor: Color,
     fillColor: Color,
+    placement: NativeSliderTooltipPlacement,
     formatTooltip: ((Float) -> String)?,
     focusRequesters: List<FocusRequester>,
     keyboard: Boolean,
@@ -366,8 +391,9 @@ private fun NativeHorizontalSliderLayout(
     thumb: (@Composable (Boolean) -> Unit)?,
 ) {
     val density = LocalDensity.current
+    val tokens = NativeThemeDefaults.semantic.slider
     val thumbPx = with(density) { spec.thumbSize.toPx() }
-    val tooltipGapPx = with(density) { 2.dp.toPx() }
+    val tooltipGapPx = with(density) { 12.dp.toPx() }
     val labelGap = 5.dp
     val railTravelPx = max(railSize.width.toFloat() - thumbPx, 0f)
     var dragPrimary by remember { mutableStateOf(0f) }
@@ -382,6 +408,7 @@ private fun NativeHorizontalSliderLayout(
         modifier = Modifier
             .fillMaxWidth()
             .then(modifier)
+            .alpha(if (disabled) tokens.disabledOpacity else 1f)
             .padding(horizontal = spec.thumbSize / 2),
         verticalArrangement = Arrangement.spacedBy(labelGap),
     ) {
@@ -514,11 +541,14 @@ private fun NativeHorizontalSliderLayout(
                                 .wrapContentSize(unbounded = true)
                                 .onSizeChanged { tooltipSize = it }
                                 .offset {
-                                    val maxOffset = max(railSize.width - tooltipSize.width, 0).toFloat()
-                                    val rawX = thumbOffsetX + thumbPx / 2f - tooltipSize.width / 2f
-                                    IntOffset(
-                                        rawX.coerceIn(0f, maxOffset).roundToInt(),
-                                        -(tooltipSize.height + tooltipGapPx).roundToInt(),
+                                    nativeSliderTooltipOffset(
+                                        placement = placement,
+                                        thumbX = thumbOffsetX,
+                                        thumbY = 0f,
+                                        thumbSizePx = thumbPx,
+                                        tooltipSize = tooltipSize,
+                                        railSize = railSize,
+                                        gapPx = tooltipGapPx,
                                     )
                                 },
                             text = (formatTooltip ?: { it.roundToInt().toString() })(handleValues[index]),
@@ -553,7 +583,7 @@ private fun NativeVerticalSliderLayout(
     showTooltip: Boolean,
     marks: Map<Float, NativeSliderMark>,
     markValues: List<Float>,
-    activeRange: ClosedFloatingPointRange<Float>,
+    activeRange: ClosedFloatingPointRange<Float>?,
     handleValues: List<Float>,
     displayFractions: List<Float>,
     railSize: IntSize,
@@ -563,6 +593,7 @@ private fun NativeVerticalSliderLayout(
     dragging: Boolean,
     railColor: Color,
     fillColor: Color,
+    placement: NativeSliderTooltipPlacement,
     formatTooltip: ((Float) -> String)?,
     focusRequesters: List<FocusRequester>,
     keyboard: Boolean,
@@ -582,8 +613,9 @@ private fun NativeVerticalSliderLayout(
     thumb: (@Composable (Boolean) -> Unit)?,
 ) {
     val density = LocalDensity.current
+    val tokens = NativeThemeDefaults.semantic.slider
     val thumbPx = with(density) { spec.thumbSize.toPx() }
-    val tooltipGapPx = with(density) { 20.dp.toPx() }
+    val tooltipGapPx = with(density) { 12.dp.toPx() }
     val labelGap = 12.dp
     val railTravelPx = max(railSize.height.toFloat() - thumbPx, 0f)
     var dragPrimary by remember { mutableStateOf(0f) }
@@ -596,6 +628,7 @@ private fun NativeVerticalSliderLayout(
     val currentOnFinishDrag = rememberUpdatedState(onFinishDrag)
     Row(
         modifier = modifier
+            .alpha(if (disabled) tokens.disabledOpacity else 1f)
             .padding(vertical = spec.thumbSize / 2 + 4.dp)
             .defaultMinSize(minHeight = spec.minVerticalHeight, minWidth = spec.minVerticalWidth),
         horizontalArrangement = Arrangement.spacedBy(labelGap),
@@ -733,11 +766,14 @@ private fun NativeVerticalSliderLayout(
                                 .wrapContentSize(unbounded = true)
                                 .onSizeChanged { tooltipSize = it }
                                 .offset {
-                                    val maxOffsetY = max(railSize.height - tooltipSize.height, 0).toFloat()
-                                    val rawY = thumbOffsetY + thumbPx / 2f - tooltipSize.height / 2f
-                                    IntOffset(
-                                        (thumbPx + tooltipGapPx).roundToInt(),
-                                        rawY.coerceIn(0f, maxOffsetY).roundToInt(),
+                                    nativeSliderTooltipOffset(
+                                        placement = placement,
+                                        thumbX = 0f,
+                                        thumbY = thumbOffsetY,
+                                        thumbSizePx = thumbPx,
+                                        tooltipSize = tooltipSize,
+                                        railSize = railSize,
+                                        gapPx = tooltipGapPx,
                                     )
                                 },
                             text = (formatTooltip ?: { it.roundToInt().toString() })(handleValues[index]),
@@ -774,6 +810,10 @@ private fun NativeSliderRail(
     reverse: Boolean,
 ) {
     val sorted = remember(fractions) { fractions.sorted() }
+    if (fractions.size > 2) {
+        Box(modifier = modifier.background(background, RoundedCornerShape(999.dp)))
+        return
+    }
     val startFraction = when {
         fractions.size > 1 -> sorted.firstOrNull() ?: 0f
         reverse -> sorted.lastOrNull() ?: 0f
@@ -819,24 +859,12 @@ private fun NativeSliderThumb(
 ) {
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.slider
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            disabled -> tokens.thumbDisabledBorder
-            active -> tokens.thumbBorder.pressed
-            focused -> tokens.thumbBorder.hover
-            else -> tokens.thumbBorder.rest
-        },
+    val shadowElevation by animateFloatAsState(
+        targetValue = if (active || focused || hovered) 4f else 3f,
         animationSpec = tween(motion.durationFast, easing = NativeSliderEasing),
-        label = "nativeSliderThumbBorder",
+        label = "nativeSliderThumbShadow",
     )
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        if (focused && !disabled) {
-            Box(
-                modifier = Modifier
-                    .size(spec.thumbSize)
-                    .border(1.dp, tokens.focusRing, CircleShape),
-            )
-        }
         if (content != null) {
             Box(
                 modifier = Modifier.wrapContentSize(unbounded = true),
@@ -848,8 +876,8 @@ private fun NativeSliderThumb(
             Box(
                 modifier = Modifier
                     .size(spec.thumbSize)
-                    .background(if (disabled) tokens.thumbDisabledBackground else tokens.thumbBackground, CircleShape)
-                    .border(2.dp, borderColor, CircleShape),
+                    .shadow(shadowElevation.dp, CircleShape, clip = false)
+                    .background(tokens.thumbBackground, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
             }
@@ -888,7 +916,7 @@ private fun NativeSliderTooltip(
 private fun NativeSliderMarkDots(
     markValues: List<Float>,
     disabled: Boolean,
-    activeRange: ClosedFloatingPointRange<Float>,
+    activeRange: ClosedFloatingPointRange<Float>?,
     spec: NativeSliderSpec,
     vertical: Boolean,
     railSize: IntSize,
@@ -904,7 +932,7 @@ private fun NativeSliderMarkDots(
             val fraction = nativeSliderDisplayFraction(value, min, max, reverse)
             NativeSliderMarkDot(
                 disabled = disabled,
-                active = value in activeRange,
+                active = activeRange?.let { value in it } == true,
                 spec = spec,
                 vertical = vertical,
                 railSize = railSize,
@@ -928,9 +956,8 @@ private fun NativeSliderMarkDot(
     translation: Float,
 ) {
     val tokens = NativeThemeDefaults.semantic.slider
-    val dotSizePx = with(LocalDensity.current) { (spec.tickSize + 2.dp).roundToPx() }
+    val dotSizePx = with(LocalDensity.current) { spec.tickSize.roundToPx() }
     val tickColor = when {
-        disabled -> tokens.markDisabled
         active -> tokens.markActive
         else -> tokens.mark
     }
@@ -943,7 +970,7 @@ private fun NativeSliderMarkDot(
                         (translation - dotSizePx / 2f).roundToInt(),
                     )
                 }
-                .size(spec.tickSize + 2.dp)
+                .size(spec.tickSize)
                 .background(NativeThemeDefaults.palette.card, CircleShape)
                 .border(2.dp, tickColor, CircleShape),
         )
@@ -956,7 +983,7 @@ private fun NativeSliderMarkDot(
                         ((railSize.height - dotSizePx) / 2f).roundToInt(),
                     )
                 }
-                .size(spec.tickSize + 2.dp)
+                .size(spec.tickSize)
                 .background(NativeThemeDefaults.palette.card, CircleShape)
                 .border(2.dp, tickColor, CircleShape),
         )
@@ -968,7 +995,7 @@ private fun NativeSliderMarkLabels(
     marks: Map<Float, NativeSliderMark>,
     markValues: List<Float>,
     disabled: Boolean,
-    activeRange: ClosedFloatingPointRange<Float>,
+    activeRange: ClosedFloatingPointRange<Float>?,
     spec: NativeSliderSpec,
     vertical: Boolean,
     railSize: IntSize,
@@ -989,7 +1016,7 @@ private fun NativeSliderMarkLabels(
                 mark = marks.getValue(value),
                 value = value,
                 disabled = disabled,
-                active = value in activeRange,
+                active = activeRange?.let { value in it } == true,
                 vertical = vertical,
                 translation = nativeSliderMarkTranslation(fraction, railTravelPx, thumbPx, vertical),
             )
@@ -1008,7 +1035,6 @@ private fun NativeSliderMarkLabelItem(
 ) {
     val tokens = NativeThemeDefaults.semantic.slider
     val textColor = when {
-        disabled -> tokens.markTextDisabled
         active -> tokens.markTextActive
         else -> tokens.markText
     }
@@ -1055,27 +1081,35 @@ private fun nativeSliderNormalizeValue(
     markValues: List<Float>,
 ): NativeSliderValue {
     val values = when {
+        range && value is NativeSliderMultiValue -> value.values
         range && value is NativeSliderRangeValue -> listOf(value.start, value.end)
         range && value is NativeSliderSingleValue -> listOf(value.value, value.value)
+        !range && value is NativeSliderMultiValue -> listOf(value.values.firstOrNull() ?: min)
         !range && value is NativeSliderRangeValue -> listOf(value.start)
         value is NativeSliderSingleValue -> listOf(value.value)
         else -> listOf(min)
     }
-    val sanitized = values.map { nativeSliderSanitizeValue(it, it, null, min, max, step, markValues) }
+    val sanitized = values.ifEmpty { listOf(min) }
+        .map { nativeSliderSanitizeValue(it, it, null, min, max, step, markValues) }
     return nativeSliderListToValue(sanitized, range)
 }
 
 private fun nativeSliderValueToList(value: NativeSliderValue, range: Boolean): List<Float> = when {
+    range && value is NativeSliderMultiValue -> value.values
     range && value is NativeSliderRangeValue -> listOf(value.start, value.end)
     range && value is NativeSliderSingleValue -> listOf(value.value, value.value)
+    value is NativeSliderMultiValue -> listOf(value.values.firstOrNull() ?: 0f)
     value is NativeSliderSingleValue -> listOf(value.value)
     value is NativeSliderRangeValue -> listOf(value.start)
     else -> listOf(0f)
 }
 
 private fun nativeSliderListToValue(values: List<Float>, range: Boolean): NativeSliderValue =
-    if (range) NativeSliderRangeValue(values.getOrElse(0) { 0f }, values.getOrElse(1) { values.getOrElse(0) { 0f } })
-    else NativeSliderSingleValue(values.getOrElse(0) { 0f })
+    when {
+        range && values.size > 2 -> NativeSliderMultiValue(values)
+        range -> NativeSliderRangeValue(values.getOrElse(0) { 0f }, values.getOrElse(1) { values.getOrElse(0) { 0f } })
+        else -> NativeSliderSingleValue(values.getOrElse(0) { 0f })
+    }
 
 private fun nativeSliderSanitizeValue(
     candidate: Float,
@@ -1092,36 +1126,55 @@ private fun nativeSliderSanitizeValue(
         is NativeSliderStep.Fixed -> {
             if (step.value <= 0f) return current.coerceIn(min, max)
             val precision = nativeSliderPrecision(step.value)
-            val rounded = nativeSliderRound((min + (((clamped - min) / step.value).roundToInt()) * step.value).coerceIn(min, max), precision)
-            rounded
+            if (direction != null) {
+                val currentStep = nativeSliderRound((current - min) / step.value, precision)
+                val actualStep = floor(currentStep).toInt()
+                val leftStep = if (currentStep > actualStep) actualStep else actualStep - 1
+                val rightStep = if (currentStep < actualStep) actualStep else actualStep + 1
+                val candidates = listOf(
+                    nativeSliderRound(min + leftStep * step.value, precision),
+                    nativeSliderRound(min + rightStep * step.value, precision),
+                ) + markValues
+                nativeSliderClosestCandidate(
+                    target = current,
+                    candidates = candidates,
+                    direction = direction,
+                    min = min,
+                    max = max,
+                ) ?: current.coerceIn(min, max)
+            } else {
+                val rounded = nativeSliderRound((min + (((clamped - min) / step.value).roundToInt()) * step.value).coerceIn(min, max), precision)
+                nativeSliderClosestCandidate(
+                    target = clamped,
+                    candidates = markValues + rounded,
+                    direction = null,
+                    min = min,
+                    max = max,
+                ) ?: rounded
+            }
         }
     }
 }
 
 private fun nativeSliderClosestMark(current: Float, candidate: Float, direction: Int?, markValues: List<Float>): Float? {
-    if (markValues.isEmpty()) return null
-    return when {
-        direction == null -> markValues.minByOrNull { abs(it - candidate) }
-        direction > 0 -> markValues.filter { it > current + 0.0001f }.minOrNull() ?: markValues.maxOrNull()
-        else -> markValues.filter { it < current - 0.0001f }.maxOrNull() ?: markValues.minOrNull()
-    }
+    return nativeSliderClosestCandidate(candidate, markValues + current, direction, Float.NEGATIVE_INFINITY, Float.POSITIVE_INFINITY)
+        ?: current
 }
 
-private fun nativeSliderSteppedValue(
-    current: Float,
-    direction: Int,
+private fun nativeSliderClosestCandidate(
+    target: Float,
+    candidates: List<Float>,
+    direction: Int?,
     min: Float,
     max: Float,
-    step: NativeSliderStep,
-    markValues: List<Float>,
-): Float = when (step) {
-    NativeSliderStep.Mark -> nativeSliderClosestMark(current, current, direction, markValues) ?: current
-    is NativeSliderStep.Fixed -> {
-        if (step.value <= 0f) current else {
-            val precision = nativeSliderPrecision(step.value)
-            nativeSliderRound((current + step.value * direction).coerceIn(min, max), precision)
+): Float? {
+    val filtered = candidates
+        .map { it.coerceIn(min, max) }
+        .distinct()
+        .filter {
+            direction == null || (it - target) * direction > 0f
         }
-    }
+    return filtered.minByOrNull { abs(it - target) }
 }
 
 private fun nativeSliderDisplayFraction(value: Float, min: Float, max: Float, reverse: Boolean): Float {
@@ -1184,8 +1237,48 @@ private fun nativeSliderShouldShowTooltip(
     dragging: Boolean,
 ): Boolean = (!range && showTooltip) || hoverIndex == index || (dragging && activeIndex == index)
 
-private fun nativeSliderActiveRange(values: List<Float>, range: Boolean, min: Float): ClosedFloatingPointRange<Float> =
-    if (range) (values.minOrNull() ?: min)..(values.maxOrNull() ?: min) else min..values.first()
+private fun nativeSliderTooltipOffset(
+    placement: NativeSliderTooltipPlacement,
+    thumbX: Float,
+    thumbY: Float,
+    thumbSizePx: Float,
+    tooltipSize: IntSize,
+    railSize: IntSize,
+    gapPx: Float,
+): IntOffset {
+    val centeredX = thumbX + thumbSizePx / 2f - tooltipSize.width / 2f
+    val centeredY = thumbY + thumbSizePx / 2f - tooltipSize.height / 2f
+    val maxX = max(railSize.width - tooltipSize.width, 0).toFloat()
+    val maxY = max(railSize.height - tooltipSize.height, 0).toFloat()
+    return when (placement) {
+        NativeSliderTooltipPlacement.Top -> IntOffset(
+            centeredX.coerceIn(0f, maxX).roundToInt(),
+            (thumbY - tooltipSize.height - gapPx).roundToInt(),
+        )
+
+        NativeSliderTooltipPlacement.Right -> IntOffset(
+            (thumbX + thumbSizePx + gapPx).roundToInt(),
+            centeredY.coerceIn(0f, maxY).roundToInt(),
+        )
+
+        NativeSliderTooltipPlacement.Bottom -> IntOffset(
+            centeredX.coerceIn(0f, maxX).roundToInt(),
+            (thumbY + thumbSizePx + gapPx).roundToInt(),
+        )
+
+        NativeSliderTooltipPlacement.Left -> IntOffset(
+            (thumbX - tooltipSize.width - gapPx).roundToInt(),
+            centeredY.coerceIn(0f, maxY).roundToInt(),
+        )
+    }
+}
+
+private fun nativeSliderActiveRange(values: List<Float>, range: Boolean, min: Float): ClosedFloatingPointRange<Float>? =
+    when {
+        values.size > 2 -> null
+        range -> (values.minOrNull() ?: min)..(values.maxOrNull() ?: min)
+        else -> min..values.first()
+    }
 
 private fun nativeSliderPrecision(step: Float): Int {
     val text = step.toString()

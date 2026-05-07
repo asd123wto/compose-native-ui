@@ -5,37 +5,51 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.nativeui.core.NativeSize
+import xyz.labmem.nativeui.theme.NativeInteractionColors
+import xyz.labmem.nativeui.theme.NativeTagTokens
+import xyz.labmem.nativeui.theme.NativeTagTypeTokens
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeTagEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -55,11 +69,19 @@ data class NativeTagColor(
     val textColor: Color? = null,
 )
 
+private data class NativeTagSpec(
+    val height: Dp,
+    val fontSize: TextUnit,
+    val closeSize: Dp,
+    val closeIconSize: Dp,
+)
+
 private data class NativeTagPalette(
-    val background: Color,
+    val background: NativeInteractionColors,
     val border: Color,
-    val text: Color,
-    val closeHover: Color,
+    val text: NativeInteractionColors,
+    val closeIcon: NativeInteractionColors,
+    val closeBackground: NativeInteractionColors,
 )
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -67,131 +89,215 @@ private data class NativeTagPalette(
 fun NativeTag(
     modifier: Modifier = Modifier,
     type: NativeTagType = NativeTagType.Default,
-    size: NativeSize = NativeSize.Medium,
+    size: NativeSize? = null,
     color: NativeTagColor? = null,
     round: Boolean = false,
-    bordered: Boolean = true,
+    bordered: Boolean? = null,
     closable: Boolean = false,
     disabled: Boolean = false,
     strong: Boolean = false,
+    checkable: Boolean = false,
+    checked: Boolean? = null,
+    defaultChecked: Boolean = false,
+    triggerClickOnClose: Boolean = false,
     icon: (@Composable () -> Unit)? = null,
     avatar: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
+    onUpdateChecked: ((Boolean) -> Unit)? = null,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
-    val metrics = NativeThemeDefaults.metrics
+    val tokens = NativeThemeDefaults.semantic.tag
     val motion = NativeThemeDefaults.motion
+    val tagDefaults = NativeThemeDefaults.componentDefaults.tag
+    val resolvedSize = size ?: tagDefaults?.size ?: NativeSize.Medium
+    val resolvedBordered = bordered ?: tagDefaults?.bordered ?: true
+    val spec = nativeTagSpec(tokens, resolvedSize)
+    val shape = RoundedCornerShape(if (round) spec.height / 2 else tokens.borderRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)
-    val tagPalette = remember(type, color, bordered, strong, palette) {
+    val pressed by interactionSource.collectIsPressedAsState()
+    var uncontrolledChecked by remember { mutableStateOf(defaultChecked) }
+    val mergedChecked = checked ?: uncontrolledChecked
+    val enabled = !disabled
+    val clickable = enabled && (checkable || onClick != null)
+    val state = when {
+        disabled -> NativeTagVisualState.Disabled
+        pressed -> NativeTagVisualState.Pressed
+        hovered -> NativeTagVisualState.Hover
+        else -> NativeTagVisualState.Rest
+    }
+    val palette = remember(type, color, resolvedBordered, checkable, mergedChecked, tokens) {
         resolveNativeTagPalette(
-            palette = palette,
+            tokens = tokens,
             type = type,
             customColor = color,
-            bordered = bordered,
-            strong = strong,
+            bordered = resolvedBordered,
+            checkable = checkable,
+            checked = mergedChecked,
         )
     }
-    val disabledTone = color?.color ?: when (type) {
-        NativeTagType.Default -> palette.border
-        NativeTagType.Primary -> palette.primary
-        NativeTagType.Success -> palette.success
-        NativeTagType.Info -> palette.info
-        NativeTagType.Warning -> palette.warning
-        NativeTagType.Error -> palette.error
-    }
-    val disabledBackground = when (type) {
-        NativeTagType.Default -> if (bordered) {
-            palette.border.copy(alpha = if (palette.isDark) 0.14f else 0.3f)
-        } else {
-            palette.border.copy(alpha = if (palette.isDark) 0.1f else 0.18f)
-        }
-        NativeTagType.Warning -> disabledTone.copy(alpha = if (palette.isDark) 0.14f else 0.1f)
-        else -> disabledTone.copy(alpha = if (palette.isDark) 0.12f else 0.08f)
-    }
-    val disabledBorder = when (type) {
-        NativeTagType.Default -> palette.border.copy(alpha = if (palette.isDark) 0.3f else 0.5f)
-        NativeTagType.Warning -> disabledTone.copy(alpha = if (palette.isDark) 0.26f else 0.2f)
-        else -> disabledTone.copy(alpha = if (palette.isDark) 0.22f else 0.16f)
-    }
-    val disabledText = when (type) {
-        NativeTagType.Default -> palette.textMuted.copy(alpha = if (palette.isDark) 0.52f else 0.66f)
-        else -> disabledTone.copy(alpha = if (palette.isDark) 0.5f else 0.42f)
-    }
     val background by animateColorAsState(
-        targetValue = if (disabled) disabledBackground else tagPalette.background,
-        animationSpec = tween(motion.durationFast, easing = NativeTagEasing),
+        targetValue = palette.background.colorFor(state),
+        animationSpec = tween(motion.durationMid, easing = NativeTagEasing),
         label = "nativeTagBackground",
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (disabled) disabledBorder else tagPalette.border,
-        animationSpec = tween(motion.durationFast, easing = NativeTagEasing),
-        label = "nativeTagBorder",
-    )
     val textColor by animateColorAsState(
-        targetValue = if (disabled) disabledText else tagPalette.text,
-        animationSpec = tween(motion.durationFast, easing = NativeTagEasing),
+        targetValue = palette.text.colorFor(state),
+        animationSpec = tween(motion.durationMid, easing = NativeTagEasing),
         label = "nativeTagText",
     )
+    val rootOpacity = if (disabled) tokens.disabledOpacity else 1f
+    val renderedBackground = background.multiplyAlpha(rootOpacity)
+    val renderedBorder = palette.border.multiplyAlpha(rootOpacity)
+    val renderedText = textColor.multiplyAlpha(rootOpacity)
+    val rootPadding = nativeTagPadding(
+        height = spec.height,
+        round = round,
+        closable = closable && !checkable,
+        hasLeading = icon != null || avatar != null,
+    )
 
-    val height = when (size) {
-        NativeSize.Tiny -> 20.dp
-        NativeSize.Small -> metrics.heightTiny
-        NativeSize.Medium -> metrics.heightSmall
-        NativeSize.Large -> metrics.heightMedium
+    fun updateChecked() {
+        if (!checkable || disabled) return
+        val next = !mergedChecked
+        if (checked == null) uncontrolledChecked = next
+        onUpdateChecked?.invoke(next)
+        onCheckedChange?.invoke(next)
     }
-    val fontSize = when (size) {
-        NativeSize.Tiny -> 12.sp
-        NativeSize.Small -> 12.sp
-        NativeSize.Medium -> 14.sp
-        NativeSize.Large -> 14.sp
-    }
-    val closeSize = when (size) {
-        NativeSize.Tiny, NativeSize.Small -> 16.dp
-        NativeSize.Medium, NativeSize.Large -> 18.dp
-    }
-    val closeStroke = if (size == NativeSize.Large) 1.7.dp else 1.5.dp
-    val closeHoverColor = if (disabled) Color.Transparent else tagPalette.closeHover
 
-    Row(
+    fun handleRootClick() {
+        updateChecked()
+        onClick?.invoke()
+    }
+
+    Box(
         modifier = modifier
-            .clip(shape)
-            .background(background, shape)
-            .border(1.dp, if (bordered) borderColor else Color.Transparent, shape)
+            .background(renderedBackground, shape)
             .then(
-                if (onClick != null && !disabled) {
-                    Modifier
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = onClick,
-                        )
-                        .pointerHoverIcon(PointerIcon.Hand)
+                if (clickable) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = ::handleRootClick,
+                    )
                 } else {
                     Modifier
                 },
             )
-            .height(height)
-            .defaultMinSize(minHeight = height)
-            .padding(start = 7.dp, end = if (closable) 4.dp else 7.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .then(if (checkable && enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .height(spec.height)
+            .defaultMinSize(minHeight = spec.height),
     ) {
-        avatar?.invoke()
-        icon?.invoke()
-        ProvideNativeTagText(textColor = textColor, fontSize = fontSize, strong = strong, content = content)
-        if (closable) {
-            NativeTagClose(
-                buttonSize = closeSize,
-                strokeWidth = closeStroke,
-                iconColor = textColor,
-                hoverColor = closeHoverColor,
-                disabled = disabled,
-                onClick = onClose,
+        Row(
+            modifier = Modifier
+                .height(spec.height)
+                .padding(rootPadding),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                CompositionLocalProvider(LocalContentColor provides renderedText) {
+                    NativeTagLeadingSlot(
+                        size = spec.height - 8.dp,
+                        marginStart = if (round) -(spec.height - 8.dp) / 2 else 0.dp,
+                        marginEnd = 4.dp,
+                        content = icon,
+                    )
+                }
+            } else if (avatar != null) {
+                NativeTagLeadingSlot(
+                    size = spec.height - 8.dp,
+                    marginStart = if (round) -(spec.height - 8.dp) / 2 else 0.dp,
+                    marginEnd = 6.dp,
+                    content = avatar,
+                )
+            }
+            ProvideNativeTagText(
+                textColor = renderedText,
+                fontSize = spec.fontSize,
+                strong = strong,
+                strongWeight = tokens.fontWeightStrong,
+                content = content,
             )
+            if (!checkable && closable) {
+                NativeTagClose(
+                    buttonSize = spec.closeSize,
+                    iconSize = spec.closeIconSize,
+                    borderRadius = if (round) spec.closeSize / 2 else tokens.closeBorderRadius,
+                    iconColor = palette.closeIcon,
+                    background = palette.closeBackground,
+                    disabled = disabled,
+                    opacity = rootOpacity,
+                    onClick = {
+                        if (!disabled) {
+                            onClose?.invoke()
+                            if (triggerClickOnClose) onClick?.invoke()
+                        }
+                    },
+                )
+            }
+        }
+        if (!checkable && resolvedBordered) {
+            NativeTagBorder(
+                color = renderedBorder,
+                radius = if (round) spec.height / 2 else tokens.borderRadius,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.NativeTagBorder(
+    color: Color,
+    radius: Dp,
+) {
+    Canvas(modifier = Modifier.matchParentSize()) {
+        val strokeWidth = 1.dp.toPx()
+        val half = strokeWidth / 2f
+        val radiusPx = (radius.toPx() - half).coerceAtLeast(0f)
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(half, half),
+            size = Size(
+                width = (size.width - strokeWidth).coerceAtLeast(0f),
+                height = (size.height - strokeWidth).coerceAtLeast(0f),
+            ),
+            cornerRadius = CornerRadius(radiusPx, radiusPx),
+            style = Stroke(width = strokeWidth),
+        )
+    }
+}
+
+@Composable
+private fun NativeTagLeadingSlot(
+    size: Dp,
+    marginStart: Dp,
+    marginEnd: Dp,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .nativeTagHorizontalMargin(marginStart, marginEnd),
+        contentAlignment = Alignment.Center,
+    ) {
+        content()
+    }
+}
+
+private fun Modifier.nativeTagHorizontalMargin(
+    start: Dp,
+    end: Dp,
+): Modifier {
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val startPx = start.roundToPx()
+        val endPx = end.roundToPx()
+        val width = (placeable.width + startPx + endPx).coerceAtLeast(0)
+        layout(width, placeable.height) {
+            placeable.placeRelative(startPx, 0)
         }
     }
 }
@@ -199,12 +305,13 @@ fun NativeTag(
 @Composable
 private fun ProvideNativeTagText(
     textColor: Color,
-    fontSize: androidx.compose.ui.unit.TextUnit,
+    fontSize: TextUnit,
     strong: Boolean,
+    strongWeight: Int,
     content: @Composable () -> Unit,
 ) {
-    val weight = if (strong) FontWeight.SemiBold else FontWeight.Medium
-    androidx.compose.runtime.CompositionLocalProvider(
+    val weight = if (strong) FontWeight(strongWeight) else FontWeight.Normal
+    CompositionLocalProvider(
         LocalNativeTagTextStyle provides NativeTagTextStyle(
             color = textColor,
             fontSize = fontSize,
@@ -217,12 +324,12 @@ private fun ProvideNativeTagText(
 
 private data class NativeTagTextStyle(
     val color: Color,
-    val fontSize: androidx.compose.ui.unit.TextUnit,
+    val fontSize: TextUnit,
     val fontWeight: FontWeight,
 )
 
-private val LocalNativeTagTextStyle = androidx.compose.runtime.staticCompositionLocalOf {
-    NativeTagTextStyle(Color.Unspecified, 12.sp, FontWeight.Medium)
+private val LocalNativeTagTextStyle = staticCompositionLocalOf {
+    NativeTagTextStyle(Color.Unspecified, 12.sp, FontWeight.Normal)
 }
 
 @Composable
@@ -245,20 +352,41 @@ fun NativeTagText(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun NativeTagClose(
-    buttonSize: androidx.compose.ui.unit.Dp,
-    strokeWidth: androidx.compose.ui.unit.Dp,
-    iconColor: Color,
-    hoverColor: Color,
+    buttonSize: Dp,
+    iconSize: Dp,
+    borderRadius: Dp,
+    iconColor: NativeInteractionColors,
+    background: NativeInteractionColors,
     disabled: Boolean,
+    opacity: Float,
     onClick: (() -> Unit)?,
 ) {
+    val motion = NativeThemeDefaults.motion
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val state = when {
+        disabled -> NativeTagVisualState.Disabled
+        pressed -> NativeTagVisualState.Pressed
+        hovered -> NativeTagVisualState.Hover
+        else -> NativeTagVisualState.Rest
+    }
+    val bg by animateColorAsState(
+        targetValue = background.colorFor(state).multiplyAlpha(opacity),
+        animationSpec = tween(motion.durationMid, easing = NativeTagEasing),
+        label = "nativeTagCloseBackground",
+    )
+    val icon by animateColorAsState(
+        targetValue = iconColor.colorFor(state).multiplyAlpha(opacity),
+        animationSpec = tween(motion.durationMid, easing = NativeTagEasing),
+        label = "nativeTagCloseIcon",
+    )
     Box(
         modifier = Modifier
+            .padding(start = 4.dp)
             .size(buttonSize)
-            .clip(RoundedCornerShape(999.dp))
-            .background(if (hovered && !disabled) hoverColor else Color.Transparent)
+            .clip(RoundedCornerShape(borderRadius))
+            .background(bg)
             .then(
                 if (!disabled && onClick != null) {
                     Modifier
@@ -274,73 +402,145 @@ private fun NativeTagClose(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(buttonSize - 5.dp)) {
-            val inset = 2.dp.toPx()
-            val side = this.size.minDimension
+        Canvas(modifier = Modifier.size(iconSize)) {
+            val inset = size.minDimension * 0.30f
             drawLine(
-                color = iconColor,
+                color = icon,
                 start = Offset(inset, inset),
-                end = Offset(side - inset, side - inset),
-                strokeWidth = strokeWidth.toPx(),
+                end = Offset(size.width - inset, size.height - inset),
+                strokeWidth = 1.4.dp.toPx(),
                 cap = StrokeCap.Round,
             )
             drawLine(
-                color = iconColor,
-                start = Offset(side - inset, inset),
-                end = Offset(inset, side - inset),
-                strokeWidth = strokeWidth.toPx(),
+                color = icon,
+                start = Offset(size.width - inset, inset),
+                end = Offset(inset, size.height - inset),
+                strokeWidth = 1.4.dp.toPx(),
                 cap = StrokeCap.Round,
             )
         }
     }
 }
 
+private enum class NativeTagVisualState {
+    Rest,
+    Hover,
+    Pressed,
+    Disabled,
+}
+
+private fun NativeInteractionColors.colorFor(state: NativeTagVisualState): Color {
+    return when (state) {
+        NativeTagVisualState.Rest, NativeTagVisualState.Disabled -> rest
+        NativeTagVisualState.Hover -> hover
+        NativeTagVisualState.Pressed -> pressed
+    }
+}
+
+private fun Color.multiplyAlpha(opacity: Float): Color {
+    return copy(alpha = alpha * opacity.coerceIn(0f, 1f))
+}
+
+private fun nativeTagSpec(tokens: NativeTagTokens, size: NativeSize): NativeTagSpec {
+    return when (size) {
+        NativeSize.Tiny -> NativeTagSpec(
+            height = tokens.heightTiny,
+            fontSize = tokens.fontSizeTiny,
+            closeSize = tokens.closeSizeTiny,
+            closeIconSize = tokens.closeIconSizeTiny,
+        )
+
+        NativeSize.Small -> NativeTagSpec(
+            height = tokens.heightSmall,
+            fontSize = tokens.fontSizeSmall,
+            closeSize = tokens.closeSizeSmall,
+            closeIconSize = tokens.closeIconSizeSmall,
+        )
+
+        NativeSize.Medium -> NativeTagSpec(
+            height = tokens.heightMedium,
+            fontSize = tokens.fontSizeMedium,
+            closeSize = tokens.closeSizeMedium,
+            closeIconSize = tokens.closeIconSizeMedium,
+        )
+
+        NativeSize.Large -> NativeTagSpec(
+            height = tokens.heightLarge,
+            fontSize = tokens.fontSizeLarge,
+            closeSize = tokens.closeSizeLarge,
+            closeIconSize = tokens.closeIconSizeLarge,
+        )
+    }
+}
+
+private fun nativeTagPadding(
+    height: Dp,
+    round: Boolean,
+    closable: Boolean,
+    hasLeading: Boolean,
+): androidx.compose.foundation.layout.PaddingValues {
+    return when {
+        round && closable -> androidx.compose.foundation.layout.PaddingValues(
+            start = height / 3,
+            end = height / 4,
+        )
+
+        round && hasLeading -> androidx.compose.foundation.layout.PaddingValues(
+            start = height / 2,
+            end = height / 3,
+        )
+
+        round -> androidx.compose.foundation.layout.PaddingValues(horizontal = height / 3)
+        else -> androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp)
+    }
+}
+
 private fun resolveNativeTagPalette(
-    palette: xyz.labmem.nativeui.theme.NativePalette,
+    tokens: NativeTagTokens,
     type: NativeTagType,
     customColor: NativeTagColor?,
     bordered: Boolean,
-    strong: Boolean,
+    checkable: Boolean,
+    checked: Boolean,
 ): NativeTagPalette {
+    if (checkable) {
+        return NativeTagPalette(
+            background = if (checked) tokens.checkedBackground else tokens.checkableBackground,
+            border = Color.Transparent,
+            text = if (checked) {
+                NativeInteractionColors(tokens.checkedText, tokens.checkedText, tokens.checkedText)
+            } else {
+                tokens.checkableText
+            },
+            closeIcon = NativeInteractionColors(Color.Transparent, Color.Transparent, Color.Transparent),
+            closeBackground = NativeInteractionColors(Color.Transparent, Color.Transparent, Color.Transparent),
+        )
+    }
+
     val tone = when (type) {
-        NativeTagType.Default -> palette.textMuted
-        NativeTagType.Primary -> palette.primary
-        NativeTagType.Success -> palette.success
-        NativeTagType.Info -> palette.info
-        NativeTagType.Warning -> palette.warning
-        NativeTagType.Error -> palette.error
+        NativeTagType.Default -> tokens.default
+        NativeTagType.Primary -> tokens.primary
+        NativeTagType.Success -> tokens.success
+        NativeTagType.Info -> tokens.info
+        NativeTagType.Warning -> tokens.warning
+        NativeTagType.Error -> tokens.error
     }
-    val baseBackground = when {
-        strong -> tone
-        type == NativeTagType.Default && bordered -> Color(0xFFFAFAFC)
-        type == NativeTagType.Default -> palette.cardAlt
-        type == NativeTagType.Warning -> tone.copy(alpha = 0.15f)
-        else -> tone.copy(alpha = 0.12f)
-    }
-    val baseText = when {
-        strong -> Color.White
-        type == NativeTagType.Default -> palette.textMuted
-        else -> tone
-    }
-    val baseBorder = when {
-        !bordered -> Color.Transparent
-        strong -> tone
-        type == NativeTagType.Default -> palette.border
-        type == NativeTagType.Warning -> tone.copy(alpha = 0.35f)
-        type == NativeTagType.Error -> tone.copy(alpha = 0.23f)
-        else -> tone.copy(alpha = 0.3f)
-    }
-    val resolvedBackground = customColor?.color ?: baseBackground
-    val resolvedBorder = when {
-        customColor?.borderColor != null -> customColor.borderColor
-        customColor?.color != null && bordered -> customColor.color.copy(alpha = 0.22f)
-        else -> baseBorder
-    }
-    val resolvedText = customColor?.textColor ?: if (customColor?.color != null && strong) Color.White else baseText
+    val background = customColor?.color ?: if (bordered) tone.colorBordered else tone.color
+    val border = customColor?.borderColor ?: tone.border
+    val text = customColor?.textColor ?: tone.text
     return NativeTagPalette(
-        background = resolvedBackground,
-        border = resolvedBorder,
-        text = resolvedText,
-        closeHover = if (strong) Color.White.copy(alpha = 0.18f) else tone.copy(alpha = 0.12f),
+        background = NativeInteractionColors(background, background, background),
+        border = border,
+        text = NativeInteractionColors(text, text, text),
+        closeIcon = NativeInteractionColors(
+            rest = customColor?.textColor ?: tone.closeIcon,
+            hover = customColor?.textColor ?: tone.closeIconHover,
+            pressed = customColor?.textColor ?: tone.closeIconPressed,
+        ),
+        closeBackground = NativeInteractionColors(
+            rest = Color.Transparent,
+            hover = tone.closeColorHover,
+            pressed = tone.closeColorPressed,
+        ),
     )
 }

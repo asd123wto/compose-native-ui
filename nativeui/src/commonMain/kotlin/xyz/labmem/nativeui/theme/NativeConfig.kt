@@ -57,6 +57,7 @@ data class NativeComponentThemeOverrides(
     val button: ((NativeButtonTokens) -> NativeButtonTokens)? = null,
     val input: ((NativeInputTokens) -> NativeInputTokens)? = null,
     val select: ((NativeSelectTokens) -> NativeSelectTokens)? = null,
+    val tag: ((NativeTagTokens) -> NativeTagTokens)? = null,
     val dropdown: ((NativeDropdownTokens) -> NativeDropdownTokens)? = null,
     val menu: ((NativeMenuTokens) -> NativeMenuTokens)? = null,
     val switch: ((NativeSwitchTokens) -> NativeSwitchTokens)? = null,
@@ -102,6 +103,12 @@ data class NativeSelectDefaults(
     val size: NativeSize? = null,
     val clearable: Boolean? = null,
     val consistentMenuWidth: Boolean? = null,
+    val bordered: Boolean? = null,
+)
+
+@Immutable
+data class NativeTagDefaults(
+    val size: NativeSize? = null,
     val bordered: Boolean? = null,
 )
 
@@ -172,6 +179,7 @@ data class NativeComponentDefaults(
     val button: NativeButtonDefaults? = null,
     val input: NativeInputDefaults? = null,
     val select: NativeSelectDefaults? = null,
+    val tag: NativeTagDefaults? = null,
     val tabs: NativeTabsDefaults? = null,
     val dialog: NativeDialogDefaults? = null,
     val message: NativeMessageDefaults? = null,
@@ -399,6 +407,7 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         button = chainOverrides(button, other.button),
         input = chainOverrides(input, other.input),
         select = chainOverrides(select, other.select),
+        tag = chainOverrides(tag, other.tag),
         dropdown = chainOverrides(dropdown, other.dropdown),
         menu = chainOverrides(menu, other.menu),
         switch = chainOverrides(switch, other.switch),
@@ -481,6 +490,7 @@ internal fun NativeComponentDefaults.merge(other: NativeComponentDefaults?): Nat
         button = button.merge(other.button),
         input = input.merge(other.input),
         select = select.merge(other.select),
+        tag = tag.merge(other.tag),
         tabs = tabs.merge(other.tabs),
         dialog = dialog.merge(other.dialog),
         message = message.merge(other.message),
@@ -527,6 +537,15 @@ private fun NativeSelectDefaults?.merge(other: NativeSelectDefaults?): NativeSel
         size = other.size ?: size,
         clearable = other.clearable ?: clearable,
         consistentMenuWidth = other.consistentMenuWidth ?: consistentMenuWidth,
+        bordered = other.bordered ?: bordered,
+    )
+}
+
+private fun NativeTagDefaults?.merge(other: NativeTagDefaults?): NativeTagDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
         bordered = other.bordered ?: bordered,
     )
 }
@@ -619,6 +638,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         button = overrides.button?.invoke(button) ?: button,
         input = overrides.input?.invoke(input) ?: input,
         select = overrides.select?.invoke(select) ?: select,
+        tag = overrides.tag?.invoke(tag) ?: tag,
         dropdown = overrides.dropdown?.invoke(dropdown) ?: dropdown,
         menu = overrides.menu?.invoke(menu) ?: menu,
         switch = overrides.switch?.invoke(switch) ?: switch,

@@ -1,15 +1,9 @@
 ﻿package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,10 +16,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,13 +38,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -56,10 +55,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
@@ -71,9 +71,11 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,6 +93,7 @@ import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.max
 
 private val NaiveSelectEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -274,6 +277,7 @@ fun NativeSelect(
         defaultSize = selectDefaults?.size ?: NativeSize.Medium,
     )
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val focusManager = LocalFocusManager.current
     val inputFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val multiInputFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
     val triggerFocusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -287,6 +291,8 @@ fun NativeSelect(
     var lastDismissNanos by remember { mutableLongStateOf(0L) }
     var suppressNextToggle by remember { mutableStateOf(false) }
     var pendingKey by remember { mutableStateOf<String?>(null) }
+    var pendingScrollSignal by remember { mutableLongStateOf(0L) }
+    var activeWithoutMenuOpen by remember { mutableStateOf(false) }
     val resolvedDisabled = formFieldState.disabled
     val resolvedPlaceholder = placeholder ?: locale.selectPlaceholder
     val resolvedSize = formFieldState.size
@@ -296,7 +302,10 @@ fun NativeSelect(
     val resolvedConsistentMenuWidth = consistentMenuWidth ?: selectDefaults?.consistentMenuWidth ?: true
     val resolvedStatus = formFieldState.status
     val expanded = show ?: innerShow
+    var menuMounted by remember { mutableStateOf(expanded) }
+    var menuAnimatingIn by remember { mutableStateOf(expanded) }
     val created = remember { mutableStateListOf<NativeSelectOption>() }
+    val remoteMemoOptions = remember { mutableStateMapOf<String, NativeSelectOption>() }
 
     fun requestFormValidation(trigger: String) {
         formFieldState.formItemState?.requestValidation?.invoke(trigger)
@@ -307,6 +316,7 @@ fun NativeSelect(
         if (show == null) innerShow = next
         onShowChange?.invoke(next)
         if (next) {
+            activeWithoutMenuOpen = false
             onFocus?.invoke()
             requestFormValidation(NativeFormTrigger.Focus)
         } else {
@@ -315,56 +325,36 @@ fun NativeSelect(
         }
     }
 
-    fun clearSelected() {
-        if (multiple) {
-            onValuesChange?.invoke(emptyList())
-            onValuesChangeWithOptions?.invoke(emptyList(), emptyList())
-        } else {
-            onValueChange(null)
-            onValueChangeWithOption?.invoke(null, null)
-        }
-        if (clearCreatedOptionsOnClear) created.clear()
-        query = ""
-        onClear?.invoke()
-        requestFormValidation(NativeFormTrigger.Change)
-        requestFormValidation(NativeFormTrigger.Input)
-    }
-
-    DisposableEffect(controller, resolvedDisabled, filterable) {
-        controller?.clearAction = { if (!resolvedDisabled) clearSelected() }
-        controller?.focusAction = {
-            if (!resolvedDisabled) {
-                setExpanded(true)
-                if (filterable) requestInputFocusSignal += 1
-            }
-        }
-        controller?.blurAction = {
-            setExpanded(false)
-        }
-        controller?.openAction = {
-            if (!resolvedDisabled) {
-                setExpanded(true)
-                if (filterable) requestInputFocusSignal += 1
-            }
-        }
-        controller?.closeAction = { setExpanded(false) }
-        onDispose {
-            controller?.clearAction = null
-            controller?.focusAction = null
-            controller?.blurAction = null
-            controller?.openAction = null
-            controller?.closeAction = null
-        }
-    }
-
-    LaunchedEffect(expanded, filterable, requestInputFocusSignal, multiple) {
-        if (expanded && filterable && !resolvedDisabled) {
+    LaunchedEffect(expanded, filterable, requestInputFocusSignal, multiple, tag, show) {
+        val tagInputMode = multiple && tag && filterable && show == false && requestInputFocusSignal > 0
+        if ((expanded || tagInputMode) && filterable && !resolvedDisabled) {
             withFrameNanos { }
             val requester = if (multiple) multiInputFocusRequester else inputFocusRequester
             val first = runCatching { requester.requestFocus() }.isSuccess
             if (!first) {
                 delay(16)
                 runCatching { requester.requestFocus() }
+            }
+        }
+    }
+
+    LaunchedEffect(expanded) {
+        if (!expanded && query.isNotEmpty()) {
+            delay(motion.durationFast.toLong())
+            query = ""
+        }
+    }
+
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            menuMounted = true
+            withFrameNanos { }
+            menuAnimatingIn = true
+        } else {
+            menuAnimatingIn = false
+            delay(200)
+            if (!expanded) {
+                menuMounted = false
             }
         }
     }
@@ -383,9 +373,88 @@ fun NativeSelect(
             }
         }
     }
+
+    fun optionForValue(raw: String): NativeSelectOption? {
+        return optionMap[raw]
+            ?: (if (remote) remoteMemoOptions[raw] else null)
+            ?: fallbackOption?.invoke(raw)
+    }
+
+    fun optionsForValues(rawValues: List<String>): List<NativeSelectOption> {
+        return rawValues.mapNotNull { raw -> optionForValue(raw) }
+    }
+
+    fun cleanedMultipleValues(rawValues: List<String>): List<String> {
+        if (fallbackOption != null) return rawValues
+        return rawValues.filter { raw ->
+            optionMap.containsKey(raw) || (remote && remoteMemoOptions.containsKey(raw))
+        }
+    }
+
+    fun clearSelected() {
+        if (multiple) {
+            onValuesChange?.invoke(emptyList())
+            onValuesChangeWithOptions?.invoke(emptyList(), emptyList())
+        } else {
+            if (filterable) setExpanded(false)
+            onValueChange(null)
+            onValueChangeWithOption?.invoke(null, null)
+        }
+        if (tag && !remote && clearCreatedOptionsOnClear) created.clear()
+        query = ""
+        onClear?.invoke()
+        requestFormValidation(NativeFormTrigger.Change)
+        requestFormValidation(NativeFormTrigger.Input)
+    }
+
+    SideEffect {
+        controller?.clearAction = { if (!resolvedDisabled) clearSelected() }
+        controller?.focusAction = {
+            if (!resolvedDisabled) {
+                triggerFocused = true
+                if (multiple && tag && filterable && show == false) {
+                    requestInputFocusSignal += 1
+                } else {
+                    runCatching { triggerFocusRequester.requestFocus() }
+                }
+            }
+        }
+        controller?.blurAction = {
+            setExpanded(false)
+            triggerFocused = false
+            activeWithoutMenuOpen = false
+            focusManager.clearFocus(force = true)
+        }
+        controller?.openAction = {
+            if (!resolvedDisabled) {
+                setExpanded(true)
+                if (filterable) requestInputFocusSignal += 1
+            }
+        }
+        controller?.closeAction = { setExpanded(false) }
+    }
+
+    DisposableEffect(controller) {
+        onDispose {
+            controller?.clearAction = null
+            controller?.focusAction = null
+            controller?.blurAction = null
+            controller?.openAction = null
+            controller?.closeAction = null
+        }
+    }
+
     val selectedValues = if (multiple) values else listOfNotNull(value)
-    val selectedOptions = selectedValues.mapNotNull { raw -> optionMap[raw] ?: fallbackOption?.invoke(raw) }
+    val selectedOptions = selectedValues.mapNotNull { raw -> optionForValue(raw) }
     val hasSelection = selectedOptions.isNotEmpty()
+
+    LaunchedEffect(remote, optionMap, selectedValues) {
+        if (remote) {
+            selectedValues.forEach { raw ->
+                optionMap[raw]?.let { option -> remoteMemoOptions[raw] = option }
+            }
+        }
+    }
 
     LaunchedEffect(query) {
         if (filterable) onSearch?.invoke(query)
@@ -424,7 +493,13 @@ fun NativeSelect(
         }
     }
     val createCandidate = query.trim()
-    val createEnabled = tag && filterable && createCandidate.isNotBlank()
+    val createEnabled = tag &&
+        filterable &&
+        !remote &&
+        createCandidate.isNotBlank() &&
+        optionMap.values.none { option ->
+            option.label == createCandidate || option.value == createCandidate
+        }
     val nodes = if (createEnabled) menuEntries + NativeSelectMenuNode.Create(createCandidate) else menuEntries
     val pendingTargets = remember(nodes) {
         buildList {
@@ -453,16 +528,16 @@ fun NativeSelect(
     }
 
     val statusColor = when (resolvedStatus) {
-        NativeStatus.Default -> inputTokens.border
-        NativeStatus.Success -> palette.success
         NativeStatus.Warning -> palette.warning
         NativeStatus.Error -> palette.error
+        NativeStatus.Default,
+        NativeStatus.Success -> inputTokens.border
     }
     val borderColor by animateColorAsState(
         targetValue = when {
             resolvedDisabled -> inputTokens.borderDisabled
+            resolvedStatus == NativeStatus.Warning || resolvedStatus == NativeStatus.Error -> statusColor
             expanded -> palette.primary
-            resolvedStatus != NativeStatus.Default -> statusColor
             hovered -> inputTokens.borderHover
             else -> inputTokens.border
         },
@@ -481,34 +556,38 @@ fun NativeSelect(
         NativeSize.Large -> metrics.heightLarge
     }
     val fontSize = when (resolvedSize) {
-        NativeSize.Tiny -> 12.sp
-        NativeSize.Small -> 14.sp
-        NativeSize.Medium -> 14.sp
-        NativeSize.Large -> 15.sp
+        NativeSize.Tiny -> tokens.fontSizeTiny
+        NativeSize.Small -> tokens.fontSizeSmall
+        NativeSize.Medium -> tokens.fontSizeMedium
+        NativeSize.Large -> tokens.fontSizeLarge
     }
     val menuFontSize = when (resolvedMenuSize) {
-        NativeSize.Tiny -> 12.sp
-        NativeSize.Small -> 13.sp
-        NativeSize.Medium -> 14.sp
-        NativeSize.Large -> 15.sp
+        NativeSize.Tiny -> tokens.menuFontSizeTiny
+        NativeSize.Small -> tokens.menuFontSizeSmall
+        NativeSize.Medium -> tokens.menuFontSizeMedium
+        NativeSize.Large -> tokens.menuFontSizeLarge
     }
     val menuPositionProvider = remember(placement) {
         NativeSelectPopupPositionProvider(placement = placement, gapPx = 4, marginPx = 8)
     }
+    val effectiveVirtualScroll = virtualScroll &&
+        resolvedConsistentMenuWidth &&
+        renderLabel == null &&
+        renderOption == null
     val optionHeight = when (resolvedMenuSize) {
         NativeSize.Tiny -> metrics.heightTiny
         NativeSize.Small -> metrics.heightSmall
         NativeSize.Medium -> metrics.heightMedium
         NativeSize.Large -> metrics.heightLarge
     }
-    val menuMaxHeightResolved = menuMaxHeight.coerceAtMost(optionHeight * 7.6f + 8.dp)
-    val triggerStartPadding = 12.dp
-    val triggerEndPadding = 10.dp
+    val menuMaxHeightResolved = menuMaxHeight.coerceAtMost(optionHeight * tokens.menuMaxOptionCount + tokens.menuVerticalPadding * 2)
+    val triggerStartPadding = if (multiple) tokens.paddingMultipleStart else tokens.paddingSingleStart
+    val triggerEndPadding = tokens.suffixRight
     val singleVerticalPadding = 0.dp
-    val multipleVerticalPaddingTop = 3.dp
-    val multipleVerticalPaddingBottom = 0.dp
+    val multipleVerticalPaddingTop = tokens.paddingMultipleTop
+    val multipleVerticalPaddingBottom = tokens.paddingMultipleBottom
     val suffixReservedWidth = when {
-        resolvedClearable || loading || showArrow -> 26.dp
+        resolvedClearable || loading || showArrow -> if (multiple) tokens.paddingMultipleEnd else tokens.paddingSingleEnd
         else -> 0.dp
     }
 
@@ -525,11 +604,13 @@ fun NativeSelect(
         if (!expanded) {
             setExpanded(true)
             pendingKey = defaultPendingKey(preferLastPending)
+            if (pendingKey != null) pendingScrollSignal += 1
             if (filterable || showOnFocus) {
                 requestInputFocusSignal += 1
             }
         } else if (pendingKey == null) {
             pendingKey = defaultPendingKey(preferLastPending)
+            if (pendingKey != null) pendingScrollSignal += 1
         }
     }
 
@@ -545,10 +626,12 @@ fun NativeSelect(
             else -> (currentIndex + delta).coerceIn(0, pendingTargets.lastIndex)
         }
         pendingKey = pendingTargets[nextIndex].key
+        pendingScrollSignal += 1
         return true
     }
 
     fun setSingle(option: NativeSelectOption) {
+        if (remote) remoteMemoOptions[option.value] = option
         onValueChange(option.value)
         onValueChangeWithOption?.invoke(option.value, option)
         if (clearFilterAfterSelect) query = ""
@@ -559,24 +642,29 @@ fun NativeSelect(
     }
     fun setMulti(option: NativeSelectOption) {
         val change = onValuesChange ?: return
-        val next = if (option.value in selectedValues) {
-            selectedValues - option.value
+        if (remote) remoteMemoOptions[option.value] = option
+        val baseValues = cleanedMultipleValues(selectedValues)
+        val next = if (option.value in baseValues) {
+            if (tag && !remote) {
+                created.removeAll { it.value == option.value }
+            }
+            baseValues - option.value
         } else {
-            selectedValues + option.value
+            baseValues + option.value
         }
         change(next)
-        onValuesChangeWithOptions?.invoke(next, next.mapNotNull { optionMap[it] ?: fallbackOption?.invoke(it) })
+        onValuesChangeWithOptions?.invoke(next, optionsForValues(next))
         if (clearFilterAfterSelect) query = ""
         pendingKey = "option-${option.value}"
         requestFormValidation(NativeFormTrigger.Change)
         requestFormValidation(NativeFormTrigger.Input)
     }
-    fun createOrSelect(raw: String) {
-        if (!tag || !filterable || resolvedDisabled) return
+    fun createOrSelect(raw: String): Boolean {
+        if (!tag || !filterable || remote || resolvedDisabled) return false
         val candidate = raw.trim()
-        if (candidate.isBlank()) return
+        if (candidate.isBlank()) return false
         val existing = optionMap.values.firstOrNull {
-            it.label.equals(candidate, true) || it.value.equals(candidate, true)
+            it.label == candidate || it.value == candidate
         }
         val target = existing ?: onCreate(candidate).also { createdOption ->
             if (optionMap[createdOption.value] == null && created.none { it.value == createdOption.value }) {
@@ -584,10 +672,18 @@ fun NativeSelect(
             }
         }
         if (multiple) {
-            val next = (selectedValues + target.value).distinct()
+            val baseValues = cleanedMultipleValues(selectedValues)
+            if (target.value in baseValues) {
+                pendingKey = "option-${target.value}"
+                return false
+            }
+            val next = (baseValues + target.value).distinct()
             onValuesChange?.invoke(next)
             val callbackOptionMap = optionMap + (target.value to target)
-            onValuesChangeWithOptions?.invoke(next, next.mapNotNull { callbackOptionMap[it] ?: fallbackOption?.invoke(it) })
+            onValuesChangeWithOptions?.invoke(
+                next,
+                next.mapNotNull { rawValue -> callbackOptionMap[rawValue] ?: optionForValue(rawValue) },
+            )
         } else {
             onValueChange(target.value)
             onValueChangeWithOption?.invoke(target.value, target)
@@ -597,6 +693,7 @@ fun NativeSelect(
         if (clearFilterAfterSelect) query = ""
         requestFormValidation(NativeFormTrigger.Change)
         requestFormValidation(NativeFormTrigger.Input)
+        return true
     }
 
     fun activatePending(): Boolean {
@@ -631,6 +728,10 @@ fun NativeSelect(
             }
             Key.Enter, Key.NumPadEnter -> {
                 when {
+                    fromInput && query.isNotBlank() && tag && !expanded && activeWithoutMenuOpen -> {
+                        createOrSelect(query.trim())
+                        true
+                    }
                     fromInput && query.isNotBlank() && createEnabled -> {
                         createOrSelect(query.trim())
                         true
@@ -710,8 +811,8 @@ fun NativeSelect(
                         val contentSize = this.size
                         val ringColor = when {
                             expanded || triggerFocused -> when (resolvedStatus) {
-                                NativeStatus.Default -> inputTokens.focusRing.copy(alpha = ringAlpha)
-                                NativeStatus.Success -> palette.success.copy(alpha = 0.24f * ringAlpha)
+                                NativeStatus.Default,
+                                NativeStatus.Success -> inputTokens.focusRing.copy(alpha = ringAlpha)
                                 NativeStatus.Warning -> palette.warning.copy(alpha = 0.24f * ringAlpha)
                                 NativeStatus.Error -> palette.error.copy(alpha = 0.24f * ringAlpha)
                             }
@@ -772,15 +873,35 @@ fun NativeSelect(
                         textColor = if (resolvedDisabled) palette.textDisabled else palette.text,
                         fontSize = fontSize,
                         filterable = filterable,
-                        editable = expanded,
+                        editable = expanded || (tag && filterable && show == false),
                         inputFocusRequester = multiInputFocusRequester,
                         disabled = resolvedDisabled,
                         maxTagCount = maxTagCount,
                         renderTag = renderTag,
-                        tagFontSize = 14.sp,
+                        size = resolvedSize,
+                        onInputFocusChanged = { focused ->
+                            triggerFocused = focused
+                            activeWithoutMenuOpen = focused && !expanded
+                        },
                         onInputPreviewKeyEvent = { handleTriggerKeyEvent(it, fromInput = true) },
                         onRemove = { option ->
-                            onValuesChange?.invoke(selectedValues - option.value)
+                            val next = cleanedMultipleValues(selectedValues) - option.value
+                            if (tag && !remote) {
+                                created.removeAll { it.value == option.value }
+                            }
+                            onValuesChange?.invoke(next)
+                            onValuesChangeWithOptions?.invoke(next, optionsForValues(next))
+                            requestFormValidation(NativeFormTrigger.Change)
+                            requestFormValidation(NativeFormTrigger.Input)
+                        },
+                        onRemoveLast = {
+                            val last = selectedOptions.lastOrNull() ?: return@MultiTrigger
+                            val next = cleanedMultipleValues(selectedValues) - last.value
+                            if (tag && !remote) {
+                                created.removeAll { it.value == last.value }
+                            }
+                            onValuesChange?.invoke(next)
+                            onValuesChangeWithOptions?.invoke(next, optionsForValues(next))
                             requestFormValidation(NativeFormTrigger.Change)
                             requestFormValidation(NativeFormTrigger.Input)
                         },
@@ -806,6 +927,7 @@ fun NativeSelect(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(inputFocusRequester)
+                                .onFocusChanged { triggerFocused = it.hasFocus || it.isFocused }
                                 .onPreviewKeyEvent { event ->
                                     handleTriggerKeyEvent(event, fromInput = true)
                                 },
@@ -823,7 +945,9 @@ fun NativeSelect(
                             },
                         )
                     } else if (selected != null) {
-                        if (renderLabel != null) {
+                        if (renderTag != null) {
+                            renderTag(selected) { if (!resolvedDisabled) clearSelected() }
+                        } else if (renderLabel != null) {
                             renderLabel(selected, true)
                         } else {
                             Row(
@@ -868,17 +992,23 @@ fun NativeSelect(
                     onClick = { clearSelected() },
                 )
                 if (!showClear && loading) {
-                    SelectLoadingGlyph(color = palette.primary)
+                    SelectLoadingGlyph(color = palette.primary, size = tokens.arrowSize)
                 } else if (!showClear && showArrow) {
-                    if (arrow != null) arrow(expanded) else SelectArrowGlyph(expanded, palette.textMuted)
+                    if (arrow != null) arrow(expanded) else SelectArrowGlyph(expanded, palette.textMuted, tokens.arrowSize)
                 }
             }
         }
 
-        if (expanded) {
+        if (menuMounted) {
             val width = with(density) { max(widthPx, 1).toDp() }
             val menuShape = RoundedCornerShape(metrics.radiusSmall)
             val transformOrigin = selectMenuTransformOrigin(placement)
+            val menuProgress by animateFloatAsState(
+                targetValue = if (menuAnimatingIn) 1f else 0f,
+                animationSpec = tween(200, easing = if (menuAnimatingIn) NaiveSelectEaseOut else NaiveSelectEaseIn),
+                label = "nativeSelectMenuProgress",
+            )
+            val menuScale = 0.9f + 0.1f * menuProgress
             key(placement) {
                 Popup(
                     popupPositionProvider = menuPositionProvider,
@@ -892,42 +1022,41 @@ fun NativeSelect(
                         dismissOnClickOutside = true,
                     ),
                 ) {
-                    val menuVisibleState = remember { MutableTransitionState(false) }
-                    menuVisibleState.targetState = true
-                    AnimatedVisibility(
-                        visibleState = menuVisibleState,
-                        enter = fadeIn(tween(motion.durationFast, easing = NaiveSelectEaseOut)) +
-                            scaleIn(
-                                animationSpec = tween(motion.durationFast, easing = NaiveSelectEaseOut),
-                                initialScale = 0.98f,
-                                transformOrigin = transformOrigin,
-                            ),
-                        exit = fadeOut(tween(motion.durationFast, easing = NaiveSelectEaseIn)) +
-                            scaleOut(
-                                animationSpec = tween(motion.durationFast, easing = NaiveSelectEaseIn),
-                                targetScale = 0.94f,
-                                transformOrigin = transformOrigin,
-                            ),
+                    Box(
+                        modifier = Modifier
+                            .then(
+                                if (resolvedConsistentMenuWidth) {
+                                    Modifier.width(width)
+                                } else {
+                                    Modifier
+                                        .defaultMinSize(minWidth = width)
+                                        .width(IntrinsicSize.Max)
+                                },
+                            )
+                            .graphicsLayer {
+                                alpha = menuProgress
+                                scaleX = menuScale
+                                scaleY = menuScale
+                                this.transformOrigin = transformOrigin
+                                shape = menuShape
+                                clip = false
+                                shadowElevation = 8.dp.toPx()
+                            },
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .then(
-                                    if (resolvedConsistentMenuWidth) Modifier.width(width)
-                                    else Modifier.widthIn(min = 220.dp, max = 420.dp),
-                                )
-                                .shadow(elevation = 8.dp, shape = menuShape, clip = false),
+                                .fillMaxWidth()
+                                .background(tokens.menuBackground, menuShape)
+                                .border(1.dp, tokens.menuBorder, menuShape),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(tokens.menuBackground, menuShape)
-                                    .border(1.dp, tokens.menuBorder, menuShape),
-                            ) {
                                 header?.let {
                                     Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    horizontal = tokens.headerActionPaddingHorizontal,
+                                                    vertical = tokens.headerActionPaddingVertical,
+                                                ),
                                     ) { it() }
                                     Box(
                                         modifier = Modifier
@@ -941,20 +1070,30 @@ fun NativeSelect(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 32.dp, vertical = 12.dp),
+                                                .padding(
+                                                    horizontal = tokens.loadingPaddingHorizontal,
+                                                    vertical = tokens.loadingPaddingVertical,
+                                                ),
                                             horizontalArrangement = Arrangement.Center,
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            SelectLoadingGlyph(color = palette.primary)
+                                            SelectLoadingGlyph(color = palette.primary, size = tokens.loadingSize)
                                         }
                                     }
                                     nodes.isEmpty() -> {
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                                .padding(
+                                                    horizontal = tokens.menuOptionHorizontalPadding,
+                                                    vertical = tokens.loadingPaddingVertical,
+                                                ),
                                         ) {
-                                            if (empty != null) empty() else Text(locale.emptyDescription, color = tokens.emptyText, fontSize = 12.sp)
+                                            if (empty != null) {
+                                                empty()
+                                            } else {
+                                                SelectEmptyState(text = locale.emptyDescription)
+                                            }
                                         }
                                     }
                                     else -> {
@@ -962,10 +1101,12 @@ fun NativeSelect(
                                             nodes = nodes,
                                             selectedValues = selectedValues.toSet(),
                                             pendingKey = pendingKey,
+                                            pendingScrollSignal = pendingScrollSignal,
                                             itemHeight = optionHeight,
                                             itemFontSize = menuFontSize,
                                             showCheckmark = showCheckmark,
-                                            virtualScroll = virtualScroll,
+                                            renderLabel = renderLabel,
+                                            virtualScroll = effectiveVirtualScroll,
                                             maxHeight = menuMaxHeightResolved,
                                             onScroll = onScroll,
                                             renderOption = renderOption,
@@ -978,19 +1119,21 @@ fun NativeSelect(
                                         )
                                     }
                                 }
-                                action?.let {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 1.dp)
-                                            .background(inputTokens.border),
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    ) { it() }
-                                }
+                            action?.let {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 1.dp)
+                                        .background(inputTokens.border),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = tokens.headerActionPaddingHorizontal,
+                                            vertical = tokens.headerActionPaddingVertical,
+                                        ),
+                                ) { it() }
                             }
                         }
                     }
@@ -1006,7 +1149,7 @@ private fun MultiTrigger(
     hasSelection: Boolean,
     query: String,
     onQueryChange: (String) -> Unit,
-    onCreateSubmit: (String) -> Unit,
+    onCreateSubmit: (String) -> Boolean,
     placeholder: String,
     placeholderColor: Color,
     textColor: Color,
@@ -1017,78 +1160,143 @@ private fun MultiTrigger(
     disabled: Boolean,
     maxTagCount: Int?,
     renderTag: (@Composable (NativeSelectOption, () -> Unit) -> Unit)?,
-    tagFontSize: androidx.compose.ui.unit.TextUnit,
+    size: NativeSize,
+    onInputFocusChanged: (Boolean) -> Unit,
     onInputPreviewKeyEvent: ((KeyEvent) -> Boolean)?,
     onRemove: (NativeSelectOption) -> Unit,
+    onRemoveLast: () -> Unit,
 ) {
     val visible = maxTagCount?.coerceAtLeast(0)
     val tags = if (visible == null) selected else selected.take(visible)
     val hidden = if (visible == null) 0 else (selected.size - visible).coerceAtLeast(0)
+    val metrics = NativeThemeDefaults.metrics
+    val inputTagHeight = when (size) {
+        NativeSize.Tiny -> metrics.heightTiny
+        NativeSize.Small -> metrics.heightSmall
+        NativeSize.Medium -> metrics.heightMedium
+        NativeSize.Large -> metrics.heightLarge
+    } - 6.dp
+    var lastSubmittedQuery by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(query) {
+        if (query.isEmpty()) {
+            lastSubmittedQuery = null
+        }
+    }
 
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         tags.forEach { option ->
             Box(modifier = Modifier.padding(end = 7.dp, bottom = 3.dp)) {
                 if (renderTag != null) {
                     renderTag(option) { if (!disabled) onRemove(option) }
                 } else {
-                    SelectTag(
+                    NativeSelectTag(
                         option = option,
                         onClose = if (disabled) null else ({ onRemove(option) }),
                         disabled = disabled,
-                        fontSize = tagFontSize,
+                        size = size,
                     )
                 }
             }
         }
         if (hidden > 0) {
             Box(modifier = Modifier.padding(end = 7.dp, bottom = 3.dp)) {
-                SelectTag(
+                NativeSelectTag(
                     option = NativeSelectOption(label = "+$hidden", value = "__hidden__", tagColor = null),
                     onClose = null,
                     disabled = disabled,
-                    fontSize = tagFontSize,
+                    size = size,
                 )
             }
         }
         if (filterable && editable) {
+            fun submitQuery(): Boolean {
+                val candidate = query.trim()
+                if (candidate.isBlank()) return false
+                if (lastSubmittedQuery == candidate) return true
+                lastSubmittedQuery = candidate
+                if (onCreateSubmit(candidate)) {
+                    onQueryChange("")
+                }
+                return true
+            }
             BasicTextField(
                 value = query,
-                onValueChange = { if (!disabled) onQueryChange(it) },
+                onValueChange = { next ->
+                    if (!disabled) {
+                        if (next.trim() != lastSubmittedQuery) {
+                            lastSubmittedQuery = null
+                        }
+                        val lineBreakIndex = next.indexOfAny(charArrayOf('\n', '\r'))
+                        if (lineBreakIndex >= 0) {
+                            val candidate = next.substring(0, lineBreakIndex).ifBlank { query }.trim()
+                            if (candidate.isNotBlank()) {
+                                if (lastSubmittedQuery != candidate) {
+                                    lastSubmittedQuery = candidate
+                                    if (onCreateSubmit(candidate)) {
+                                        onQueryChange("")
+                                    }
+                                }
+                            }
+                        } else {
+                            onQueryChange(next)
+                        }
+                    }
+                },
                 enabled = !disabled,
                 singleLine = true,
                 textStyle = TextStyle(color = textColor, fontSize = fontSize),
                 cursorBrush = SolidColor(textColor),
                 modifier = Modifier
                     .padding(bottom = 3.dp)
+                    .height(inputTagHeight)
                     .widthIn(min = 42.dp, max = 140.dp)
                     .focusRequester(inputFocusRequester)
+                    .onFocusChanged { onInputFocusChanged(it.hasFocus || it.isFocused) }
                     .onPreviewKeyEvent { event ->
                         if (
                             event.type == KeyEventType.KeyDown &&
+                            event.key == Key.Backspace &&
+                            query.isEmpty() &&
+                            hasSelection
+                        ) {
+                            onRemoveLast()
+                            true
+                        } else if (
                             isSelectSubmitKey(event) &&
                             query.isNotBlank()
                         ) {
-                            onCreateSubmit(query.trim())
-                            true
+                            submitQuery()
                         } else {
                             onInputPreviewKeyEvent?.invoke(event) == true
                         }
+                    }
+                    .onKeyEvent { event ->
+                        event.type == KeyEventType.KeyDown &&
+                            isSelectSubmitKey(event) &&
+                            query.isNotBlank() &&
+                            submitQuery()
                     },
                 decorationBox = { inner ->
-                    if (!hasSelection && query.isEmpty()) {
-                        Text(
-                            text = placeholder,
-                            color = placeholderColor,
-                            fontSize = fontSize,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Box(
+                        modifier = Modifier.fillMaxHeight(),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (!hasSelection && query.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                color = placeholderColor,
+                                fontSize = fontSize,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        inner()
                     }
-                    inner()
                 },
             )
         } else if (!hasSelection) {
@@ -1098,71 +1306,31 @@ private fun MultiTrigger(
 }
 
 @Composable
-private fun SelectTag(
+private fun NativeSelectTag(
     option: NativeSelectOption,
     onClose: (() -> Unit)?,
     disabled: Boolean,
-    fontSize: androidx.compose.ui.unit.TextUnit,
+    size: NativeSize,
 ) {
-    val tokens = NativeThemeDefaults.semantic.select
     val palette = NativeThemeDefaults.palette
     val tone = option.tagColor
-    val background = if (tone == null) {
-        if (disabled) palette.cardAlt else tokens.tagBackground
-    } else {
-        tone.copy(alpha = if (palette.isDark) 0.3f else 0.14f)
-    }
-    val border = if (tone == null) {
-        tokens.tagBorder
-    } else {
-        tone.copy(alpha = if (palette.isDark) 0.52f else 0.32f)
-    }
-    val textColor = if (disabled) palette.textDisabled else (tone ?: tokens.tagText)
-
-    Row(
-        modifier = Modifier
-            .background(background, RoundedCornerShape(4.dp))
-            .border(1.dp, border, RoundedCornerShape(4.dp))
-            .defaultMinSize(minHeight = 28.dp)
-            .padding(start = 8.dp, end = if (onClose != null) 6.dp else 8.dp, top = 0.dp, bottom = 0.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    NativeTag(
+        size = size,
+        color = tone?.let { selectTagColor(tone = it, isDark = palette.isDark) },
+        closable = onClose != null && !option.disabled,
+        disabled = disabled,
+        onClose = onClose,
     ) {
-        Text(
-            text = option.label,
-            color = textColor,
-            fontSize = fontSize,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (onClose != null) {
-            Box(
-                modifier = Modifier
-                    .size(12.dp)
-                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
-                        onClose()
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(modifier = Modifier.size(9.dp)) {
-                    drawLine(
-                        color = palette.textMuted,
-                        start = androidx.compose.ui.geometry.Offset(1.4f, 1.4f),
-                        end = androidx.compose.ui.geometry.Offset(size.width - 1.4f, size.height - 1.4f),
-                        strokeWidth = 1.4f,
-                        cap = StrokeCap.Round,
-                    )
-                    drawLine(
-                        color = palette.textMuted,
-                        start = androidx.compose.ui.geometry.Offset(size.width - 1.4f, 1.4f),
-                        end = androidx.compose.ui.geometry.Offset(1.4f, size.height - 1.4f),
-                        strokeWidth = 1.4f,
-                        cap = StrokeCap.Round,
-                    )
-                }
-            }
-        }
+        NativeTagText(option.label)
     }
+}
+
+private fun selectTagColor(tone: Color, isDark: Boolean): NativeTagColor {
+    return NativeTagColor(
+        color = tone.copy(alpha = if (isDark) 0.3f else 0.14f),
+        borderColor = tone.copy(alpha = if (isDark) 0.52f else 0.32f),
+        textColor = tone,
+    )
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -1171,9 +1339,11 @@ private fun SelectMenu(
     nodes: List<NativeSelectMenuNode>,
     selectedValues: Set<String>,
     pendingKey: String?,
+    pendingScrollSignal: Long,
     itemHeight: Dp,
     itemFontSize: androidx.compose.ui.unit.TextUnit,
     showCheckmark: Boolean,
+    renderLabel: (@Composable (NativeSelectOption, Boolean) -> Unit)?,
     virtualScroll: Boolean,
     maxHeight: Dp,
     onScroll: ((Float) -> Unit)?,
@@ -1183,19 +1353,33 @@ private fun SelectMenu(
     onCreateSelect: (String) -> Unit,
 ) {
     val menuScrollState = rememberScrollState()
+    val tokens = NativeThemeDefaults.semantic.select
     if (virtualScroll) {
         val listState = rememberLazyListState()
-        LaunchedEffect(nodes, pendingKey) {
+        val virtualMenuHeight = (itemHeight * nodes.size.toFloat() + tokens.menuVerticalPadding * 2)
+            .coerceAtMost(maxHeight)
+        LaunchedEffect(nodes, pendingScrollSignal) {
             val targetIndex = nodes.indexOfFirst { nativeSelectMenuNodeKey(it) == pendingKey }
             if (targetIndex >= 0) {
                 listState.scrollToItem(targetIndex)
             }
         }
+        LaunchedEffect(listState, nodes.size, onScroll) {
+            if (onScroll == null) return@LaunchedEffect
+            snapshotFlow {
+                val layoutInfo = listState.layoutInfo
+                val total = layoutInfo.totalItemsCount
+                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                if (total <= 0) 0f else (lastVisible + 1).toFloat() / total.toFloat()
+            }
+                .distinctUntilChanged()
+                .collect { progress -> onScroll(progress.coerceIn(0f, 1f)) }
+        }
         var listHovered by remember { mutableStateOf(false) }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = maxHeight)
+                .height(virtualMenuHeight)
                 .onPointerEvent(PointerEventType.Enter) { listHovered = true }
                 .onPointerEvent(PointerEventType.Exit) { listHovered = false },
         ) {
@@ -1203,12 +1387,11 @@ private fun SelectMenu(
                 state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = maxHeight)
-                    .padding(end = 8.dp, top = 4.dp, bottom = 4.dp)
-                    .onPointerEvent(PointerEventType.Scroll) { event ->
-                        val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                        onScroll?.invoke(delta)
-                    },
+                    .height(virtualMenuHeight)
+                    .padding(
+                        top = tokens.menuVerticalPadding,
+                        bottom = tokens.menuVerticalPadding,
+                    )
             ) {
                 items(
                     items = nodes,
@@ -1227,6 +1410,7 @@ private fun SelectMenu(
                         itemHeight = itemHeight,
                         itemFontSize = itemFontSize,
                         showCheckmark = showCheckmark,
+                        renderLabel = renderLabel,
                         renderOption = renderOption,
                         onPending = { onPendingChange(nativeSelectMenuNodeKey(node)) },
                         onOptionSelect = onOptionSelect,
@@ -1240,11 +1424,20 @@ private fun SelectMenu(
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight(),
                 visible = listHovered,
+                itemSize = itemHeight,
             )
         }
     } else {
         val showScrollbar = menuScrollState.maxValue > 0
         var menuHovered by remember { mutableStateOf(false) }
+        LaunchedEffect(menuScrollState, onScroll) {
+            if (onScroll == null) return@LaunchedEffect
+            snapshotFlow {
+                if (menuScrollState.maxValue <= 0) 0f else menuScrollState.value.toFloat() / menuScrollState.maxValue.toFloat()
+            }
+                .distinctUntilChanged()
+                .collect { progress -> onScroll(progress.coerceIn(0f, 1f)) }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1256,13 +1449,8 @@ private fun SelectMenu(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = maxHeight)
-                    .padding(vertical = 4.dp)
-                    .padding(end = if (showScrollbar) 8.dp else 0.dp)
-                    .verticalScroll(menuScrollState)
-                    .onPointerEvent(PointerEventType.Scroll) { event ->
-                        val delta = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                        onScroll?.invoke(delta)
-                    },
+                    .padding(vertical = tokens.menuVerticalPadding)
+                    .verticalScroll(menuScrollState),
             ) {
                 nodes.forEach { node ->
                     SelectMenuNode(
@@ -1272,6 +1460,7 @@ private fun SelectMenu(
                         itemHeight = itemHeight,
                         itemFontSize = itemFontSize,
                         showCheckmark = showCheckmark,
+                        renderLabel = renderLabel,
                         renderOption = renderOption,
                         onPending = { onPendingChange(nativeSelectMenuNodeKey(node)) },
                         onOptionSelect = onOptionSelect,
@@ -1301,6 +1490,7 @@ private fun SelectMenuNode(
     itemHeight: Dp,
     itemFontSize: androidx.compose.ui.unit.TextUnit,
     showCheckmark: Boolean,
+    renderLabel: (@Composable (NativeSelectOption, Boolean) -> Unit)?,
     renderOption: (@Composable (NativeSelectOption, Boolean, () -> Unit) -> Unit)?,
     onPending: () -> Unit,
     onOptionSelect: (NativeSelectOption) -> Unit,
@@ -1312,7 +1502,7 @@ private fun SelectMenuNode(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = itemHeight)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = NativeThemeDefaults.semantic.select.menuOptionHorizontalPadding),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Text(
@@ -1332,6 +1522,7 @@ private fun SelectMenuNode(
                 itemHeight = itemHeight,
                 itemFontSize = itemFontSize,
                 showCheckmark = showCheckmark,
+                renderLabel = renderLabel,
                 renderOption = renderOption,
                 onPending = onPending,
                 onSelect = { onOptionSelect(node.item) },
@@ -1360,6 +1551,7 @@ private fun SelectOptionRow(
     itemHeight: Dp,
     itemFontSize: androidx.compose.ui.unit.TextUnit,
     showCheckmark: Boolean,
+    renderLabel: (@Composable (NativeSelectOption, Boolean) -> Unit)?,
     renderOption: (@Composable (NativeSelectOption, Boolean, () -> Unit) -> Unit)?,
     onPending: () -> Unit,
     onSelect: () -> Unit,
@@ -1388,19 +1580,31 @@ private fun SelectOptionRow(
                 onPending()
             }
             .onPointerEvent(PointerEventType.Exit) { hovered = false }
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = tokens.menuOptionBackgroundInset)
             .background(background, RoundedCornerShape(4.dp))
+            .alpha(if (disabled) 0.5f else 1f)
             .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
             .clickable(
                 enabled = !disabled,
                 indication = null,
                 interactionSource = interactionSource,
             ) { onSelect() }
-            .padding(start = 12.dp, end = if (showCheckmark) 28.dp else 12.dp),
+            .padding(
+                start = tokens.menuOptionHorizontalPadding,
+                end = if (showCheckmark) {
+                    tokens.menuOptionHorizontalPadding + tokens.menuOptionCheckExtraWidth
+                } else {
+                    tokens.menuOptionHorizontalPadding
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (renderOption != null) {
             renderOption(option, selected, onSelect)
+        } else if (renderLabel != null) {
+            Box(modifier = Modifier.weight(1f)) {
+                renderLabel(option, selected)
+            }
         } else {
             option.icon?.let { icon ->
                 Box(
@@ -1477,13 +1681,13 @@ private fun SelectCreateRowFixed(
                 onPending()
             }
             .onPointerEvent(PointerEventType.Exit) { hovered = false }
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = tokens.menuOptionBackgroundInset)
             .background(background, RoundedCornerShape(4.dp))
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(indication = null, interactionSource = interactionSource) {
                 onCreateSelect(label)
             }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = tokens.menuOptionHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -1537,6 +1741,7 @@ private fun SelectClearButton(
 private fun SelectArrowGlyph(
     expanded: Boolean,
     color: Color,
+    iconSize: Dp,
 ) {
     val motion = NativeThemeDefaults.motion
     val alpha by animateFloatAsState(
@@ -1544,7 +1749,7 @@ private fun SelectArrowGlyph(
         animationSpec = tween(motion.durationFast, easing = NaiveSelectEasing),
         label = "nativeSelectArrowAlpha",
     )
-    Canvas(modifier = Modifier.size(12.dp).alpha(alpha)) {
+    Canvas(modifier = Modifier.size(iconSize).alpha(alpha)) {
         val topY = size.height * if (expanded) 0.35f else 0.65f
         val bottomY = size.height * if (expanded) 0.65f else 0.35f
         val cx = size.width / 2f
@@ -1566,11 +1771,80 @@ private fun SelectArrowGlyph(
 }
 
 @Composable
-private fun SelectLoadingGlyph(color: Color) {
+private fun SelectLoadingGlyph(
+    color: Color,
+    size: Dp = 12.dp,
+) {
     NativeLoadingSpinner(
-        size = 12.dp,
+        size = size,
         color = color,
         strokeWidth = 1.8f,
     )
+}
+
+@Composable
+private fun SelectEmptyState(text: String) {
+    val tokens = NativeThemeDefaults.semantic.select
+    val iconColor = tokens.emptyText
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Canvas(modifier = Modifier.size(38.dp, 30.dp)) {
+            val stroke = 2.dp.toPx()
+            val tray = Path().apply {
+                moveTo(size.width * 0.18f, size.height * 0.38f)
+                lineTo(size.width * 0.34f, size.height * 0.38f)
+                cubicTo(
+                    size.width * 0.39f,
+                    size.height * 0.38f,
+                    size.width * 0.42f,
+                    size.height * 0.5f,
+                    size.width * 0.5f,
+                    size.height * 0.5f,
+                )
+                cubicTo(
+                    size.width * 0.58f,
+                    size.height * 0.5f,
+                    size.width * 0.61f,
+                    size.height * 0.38f,
+                    size.width * 0.66f,
+                    size.height * 0.38f,
+                )
+                lineTo(size.width * 0.82f, size.height * 0.38f)
+                lineTo(size.width * 0.76f, size.height * 0.82f)
+                lineTo(size.width * 0.24f, size.height * 0.82f)
+                close()
+            }
+            drawPath(
+                path = tray,
+                color = iconColor,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            drawCircle(
+                color = iconColor,
+                radius = size.minDimension * 0.16f,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.2f),
+            )
+            drawLine(
+                color = tokens.menuBackground,
+                start = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.14f),
+                end = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.26f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = tokens.menuBackground,
+                start = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.14f),
+                end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.26f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        Text(text = text, color = tokens.emptyText, fontSize = 14.sp)
+    }
 }
 

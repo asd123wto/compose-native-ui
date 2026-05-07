@@ -85,6 +85,7 @@ private const val PAGE_FLEX = "flex"
 private const val PAGE_SPLIT = "split"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_CARD = "card"
+private const val PAGE_TAG = "tag"
 private const val PAGE_INPUT = "input"
 private const val PAGE_INPUT_NUMBER = "input-number"
 private const val PAGE_SLIDER = "slider"
@@ -135,7 +136,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("gradient-text", "渐变文字 Gradient Text", available = false),
             sidebarMenuItem(PAGE_ICON, "图标 Icon"),
             sidebarMenuItem("page-header", "页头 PageHeader", available = false),
-            sidebarMenuItem("tag", "标签 Tag", available = false),
+            sidebarMenuItem(PAGE_TAG, "标签 Tag"),
             sidebarMenuItem("typography", "排印 Typography", available = false),
             sidebarMenuItem("watermark", "水印 Watermark", available = false),
             sidebarMenuItem("float-button", "悬浮按钮 Float Button", available = false),
@@ -876,9 +877,10 @@ private fun RenderDocPage(
             PAGE_SPLIT -> SplitPageAdvanced()
             PAGE_BUTTON -> ButtonPageAdvanced()
             PAGE_CARD -> CardPageAdvanced()
+            PAGE_TAG -> TagPageAdvanced(onPushMessage = onPushMessage)
             PAGE_INPUT -> InputPageAdvanced(onPushMessage = onPushMessage)
             PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
-            PAGE_SLIDER -> SliderPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_SLIDER -> SliderPageAdvanced()
             PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()
             PAGE_CASCADER -> CascaderPageAdvanced()
             PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)

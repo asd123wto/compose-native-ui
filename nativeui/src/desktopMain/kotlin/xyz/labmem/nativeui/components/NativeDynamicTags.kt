@@ -4,18 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -26,22 +21,24 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import java.awt.AWTEvent
+import java.awt.Toolkit
+import java.awt.event.AWTEventListener
+import java.awt.event.MouseEvent
+import javax.swing.SwingUtilities
 
 data class NativeDynamicTagsOption(
     val label: String,
@@ -51,11 +48,15 @@ data class NativeDynamicTagsOption(
 data class NativeDynamicTagsInputScope(
     val submit: (String) -> Unit,
     val deactivate: () -> Unit,
+    val size: NativeSize,
+    val height: Dp,
 )
 
 data class NativeDynamicTagsTriggerScope(
     val activate: () -> Unit,
     val disabled: Boolean,
+    val size: NativeSize,
+    val height: Dp,
 )
 
 @Stable
@@ -78,6 +79,8 @@ private fun dynamicTagsInputSize(size: NativeSize): NativeSize {
         NativeSize.Large -> NativeSize.Medium
     }
 }
+
+private val NativeDynamicTagsInputWidth = 64.dp
 
 private fun dynamicTagLabel(value: Any): String {
     return when (value) {
@@ -114,6 +117,7 @@ fun NativeDynamicTags(
     val mergedValue = value ?: uncontrolledValue
     var showInput by remember { mutableStateOf(false) }
     var inputValue by remember { mutableStateOf("") }
+    var rootBounds by remember { mutableStateOf<Rect?>(null) }
     val inputController = rememberNativeInputController()
     val focusManager = LocalFocusManager.current
     val dynamicTagsDefaults = NativeThemeDefaults.componentDefaults.dynamicTags
@@ -126,12 +130,8 @@ fun NativeDynamicTags(
     val resolvedDisabled = formFieldState.disabled
     val triggerDisabled = resolvedDisabled || (max != null && mergedValue.size >= max)
     val triggerSize = dynamicTagsInputSize(resolvedSize)
-    val tagHeight = when (resolvedSize) {
-        NativeSize.Tiny -> 20.dp
-        NativeSize.Small -> NativeThemeDefaults.metrics.heightTiny
-        NativeSize.Medium -> NativeThemeDefaults.metrics.heightSmall
-        NativeSize.Large -> NativeThemeDefaults.metrics.heightMedium
-    }
+    val inputWidth = NativeDynamicTagsInputWidth
+    val tagHeight = dynamicTagsTagHeight(resolvedSize)
 
     fun doChange(nextValue: List<Any>) {
         if (value == null) uncontrolledValue = nextValue
@@ -172,12 +172,37 @@ fun NativeDynamicTags(
         }
     }
 
-    Box(
-        modifier = modifier.onPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { event ->
-            if (showInput && event.changes.none { it.isConsumed }) {
-                focusManager.clearFocus(force = true)
+    DisposableEffect(showInput, input, rootBounds) {
+        if (!showInput || input != null) {
+            onDispose {}
+        } else {
+            val listener = AWTEventListener { awtEvent ->
+                val event = awtEvent as? MouseEvent ?: return@AWTEventListener
+                if (event.id != MouseEvent.MOUSE_PRESSED) return@AWTEventListener
+                val bounds = rootBounds ?: return@AWTEventListener
+                val window = SwingUtilities.getWindowAncestor(event.component) ?: return@AWTEventListener
+                val windowLocation = window.locationOnScreen
+                val x = (event.xOnScreen - windowLocation.x).toFloat()
+                val y = (event.yOnScreen - windowLocation.y).toFloat()
+                if (!bounds.contains(androidx.compose.ui.geometry.Offset(x, y))) {
+                    handleDeactivate()
+                }
             }
-        },
+            Toolkit.getDefaultToolkit().addAWTEventListener(listener, AWTEvent.MOUSE_EVENT_MASK)
+            onDispose {
+                Toolkit.getDefaultToolkit().removeAWTEventListener(listener)
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .onGloballyPositioned { rootBounds = it.boundsInWindow() }
+            .onPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { event ->
+                if (showInput && event.changes.none { it.isConsumed }) {
+                    focusManager.clearFocus(force = true)
+                }
+            },
     ) {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -211,7 +236,9 @@ fun NativeDynamicTags(
             if (showInput) {
                 if (input != null) {
                     Box(
-                        modifier = Modifier.heightIn(min = tagHeight),
+                        modifier = Modifier
+                            .height(tagHeight)
+                            .clipToBounds(),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         NativeFormIsolatedContent {
@@ -219,22 +246,27 @@ fun NativeDynamicTags(
                                 NativeDynamicTagsInputScope(
                                     submit = ::handleInputConfirm,
                                     deactivate = ::handleDeactivate,
+                                    size = triggerSize,
+                                    height = tagHeight,
                                 ),
                             )
                         }
                     }
                 } else {
                     Box(
-                        modifier = Modifier.height(tagHeight),
+                        modifier = Modifier
+                            .height(tagHeight)
+                            .clipToBounds(),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         NativeFormIsolatedContent {
                             NativeTextField(
                                 value = inputValue,
                                 onValueChange = { inputValue = it },
-                                modifier = inputModifier.width(64.dp),
+                                modifier = inputModifier.widthIn(min = inputWidth),
                                 placeholder = "",
                                 size = triggerSize,
+                                autosize = true,
                                 controller = inputController,
                                 onEnter = { handleInputConfirm() },
                                 onBlur = { handleDeactivate() },
@@ -245,13 +277,15 @@ fun NativeDynamicTags(
             } else {
                 if (trigger != null) {
                     Box(
-                        modifier = Modifier.heightIn(min = tagHeight),
+                        modifier = Modifier.height(tagHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         trigger(
                             NativeDynamicTagsTriggerScope(
                                 activate = ::handleActivate,
                                 disabled = triggerDisabled,
+                                size = triggerSize,
+                                height = tagHeight,
                             ),
                         )
                     }
@@ -260,10 +294,16 @@ fun NativeDynamicTags(
                         modifier = Modifier.height(tagHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        DefaultDynamicTagsTrigger(
-                            height = tagHeight,
-                            round = round,
+                        NativeButton(
+                            text = "",
+                            modifier = Modifier
+                                .height(tagHeight)
+                                .widthIn(min = tagHeight + 8.dp),
+                            size = triggerSize,
+                            dashed = true,
                             disabled = triggerDisabled,
+                            waveOverflowPadding = 0.dp,
+                            icon = { DynamicTagsPlusGlyph() },
                             onClick = ::handleActivate,
                         )
                     }
@@ -273,86 +313,35 @@ fun NativeDynamicTags(
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun DefaultDynamicTagsTrigger(
-    height: Dp,
-    round: Boolean,
-    disabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = NativeThemeDefaults.palette
-    val metrics = NativeThemeDefaults.metrics
-    val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(if (round) 999.dp else metrics.radiusSmall)
-    val borderColor = when {
-        disabled -> palette.border.copy(alpha = if (palette.isDark) 0.28f else 0.42f)
-        hovered -> palette.primary.copy(alpha = if (palette.isDark) 0.72f else 0.82f)
-        else -> palette.border
-    }
-    val backgroundColor = when {
-        disabled -> Color.Transparent
-        hovered -> palette.cardPressed
-        else -> Color.Transparent
-    }
-    val iconColor = if (disabled) palette.textDisabled else palette.textMuted
-
-    Box(
-        modifier = Modifier
-            .defaultMinSize(minWidth = height, minHeight = height)
-            .height(height)
-            .clip(shape)
-            .background(backgroundColor, shape)
-            .border(width = 1.dp, color = Color.Transparent, shape = shape)
-            .drawWithContent {
-                drawContent()
-                drawRoundRect(
-                    color = borderColor,
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                        x = if (round) size.height / 2f else metrics.radiusSmall.toPx(),
-                        y = if (round) size.height / 2f else metrics.radiusSmall.toPx(),
-                    ),
-                    style = Stroke(
-                        width = 1.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
-                    ),
-                )
-            }
-            .then(
-                if (disabled) {
-                    Modifier
-                } else {
-                    Modifier
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = onClick,
-                        )
-                        .pointerHoverIcon(PointerIcon.Hand)
-                }
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        DynamicTagsPlusGlyph(color = iconColor)
-    }
+private fun dynamicTagsTagHeight(size: NativeSize) = when (size) {
+    NativeSize.Tiny -> NativeThemeDefaults.semantic.tag.heightTiny
+    NativeSize.Small -> NativeThemeDefaults.semantic.tag.heightSmall
+    NativeSize.Medium -> NativeThemeDefaults.semantic.tag.heightMedium
+    NativeSize.Large -> NativeThemeDefaults.semantic.tag.heightLarge
 }
 
 @Composable
-private fun DynamicTagsPlusGlyph(color: Color = NativeThemeDefaults.palette.textMuted) {
+private fun DynamicTagsPlusGlyph(color: Color = Color.Unspecified) {
+    val buttonContentColor = LocalNativeButtonContentColor.current
+    val resolvedColor = when {
+        color != Color.Unspecified -> color
+        buttonContentColor != Color.Unspecified -> buttonContentColor
+        else -> LocalContentColor.current
+    }
     Canvas(modifier = Modifier.size(16.dp)) {
         val centerX = size.width / 2f
         val centerY = size.height / 2f
         val arm = size.minDimension * 0.28f
         drawLine(
-            color = color,
+            color = resolvedColor,
             start = androidx.compose.ui.geometry.Offset(centerX - arm, centerY),
             end = androidx.compose.ui.geometry.Offset(centerX + arm, centerY),
             strokeWidth = 1.8.dp.toPx(),
             cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
         drawLine(
-            color = color,
+            color = resolvedColor,
             start = androidx.compose.ui.geometry.Offset(centerX, centerY - arm),
             end = androidx.compose.ui.geometry.Offset(centerX, centerY + arm),
             strokeWidth = 1.8.dp.toPx(),

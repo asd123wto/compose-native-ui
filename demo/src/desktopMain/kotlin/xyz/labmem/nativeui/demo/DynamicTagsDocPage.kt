@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -21,7 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.nativeui.components.NativeAutoComplete
@@ -41,6 +44,8 @@ import xyz.labmem.nativeui.components.NativeTagText
 import xyz.labmem.nativeui.components.rememberNativeAutoCompleteController
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+
+private val DynamicTagsSlotInputWidth = 220.dp
 
 @Composable
 fun DynamicTagsPageAdvanced() {
@@ -113,10 +118,14 @@ fun DynamicTagsPageAdvanced() {
                     var tags by remember { mutableStateOf(dynamicStringTags("教师", "程序员")) }
                     var inputValue by remember { mutableStateOf("") }
                     val autoCompleteController = rememberNativeAutoCompleteController()
+                    DynamicTagsDescription(
+                        prefix = "你可以替换 ",
+                        code = "dynamic-tags",
+                        suffix = " 的输入或触发元素。",
+                    )
                     NativeDynamicTags(
                         value = tags,
                         onUpdateValue = { tags = it },
-                        tagModifier = Modifier.padding(vertical = 2.dp),
                         max = 3,
                         input = { scope ->
                             LaunchedEffect(Unit) { autoCompleteController.focus() }
@@ -124,8 +133,10 @@ fun DynamicTagsPageAdvanced() {
                                 value = inputValue,
                                 onValueChange = { inputValue = it.orEmpty() },
                                 options = mailOptions(inputValue),
-                                modifier = Modifier.width(108.dp),
-                                size = NativeSize.Small,
+                                modifier = Modifier
+                                    .width(DynamicTagsSlotInputWidth)
+                                    .height(scope.height),
+                                size = scope.size,
                                 placeholder = demoText("邮箱"),
                                 clearAfterSelect = true,
                                 controller = autoCompleteController,
@@ -142,10 +153,12 @@ fun DynamicTagsPageAdvanced() {
                         trigger = { scope ->
                             NativeButton(
                                 text = demoText("添加"),
-                                size = NativeSize.Tiny,
+                                modifier = Modifier.height(scope.height),
+                                size = scope.size,
                                 type = NativeButtonType.Primary,
                                 dashed = true,
                                 disabled = scope.disabled,
+                                waveOverflowPadding = 0.dp,
                                 icon = { DynamicTagsDocPlusGlyph() },
                             ) {
                                 scope.activate()
@@ -158,7 +171,7 @@ fun DynamicTagsPageAdvanced() {
                     description = "通过 renderTag 完全接管每个标签的渲染逻辑。",
                     code = renderTagCode(),
                 ) {
-                    var tags by remember { mutableStateOf(dynamicStringTags("教师", "程序员", "设计师", "摄影师")) }
+                    var tags by remember { mutableStateOf(dynamicStringTags("教师", "程序员")) }
                     NativeDynamicTags(
                         value = tags,
                         onUpdateValue = { tags = it },
@@ -193,6 +206,11 @@ fun DynamicTagsPageAdvanced() {
                             ),
                         )
                     }
+                    DynamicTagsDescription(
+                        prefix = "你可以配置 ",
+                        code = "@create",
+                        suffix = " 来产生 { label, value } 格式的值，注意不要和 string 类型混用。",
+                    )
                     NativeDynamicTags(
                         value = tags,
                         onUpdateValue = { tags = it },
@@ -206,9 +224,14 @@ fun DynamicTagsPageAdvanced() {
                     description = "使用 onCreate 控制创建标签的逻辑。",
                     code = onCreateCode(),
                 ) {
-                    val prefixes = listOf("赋能", "打透", "闭环")
+                    val prefixes = listOf("赋能", "打通", "闭环")
                     var seed by remember { mutableStateOf(0) }
                     var tags by remember { mutableStateOf(emptyList<Any>()) }
+                    DynamicTagsDescription(
+                        prefix = "使用 ",
+                        code = "on-create",
+                        suffix = " 属性控制创建标签的逻辑。",
+                    )
                     NativeDynamicTags(
                         value = tags,
                         onUpdateValue = { tags = it },
@@ -238,6 +261,9 @@ fun DynamicTagsPageAdvanced() {
             DocApiRow("onCreate", "(String) -> Any", "{ it }", "根据输入值创建标签；返回 String 或 NativeDynamicTagsOption。"),
             DocApiRow("renderTag", "Composable slot", "null", "自定义每一个标签的渲染。"),
             DocApiRow("input / trigger", "Composable slot", "null", "替换默认输入元素或触发元素。"),
+            DocApiRow("input scope", "NativeDynamicTagsInputScope", "-", "input slot 参数：submit(value)、deactivate()、size、height；自定义输入建议使用 scope.size 和 scope.height。"),
+            DocApiRow("trigger scope", "NativeDynamicTagsTriggerScope", "-", "trigger slot 参数：activate()、disabled、size、height；自定义触发按钮建议使用 scope.size 和 scope.height。"),
+            DocApiRow("NativeDynamicTagsOption", "data class", "-", "对象格式标签值，包含 label 与 value。"),
             DocApiRow("inputModifier / tagModifier", "Modifier", "Modifier", "Compose 扩展：替代 inputStyle / tagStyle 这类 DOM 样式注入。"),
             DocApiRow("controller", "NativeDynamicTagsController?", "null", "activate / deactivate 方法。"),
         ),
@@ -255,6 +281,34 @@ private fun dynamicTagsCard(
     code: String,
     content: @Composable ColumnScope.() -> Unit,
 ): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
+
+@Composable
+private fun DynamicTagsDescription(
+    prefix: String,
+    code: String,
+    suffix: String,
+) {
+    val palette = NativeThemeDefaults.palette
+    Text(
+        text = buildAnnotatedString {
+            append(demoText(prefix))
+            withStyle(
+                SpanStyle(
+                    background = palette.cardAlt,
+                    color = palette.text,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                ),
+            ) {
+                append(code)
+            }
+            append(demoText(suffix))
+        },
+        color = palette.text,
+        fontSize = 14.sp,
+        lineHeight = 22.sp,
+    )
+}
 
 private fun dynamicStringTags(vararg labels: String): List<Any> = labels.map { it as Any }
 
@@ -340,7 +394,6 @@ private fun formCode(): String = """
 """.trimIndent()
 
 private fun slotCode(): String = """
-    // 自定义输入区和触发按钮。
     var tags by remember { mutableStateOf(listOf<Any>("教师", "程序员")) }
     var inputValue by remember { mutableStateOf("") }
     NativeDynamicTags(
@@ -352,8 +405,12 @@ private fun slotCode(): String = """
                 value = inputValue,
                 onValueChange = { inputValue = it.orEmpty() },
                 options = mailOptions(inputValue),
-                size = NativeSize.Small,
+                modifier = Modifier
+                    .width(220.dp)
+                    .height(scope.height),
+                size = scope.size,
                 placeholder = "邮箱",
+                clearAfterSelect = true,
                 onSelect = {
                     scope.submit(it)
                     inputValue = ""
@@ -367,10 +424,12 @@ private fun slotCode(): String = """
         trigger = { scope ->
             NativeButton(
                 text = "添加",
-                size = NativeSize.Small,
+                modifier = Modifier.height(scope.height),
                 type = NativeButtonType.Primary,
+                size = scope.size,
                 dashed = true,
                 disabled = scope.disabled,
+                waveOverflowPadding = 0.dp,
             ) {
                 scope.activate()
             }
@@ -380,7 +439,7 @@ private fun slotCode(): String = """
 
 private fun renderTagCode(): String = """
     // 完全自定义标签渲染与关闭逻辑。
-    var tags by remember { mutableStateOf(listOf<Any>("教师", "程序员", "设计师", "摄影师")) }
+    var tags by remember { mutableStateOf(listOf<Any>("教师", "程序员")) }
     NativeDynamicTags(
         value = tags,
         onUpdateValue = { tags = it },
@@ -426,7 +485,7 @@ private fun optionFormatCode(): String = """
 
 private fun onCreateCode(): String = """
     // 自定义创建逻辑，为新标签追加业务前缀。
-    val prefixes = listOf("赋能", "打透", "闭环")
+    val prefixes = listOf("赋能", "打通", "闭环")
     var seed by remember { mutableStateOf(0) }
     var tags by remember { mutableStateOf(emptyList<Any>()) }
     NativeDynamicTags(

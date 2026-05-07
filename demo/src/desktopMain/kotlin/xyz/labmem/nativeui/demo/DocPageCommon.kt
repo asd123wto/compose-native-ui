@@ -42,7 +42,11 @@ import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeCard
 import xyz.labmem.nativeui.components.NativeCollapseTransition
+import xyz.labmem.nativeui.components.NativeGrid
+import xyz.labmem.nativeui.components.NativeGridItem
+import xyz.labmem.nativeui.components.NativeResponsiveInt
 import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeSpace
 import xyz.labmem.nativeui.core.NativeCardSize
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
@@ -211,27 +215,16 @@ fun DocCardGrid(cards: @Composable () -> List<DocDemoCardSpec>) {
             frameDelay = 1,
         )
         val visibleCards = remember(cardList, revealCount) { cardList.take(revealCount) }
-        val leftCards = remember(visibleCards) { visibleCards.filterIndexed { index, _ -> index % 2 == 0 } }
-        val rightCards = remember(visibleCards) { visibleCards.filterIndexed { index, _ -> index % 2 == 1 } }
 
-        Row(
+        NativeGrid(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
+            cols = 2,
+            colsResponsive = NativeResponsiveInt(xs = 1, s = 1, m = 1, l = 2),
+            xGap = 12.dp,
+            yGap = 12.dp,
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                leftCards.forEach { spec ->
-                    DocDemoCard(spec)
-                }
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                rightCards.forEach { spec ->
+            visibleCards.forEach { spec ->
+                NativeGridItem {
                     DocDemoCard(spec)
                 }
             }
@@ -307,6 +300,14 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
             )
         },
     ) {
+        if (spec.description.isNotBlank()) {
+            Text(
+                text = demoText(spec.description),
+                color = palette.text,
+                fontSize = 14.sp,
+                lineHeight = 22.sp,
+            )
+        }
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -338,13 +339,9 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
 @Composable
 fun DocDemoRow(
     spacing: Dp = 10.dp,
-    content: @Composable RowScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(spacing),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+    NativeSpace(horizontalSize = spacing, verticalSize = 10.dp, content = content)
 }
 
 @Composable

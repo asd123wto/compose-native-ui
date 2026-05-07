@@ -2,6 +2,7 @@ package xyz.labmem.nativeui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 internal fun buildButtonToneTokens(
     accent: Color,
@@ -160,6 +161,184 @@ internal fun buildSelectTokens(palette: NativePalette): NativeSelectTokens {
         tagText = palette.text,
         groupText = palette.textMuted,
         emptyText = palette.textMuted,
+        fontSizeTiny = 12.sp,
+        fontSizeSmall = 14.sp,
+        fontSizeMedium = 14.sp,
+        fontSizeLarge = 15.sp,
+        menuFontSizeTiny = 12.sp,
+        menuFontSizeSmall = 14.sp,
+        menuFontSizeMedium = 14.sp,
+        menuFontSizeLarge = 15.sp,
+        paddingSingleStart = 12.dp,
+        paddingSingleEnd = 26.dp,
+        paddingMultipleStart = 12.dp,
+        paddingMultipleEnd = 26.dp,
+        paddingMultipleTop = 3.dp,
+        paddingMultipleBottom = 0.dp,
+        suffixRight = 10.dp,
+        suffixReservedWidth = 26.dp,
+        arrowSize = 16.dp,
+        clearSize = 16.dp,
+        menuVerticalPadding = 4.dp,
+        menuOptionHorizontalPadding = 12.dp,
+        menuOptionCheckExtraWidth = 20.dp,
+        menuOptionBackgroundInset = 4.dp,
+        menuMaxOptionCount = 7.6f,
+        loadingSize = 18.dp,
+        loadingPaddingHorizontal = 32.dp,
+        loadingPaddingVertical = 12.dp,
+        headerActionPaddingHorizontal = 12.dp,
+        headerActionPaddingVertical = 8.dp,
+    )
+}
+
+private fun nativeTagToneTokens(
+    color: Color,
+    colorBordered: Color,
+    border: Color,
+    text: Color,
+    closeIcon: Color,
+    closeIconHover: Color,
+    closeIconPressed: Color,
+    closeColorHover: Color,
+    closeColorPressed: Color,
+): NativeTagTypeTokens {
+    return NativeTagTypeTokens(
+        color = color,
+        colorBordered = colorBordered,
+        border = border,
+        text = text,
+        closeIcon = closeIcon,
+        closeIconHover = closeIconHover,
+        closeIconPressed = closeIconPressed,
+        closeColorHover = closeColorHover,
+        closeColorPressed = closeColorPressed,
+    )
+}
+
+internal fun buildTagTokens(palette: NativePalette): NativeTagTokens {
+    val baseColor = if (palette.isDark) Color.Black else Color.White
+    val defaultCloseIcon = if (palette.isDark) Color.White.copy(alpha = 0.52f) else Color(0xFF595959)
+    val defaultCloseIconHover = if (palette.isDark) Color.White.copy(alpha = 0.72f) else Color(0xFF262626)
+    val defaultCloseIconPressed = if (palette.isDark) Color.White.copy(alpha = 0.52f) else Color(0xFF595959)
+    val closeColorHover = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.09f)
+    val closeColorPressed = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.13f)
+    fun typed(
+        tone: Color,
+        colorAlpha: Float,
+        colorBorderedAlpha: Float,
+        borderAlpha: Float,
+        closeColorHoverAlpha: Float = 0.12f,
+        closeColorPressedAlpha: Float = 0.18f,
+        closeIconColor: Color = tone,
+    ): NativeTagTypeTokens {
+        return nativeTagToneTokens(
+            color = tone.copy(alpha = colorAlpha),
+            colorBordered = if (palette.isDark) Color.Transparent else tone.copy(alpha = colorBorderedAlpha),
+            border = tone.copy(alpha = borderAlpha),
+            text = tone,
+            closeIcon = closeIconColor,
+            closeIconHover = closeIconColor,
+            closeIconPressed = closeIconColor,
+            closeColorHover = tone.copy(alpha = closeColorHoverAlpha),
+            closeColorPressed = tone.copy(alpha = closeColorPressedAlpha),
+        )
+    }
+    val typedAlpha = if (palette.isDark) 0.16f else 0.12f
+    val warningAlpha = if (palette.isDark) 0.16f else 0.15f
+    return NativeTagTokens(
+        default = nativeTagToneTokens(
+            color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFEEEEEE),
+            colorBordered = if (palette.isDark) Color.Transparent else Color(0xFFFAFAFC),
+            border = palette.border,
+            text = palette.text,
+            closeIcon = defaultCloseIcon,
+            closeIconHover = defaultCloseIconHover,
+            closeIconPressed = defaultCloseIconPressed,
+            closeColorHover = closeColorHover,
+            closeColorPressed = closeColorPressed,
+        ),
+        primary = typed(
+            tone = palette.primary,
+            colorAlpha = typedAlpha,
+            colorBorderedAlpha = if (palette.isDark) 0f else 0.10f,
+            borderAlpha = 0.30f,
+            closeIconColor = if (palette.isDark) palette.primary.copy(alpha = 0.70f) else palette.primary,
+            closeColorHoverAlpha = if (palette.isDark) 0.16f else 0.12f,
+            closeColorPressedAlpha = if (palette.isDark) 0.12f else 0.18f,
+        ),
+        info = typed(
+            tone = palette.info,
+            colorAlpha = typedAlpha,
+            colorBorderedAlpha = if (palette.isDark) 0f else 0.10f,
+            borderAlpha = 0.30f,
+            closeIconColor = if (palette.isDark) palette.info.copy(alpha = 0.70f) else palette.info,
+            closeColorHoverAlpha = if (palette.isDark) 0.16f else 0.12f,
+            closeColorPressedAlpha = if (palette.isDark) 0.12f else 0.18f,
+        ),
+        success = typed(
+            tone = palette.success,
+            colorAlpha = typedAlpha,
+            colorBorderedAlpha = if (palette.isDark) 0f else 0.10f,
+            borderAlpha = 0.30f,
+            closeIconColor = if (palette.isDark) palette.success.copy(alpha = 0.70f) else palette.success,
+            closeColorHoverAlpha = if (palette.isDark) 0.16f else 0.12f,
+            closeColorPressedAlpha = if (palette.isDark) 0.12f else 0.18f,
+        ),
+        warning = typed(
+            tone = palette.warning,
+            colorAlpha = warningAlpha,
+            colorBorderedAlpha = if (palette.isDark) 0f else 0.12f,
+            borderAlpha = if (palette.isDark) 0.30f else 0.35f,
+            closeIconColor = if (palette.isDark) palette.warning.copy(alpha = 0.70f) else palette.warning,
+            closeColorHoverAlpha = if (palette.isDark) 0.16f else 0.12f,
+            closeColorPressedAlpha = if (palette.isDark) 0.11f else 0.18f,
+        ),
+        error = typed(
+            tone = palette.error,
+            colorAlpha = if (palette.isDark) 0.16f else 0.10f,
+            colorBorderedAlpha = if (palette.isDark) 0f else 0.08f,
+            borderAlpha = if (palette.isDark) 0.30f else 0.23f,
+            closeIconColor = if (palette.isDark) palette.error.copy(alpha = 0.70f) else palette.error,
+            closeColorHoverAlpha = if (palette.isDark) 0.16f else 0.12f,
+            closeColorPressedAlpha = if (palette.isDark) 0.12f else 0.18f,
+        ),
+        checkableText = NativeInteractionColors(
+            rest = palette.text,
+            hover = palette.text,
+            pressed = palette.text,
+        ),
+        checkedText = baseColor,
+        checkableBackground = NativeInteractionColors(
+            rest = Color.Transparent,
+            hover = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color(0x172E3338),
+            pressed = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color(0x212E3338),
+        ),
+        checkedBackground = NativeInteractionColors(
+            rest = palette.primary,
+            hover = palette.primaryHover,
+            pressed = palette.primaryPressed,
+        ),
+        disabledOpacity = if (palette.isDark) 0.38f else 0.5f,
+        borderRadius = 3.dp,
+        closeBorderRadius = 3.dp,
+        fontWeightStrong = 600,
+        heightTiny = 16.dp,
+        heightSmall = 22.dp,
+        heightMedium = 28.dp,
+        heightLarge = 34.dp,
+        fontSizeTiny = 12.sp,
+        fontSizeSmall = 12.sp,
+        fontSizeMedium = 14.sp,
+        fontSizeLarge = 14.sp,
+        closeSizeTiny = 16.dp,
+        closeSizeSmall = 16.dp,
+        closeSizeMedium = 18.dp,
+        closeSizeLarge = 18.dp,
+        closeIconSizeTiny = 12.dp,
+        closeIconSizeSmall = 12.dp,
+        closeIconSizeMedium = 14.dp,
+        closeIconSizeLarge = 14.dp,
     )
 }
 
@@ -404,6 +583,7 @@ internal fun buildSliderTokens(palette: NativePalette): NativeSliderTokens {
             pressed = palette.primaryPressed,
         ),
         fillDisabled = if (palette.isDark) palette.primarySuppl.copy(alpha = 0.42f) else palette.primary.copy(alpha = 0.36f),
+        disabledOpacity = if (palette.isDark) 0.38f else 0.5f,
         thumbBackground = Color(0xFFFFFFFF),
         thumbBorder = NativeInteractionColors(
             rest = if (palette.isDark) Color(0x24FFFFFF) else Color(0x24000000),
@@ -561,6 +741,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         button = buildButtonTokens(palette),
         input = buildInputTokens(palette),
         select = buildSelectTokens(palette),
+        tag = buildTagTokens(palette),
         dropdown = buildDropdownTokens(palette),
         menu = buildMenuTokens(palette),
         switch = buildSwitchTokens(palette),

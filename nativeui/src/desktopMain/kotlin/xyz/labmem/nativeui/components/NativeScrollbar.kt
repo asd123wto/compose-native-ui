@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -214,6 +215,7 @@ internal fun NativeLazyVerticalScrollbar(
     size: Dp = Dp.Unspecified,
     yPlacement: NativeScrollbarYPlacement = NativeScrollbarYPlacement.Right,
     visible: Boolean = true,
+    itemSize: Dp = Dp.Unspecified,
 ) {
     val tokens = NativeThemeDefaults.semantic.scrollbar
     val resolvedSize = size.takeOrElse { tokens.width }
@@ -236,6 +238,7 @@ internal fun NativeLazyVerticalScrollbar(
             NativeLazyVerticalScrollbarThumb(
                 state = state,
                 size = resolvedSize,
+                itemSize = itemSize,
             )
         }
     }
@@ -307,6 +310,7 @@ private fun NativeVerticalScrollbarThumb(
             state.scrollTo((state.value + scrollDelta).roundToInt().coerceIn(0, state.maxValue))
         }
     }
+    val currentScrollByThumb by rememberUpdatedState(::scrollByThumb)
     Box(
         modifier = Modifier
             .width(size)
@@ -320,10 +324,10 @@ private fun NativeVerticalScrollbarThumb(
                 .height(with(density) { thumbHeightPx.toDp() })
                 .onPointerEvent(PointerEventType.Enter) { hovered = true }
                 .onPointerEvent(PointerEventType.Exit) { hovered = false }
-                .pointerInput(state.maxValue, maxOffset) {
+                .pointerInput(state.maxValue) {
                     detectDragGestures { change, dragAmount ->
                         change.consume()
-                        scrollByThumb(dragAmount.y)
+                        currentScrollByThumb(dragAmount.y)
                     }
                 }
                 .background(if (hovered) tokens.colorHover else tokens.color, RoundedCornerShape(tokens.borderRadius)),
@@ -336,6 +340,7 @@ private fun NativeVerticalScrollbarThumb(
 private fun NativeLazyVerticalScrollbarThumb(
     state: LazyListState,
     size: Dp,
+    itemSize: Dp,
 ) {
     val layoutInfo = state.layoutInfo
     val totalItemsCount = layoutInfo.totalItemsCount
@@ -345,18 +350,22 @@ private fun NativeLazyVerticalScrollbarThumb(
     val viewportHeightPx = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).coerceAtLeast(0)
     if (viewportHeightPx <= 0) return
 
-    val averageItemSizePx = visibleItems
-        .map { it.size }
-        .average()
-        .takeIf { !it.isNaN() && it > 0.0 }
-        ?: return
+    val density = LocalDensity.current
+    val averageItemSizePx = if (itemSize != Dp.Unspecified) {
+        with(density) { itemSize.toPx() }.toDouble().takeIf { it > 0.0 } ?: return
+    } else {
+        visibleItems
+            .map { it.size }
+            .average()
+            .takeIf { !it.isNaN() && it > 0.0 }
+            ?: return
+    }
     val estimatedContentHeightPx = max(
         viewportHeightPx.toFloat(),
         (averageItemSizePx * totalItemsCount).toFloat(),
     )
     if (estimatedContentHeightPx <= viewportHeightPx) return
 
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val tokens = NativeThemeDefaults.semantic.scrollbar
     var hovered by remember { mutableStateOf(false) }
@@ -375,22 +384,62 @@ private fun NativeLazyVerticalScrollbarThumb(
     val maxOffset = (railHeightPx - thumbHeightPx).coerceAtLeast(0)
     val offsetPx = (scrollFraction * maxOffset).roundToInt()
 
-    fun scrollByThumb(delta: Float) {
-        if (maxOffset <= 0 || averageItemSizePx <= 0.0) return
-        val targetScrollPx = (scrolledPx + (delta / maxOffset.toFloat()) * maxScrollPx)
-            .coerceIn(0.0, maxScrollPx.toDouble())
-        val targetIndex = floor(targetScrollPx / averageItemSizePx).toInt().coerceIn(0, (totalItemsCount - 1).coerceAtLeast(0))
-        val targetOffset = (targetScrollPx - targetIndex * averageItemSizePx).roundToInt().coerceAtLeast(0)
+    fun scrollToAbsolute(targetScrollPx: Double) {
+        if (averageItemSizePx <= 0.0) return
+        val coercedTarget = targetScrollPx.coerceIn(0.0, maxScrollPx.toDouble())
+        val targetIndex = floor(coercedTarget / averageItemSizePx).toInt().coerceIn(0, (totalItemsCount - 1).coerceAtLeast(0))
+        val targetOffset = (coercedTarget - targetIndex * averageItemSizePx).roundToInt().coerceAtLeast(0)
         scope.launch {
             state.scrollToItem(targetIndex, targetOffset)
         }
+    }
+    val currentScrollToAbsolute by rememberUpdatedState(::scrollToAbsolute)
+    val currentScrolledPx by rememberUpdatedState(scrolledPx)
+    val currentMaxScrollPx by rememberUpdatedState(maxScrollPx)
+    val currentMaxOffset by rememberUpdatedState(maxOffset)
+    val currentThumbOffsetPx by rememberUpdatedState(offsetPx)
+    val currentThumbHeightPx by rememberUpdatedState(thumbHeightPx)
+
+    val currentJumpToFraction by rememberUpdatedState { fraction: Float ->
+        currentScrollToAbsolute((fraction.coerceIn(0f, 1f) * currentMaxScrollPx).toDouble())
+    }
+    val currentDragTo by rememberUpdatedState { startScrollPx: Double, dragPx: Float ->
+        val maxOffsetValue = currentMaxOffset
+        if (maxOffsetValue <= 0) return@rememberUpdatedState
+        currentScrollToAbsolute(startScrollPx + ((dragPx / maxOffsetValue.toFloat()) * currentMaxScrollPx).toDouble())
     }
 
     Box(
         modifier = Modifier
             .width(size)
             .fillMaxHeight()
-            .padding(vertical = NativeScrollbarRailInlineInset),
+            .padding(vertical = NativeScrollbarRailInlineInset)
+            .pointerInput(totalItemsCount) {
+                var dragStartScrollPx = 0.0
+                var accumulatedDragPx = 0f
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        accumulatedDragPx = 0f
+                        val thumbTop = currentThumbOffsetPx
+                        val thumbBottom = thumbTop + currentThumbHeightPx
+                        val maxOffsetValue = currentMaxOffset
+                        val hitsThumb = offset.y >= thumbTop && offset.y <= thumbBottom
+                        dragStartScrollPx = if (maxOffsetValue > 0 && !hitsThumb) {
+                            val target = ((offset.y - currentThumbHeightPx / 2f) / maxOffsetValue.toFloat())
+                                .coerceIn(0f, 1f) * currentMaxScrollPx
+                            currentJumpToFraction((offset.y - currentThumbHeightPx / 2f) / maxOffsetValue.toFloat())
+                            target.toDouble()
+                        } else {
+                            currentScrolledPx
+                        }
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        accumulatedDragPx += dragAmount.y
+                        currentDragTo(dragStartScrollPx, accumulatedDragPx)
+                    },
+                )
+            },
     ) {
         Box(
             modifier = Modifier
@@ -399,12 +448,6 @@ private fun NativeLazyVerticalScrollbarThumb(
                 .height(with(density) { thumbHeightPx.toDp() })
                 .onPointerEvent(PointerEventType.Enter) { hovered = true }
                 .onPointerEvent(PointerEventType.Exit) { hovered = false }
-                .pointerInput(totalItemsCount, maxOffset, averageItemSizePx) {
-                    detectDragGestures { change, dragAmount ->
-                        change.consume()
-                        scrollByThumb(dragAmount.y)
-                    }
-                }
                 .background(if (hovered) tokens.colorHover else tokens.color, RoundedCornerShape(tokens.borderRadius)),
         )
     }

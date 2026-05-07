@@ -95,7 +95,7 @@ fun main() {
         var searchShortcutSeed by remember { mutableStateOf(0) }
         val windowState = rememberWindowState(
             position = WindowPosition.Aligned(UiAlignment.Center),
-            size = DpSize(1440.dp, 1000.dp),
+            size = DpSize(1660.dp, 1000.dp),
         )
         val systemDark = isSystemInDarkTheme()
         val useDarkTheme = when (themeMode) {
