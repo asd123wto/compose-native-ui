@@ -32,19 +32,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.demo.generated.resources.Res
@@ -57,6 +48,7 @@ import xyz.labmem.nativeui.components.NativeSelectEntry
 import xyz.labmem.nativeui.components.NativeSelectGroupOption
 import xyz.labmem.nativeui.components.NativeSelectOption
 import xyz.labmem.nativeui.components.NativeSelectPlacement
+import xyz.labmem.nativeui.components.NativeTooltip
 import xyz.labmem.nativeui.components.rememberNativeSelectController
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
@@ -842,85 +834,10 @@ private fun SelectMoodTag(option: NativeSelectOption, onClose: () -> Unit) {
 
 @Composable
 private fun SelectDemoTooltip(text: String, content: @Composable () -> Unit) {
-    var hovered by remember(text) { mutableStateOf(false) }
-    var anchorBounds by remember(text) { mutableStateOf(IntRect.Zero) }
-    Box(
-        modifier = Modifier
-            .onGloballyPositioned { anchorBounds = it.boundsInWindow().toIntRect() }
-            .pointerHoverToggle(
-                onEnter = { hovered = true },
-                onExit = { hovered = false },
-            ),
-    ) {
+    NativeTooltip(tooltip = text) {
         content()
-        if (hovered && anchorBounds != IntRect.Zero) {
-            Popup(
-                popupPositionProvider = remember(anchorBounds) { SelectTooltipPositionProvider(anchorBounds) },
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnClickOutside = false,
-                    dismissOnBackPress = false,
-                ),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .background(Color(0xFF1F2225), RoundedCornerShape(6.dp))
-                            .border(1.dp, Color(0x1A000000), RoundedCornerShape(6.dp)),
-                    ) {
-                        Text(
-                            text = text,
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                        )
-                    }
-                    androidx.compose.foundation.Canvas(modifier = Modifier.size(10.dp, 5.dp)) {
-                        val path = Path().apply {
-                            moveTo(0f, 0f)
-                            lineTo(size.width / 2f, size.height)
-                            lineTo(size.width, 0f)
-                            close()
-                        }
-                        drawPath(path, Color(0xFF1F2225))
-                    }
-                }
-            }
-        }
     }
 }
-
-private fun Modifier.pointerHoverToggle(onEnter: () -> Unit, onExit: () -> Unit): Modifier =
-    this
-        .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Enter) { onEnter() }
-        .onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Exit) { onExit() }
-
-private class SelectTooltipPositionProvider(
-    private val anchorBounds: IntRect,
-    private val gap: Int = 4,
-    private val margin: Int = 8,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val x = (this.anchorBounds.left + (this.anchorBounds.width - popupContentSize.width) / 2)
-            .coerceIn(margin, windowSize.width - popupContentSize.width - margin)
-        val topY = this.anchorBounds.top - popupContentSize.height - gap
-        val bottomY = this.anchorBounds.bottom + gap
-        val y = if (topY >= margin) topY else bottomY.coerceAtMost(windowSize.height - popupContentSize.height - margin)
-        return IntOffset(x, y)
-    }
-}
-
-private fun androidx.compose.ui.geometry.Rect.toIntRect(): IntRect = IntRect(
-    left = left.toInt(),
-    top = top.toInt(),
-    right = right.toInt(),
-    bottom = bottom.toInt(),
-)
 
 private fun basicSelectCode() = """
     val options = rubberSoulOptions().map { it as NativeSelectEntry }

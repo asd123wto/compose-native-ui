@@ -51,8 +51,8 @@ private val mentionBasicOptions = listOf(
     NativeMentionOption(value = "star-kirby", label = "star-kirby"),
     NativeMentionOption(value = "广东路", label = demoStaticText("广东路")),
     NativeMentionOption(
-        value = "颐和园路 5 号",
-        label = demoStaticText("颐和园路 5 号"),
+        value = "颐和园路5号",
+        label = demoStaticText("颐和园路5号"),
         render = { state ->
             BasicMentionOptionRow(text = state.option.value)
         },
@@ -66,8 +66,8 @@ private val mentionUserOptions = listOf(
 )
 
 private val mentionHashOptions = listOf(
-    NativeMentionOption(value = "今天也要早睡", label = demoStaticText("今天也要早睡")),
-    NativeMentionOption(value = "也要按时吃饭", label = demoStaticText("也要按时吃饭")),
+    NativeMentionOption(value = "它烫不了你的舌", label = demoStaticText("它烫不了你的舌")),
+    NativeMentionOption(value = "也烧不了你的口", label = demoStaticText("也烧不了你的口")),
     NativeMentionOption(value = "喝醉吧", label = demoStaticText("喝醉吧")),
     NativeMentionOption(value = "不要回头", label = demoStaticText("不要回头")),
 )
@@ -82,12 +82,12 @@ fun MentionPageAdvanced(
     )
 
 
-    DocSection(title = "组件示例") {
+    DocSection(title = "演示") {
         DocCardGrid {
             listOf(
                 mentionCard(
-                    title = "基础用法",
-                    description = "最基础的提及输入。最后一项演示了单个 option 的自定义渲染。",
+                    title = "基本用法",
+                    description = "如果 label 是回调函数，输入匹配则会根据 value 进行匹配。",
                     code = basicMentionCode(),
                 ) {
                     NativeMention(
@@ -98,7 +98,7 @@ fun MentionPageAdvanced(
                 },
                 mentionCard(
                     title = "文本区域",
-                    description = "将 type 设为 textarea。普通文本区域保持可拖动，和项目里的 textarea 一致。",
+                    description = "将 type 设为 textarea。",
                     code = textareaMentionCode(),
                 ) {
                     NativeMention(
@@ -108,15 +108,15 @@ fun MentionPageAdvanced(
                     )
                 },
                 mentionCard(
-                    title = "异步加载",
-                    description = "通过 onSearch 异步刷新选项，并显示 loading 状态。",
+                    title = "远程加载",
+                    description = "异步加载选项。",
                     code = asyncMentionCode(),
                 ) {
                     AsyncMentionDemo()
                 },
                 mentionCard(
                     title = "自动换行",
-                    description = "文本区域可以通过 autosize 自动增高。这个模式默认最小一行，对齐 naive-ui。",
+                    description = "",
                     code = autosizeMentionCode(),
                 ) {
                     NativeMention(
@@ -128,14 +128,14 @@ fun MentionPageAdvanced(
                 },
                 mentionCard(
                     title = "配合表单",
-                    description = "和 Form 组合使用，校验触发时机沿用项目已有表单能力。",
+                    description = "",
                     code = formMentionCode(),
                 ) {
                     MentionFormDemo(onPushMessage = onPushMessage)
                 },
                 mentionCard(
                     title = "控制菜单渲染",
-                    description = "通过 renderLabel 自定义菜单项渲染。",
+                    description = "如果选项的 label 不是字符串，默认情况下会使用 value 进行匹配。",
                     code = renderLabelMentionCode(),
                 ) {
                     NativeMention(
@@ -148,21 +148,21 @@ fun MentionPageAdvanced(
                 },
                 mentionCard(
                     title = "自定义触发字符",
-                    description = "通过 prefix 指定多个触发字符，并根据前缀切换选项来源。",
+                    description = "使用 prefix 设定触发字符。",
                     code = customPrefixMentionCode(),
                 ) {
                     CustomPrefixMentionDemo()
                 },
                 mentionCard(
                     title = "手动 Focus 和 Blur",
-                    description = "通过 controller 手动触发 focus 和 blur。",
+                    description = "可能你想要手动 focus 和 blur。",
                     code = manualTriggerMentionCode(),
                 ) {
                     ManualTriggerMentionDemo()
                 },
                 mentionCard(
                     title = "验证状态",
-                    description = "Mention 也可以脱离表单单独展示 warning 和 error 状态。",
+                    description = "输入的验证状态可以脱离表单使用。",
                     code = statusMentionCode(),
                 ) {
                     MentionStatusDemo()
@@ -183,25 +183,27 @@ fun MentionPageAdvanced(
             DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
             DocApiRow("value / defaultValue", "String? / String", "null / \"\"", "受控值和非受控默认值。"),
             DocApiRow("loading", "Boolean", "false", "菜单是否显示加载状态。"),
-            DocApiRow("prefix", "String / List<String>", "\"@\"", "触发提及的前缀；支持单值和多值。"),
+            DocApiRow("prefix", "String / List<String>", "\"@\"", "触发提及的前缀；支持单值和多值，当前按单字符使用。"),
             DocApiRow("placeholder", "String", "\"\"", "占位文本。"),
             DocApiRow("placement", "NativeMentionPlacement", "BottomStart", "菜单弹出位置。"),
             DocApiRow("menuMaxHeight", "Dp", "224.dp", "菜单最大高度。"),
-            DocApiRow("menuScrollConfig", "NativeMentionMenuScrollConfig", "enabled=true, width=4.dp", "Compose 化菜单滚动条配置。"),
+            DocApiRow("menuScrollConfig", "NativeMentionMenuScrollConfig", "enabled=true, width=4.dp", "对应 Naive UI scrollbar-props 的 Compose 化滚动条配置。"),
             DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem 或 Input 全局默认，最终默认 Medium。"),
             DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default。"),
             DocApiRow("renderLabel", "@Composable (NativeMentionRenderState) -> Unit", "null", "自定义菜单项标签渲染。"),
             DocApiRow("filter", "(String, NativeMentionOption) -> Boolean", "内置 startsWith 过滤", "根据 pattern 决定显示哪些选项。"),
-            DocApiRow("empty", "@Composable (() -> Unit)?", "null", "菜单无数据时的自定义内容。"),
+            DocApiRow("empty", "@Composable (() -> Unit)?", "null", "菜单无数据时的自定义 slot。"),
             DocApiRow("controller", "NativeMentionController?", "null", "提供 focus() / blur()。"),
+            DocApiRow("scrollbar-props", "-", "-", "已用 menuScrollConfig 表达，不暴露 DOM 滚动条 props。"),
             DocApiRow("to", "-", "-", "Web/DOM 专属容器挂载能力；Compose Desktop 当前不提供 1:1 对应。"),
+            DocApiRow("internal-debug", "-", "-", "Naive UI 内部调试属性，Compose 侧不作为公开 API。"),
         ),
         eventRows = listOf(
             DocApiRow("onUpdateValue", "((String) -> Unit)?", "null", "输入值变化时触发。"),
             DocApiRow("onUpdateShow", "((Boolean) -> Unit)?", "null", "菜单显示状态变化时触发。"),
             DocApiRow("onSearch", "((String, String) -> Unit)?", "null", "pattern 或 prefix 变化时触发。"),
             DocApiRow("onSelect", "((NativeMentionOption, String) -> Unit)?", "null", "选中菜单项时触发。"),
-            DocApiRow("onFocus / onBlur", "((NativeMentionFocusEvent) -> Unit)?", "null", "输入框 focus / blur 时触发。"),
+            DocApiRow("onFocus / onBlur", "((NativeMentionFocusEvent) -> Unit)?", "null", "输入框 focus / blur 时触发；Compose 侧事件携带当前值与输入类型。"),
         ),
     )
 
@@ -212,6 +214,23 @@ fun MentionPageAdvanced(
             DocApiRow("label", "String", "value", "默认展示文本。"),
             DocApiRow("disabled", "Boolean", "false", "是否禁用该选项。"),
             DocApiRow("render", "@Composable (NativeMentionRenderState) -> Unit", "null", "对单个选项做自定义渲染。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "NativeMentionRenderState API",
+        rows = listOf(
+            DocApiRow("option", "NativeMentionOption", "-", "当前渲染的选项。"),
+            DocApiRow("highlighted", "Boolean", "-", "当前选项是否处于 pending / hover 高亮状态。"),
+            DocApiRow("onSelect", "() -> Unit", "-", "自定义渲染中主动选择当前选项。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "NativeMentionFocusEvent API",
+        rows = listOf(
+            DocApiRow("value", "String", "-", "focus / blur 触发时输入框中的文本。"),
+            DocApiRow("type", "NativeMentionType", "-", "当前输入框类型。"),
         ),
     )
 
@@ -239,6 +258,24 @@ fun MentionPageAdvanced(
         ),
     )
 
+    DocApiSection(
+        title = "NativeMentionType",
+        rows = listOf(
+            DocApiRow("Text", "-", "-", "单行输入。"),
+            DocApiRow("Textarea", "-", "-", "多行文本区域。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "NativeMentionPlacement",
+        rows = listOf(
+            DocApiRow("TopStart / Top / TopEnd", "-", "-", "菜单显示在光标上方。"),
+            DocApiRow("BottomStart / Bottom / BottomEnd", "-", "-", "菜单显示在光标下方。"),
+            DocApiRow("LeftStart / Left / LeftEnd", "-", "-", "菜单显示在光标左侧。"),
+            DocApiRow("RightStart / Right / RightEnd", "-", "-", "菜单显示在光标右侧。"),
+        ),
+    )
+
 }
 
 @Composable
@@ -258,7 +295,7 @@ private fun AsyncMentionDemo() {
             loading = true
             searchJob = scope.launch {
                 delay(1500)
-                options = listOf("今天也要早睡", "也要按时吃饭", "喝醉吧", "不要回头").map {
+                options = listOf("它烫不了你的舌", "也烧不了你的口", "喝醉吧", "不要回头").map {
                     NativeMentionOption(
                         value = pattern + it,
                         label = pattern + it,
@@ -464,8 +501,9 @@ private fun basicMentionCode(): String = """
         NativeMentionOption(value = "star-kirby", label = "star-kirby"),
         NativeMentionOption(value = "广东路", label = "广东路"),
         NativeMentionOption(
-            value = "颐和园路 5 号",
-            label = "颐和园路 5 号",
+            value = "颐和园路5号",
+            label = "颐和园路5号",
+            // option.render 只影响当前选项；全局 renderLabel 会优先接管菜单渲染。
             render = { state ->
                 BasicMentionOptionRow(text = state.option.value)
             },
@@ -481,6 +519,7 @@ private fun basicMentionCode(): String = """
 
 private fun textareaMentionCode(): String = """
     NativeMention(
+        // Naive UI 使用 type="textarea"；Compose 侧使用枚举表达。
         type = NativeMentionType.Textarea,
         options = mentionBasicOptions,
         placeholder = "输入 @ 触发提及",
@@ -497,11 +536,12 @@ private fun asyncMentionCode(): String = """
         defaultValue = "@",
         loading = loading,
         placeholder = "输入 @ 触发异步搜索",
+        // pattern 是 prefix 后的输入内容，prefix 是当前触发字符。
         onSearch = { pattern, _ ->
             scope.launch {
                 loading = true
                 delay(1500)
-                options = listOf("今天也要早睡", "也要按时吃饭", "喝醉吧", "不要回头").map {
+                options = listOf("它烫不了你的舌", "也烧不了你的口", "喝醉吧", "不要回头").map {
                     NativeMentionOption(
                         value = pattern + it,
                         label = pattern + it,
@@ -517,6 +557,7 @@ private fun autosizeMentionCode(): String = """
     NativeMention(
         type = NativeMentionType.Textarea,
         options = mentionBasicOptions,
+        // null 表示关闭自动增高；NativeMentionAutosize() 对应 Naive UI 的 autosize。
         autosize = NativeMentionAutosize(),
         placeholder = "输入 @ 触发提及",
     )
@@ -541,6 +582,7 @@ private fun formMentionCode(): String = """
                 value = cool,
                 onUpdateValue = {
                     cool = it
+                    // 和 Naive UI 一样，输入变化会触发表单 input 校验。
                     state.requestValidation(NativeFormTrigger.Input)
                 },
                 onBlur = { _ -> state.requestValidation(NativeFormTrigger.Blur) },
@@ -555,6 +597,7 @@ private fun formMentionCode(): String = """
 private fun renderLabelMentionCode(): String = """
     NativeMention(
         options = mentionUserOptions,
+        // renderLabel 作用于整个菜单，适合统一渲染头像、图标等复杂项。
         renderLabel = { state ->
             MentionAvatarOptionRow(text = state.option.value)
         },
@@ -568,6 +611,7 @@ private fun customPrefixMentionCode(): String = """
         options = options,
         prefix = listOf("@", "#"),
         placeholder = "输入 @ 或 # 触发提及",
+        // 根据触发前缀切换选项来源。
         onSearch = { _, prefix ->
             options = if (prefix == "@") mentionBasicOptions else mentionHashOptions
         },
@@ -587,6 +631,7 @@ private fun manualTriggerMentionCode(): String = """
     NativeButton(text = "聚焦后一秒失焦") {
         controller.focus()
         scope.launch {
+            // 对齐 Naive UI ref.focus() 后延时 blur() 的示例。
             delay(1000)
             controller.blur()
         }

@@ -2,15 +2,9 @@
 
 package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,20 +40,24 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
@@ -92,6 +90,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
 import kotlin.math.max
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
@@ -442,6 +441,9 @@ private fun NativeMentionImpl(
     var showMenu by remember { mutableStateOf(false) }
     var lastSearchKey by remember { mutableStateOf<String?>(null) }
     var pendingIndex by remember { mutableIntStateOf(-1) }
+    var pendingScrollSignal by remember { mutableLongStateOf(0L) }
+    var menuMounted by remember { mutableStateOf(false) }
+    var menuAnimatingIn by remember { mutableStateOf(false) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     var anchorRect by remember { mutableStateOf(IntRect.Zero) }
     var wrapperWidthPx by remember { mutableStateOf(0) }
@@ -535,8 +537,10 @@ private fun NativeMentionImpl(
         NativeSize.Medium -> 14.sp
         NativeSize.Large -> 15.sp
     }
+    val optionHeight = metrics.heightMedium
+    val menuFontSize = selectTokens.menuFontSizeMedium
     val menuTextStyle = TextStyle(
-        fontSize = 14.sp,
+        fontSize = menuFontSize,
         lineHeight = 20.sp,
     )
     val shape = RoundedCornerShape(metrics.radiusSmall)
@@ -572,6 +576,7 @@ private fun NativeMentionImpl(
             activeContext = null
             lastSearchKey = null
             pendingIndex = -1
+            pendingScrollSignal += 1
         }
     }
 
@@ -647,6 +652,7 @@ private fun NativeMentionImpl(
         if (!showMenu || enabled.isEmpty()) return false
         val current = enabled.indexOfFirst { it == pendingIndex }.coerceAtLeast(0)
         pendingIndex = enabled[(current + offset).floorMod(enabled.size)]
+        pendingScrollSignal += 1
         return true
     }
 
@@ -685,6 +691,19 @@ private fun NativeMentionImpl(
     LaunchedEffect(showMenu, filteredOptions) {
         if (showMenu) {
             pendingIndex = filteredOptions.indexOfFirst { !it.disabled }.coerceAtLeast(-1)
+            pendingScrollSignal += 1
+        }
+    }
+
+    LaunchedEffect(showMenu) {
+        if (showMenu) {
+            menuMounted = true
+            withFrameNanos { }
+            menuAnimatingIn = true
+        } else {
+            menuAnimatingIn = false
+            delay(motion.durationFast.toLong())
+            if (!showMenu) menuMounted = false
         }
     }
 
@@ -799,6 +818,14 @@ private fun NativeMentionImpl(
                                         false
                                     }
                                 }
+                                Key.Escape -> {
+                                    if (showMenu) {
+                                        setShowMenu(false)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
                                 else -> false
                             }
                         }
@@ -855,6 +882,14 @@ private fun NativeMentionImpl(
                                 Key.Enter, Key.NumPadEnter -> {
                                     if (showMenu) {
                                         filteredOptions.getOrNull(pendingIndex)?.let(::selectOption) ?: setShowMenu(false)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                Key.Escape -> {
+                                    if (showMenu) {
+                                        setShowMenu(false)
                                         true
                                     } else {
                                         false
@@ -923,8 +958,17 @@ private fun NativeMentionImpl(
             )
         }
 
-        if (showMenu) {
-            key(placement, anchorRect) {
+        if (menuMounted) {
+            val menuProgress by animateFloatAsState(
+                targetValue = if (menuAnimatingIn) 1f else 0f,
+                animationSpec = tween(
+                    durationMillis = motion.durationFast,
+                    easing = if (menuAnimatingIn) NativeMentionEaseOut else NativeMentionEaseIn,
+                ),
+                label = "nativeMentionMenuProgress",
+            )
+            val menuScale = 0.9f + 0.1f * menuProgress
+            key(placement) {
                 Popup(
                     popupPositionProvider = menuPositionProvider,
                     onDismissRequest = { setShowMenu(false) },
@@ -934,91 +978,68 @@ private fun NativeMentionImpl(
                         dismissOnClickOutside = true,
                     ),
                 ) {
-                    val menuVisibleState = remember { MutableTransitionState(false) }
-                    menuVisibleState.targetState = true
-                    AnimatedVisibility(
-                        visibleState = menuVisibleState,
-                        enter = fadeIn(tween(motion.durationFast, easing = NativeMentionEaseOut)) +
-                            scaleIn(
-                                animationSpec = tween(motion.durationFast, easing = NativeMentionEaseOut),
-                                initialScale = 0.98f,
-                                transformOrigin = menuTransformOrigin,
-                            ),
-                        exit = fadeOut(tween(motion.durationFast, easing = NativeMentionEaseIn)) +
-                            scaleOut(
-                                animationSpec = tween(motion.durationFast, easing = NativeMentionEaseIn),
-                                targetScale = 0.94f,
-                                transformOrigin = menuTransformOrigin,
-                            ),
+                    Box(
+                        modifier = Modifier
+                            .zIndex(20f)
+                            .width(menuWidth)
+                            .graphicsLayer {
+                                alpha = menuProgress
+                                scaleX = menuScale
+                                scaleY = menuScale
+                                this.transformOrigin = menuTransformOrigin
+                                this.shape = menuShape
+                                clip = false
+                                shadowElevation = 8.dp.toPx()
+                            },
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .zIndex(20f)
-                                .shadow(elevation = 7.dp, shape = menuShape, clip = false),
+                                .fillMaxWidth()
+                                .background(selectTokens.menuBackground, menuShape)
+                                .border(1.dp, selectTokens.menuBorder, menuShape),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .width(menuWidth)
-                                    .background(selectTokens.menuBackground, menuShape)
-                                    .border(1.dp, selectTokens.menuBorder, menuShape)
-                                    .padding(vertical = 3.dp),
-                            ) {
-                                when {
-                                    loading -> {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            NativeLoadingSpinner(size = 14.dp, color = palette.primary)
-                                            Text(locale.loadingText, color = selectTokens.emptyText, fontSize = 12.sp)
-                                        }
+                            when {
+                                loading -> {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                horizontal = selectTokens.loadingPaddingHorizontal,
+                                                vertical = selectTokens.loadingPaddingVertical,
+                                            ),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        NativeLoadingSpinner(size = selectTokens.loadingSize, color = palette.primary)
                                     }
-                                    filteredOptions.isEmpty() -> {
-                                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                                            if (empty != null) empty() else Text(locale.emptyDescription, color = selectTokens.emptyText, fontSize = 12.sp)
-                                        }
+                                }
+                                filteredOptions.isEmpty() -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                horizontal = selectTokens.menuOptionHorizontalPadding,
+                                                vertical = selectTokens.loadingPaddingVertical,
+                                            ),
+                                    ) {
+                                        if (empty != null) empty() else NativeMentionEmptyState(locale.emptyDescription)
                                     }
-                                    else -> {
-                                        val listState = rememberLazyListState()
-                                        val showMenuScrollbar = menuScrollConfig.enabled &&
-                                            (listState.canScrollBackward || listState.canScrollForward)
-                                        var menuHovered by remember { mutableStateOf(false) }
-                                        Box(
-                                            modifier = Modifier
-                                                .width(menuWidth)
-                                                .heightIn(max = menuMaxHeight)
-                                                .onPointerEvent(PointerEventType.Enter) { menuHovered = true }
-                                                .onPointerEvent(PointerEventType.Exit) { menuHovered = false },
-                                        ) {
-                                            LazyColumn(
-                                                state = listState,
-                                                modifier = Modifier
-                                                    .width(menuWidth)
-                                                    .padding(end = if (showMenuScrollbar) 8.dp else 0.dp),
-                                            ) {
-                                                itemsIndexed(filteredOptions, key = { _, option -> option.value }) { index, option ->
-                                                    NativeMentionMenuOption(
-                                                        option = option,
-                                                        pending = index == pendingIndex,
-                                                        tokens = selectTokens,
-                                                        renderLabel = renderLabel,
-                                                        onClick = { selectOption(option) },
-                                                    )
-                                                }
-                                            }
-                                            if (showMenuScrollbar) {
-                                                NativeLazyVerticalScrollbar(
-                                                    state = listState,
-                                                    modifier = Modifier
-                                                        .align(Alignment.CenterEnd)
-                                                        .fillMaxHeight(),
-                                                    size = menuScrollConfig.width,
-                                                    visible = menuHovered,
-                                                )
-                                            }
-                                        }
-                                    }
+                                }
+                                else -> {
+                                    NativeMentionMenu(
+                                        options = filteredOptions,
+                                        pendingIndex = pendingIndex,
+                                        pendingScrollSignal = pendingScrollSignal,
+                                        itemHeight = optionHeight,
+                                        itemFontSize = menuFontSize,
+                                        maxHeight = menuMaxHeight.coerceAtMost(
+                                            optionHeight * selectTokens.menuMaxOptionCount + selectTokens.menuVerticalPadding * 2,
+                                        ),
+                                        scrollConfig = menuScrollConfig,
+                                        renderLabel = renderLabel,
+                                        onPendingChange = { pendingIndex = it },
+                                        onOptionSelect = { selectOption(it) },
+                                    )
                                 }
                             }
                         }
@@ -1030,22 +1051,87 @@ private fun NativeMentionImpl(
 }
 
 @Composable
+private fun NativeMentionMenu(
+    options: List<NativeMentionOption>,
+    pendingIndex: Int,
+    pendingScrollSignal: Long,
+    itemHeight: Dp,
+    itemFontSize: androidx.compose.ui.unit.TextUnit,
+    maxHeight: Dp,
+    scrollConfig: NativeMentionMenuScrollConfig,
+    renderLabel: (@Composable (NativeMentionRenderState) -> Unit)?,
+    onPendingChange: (Int) -> Unit,
+    onOptionSelect: (NativeMentionOption) -> Unit,
+) {
+    val selectTokens = NativeThemeDefaults.semantic.select
+    val listState = rememberLazyListState()
+    val menuHeight = (itemHeight * options.size.toFloat() + selectTokens.menuVerticalPadding * 2).coerceAtMost(maxHeight)
+    LaunchedEffect(options, pendingScrollSignal) {
+        if (pendingIndex >= 0) {
+            listState.scrollToItem(pendingIndex.coerceAtMost(options.lastIndex))
+        }
+    }
+    var menuHovered by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(menuHeight)
+            .onPointerEvent(PointerEventType.Enter) { menuHovered = true }
+            .onPointerEvent(PointerEventType.Exit) { menuHovered = false },
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(menuHeight)
+                .padding(
+                    top = selectTokens.menuVerticalPadding,
+                    bottom = selectTokens.menuVerticalPadding,
+                ),
+        ) {
+            itemsIndexed(options, key = { _, option -> option.value }) { index, option ->
+                NativeMentionMenuOption(
+                    option = option,
+                    pending = index == pendingIndex,
+                    itemHeight = itemHeight,
+                    itemFontSize = itemFontSize,
+                    renderLabel = renderLabel,
+                    onPending = { onPendingChange(index) },
+                    onClick = { onOptionSelect(option) },
+                )
+            }
+        }
+        NativeLazyVerticalScrollbar(
+            state = listState,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight(),
+            size = scrollConfig.width,
+            visible = scrollConfig.enabled && menuHovered,
+            itemSize = itemHeight,
+        )
+    }
+}
+
+@Composable
 private fun NativeMentionMenuOption(
     option: NativeMentionOption,
     pending: Boolean,
-    tokens: xyz.labmem.nativeui.theme.NativeSelectTokens,
+    itemHeight: Dp,
+    itemFontSize: androidx.compose.ui.unit.TextUnit,
     renderLabel: (@Composable (NativeMentionRenderState) -> Unit)?,
+    onPending: () -> Unit,
     onClick: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
+    val tokens = NativeThemeDefaults.semantic.select
     var hovered by remember { mutableStateOf(false) }
     val textColor = when {
         option.disabled -> tokens.optionDisabledText
         else -> palette.text
     }
     val backgroundColor = when {
-        pending -> Color(0xFFF3F3F5)
-        hovered && !option.disabled -> tokens.optionHover
+        !option.disabled && (hovered || pending) -> tokens.optionHover
         else -> Color.Transparent
     }
     val renderState = remember(option, pending, onClick) {
@@ -1058,22 +1144,102 @@ private fun NativeMentionMenuOption(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 3.dp, vertical = 1.dp)
+            .heightIn(min = itemHeight)
+            .onPointerEvent(PointerEventType.Enter) {
+                if (!option.disabled) {
+                    hovered = true
+                    onPending()
+                }
+            }
+            .onPointerEvent(PointerEventType.Exit) { hovered = false }
+            .padding(horizontal = tokens.menuOptionBackgroundInset)
+            .background(backgroundColor, RoundedCornerShape(4.dp))
+            .alpha(if (option.disabled) 0.5f else 1f)
             .then(
                 if (option.disabled) Modifier else Modifier
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
                     .pointerHoverIcon(PointerIcon.Hand)
-                    .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                    .onPointerEvent(PointerEventType.Exit) { hovered = false }
             )
-            .background(backgroundColor, RoundedCornerShape(4.dp))
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = tokens.menuOptionHorizontalPadding),
+        contentAlignment = Alignment.CenterStart,
     ) {
         when {
             renderLabel != null -> renderLabel(renderState)
             option.render != null -> option.render.invoke(renderState)
-            else -> Text(option.label, color = textColor, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else -> Text(
+                option.label,
+                color = textColor,
+                fontSize = itemFontSize,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
+    }
+}
+
+@Composable
+private fun NativeMentionEmptyState(text: String) {
+    val tokens = NativeThemeDefaults.semantic.select
+    val iconColor = tokens.emptyText
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Canvas(modifier = Modifier.width(38.dp).height(30.dp)) {
+            val stroke = 2.dp.toPx()
+            val tray = Path().apply {
+                moveTo(size.width * 0.18f, size.height * 0.38f)
+                lineTo(size.width * 0.34f, size.height * 0.38f)
+                cubicTo(
+                    size.width * 0.39f,
+                    size.height * 0.38f,
+                    size.width * 0.42f,
+                    size.height * 0.5f,
+                    size.width * 0.5f,
+                    size.height * 0.5f,
+                )
+                cubicTo(
+                    size.width * 0.58f,
+                    size.height * 0.5f,
+                    size.width * 0.61f,
+                    size.height * 0.38f,
+                    size.width * 0.66f,
+                    size.height * 0.38f,
+                )
+                lineTo(size.width * 0.82f, size.height * 0.38f)
+                lineTo(size.width * 0.76f, size.height * 0.82f)
+                lineTo(size.width * 0.24f, size.height * 0.82f)
+                close()
+            }
+            drawPath(
+                path = tray,
+                color = iconColor,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            drawCircle(
+                color = iconColor,
+                radius = size.minDimension * 0.16f,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.2f),
+            )
+            drawLine(
+                color = tokens.menuBackground,
+                start = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.14f),
+                end = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.26f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = tokens.menuBackground,
+                start = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.14f),
+                end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.26f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        Text(text = text, color = tokens.emptyText, fontSize = 14.sp)
     }
 }
 

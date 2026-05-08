@@ -2,6 +2,7 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -26,12 +27,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeLayout
@@ -45,27 +46,31 @@ import xyz.labmem.nativeui.components.NativeMenuGroupOption
 import xyz.labmem.nativeui.components.NativeMenuMode
 import xyz.labmem.nativeui.components.NativeMenuNode
 import xyz.labmem.nativeui.components.NativeMenuOption
-import xyz.labmem.nativeui.components.NativeSection
-import xyz.labmem.nativeui.components.NativeSelect
+import xyz.labmem.nativeui.components.NativeMessageItem
+import xyz.labmem.nativeui.components.NativeMessageType
+import xyz.labmem.nativeui.components.NativeRoute
+import xyz.labmem.nativeui.components.NativeRouteLink
+import xyz.labmem.nativeui.components.NativeRouteTarget
+import xyz.labmem.nativeui.components.NativeRouterOutlet
+import xyz.labmem.nativeui.components.NativeRouterProvider
 import xyz.labmem.nativeui.components.NativeSplit
 import xyz.labmem.nativeui.components.NativeSplitValue
 import xyz.labmem.nativeui.components.NativeSwitch
+import xyz.labmem.nativeui.components.rememberNativeRouter
 import xyz.labmem.nativeui.components.rememberNativeMenuController
-import xyz.labmem.nativeui.theme.NativeConfig
-import xyz.labmem.nativeui.theme.NativeConfigProvider
 import xyz.labmem.nativeui.theme.NativeLocale
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 @Composable
-fun MenuPageAdvanced() {
+fun MenuPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
     DocPageHeader(
         title = "菜单 Menu",
         subtitle = "没有吃的。",
     )
 
 
-    DocSection(title = "组件示例") {
-        DocCardColumn(cards = { menuDocCards() })
+    DocSection(title = "演示") {
+        DocCardColumn(cards = { menuDocCards(onPushMessage) })
     }
 
     DocApiSection(
@@ -75,26 +80,32 @@ fun MenuPageAdvanced() {
             DocApiRow("mode", "NativeMenuMode", "Vertical", "菜单布局方向，可选 Vertical / Horizontal"),
             DocApiRow("value", "Any?", "null", "当前选中值，传入后进入受控模式"),
             DocApiRow("defaultValue", "Any?", "null", "非受控模式下的默认选中值"),
+            DocApiRow("watchProps", "Set<NativeMenuWatchProp>", "emptySet()", "监听默认值变化；支持 DefaultValue 与 DefaultExpandedKeys"),
             DocApiRow("expandedKeys", "List<Any>?", "null", "当前展开项，传入后进入受控展开模式"),
             DocApiRow("defaultExpandedKeys", "List<Any>", "emptyList()", "默认展开的子菜单 key 列表"),
             DocApiRow("defaultExpandAll", "Boolean", "false", "是否默认展开全部子菜单"),
-            DocApiRow("collapsed", "Boolean", "false", "纵向菜单是否处于压缩状态"),
+            DocApiRow("disabled", "Boolean", "false", "是否禁用菜单"),
+            DocApiRow("show", "Boolean", "true", "是否渲染菜单本体"),
+            DocApiRow("collapsed", "Boolean?", "null", "纵向菜单是否处于压缩状态；null 时会跟随父级 NativeLayoutSider 的宽度压缩状态"),
             DocApiRow("collapsedWidth", "Dp", "48.dp", "压缩后的菜单宽度"),
             DocApiRow("iconSize", "Dp", "20.dp", "正常状态图标尺寸"),
             DocApiRow("collapsedIconSize", "Dp", "24.dp", "压缩状态图标尺寸"),
-            DocApiRow("accordion", "Boolean", "false", "是否启用手风琴展开模式"),
+            DocApiRow("accordion", "Boolean", "false", "是否使用手风琴模式"),
             DocApiRow("inverted", "Boolean?", "null", "显式值优先；null 时读取 Menu 全局默认，最终默认 false"),
-            DocApiRow("responsive", "Boolean", "false", "横向菜单是否在超宽时走响应式处理"),
+            DocApiRow("responsive", "Boolean", "false", "横向菜单空间不足时是否将溢出项收纳到省略号菜单"),
             DocApiRow("indent", "Dp", "32.dp", "每一级菜单的缩进"),
-            DocApiRow("rootIndent", "Dp", "32.dp", "第一层菜单的缩进"),
+            DocApiRow("rootIndent", "Dp?", "null", "第一层菜单的缩进；不传时跟随 indent"),
+            DocApiRow("dropdownPlacement", "NativeDropdownPlacement", "Bottom", "横向菜单或压缩菜单中 Dropdown 的弹出位置"),
+            DocApiRow("dropdownSize", "NativeDropdownSize", "Large", "横向菜单或压缩菜单中 Dropdown 的尺寸"),
             DocApiRow("renderLabel", "@Composable (NativeMenuNode) -> Unit", "null", "批量自定义标签渲染"),
             DocApiRow("renderIcon", "@Composable (NativeMenuOption) -> Unit", "null", "批量自定义图标渲染"),
-            DocApiRow("renderExtra", "@Composable (NativeMenuOption) -> Unit", "null", "批量自定义额外内容渲染"),
+            DocApiRow("renderExtra", "@Composable (NativeMenuNode) -> Unit", "null", "批量自定义额外内容渲染"),
             DocApiRow("expandIcon", "@Composable (NativeMenuOption, Boolean) -> Unit", "null", "批量自定义展开图标"),
             DocApiRow("controller", "NativeMenuController?", "null", "实例控制器，支持 showOption / deriveResponsiveState"),
         ),
         eventRows = listOf(
             DocApiRow("onUpdateValue", "((Any, NativeMenuOption) -> Unit)?", "null", "选中项变化回调"),
+            DocApiRow("onSelect", "((Any, NativeMenuOption) -> Unit)?", "null", "兼容 Naive UI 旧事件名，选中项变化时同样触发"),
             DocApiRow("onUpdateExpandedKeys", "((List<Any>) -> Unit)?", "null", "展开项变化回调"),
         ),
     )
@@ -103,10 +114,68 @@ fun MenuPageAdvanced() {
         title = "Node 类型与实例方法",
         rows = listOf(
             DocApiRow("NativeMenuOption", "key / label / disabled / icon / extra / show / children", "-", "普通菜单项"),
-            DocApiRow("NativeMenuGroupOption", "key / label / icon / show / children", "-", "菜单分组"),
+            DocApiRow("NativeMenuGroupOption", "key / label / disabled / icon / extra / show / children", "-", "菜单分组"),
             DocApiRow("NativeMenuDividerOption", "key / show", "-", "菜单分割线"),
+            DocApiRow("NativeMenuWatchProp", "DefaultValue / DefaultExpandedKeys", "-", "Compose 侧的类型安全 watch-props 取舍"),
             DocApiRow("NativeMenuController.showOption(key)", "(Any?) -> Unit", "-", "展开指定项或当前选中项所在路径"),
             DocApiRow("NativeMenuController.deriveResponsiveState()", "() -> Unit", "-", "重新计算响应式横向菜单状态"),
+        ),
+    )
+
+    DocApiSection(
+        title = "Compose Router API",
+        rows = listOf(
+            DocApiRow("NativeRoute", "path / name / children / content", "-", "内存路由记录，支持嵌套与 :param 路径"),
+            DocApiRow("NativeRouteTarget.Path", "path / query", "-", "按路径跳转，可附带 query"),
+            DocApiRow("NativeRouteTarget.Name", "name / params / query", "-", "按命名路由跳转，params 会填充到 :param"),
+            DocApiRow("NativeRouteLocation", "path / name / params / query / matchedRoutes", "-", "当前路由解析结果"),
+            DocApiRow("rememberNativeRouter(routes, initialRoute)", "NativeRouter", "-", "创建内存 history 路由器"),
+            DocApiRow("NativeRouterProvider(router)", "@Composable", "-", "向子树提供 LocalNativeRouter"),
+            DocApiRow("NativeRouterOutlet(fallback)", "@Composable", "-", "渲染当前命中路由内容；未命中时渲染 fallback"),
+            DocApiRow("NativeRouteLink(to, enabled, replace)", "@Composable (active) -> Unit", "-", "路由链接触发器，content 可读取 active 状态"),
+            DocApiRow("NativeRouter.navigate / replace / back / forward", "method", "-", "内存 history 导航方法，不绑定系统地址栏"),
+        ),
+    )
+
+    DocApiSection(
+        title = "平台差异与迁移说明",
+        rows = listOf(
+            DocApiRow(
+                "labelField / keyField / childrenField / disabledField",
+                "不作为主 API",
+                "映射到 NativeMenuNode",
+                "Compose 使用类型安全菜单节点；后端字段先在应用层转换为 NativeMenuOption / NativeMenuGroupOption",
+            ),
+            DocApiRow(
+                "nodeProps / dropdownProps / attrs",
+                "不直接公开",
+                "-",
+                "这些是 DOM 属性入口；Compose 侧优先使用 modifier、renderLabel、renderIcon、renderExtra 与事件回调",
+            ),
+            DocApiRow(
+                "items / expandedNames",
+                "Naive UI 兼容项",
+                "-",
+                "不复制已废弃字段；Compose 侧使用 options、value、expandedKeys 与 onUpdateExpandedKeys",
+            ),
+            DocApiRow(
+                "路由接入",
+                "组合式",
+                "-",
+                "Menu 保持路由无关；通过 renderLabel、NativeRouteLink 与 onUpdateValue 组合跳转",
+            ),
+            DocApiRow(
+                "纵向滚动",
+                "容器决定",
+                "-",
+                "普通文档流按内容高度展示；只有外层给出有界高度时才出现菜单滚动",
+            ),
+            DocApiRow(
+                "弹层底座",
+                "当前复用 NativeDropdown",
+                "-",
+                "水平菜单和压缩菜单弹层复用 Dropdown；完整 Popover/Follower 底座留到后续统一",
+            ),
         ),
     )
 
@@ -117,15 +186,9 @@ private fun MenuDemoViewport(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
-    val metrics = NativeThemeDefaults.metrics
-    val viewportShape = RoundedCornerShape(metrics.radiusLarge)
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .background(palette.cardAlt, viewportShape)
-            .border(1.dp, palette.border, viewportShape)
-            .padding(16.dp),
+            .fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
     )
@@ -134,25 +197,46 @@ private fun MenuDemoViewport(
 @Composable
 private fun MenuSiderScene(
     modifier: Modifier = Modifier,
-    height: Dp = 286.dp,
+    height: Dp? = 286.dp,
     width: Dp = 240.dp,
-    collapsed: Boolean = false,
+    collapsed: Boolean? = null,
     collapsedWidth: Dp = 64.dp,
     inverted: Boolean = false,
     contentLabel: String,
     onUpdateCollapsed: ((Boolean) -> Unit)? = null,
     menuContent: @Composable BoxScope.() -> Unit,
 ) {
-    NativeLayout(
-        modifier = modifier
+    val layoutModifier = if (height != null) {
+        modifier
             .fillMaxWidth()
-            .height(height),
+            .height(height)
+    } else {
+        modifier.fillMaxWidth()
+    }
+    val rowModifier = if (height != null) {
+        Modifier.fillMaxSize()
+    } else {
+        Modifier.fillMaxWidth()
+    }
+    NativeLayout(
+        modifier = layoutModifier,
         hasSider = true,
-        bordered = true,
+        bordered = false,
         rounded = 0.dp,
     ) {
-        Row(modifier = Modifier.fillMaxSize()) {
+        Row(modifier = rowModifier) {
+            val contentModifier = if (height != null) {
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .zIndex(0f)
+            } else {
+                Modifier
+                    .weight(1f)
+                    .zIndex(0f)
+            }
             NativeLayoutSider(
+                modifier = Modifier.zIndex(1f),
                 width = width,
                 collapsed = collapsed,
                 collapsedWidth = collapsedWidth,
@@ -160,6 +244,7 @@ private fun MenuSiderScene(
                 showTrigger = NativeLayoutSiderTrigger.ArrowCircle,
                 onUpdateCollapsed = onUpdateCollapsed,
                 bordered = true,
+                embedded = false,
                 inverted = inverted,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -167,7 +252,7 @@ private fun MenuSiderScene(
                 }
             }
             NativeLayoutContent(
-                modifier = Modifier.fillMaxHeight(),
+                modifier = contentModifier,
                 padded = false,
                 embedded = false,
             ) {
@@ -185,16 +270,13 @@ private fun MenuContentPlaceholder(
     val palette = NativeThemeDefaults.palette
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(if (inverted) palette.cardAlt else palette.body)
-            .padding(18.dp),
-        contentAlignment = Alignment.Center,
+            .fillMaxSize(),
+        contentAlignment = Alignment.TopStart,
     ) {
         Text(
             text = text,
-            color = if (inverted) palette.text else palette.textMuted,
+            color = palette.text,
             fontSize = 14.sp,
-            textAlign = TextAlign.Center,
         )
     }
 }
@@ -205,14 +287,28 @@ private fun MenuEventText(text: String) {
     Text(text = text, color = palette.textMuted, fontSize = 12.sp)
 }
 
+private fun pushMenuMessage(
+    onPushMessage: ((NativeMessageItem) -> Unit)?,
+    content: String,
+) {
+    onPushMessage?.invoke(NativeMessageItem(0L, content, type = NativeMessageType.Info))
+}
+
+private fun jsonString(value: Any): String {
+    return if (value is String) "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\"" else value.toString()
+}
+
+private fun menuOptionDebugString(item: NativeMenuOption): String {
+    return """{"key":${jsonString(item.key)},"label":${jsonString(item.label)},"disabled":${item.disabled}}"""
+}
+
 @Composable
 private fun MenuLinkText(text: String) {
-    val palette = NativeThemeDefaults.palette
     Text(
         text = text,
-        color = palette.primary,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium,
+        color = LocalContentColor.current,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Normal,
         textDecoration = TextDecoration.None,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -220,22 +316,24 @@ private fun MenuLinkText(text: String) {
 }
 
 @Composable
-private fun MenuExpandGlyph(expanded: Boolean) {
-    val palette = NativeThemeDefaults.palette
-    Box(
-        modifier = Modifier
-            .size(18.dp)
-            .background(
-                color = palette.primary.copy(alpha = if (expanded) 0.18f else 0.1f),
-                shape = RoundedCornerShape(6.dp),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = if (expanded) "收" else "展",
-            color = palette.primary,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
+private fun MenuCaretIcon(expanded: Boolean) {
+    val color = LocalContentColor.current
+    Canvas(modifier = Modifier.size(16.dp)) {
+        val top = if (expanded) size.height * 0.62f else size.height * 0.38f
+        val bottom = if (expanded) size.height * 0.38f else size.height * 0.62f
+        drawLine(
+            color = color,
+            start = androidx.compose.ui.geometry.Offset(size.width * 0.28f, top),
+            end = androidx.compose.ui.geometry.Offset(size.width * 0.5f, bottom),
+            strokeWidth = 1.8f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+        )
+        drawLine(
+            color = color,
+            start = androidx.compose.ui.geometry.Offset(size.width * 0.5f, bottom),
+            end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, top),
+            strokeWidth = 1.8f,
+            cap = androidx.compose.ui.graphics.StrokeCap.Round,
         )
     }
 }
@@ -542,6 +640,30 @@ private fun buildDebugMenuOptions(): List<NativeMenuNode> {
     )
 }
 
+private fun routeTargetForMenuKey(key: Any): NativeRouteTarget {
+    return when (key) {
+        "go-back-home" -> NativeRouteTarget.Name("menu-home", params = mapOf("lang" to "zh-CN"))
+        "go-to-work" -> NativeRouteTarget.Path("/zh-CN/os-theme/components/code")
+        else -> NativeRouteTarget.Path("/")
+    }
+}
+
+private fun routeTargetForSelectMenuKey(key: Any): NativeRouteTarget {
+    return when (key) {
+        "go-back-home" -> NativeRouteTarget.Name("menu-select-home", params = mapOf("lang" to "zh-CN"))
+        "hear-the-wind-sing" -> NativeRouteTarget.Path("/zh-CN/book/hear-the-wind-sing")
+        else -> NativeRouteTarget.Path("/")
+    }
+}
+
+private fun routerMenuKeyForPath(path: String): Any? {
+    return when (path) {
+        "/zh-CN/home" -> "go-back-home"
+        "/zh-CN/os-theme/components/code" -> "go-to-work"
+        else -> null
+    }
+}
+
 private fun buildI18nMenuOptions(locale: NativeLocale): List<NativeMenuNode> {
     return listOf(
         NativeMenuOption(
@@ -751,27 +873,27 @@ private fun BackendMenuNode.toNativeMenuNode(): NativeMenuNode {
 }
 
 @Composable
-private fun menuDocCards(): List<DocDemoCardSpec> {
+private fun menuDocCards(onPushMessage: ((NativeMessageItem) -> Unit)?): List<DocDemoCardSpec> {
     val palette = NativeThemeDefaults.palette
-    val pageLocale = NativeThemeDefaults.locale
 
     return listOf(
         DocDemoCardSpec(
             title = "水平菜单",
-            description = "一个横向菜单，保留官方示例里的 Split 包裹关系，用于表现响应式横向导航。",
+            description = "一个水平菜单，可以自动折叠。",
             code = { """
                 val options = localizedMenuOptions(buildNovelMenuOptions())
-                var activeKey by remember { mutableStateOf<Any?>("hear-the-wind-sing") }
+                var activeKey by remember { mutableStateOf<Any?>(null) }
                 
+                // Split 保留拖动线，用来验证窄宽度下的响应式折叠。
                 NativeSplit(
                     modifier = Modifier.fillMaxWidth().height(58.dp),
                     defaultSize = NativeSplitValue.Ratio(0.8f),
-                    disabled = true,
                     first = {
                         NativeMenu(
                             options = options,
                             mode = NativeMenuMode.Horizontal,
                             value = activeKey,
+                            // 对齐 Naive UI VOverflow：空间不足时收进省略号菜单。
                             responsive = true,
                             onUpdateValue = { key, _ -> activeKey = key }
                         )
@@ -780,17 +902,15 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 )
             """.trimIndent() },
         ) {
-            var activeKey by remember { mutableStateOf<Any?>("hear-the-wind-sing") }
+            var activeKey by remember { mutableStateOf<Any?>(null) }
             MenuDemoViewport {
                 NativeSplit(
                     modifier = Modifier.fillMaxWidth().height(58.dp),
                     defaultSize = NativeSplitValue.Ratio(0.8f),
-                    disabled = true,
                     first = {
                         Box(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(end = 12.dp),
+                                .fillMaxSize(),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             NativeMenu(
@@ -809,124 +929,92 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             }
         },
         DocDemoCardSpec(
-            title = pageLocale.t("demo.i18n.title"),
-            description = "语言包来自 JSON，文案使用 ICU4J MessageFormat，通过 NativeTheme 或 NativeConfigProvider 注入。",
+            title = "选中 & 路由",
+            description = "通常可以在这里配合路由完成导航，也可以通过将 label 渲染为链接来改变路由。",
             code = { """
-                NativeConfigProvider(
-                    config = NativeConfig(locale = NativeLocale.forLocaleTag("en-US"))
-                ) {
-                    val locale = NativeThemeDefaults.locale
-                    NativeMenu(options = buildI18nMenuOptions(locale))
-                    NativeSelect(
-                        options = emptyList(),
-                        value = null,
-                        onValueChange = {},
-                        filterable = true,
-                        showOnFocus = true
-                    )
-                }
-            """.trimIndent() },
-        ) {
-            var useEnglish by remember { mutableStateOf(false) }
-            val locale = NativeLocale.forLocaleTag(if (useEnglish) "en-US" else "zh-CN")
-            NativeConfigProvider(config = NativeConfig(locale = locale)) {
-                val currentLocale = NativeThemeDefaults.locale
-                val options = buildI18nMenuOptions(currentLocale)
-                var activeKey by remember(currentLocale.date.localeTag) { mutableStateOf<Any?>("locale") }
-                var selectValue by remember(currentLocale.date.localeTag) { mutableStateOf<String?>(null) }
-                MenuDemoViewport {
-                    DocDemoRow {
-                        NativeSwitch(
-                            value = useEnglish,
-                            checkedContent = { Text("EN", fontSize = 11.sp) },
-                            uncheckedContent = { Text(demoText("中"), fontSize = 11.sp) },
-                            onValueChange = { useEnglish = it as Boolean },
-                        )
-                        Text(
-                            text = if (useEnglish) "English" else "中文",
-                            color = palette.textMuted,
-                            fontSize = 12.sp,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Box(modifier = Modifier.width(240.dp)) {
-                            NativeMenu(
-                                options = options,
-                                value = activeKey,
-                                defaultExpandedKeys = listOf("config-provider"),
-                                onUpdateValue = { key, _ -> activeKey = key },
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.width(240.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Text(
-                                text = currentLocale.t("demo.i18n.selectHint"),
-                                color = palette.textMuted,
-                                fontSize = 12.sp,
-                            )
-                            NativeSelect(
-                                options = emptyList(),
-                                value = selectValue,
-                                onValueChange = { selectValue = it },
-                                filterable = true,
-                                showOnFocus = true,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        DocDemoCardSpec(
-            title = "选中和路由",
-            description = "通常可以在这里接路由，当前示例保留选中变化和带链接语义的标签渲染。",
-            code = { """
-                var lastEvent by remember { mutableStateOf("尚未触发事件") }
-                
                 NativeMenu(
                     options = localizedMenuOptions(buildSelectMenuOptions()),
+                    // Menu 不直接持有路由字段；需要链接语义时自定义 label。
                     renderLabel = { node ->
                         if (node.key == "go-back-home") {
                             MenuLinkText("回家")
                         } else {
-                            Text(menuNodeLabel(node))
+                            Text(menuNodeLabel(node), color = LocalContentColor.current, fontSize = 14.sp)
                         }
                     },
+                    // 对齐 Naive UI demo：选中后用 message 展示 key 与 option。
                     onUpdateValue = { key, item ->
-                        lastEvent = "onUpdateValue: ${'$'}key / ${'$'}{item.label}"
+                        message.info("[onUpdate:value]: ${'$'}{jsonString(key)}")
+                        message.info("[onUpdate:value]: ${'$'}{menuOptionDebugString(item)}")
                     }
                 )
             """.trimIndent() },
         ) {
-            var lastEvent by remember { mutableStateOf("尚未触发事件") }
+            val routes = remember {
+                listOf(
+                    NativeRoute("/:lang/home", name = "menu-select-home") { location ->
+                        Text(
+                            text = "Home: ${location.params["lang"].orEmpty()}",
+                            color = palette.text,
+                            fontSize = 13.sp,
+                        )
+                    },
+                    NativeRoute("/zh-CN/book/hear-the-wind-sing", name = "menu-select-hear") {
+                        Text(
+                            text = demoText("且听风吟"),
+                            color = palette.text,
+                            fontSize = 13.sp,
+                        )
+                    },
+                )
+            }
+            val router = rememberNativeRouter(routes, NativeRouteTarget.Path("/"))
             MenuDemoViewport {
-                Box(modifier = Modifier.width(360.dp)) {
+                NativeRouterProvider(router) {
                     NativeMenu(
                         options = localizedMenuOptions(buildSelectMenuOptions()),
                         renderLabel = { node ->
                             when (node.key) {
-                                "go-back-home" -> MenuLinkText(demoText("回家"))
-                                "hear-the-wind-sing" -> MenuLinkText(demoText("且听风吟"))
-                                else -> Text(menuNodeLabel(node), color = palette.text, fontSize = 13.sp)
+                                "go-back-home" -> NativeRouteLink(
+                                    to = NativeRouteTarget.Name("menu-select-home", params = mapOf("lang" to "zh-CN")),
+                                ) {
+                                    MenuLinkText(demoText("回家"))
+                                }
+                                "hear-the-wind-sing" -> NativeRouteLink(
+                                    to = NativeRouteTarget.Path("/zh-CN/book/hear-the-wind-sing"),
+                                ) {
+                                    MenuLinkText(demoText("且听风吟"))
+                                }
+                                else -> Text(menuNodeLabel(node), color = LocalContentColor.current, fontSize = 14.sp)
                             }
                         },
                         onUpdateValue = { key, item ->
-                            lastEvent = "onUpdateValue: $key / ${item.label}"
+                            when (key) {
+                                "go-back-home", "hear-the-wind-sing" -> router.navigate(routeTargetForSelectMenuKey(key))
+                            }
+                            pushMenuMessage(onPushMessage, "[onUpdate:value]: ${jsonString(key)}")
+                            pushMenuMessage(onPushMessage, "[onUpdate:value]: ${menuOptionDebugString(item)}")
                         },
                     )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    ) {
+                        NativeRouterOutlet()
+                    }
                 }
-                MenuEventText(lastEvent)
             }
         },
         DocDemoCardSpec(
             title = "批量处理菜单渲染",
-            description = "使用 renderLabel、renderIcon、expandIcon 批量控制菜单标签、图标与展开箭头的渲染。",
+            description = "使用 renderLabel、renderIcon、expandIcon 可以批量控制菜单的选项渲染。",
             code = { """
                 var collapsed by remember { mutableStateOf(true) }
                 
+                // Layout/Sider 控制宽度；Menu 的 collapsed 与 Sider 状态保持一致。
                 MenuSiderScene(
-                    height = 286.dp,
+                    height = null,
                     width = 240.dp,
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
@@ -937,9 +1025,10 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         collapsed = collapsed,
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp,
+                        // 三个渲染入口分别控制 label、icon 和展开箭头。
                         renderLabel = { node -> Text(node.label, fontWeight = FontWeight.Medium) },
                         renderIcon = { option -> option.icon?.invoke() },
-                        expandIcon = { _, expanded -> MenuExpandGlyph(expanded) }
+                        expandIcon = { _, expanded -> MenuCaretIcon(expanded) }
                     )
                 }
             """.trimIndent() },
@@ -951,14 +1040,13 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         value = collapsed,
                         onValueChange = { collapsed = it as Boolean },
                     )
-                    Text(demoText("切换压缩状态"), color = palette.textMuted, fontSize = 12.sp)
                 }
                 MenuSiderScene(
-                    height = 286.dp,
+                    height = null,
                     width = 240.dp,
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = demoText(demoText("内容")),
+                    contentLabel = demoText("内容"),
                 ) {
                     NativeMenu(
                         options = localizedMenuOptions(buildNovelMenuOptions()),
@@ -969,7 +1057,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                             when (node.key) {
                                 "hear-the-wind-sing" -> MenuLinkText(demoText("且听风吟"))
                                 "whisky" -> MenuLinkText(demoText("威士忌"))
-                                else -> Text(menuNodeLabel(node), color = palette.text, fontSize = 13.sp)
+                                else -> Text(menuNodeLabel(node), color = LocalContentColor.current, fontSize = 13.sp)
                             }
                         },
                         renderIcon = { option ->
@@ -978,20 +1066,22 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                                 else -> MenuIconForKey(option.key)
                             }
                         },
-                        expandIcon = { _, expanded -> MenuExpandGlyph(expanded) },
+                        expandIcon = { _, expanded -> MenuCaretIcon(expanded) },
                     )
                 }
             }
         },
         DocDemoCardSpec(
             title = "展开子菜单",
-            description = "如果不手动控制 expandedKeys，菜单会自动展开当前路径；这里保留默认展开 keys 和事件反馈。",
+            description = "如果你不设定 defaultExpandedKeys，菜单会默认展开选中项的全部父级。",
             code = { """
                 var lastEvent by remember { mutableStateOf("尚未触发展开事件") }
                 
                 NativeMenu(
                     options = localizedMenuOptions(buildNovelMenuOptions()),
+                    // defaultExpandedKeys 只初始化非受控展开状态。
                     defaultExpandedKeys = listOf("dance-dance-dance", "food"),
+                    // 需要外部同步展开状态时使用 onUpdateExpandedKeys。
                     onUpdateExpandedKeys = { keys ->
                         lastEvent = "onUpdateExpandedKeys: ${'$'}keys"
                     }
@@ -1000,47 +1090,47 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         ) {
             var lastEvent by remember { mutableStateOf("尚未触发展开事件") }
             MenuDemoViewport {
-                Box(modifier = Modifier.width(240.dp)) {
-                    NativeMenu(
-                        options = localizedMenuOptions(buildNovelMenuOptions()),
-                        defaultExpandedKeys = listOf("dance-dance-dance", "food"),
-                        onUpdateExpandedKeys = { keys ->
-                            lastEvent = "onUpdateExpandedKeys: $keys"
-                        },
-                    )
-                }
+                NativeMenu(
+                    options = localizedMenuOptions(buildNovelMenuOptions()),
+                    defaultExpandedKeys = listOf("dance-dance-dance", "food"),
+                    onUpdateExpandedKeys = { keys ->
+                        lastEvent = "onUpdateExpandedKeys: $keys"
+                    },
+                )
                 MenuEventText(lastEvent)
             }
         },
         DocDemoCardSpec(
             title = "缩进",
-            description = "可以通过 indent 和 rootIndent 控制层级间距，rootIndent 只影响第一层。",
+            description = "你可以设定菜单的 indent 和 rootIndent。rootIndent 只决定第一层项目的缩进。",
             code = { """
                 NativeMenu(
                     options = localizedMenuOptions(buildNovelMenuOptions()),
+                    // rootIndent 只影响第一层，未设置时跟随 indent。
                     rootIndent = 36.dp,
+                    // indent 影响后续层级的缩进。
                     indent = 12.dp
                 )
             """.trimIndent() },
         ) {
             MenuDemoViewport {
-                Box(modifier = Modifier.width(240.dp)) {
-                    NativeMenu(
-                        options = localizedMenuOptions(buildNovelMenuOptions()),
-                        rootIndent = 36.dp,
-                        indent = 12.dp,
-                    )
-                }
+                NativeMenu(
+                    options = localizedMenuOptions(buildNovelMenuOptions()),
+                    rootIndent = 36.dp,
+                    indent = 12.dp,
+                )
             }
         },
         DocDemoCardSpec(
             title = "压缩菜单",
-            description = "让垂直菜单随着侧栏一起压缩，箭头触发器放在 Sider 上，与官方示例一致。",
+            description = "可以让垂直菜单随着边栏压缩。使用 collapsed 属性控制菜单状态。",
             code = { """
                 var collapsed by remember { mutableStateOf(true) }
                 var activeKey by remember { mutableStateOf<Any?>("hear-the-wind-sing") }
                 
+                // 高度设为 null 时，场景高度跟随菜单内容。
                 MenuSiderScene(
+                    height = null,
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
                     contentLabel = demoText("内容")
@@ -1049,6 +1139,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         options = localizedMenuOptions(buildNovelMenuOptions()),
                         value = activeKey,
                         collapsed = collapsed,
+                        // collapsedWidth 需要与 Sider 的压缩宽度保持一致。
                         collapsedWidth = 64.dp,
                         collapsedIconSize = 22.dp,
                         onUpdateValue = { key, _ -> activeKey = key }
@@ -1064,12 +1155,12 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         value = collapsed,
                         onValueChange = { collapsed = it as Boolean },
                     )
-                    Text(demoText("压缩"), color = palette.textMuted, fontSize = 12.sp)
                 }
                 MenuSiderScene(
+                    height = null,
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = demoText(demoText("内容")),
+                    contentLabel = demoText("内容"),
                 ) {
                     NativeMenu(
                         options = localizedMenuOptions(buildNovelMenuOptions()),
@@ -1084,11 +1175,13 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         },
         DocDemoCardSpec(
             title = "反转",
-            description = "通过 inverted 增加对比，通常和 Layout 一起使用。",
+            description = "通过 inverted 来增加对比，一般和 Layout 配合使用。",
             code = { """
                 var inverted by remember { mutableStateOf(false) }
                 
+                // Layout/Sider/Menu 使用同一个 inverted 状态，避免颜色层级错位。
                 MenuSiderScene(
+                    height = null,
                     inverted = inverted,
                     contentLabel = demoText("内容")
                 ) {
@@ -1111,8 +1204,9 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                     Text("inverted", color = palette.textMuted, fontSize = 12.sp)
                 }
                 MenuSiderScene(
+                    height = null,
                     inverted = inverted,
-                    contentLabel = demoText(demoText("内容")),
+                    contentLabel = demoText("内容"),
                 ) {
                     NativeMenu(
                         options = localizedMenuOptions(buildNovelMenuOptions()),
@@ -1125,8 +1219,9 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         },
         DocDemoCardSpec(
             title = "菜单内容很长",
-            description = "把标签做得很长时，菜单应保持结构稳定，超出部分按单行省略展示。",
+            description = "长文本会单行省略，鼠标悬浮时通过 Tooltip 展示完整内容。",
             code = { """
+                // 长文本默认单行省略，只有真实溢出时才显示 Tooltip。
                 NativeMenu(
                     modifier = Modifier.width(180.dp),
                     options = localizedMenuOptions(buildLongLabelMenuOptions()),
@@ -1146,56 +1241,119 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         },
         DocDemoCardSpec(
             title = "手风琴",
-            description = "像手风琴一样，同层只能展开一个父级菜单。",
+            description = "像一个手风琴。使用 accordion 属性对一级菜单使用该模式。",
             code = { """
                 NativeMenu(
                     options = localizedMenuOptions(buildAccordionMenuOptions()),
                     defaultExpandedKeys = listOf("fish", "braise"),
+                    // accordion 只约束同级展开项；默认值是 false。
                     accordion = true
                 )
             """.trimIndent() },
         ) {
             MenuDemoViewport {
-                Box(modifier = Modifier.width(240.dp)) {
-                    NativeMenu(
-                        options = localizedMenuOptions(buildAccordionMenuOptions()),
-                        defaultExpandedKeys = listOf("fish", "braise"),
-                        accordion = true,
-                    )
-                }
+                NativeMenu(
+                    options = localizedMenuOptions(buildAccordionMenuOptions()),
+                    defaultExpandedKeys = listOf("fish", "braise"),
+                    accordion = true,
+                )
             }
         },
         DocDemoCardSpec(
-            title = "使用 router-link",
-            description = "在桌面端用 renderLabel 模拟路由入口的标签样式，保持官方示例的语义和排布。",
+            title = "使用路由",
+            description = "Menu 不绑定路由字段；通过 NativeRouteLink 与 onUpdateValue 组合接入 Compose Router。",
             code = { """
-                NativeMenu(
-                    options = localizedMenuOptions(buildRouterMenuOptions()),
-                    renderLabel = { node ->
-                        MenuLinkText(menuNodeLabel(node))
-                    }
+                // Compose Router 是内存路由，不绑定浏览器地址栏。
+                val router = rememberNativeRouter(
+                    routes = listOf(
+                        NativeRoute("/:lang/home", name = "menu-home") { Text("Home: ${'$'}{it.params["lang"]}") },
+                        NativeRoute("/zh-CN/os-theme/components/code", name = "menu-work") { Text("Work") }
+                    ),
+                    initialRoute = NativeRouteTarget.Name("menu-home", params = mapOf("lang" to "zh-CN"))
                 )
-            """.trimIndent() },
-        ) {
-            MenuDemoViewport {
-                Box(modifier = Modifier.width(320.dp)) {
+
+                NativeRouterProvider(router) {
                     NativeMenu(
                         options = localizedMenuOptions(buildRouterMenuOptions()),
+                        value = routerMenuKeyForPath(router.currentRoute.path),
                         renderLabel = { node ->
-                            MenuLinkText(menuNodeLabel(node))
+                            // label-as-link 语义对齐 Naive UI 的 router-link 示例。
+                            NativeRouteLink(to = routeTargetForMenuKey(node.key)) { active ->
+                                MenuLinkText(menuNodeLabel(node))
+                            }
+                        },
+                        onUpdateValue = { key, _ ->
+                            // Menu 只负责选中；路由跳转由外部组合处理。
+                            router.navigate(routeTargetForMenuKey(key))
+                        }
+                    )
+                    NativeRouterOutlet()
+                }
+            """.trimIndent() },
+        ) {
+            val routes = remember {
+                listOf(
+                    NativeRoute("/:lang/home", name = "menu-home") { location ->
+                        Text(
+                            text = "Home: ${location.params["lang"].orEmpty()}",
+                            color = palette.text,
+                            fontSize = 13.sp,
+                        )
+                    },
+                    NativeRoute("/zh-CN/os-theme/components/code", name = "menu-work") {
+                        Text(
+                            text = demoText("工作台"),
+                            color = palette.text,
+                            fontSize = 13.sp,
+                        )
+                    },
+                )
+            }
+            val router = rememberNativeRouter(
+                routes = routes,
+                initialRoute = NativeRouteTarget.Name("menu-home", params = mapOf("lang" to "zh-CN")),
+            )
+            MenuDemoViewport {
+                NativeRouterProvider(router) {
+                    NativeMenu(
+                        options = localizedMenuOptions(buildRouterMenuOptions()),
+                        value = routerMenuKeyForPath(router.currentRoute.path),
+                        renderLabel = { node ->
+                            NativeRouteLink(to = routeTargetForMenuKey(node.key)) { _ ->
+                                MenuLinkText(menuNodeLabel(node))
+                            }
+                        },
+                        onUpdateValue = { key, _ ->
+                            router.navigate(routeTargetForMenuKey(key))
                         },
                     )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                    ) {
+                        NativeRouterOutlet { location ->
+                            Text(
+                                text = "404: ${location.path}",
+                                color = palette.textMuted,
+                                fontSize = 13.sp,
+                            )
+                        }
+                    }
                 }
             }
         },
         DocDemoCardSpec(
             title = "自定义字段",
-            description = "后端给的字段名不一定是 key / label / children，这里先用数据映射把结构转换成 Menu 所需的数据。",
+            description = "后端会传来各种各样的数据，你可以自定义 key、label 和 children 的字段。",
             code = { """
                 val backendOptions = buildBackendMenuOptions()
+                // Compose 侧主 API 是类型安全的 NativeMenuNode。
+                // 后端字段在应用层做一次适配，而不是传入字段名字符串。
                 val adaptedOptions = backendOptions.map { it.toNativeMenuNode() }
                 
                 MenuSiderScene(
+                    height = null,
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
                     contentLabel = demoText("内容")
@@ -1213,9 +1371,10 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             val adaptedOptions = remember { buildBackendMenuOptions().map { it.toNativeMenuNode() } }
             MenuDemoViewport {
                 MenuSiderScene(
+                    height = null,
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = demoText(demoText("内容")),
+                    contentLabel = demoText("内容"),
                 ) {
                     NativeMenu(
                         options = adaptedOptions,
@@ -1228,7 +1387,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
         },
         DocDemoCardSpec(
             title = "展开选中的值",
-            description = "当选中值由外部驱动时，可以通过实例方法 showOption 展开对应路径。",
+            description = "在某些场景下，菜单的值是由外部传入的，组件很难理解用户展开的意图。你可以使用 showOption 方法来让选中的值展开。",
             code = { """
                 val controller = rememberNativeMenuController()
                 var accordion by remember { mutableStateOf(false) }
@@ -1236,6 +1395,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 
                 NativeButton(text = "选中第一项", onClick = {
                     selectedKey = "难吃"
+                    // 外部改 value 后，调用 showOption 展开目标路径。
                     controller.showOption("难吃")
                 })
                 
@@ -1263,7 +1423,11 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         value = accordion,
                         onValueChange = { accordion = it as Boolean },
                     )
-                    Text(if (accordion) "手风琴" else "普通", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        if (accordion) demoText("手风琴") else demoText("普通"),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 }
                 DocDemoRow {
                     NativeButton(text = demoText("选中第一项"), level = NativeButtonLevel.Secondary, onClick = {
@@ -1276,22 +1440,21 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         selectAndExpand("依然难吃")
                     })
                 }
-                Box(modifier = Modifier.width(240.dp)) {
-                    NativeMenu(
-                        controller = controller,
-                        value = selectedKey,
-                        options = localizedMenuOptions(buildExpandSelectedMenuOptions()),
-                        accordion = accordion,
-                        onUpdateValue = { key, _ -> selectedKey = key },
-                    )
-                }
+                NativeMenu(
+                    controller = controller,
+                    value = selectedKey,
+                    options = localizedMenuOptions(buildExpandSelectedMenuOptions()),
+                    accordion = accordion,
+                    onUpdateValue = { key, _ -> selectedKey = key },
+                )
             }
         },
         DocDemoCardSpec(
             title = "控制选项的显示隐藏",
-            description = "不同角色可以看到不同菜单，通过节点的 show 字段控制显示状态。",
+            description = "在某种情况下，不同的角色会看到不同的菜单，你可以使用 show 属性来隐藏菜单。",
             code = { """
                 var bossMode by remember { mutableStateOf(false) }
+                // show=false 的节点不参与菜单渲染。
                 val options = localizedMenuOptions(buildRoleMenuOptions(showFishingBook = !bossMode))
                 
                 NativeSwitch(
@@ -1305,7 +1468,8 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
             """.trimIndent() },
         ) {
             var bossMode by remember { mutableStateOf(false) }
-            val options = remember(bossMode) { buildRoleMenuOptions(showFishingBook = !bossMode) }
+            val rawOptions = remember(bossMode) { buildRoleMenuOptions(showFishingBook = !bossMode) }
+            val options = localizedMenuOptions(rawOptions)
             MenuDemoViewport {
                 DocDemoRow {
                     NativeSwitch(
@@ -1314,11 +1478,13 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                         uncheckedContent = { Text(demoText("打工人"), fontSize = 11.sp) },
                         onValueChange = { bossMode = it as Boolean },
                     )
-                    Text(if (bossMode) "老板视角" else "打工人视角", color = palette.textMuted, fontSize = 12.sp)
+                    Text(
+                        if (bossMode) demoText("老板") else demoText("打工人"),
+                        color = palette.textMuted,
+                        fontSize = 12.sp,
+                    )
                 }
-                Box(modifier = Modifier.width(240.dp)) {
-                    NativeMenu(options = options)
-                }
+                NativeMenu(options = options)
             }
         },
         DocDemoCardSpec(
@@ -1379,7 +1545,7 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 MenuSiderScene(
                     collapsed = collapsed,
                     onUpdateCollapsed = { collapsed = it },
-                    contentLabel = demoText(demoText("内容")),
+                    contentLabel = demoText("内容"),
                 ) {
                     NativeMenu(
                         options = localizedMenuOptions(buildShowDebugMenuOptions()),
@@ -1390,5 +1556,5 @@ private fun menuDocCards(): List<DocDemoCardSpec> {
                 }
             }
         },
-    )
+    ).filterNot { spec -> spec.title == "Debug" || spec.title == "Show debug" }
 }

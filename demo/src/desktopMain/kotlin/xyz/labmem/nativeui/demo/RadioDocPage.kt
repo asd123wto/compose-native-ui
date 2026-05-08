@@ -26,19 +26,11 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeCheckbox
@@ -49,6 +41,7 @@ import xyz.labmem.nativeui.components.NativeRadioGroup
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSwitch
 import xyz.labmem.nativeui.components.NativeTextField
+import xyz.labmem.nativeui.components.NativeTooltip
 import xyz.labmem.nativeui.components.rememberNativeRadioController
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
@@ -336,13 +329,6 @@ private fun radioDemoCard(
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
 
-private fun androidx.compose.ui.geometry.Rect.toIntRect(): IntRect = IntRect(
-    left = left.toInt(),
-    top = top.toInt(),
-    right = right.toInt(),
-    bottom = bottom.toInt(),
-)
-
 @Composable
 private fun RadioTooltipQuestionIcon() {
     Box(
@@ -360,65 +346,8 @@ private fun RadioPreviewTooltip(
     text: String,
     content: @Composable () -> Unit,
 ) {
-    var hovered by remember(text) { mutableStateOf(false) }
-    var anchorBounds by remember(text) { mutableStateOf(IntRect.Zero) }
-    Box(
-        modifier = Modifier
-            .onGloballyPositioned { anchorBounds = it.boundsInWindow().toIntRect() }
-            .onPointerEvent(PointerEventType.Enter) { hovered = true }
-            .onPointerEvent(PointerEventType.Exit) { hovered = false },
-    ) {
+    NativeTooltip(tooltip = text) {
         content()
-        if (hovered && anchorBounds != IntRect.Zero) {
-            Popup(
-                popupPositionProvider = remember(anchorBounds) { RadioTooltipPositionProvider(anchorBounds) },
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false,
-                ),
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .widthIn(max = 320.dp)
-                            .background(Color(0xFF1F2225), RoundedCornerShape(4.dp))
-                            .border(1.dp, Color(0x1A000000), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    ) {
-                        Text(text = text, color = Color.White, fontSize = 12.sp, lineHeight = 18.sp)
-                    }
-                    Canvas(modifier = Modifier.size(10.dp, 5.dp)) {
-                        val path = Path().apply {
-                            moveTo(0f, 0f)
-                            lineTo(size.width / 2f, size.height)
-                            lineTo(size.width, 0f)
-                            close()
-                        }
-                        drawPath(path, Color(0xFF1F2225))
-                    }
-                }
-            }
-        }
-    }
-}
-
-private class RadioTooltipPositionProvider(
-    private val anchorBounds: IntRect,
-    private val gap: Int = 4,
-    private val margin: Int = 8,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): androidx.compose.ui.unit.IntOffset {
-        val x = (this.anchorBounds.left + (this.anchorBounds.width - popupContentSize.width) / 2)
-            .coerceIn(margin, windowSize.width - popupContentSize.width - margin)
-        val preferredY = this.anchorBounds.top - popupContentSize.height - gap
-        val y = if (preferredY >= margin) preferredY else this.anchorBounds.bottom + gap
-        return androidx.compose.ui.unit.IntOffset(x, y.coerceAtMost(windowSize.height - popupContentSize.height - margin))
     }
 }
 

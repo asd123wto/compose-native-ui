@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,7 +43,7 @@ fun CascaderPageAdvanced() {
         subtitle = "用来选一些树型信息。",
     )
 
-    DocSection(title = "组件示例") {
+    DocSection(title = "演示") {
         DocCardGrid {
             listOf(
                 cascaderCard(
@@ -50,6 +51,7 @@ fun CascaderPageAdvanced() {
                     description = "单选。",
                     code = {
                         """
+                        // 单选使用 value / onValueChange；选中值是 NativeCascaderOption.value。
                         var value by remember { mutableStateOf<Any?>(null) }
                         var checkStrategyIsChild by remember { mutableStateOf(true) }
                         var showPath by remember { mutableStateOf(true) }
@@ -62,6 +64,7 @@ fun CascaderPageAdvanced() {
                             onValueChange = { value = it },
                             placeholder = "没啥用的值",
                             expandTrigger = if (hoverTrigger) NativeCascaderExpandTrigger.Hover else NativeCascaderExpandTrigger.Click,
+                            // Child 只让叶子节点作为有效选项；All 允许中间节点选中。
                             checkStrategy = if (checkStrategyIsChild) NativeCascaderCheckStrategy.Child else NativeCascaderCheckStrategy.All,
                             showPath = showPath,
                             filterable = filterable,
@@ -74,6 +77,8 @@ fun CascaderPageAdvanced() {
                     description = "多项。",
                     code = {
                         """
+                        // 多选级联；values/onValuesChange 是多选的受控入口。
+                        // value/onValueChange 保持单选占位，不参与多选状态。
                         var values by remember { mutableStateOf(listOf<Any>()) }
                         var cascade by remember { mutableStateOf(true) }
 
@@ -86,7 +91,6 @@ fun CascaderPageAdvanced() {
                             placeholder = "没啥用的值",
                             cascade = cascade,
                             clearFilterAfterSelect = true,
-                            maxTagCountResponsive = true,
                         )
                         """.trimIndent()
                     },
@@ -96,6 +100,8 @@ fun CascaderPageAdvanced() {
                     description = "级联选择有 `small`、`medium` 和 `large` 尺寸。",
                     code = {
                         """
+                        var value by remember { mutableStateOf<Any?>(null) }
+
                         NativeCascader(
                             options = demoOptions(depth = 2),
                             value = value,
@@ -112,11 +118,16 @@ fun CascaderPageAdvanced() {
                     description = "单项（异步）。",
                     code = {
                         """
+                        // remote = true 时才会触发 onLoad；回调返回后由业务侧把 children 写回 options。
+                        var options by remember { mutableStateOf(lazyDemoRootOptions()) }
+                        var value by remember { mutableStateOf<Any?>(null) }
+
                         NativeCascader(
                             options = options,
                             value = value,
                             onValueChange = { value = it },
                             placeholder = "没啥用的值",
+                            remote = true,
                             onLoad = { _, option ->
                                 delay(1000)
                                 options = patchChildren(options, option.value, lazyChildrenOf(option))
@@ -130,6 +141,14 @@ fun CascaderPageAdvanced() {
                     description = "多项（异步）。",
                     code = {
                         """
+                        // allowCheckingNotLoaded 对未完成加载的节点开放勾选。
+                        var options by remember { mutableStateOf(lazyDemoRootOptions()) }
+                        var values by remember { mutableStateOf(listOf<Any>()) }
+                        var strategy by remember { mutableStateOf(NativeCascaderCheckStrategy.All) }
+                        var cascade by remember { mutableStateOf(true) }
+                        var showPath by remember { mutableStateOf(true) }
+                        var allowCheckingNotLoaded by remember { mutableStateOf(false) }
+
                         NativeCascader(
                             options = options,
                             values = values,
@@ -140,6 +159,7 @@ fun CascaderPageAdvanced() {
                             checkStrategy = strategy,
                             showPath = showPath,
                             allowCheckingNotLoaded = allowCheckingNotLoaded,
+                            remote = true,
                             onLoad = { _, option ->
                                 delay(1000)
                                 options = patchChildren(options, option.value, lazyChildrenOf(option))
@@ -153,6 +173,9 @@ fun CascaderPageAdvanced() {
                     description = "有人要在级联菜单里用这些插槽吗？",
                     code = {
                         """
+                        // action 和 arrow 分别对应级联菜单底部区域与触发器箭头。
+                        var value by remember { mutableStateOf<Any?>(null) }
+
                         NativeCascader(
                             options = demoOptions(depth = 2),
                             value = value,
@@ -177,6 +200,12 @@ fun CascaderPageAdvanced() {
                     description = "下面这个例子有 5000 * 2 * 2 = 20000 条数据。",
                     code = {
                         """
+                        // virtualScroll 默认开启，这里显式展示大量节点场景。
+                        var value by remember { mutableStateOf<Any?>(null) }
+                        var cascade by remember { mutableStateOf(true) }
+                        var showPath by remember { mutableStateOf(true) }
+                        var filterable by remember { mutableStateOf(false) }
+
                         NativeCascader(
                             options = virtualOptions(),
                             value = value,
@@ -195,15 +224,19 @@ fun CascaderPageAdvanced() {
                     description = "设置勾选策略来指定显示的勾选节点，all 表示显示全部选中节点，parent 表示只显示父节点，child 表示只显示子节点。",
                     code = {
                         """
+                        // checkStrategy 只影响多选回显，不改变底层勾选集合。
                         var strategy by remember { mutableStateOf(NativeCascaderCheckStrategy.All) }
+                        var values by remember {
+                            mutableStateOf(listOf<Any>("1-1-1-1", "1-1-2-1", "1-1-2-2", "1-1-2-3"))
+                        }
 
                         NativeCascader(
                             options = strategyOptions(),
                             multiple = true,
                             cascade = true,
                             checkStrategy = strategy,
-                            values = listOf("1-1-1-1", "1-1-2-1", "1-1-2-2", "1-1-2-3"),
-                            onValuesChange = {},
+                            values = values,
+                            onValuesChange = { values = it },
                         )
                         """.trimIndent()
                     },
@@ -213,6 +246,19 @@ fun CascaderPageAdvanced() {
                     description = "后端会传来各种各样的数据。",
                     code = {
                         """
+                        // Compose 主接口使用强类型 NativeCascaderOption。
+                        // nativeCascaderOptionsFromMaps 只是接入后端字段时的便捷适配。
+                        var value by remember { mutableStateOf<Any?>("Drive My Car") }
+                        val rawOptions = listOf(
+                            mapOf(
+                                "whateverLabel" to "Rubber Soul",
+                                "whateverValue" to "Rubber Soul",
+                                "whateverChildren" to listOf(
+                                    mapOf("whateverLabel" to "Drive My Car", "whateverValue" to "Drive My Car"),
+                                ),
+                            ),
+                        )
+
                         NativeCascader(
                             options = nativeCascaderOptionsFromMaps(
                                 rawOptions,
@@ -231,6 +277,9 @@ fun CascaderPageAdvanced() {
                     description = "使用 `render-label` 可以批量控制 cascader 菜单的选项渲染。",
                     code = {
                         """
+                        // renderLabel 只控制级联菜单选项；触发器回显与过滤结果仍显示路径文本。
+                        var value by remember { mutableStateOf<Any?>(null) }
+
                         NativeCascader(
                             options = demoOptions(),
                             value = value,
@@ -238,7 +287,10 @@ fun CascaderPageAdvanced() {
                             placeholder = "没啥用的值",
                             filterable = true,
                             renderLabel = { option, _ ->
-                                Text("prefix ${'$'}{option.label}")
+                                Text(
+                                    text = "prefix ${'$'}{option.label}",
+                                    color = LocalContentColor.current,
+                                )
                             },
                         )
                         """.trimIndent()
@@ -255,6 +307,7 @@ fun CascaderPageAdvanced() {
                         NativeButton(text = "聚焦，一秒后失效") {
                             scope.launch {
                                 delay(16)
+                                // focus 只聚焦触发器，不自动打开菜单；需要展开时调用 controller.open()。
                                 controller.focus()
                                 delay(1000)
                                 controller.blur()
@@ -262,6 +315,9 @@ fun CascaderPageAdvanced() {
                         }
 
                         NativeCascader(
+                            options = emptyList(),
+                            value = null,
+                            onValueChange = {},
                             controller = controller,
                             modifier = Modifier.width(200.dp),
                         )
@@ -273,36 +329,23 @@ fun CascaderPageAdvanced() {
                     description = "输入的验证状态可以脱离表单使用。",
                     code = {
                         """
-                        NativeCascader(status = NativeStatus.Warning, placeholder = "")
-                        NativeCascader(status = NativeStatus.Error, placeholder = "")
+                        NativeCascader(
+                            options = emptyList(),
+                            value = null,
+                            onValueChange = {},
+                            status = NativeStatus.Warning,
+                            placeholder = "",
+                        )
+                        NativeCascader(
+                            options = emptyList(),
+                            value = null,
+                            onValueChange = {},
+                            status = NativeStatus.Error,
+                            placeholder = "",
+                        )
                         """.trimIndent()
                     },
                 ) { StatusDemo() },
-                cascaderCard(
-                    title = "Default value debug",
-                    description = "用于检查默认值、回显路径和多选回显是否正确。",
-                    code = {
-                        """
-                        var singleValue by remember { mutableStateOf<Any?>("v-1-1-11") }
-                        var multipleValue by remember { mutableStateOf(listOf<Any>("v-2-1-11", "v-3-1-11")) }
-
-                        NativeCascader(
-                            options = demoOptions(),
-                            value = singleValue,
-                            onValueChange = { singleValue = it },
-                            placeholder = "没啥用的值",
-                        )
-
-                        NativeCascader(
-                            options = demoOptions(),
-                            values = multipleValue,
-                            onValuesChange = { multipleValue = it },
-                            multiple = true,
-                            placeholder = "没啥用的值",
-                        )
-                        """.trimIndent()
-                    },
-                ) { DefaultValueDemo() },
             )
         }
     }
@@ -311,6 +354,7 @@ fun CascaderPageAdvanced() {
         title = "NativeCascader API",
         rows = listOf(
             DocApiRow("options", "List<NativeCascaderOption>", "-", "级联数据源"),
+            DocApiRow("nativeCascaderOptionsFromMaps", "helper", "-", "字段映射便捷适配；Compose 主接口仍使用强类型 NativeCascaderOption"),
             DocApiRow("value", "Any?", "null", "单选受控值"),
             DocApiRow("values", "List<Any>", "emptyList()", "多选受控值"),
             DocApiRow("multiple", "Boolean", "false", "是否开启多选"),
@@ -319,23 +363,51 @@ fun CascaderPageAdvanced() {
             DocApiRow("showPath", "Boolean", "true", "是否在输入框中显示完整路径"),
             DocApiRow("expandTrigger", "NativeCascaderExpandTrigger", "Click", "子菜单展开方式"),
             DocApiRow("filterable", "Boolean", "false", "是否支持筛选"),
+            DocApiRow("filter", "(pattern, option, path) -> Boolean", "null", "自定义过滤逻辑；null 时按路径 label 包含关系过滤"),
+            DocApiRow("remote", "Boolean", "false", "是否远程加载；为 true 时 filterable 与 hover 展开不生效"),
+            DocApiRow("loading", "Boolean", "false", "是否显示触发器加载状态"),
+            DocApiRow("bordered", "Boolean", "true", "是否显示输入框边框"),
             DocApiRow("placeholder", "String?", "locale.cascaderPlaceholder", "占位文本；默认读取 NativeLocale.Cascader"),
             DocApiRow("clearable", "Boolean", "false", "是否可清空"),
             DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false"),
             DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem，最终默认 Medium"),
             DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default"),
+            DocApiRow("show", "Boolean?", "null", "受控控制菜单展开状态"),
+            DocApiRow("placement", "NativeSelectPlacement", "BottomStart", "菜单弹出位置"),
+            DocApiRow("menuMaxHeight", "Dp", "224.dp", "菜单最大高度；列菜单默认按 optionHeight * 6.6 收敛"),
+            DocApiRow("virtualScroll", "Boolean", "true", "是否使用 LazyColumn 虚拟滚动"),
             DocApiRow("allowCheckingNotLoaded", "Boolean", "false", "是否允许勾选未完成加载的节点"),
+            DocApiRow("maxTagCount", "Int?", "null", "多选时最多展示的标签数"),
             DocApiRow("maxTagCountResponsive", "Boolean", "false", "多选时是否按可用宽度折叠标签"),
             DocApiRow("clearFilterAfterSelect", "Boolean", "true", "选中后是否清空筛选词"),
-            DocApiRow("onLoad", "suspend (path, option) -> Unit", "null", "懒加载回调"),
-            DocApiRow("renderLabel / renderPrefix / renderSuffix", "Composable slot", "null", "选项自定义渲染"),
+            DocApiRow("separator", "String", "\" / \"", "路径展示分隔符"),
+            DocApiRow("onLoad", "suspend (path, option) -> Unit", "null", "懒加载回调；需要 remote = true，由业务侧更新 options"),
+            DocApiRow(
+                "valueField / labelField / childrenField / disabledField",
+                "helper 适配",
+                "-",
+                "Naive UI 的字符串字段映射不作为 Compose 主接口；使用 NativeCascaderOption 或 nativeCascaderOptionsFromMaps",
+            ),
+            DocApiRow("leafOnly", "未提供", "-", "Naive UI 已废弃；Compose 侧直接使用 checkStrategy = Child"),
+            DocApiRow("getColumnStyle / menuProps / filterMenuProps / scrollbarProps / spinProps / to / ellipsisTagPopoverProps", "平台差异", "-", "DOM/Teleport/HTML props 不作为 Compose 主接口；后续按内部 layout/scrollbar 配置补充"),
+            DocApiRow(
+                "renderLabel / renderPrefix / renderSuffix",
+                "Composable slot",
+                "null",
+                "级联列菜单选项渲染；触发器回显和过滤结果仍按路径文本展示，对齐 Naive UI 的 CascaderSelectMenu 行为",
+            ),
             DocApiRow("action / arrow / empty / notFound", "Composable slot", "null", "插槽"),
             DocApiRow("controller", "NativeCascaderController?", "null", "focus / blur / open / close / clear"),
+            DocApiRow("NativeCascaderOption", "data class", "-", "选项模型：label、value、disabled、children、isLeaf"),
+            DocApiRow("NativeCascaderCheckedData", "data class", "-", "controller 方法返回模型：keys、options"),
         ),
         eventRows = listOf(
-            DocApiRow("onValueChange / onValuesChange", "callback", "-", "值变化回调"),
+            DocApiRow("onValueChange / onValuesChange", "callback", "-", "值变化回调；Compose 侧只返回值，option/path 信息通过受控 options 或 controller 查询"),
             DocApiRow("onFocus / onBlur", "() -> Unit", "null", "焦点回调"),
             DocApiRow("onShowChange", "(Boolean) -> Unit", "null", "菜单展开状态变化"),
+            DocApiRow("controller.getCheckedData", "() -> NativeCascaderCheckedData", "-", "获取当前选中节点 keys 与 options"),
+            DocApiRow("controller.getIndeterminateData", "() -> NativeCascaderCheckedData", "-", "获取当前半选节点 keys 与 options"),
+            DocApiRow("controller.focus / blur / open / close / clear", "() -> Unit", "-", "命令式聚焦、失焦、展开、关闭和清空"),
         ),
     )
 
@@ -483,6 +555,7 @@ private fun SingleLazyDemo() {
         placeholder = demoText("没啥用的值"),
         checkStrategy = if (checkStrategyIsChild) NativeCascaderCheckStrategy.Child else NativeCascaderCheckStrategy.All,
         showPath = showPath,
+        remote = true,
         onLoad = { _, option ->
             delay(1000)
             options = patchChildren(options, option.value, lazyChildrenOf(option))
@@ -537,6 +610,7 @@ private fun MultipleLazyDemo() {
         showPath = showPath,
         checkStrategy = strategy,
         allowCheckingNotLoaded = allowCheckingNotLoaded,
+        remote = true,
         onLoad = { _, option ->
             delay(1000)
             options = patchChildren(options, option.value, lazyChildrenOf(option))
@@ -611,6 +685,9 @@ private fun VirtualDemo() {
 @Composable
 private fun CheckStrategyDemo() {
     var strategy by remember { mutableStateOf(NativeCascaderCheckStrategy.All) }
+    var values by remember {
+        mutableStateOf(listOf<Any>("1-1-1-1", "1-1-2-1", "1-1-2-2", "1-1-2-3"))
+    }
 
     NativeCascader(
         options = strategyOptions(),
@@ -619,8 +696,8 @@ private fun CheckStrategyDemo() {
         multiple = true,
         cascade = true,
         checkStrategy = strategy,
-        values = listOf("1-1-1-1", "1-1-2-1", "1-1-2-2", "1-1-2-3"),
-        onValuesChange = {},
+        values = values,
+        onValuesChange = { values = it },
     )
     DemoChoiceRow(
         title = "Check Strategy",
@@ -710,7 +787,10 @@ private fun CustomRenderDemo() {
         placeholder = demoText("没啥用的值"),
         filterable = true,
         renderLabel = { option, _ ->
-            Text("prefix ${option.label}")
+            Text(
+                text = "prefix ${option.label}",
+                color = LocalContentColor.current,
+            )
         },
     )
 }
@@ -730,7 +810,7 @@ private fun FocusDemo() {
             }
         }
         NativeCascader(
-            options = demoOptions(),
+            options = emptyList(),
             value = null,
             onValueChange = {},
             controller = controller,
@@ -742,14 +822,14 @@ private fun FocusDemo() {
 @Composable
 private fun StatusDemo() {
     NativeCascader(
-        options = demoOptions(),
+        options = emptyList(),
         value = null,
         onValueChange = {},
         status = NativeStatus.Warning,
         placeholder = "",
     )
     NativeCascader(
-        options = demoOptions(),
+        options = emptyList(),
         value = null,
         onValueChange = {},
         status = NativeStatus.Error,
@@ -820,7 +900,7 @@ private fun DemoToggleRow(vararg items: Pair<String, Boolean>, onToggle: (String
                     size = NativeSwitchSize.Small,
                     onValueChange = { onToggle(label) },
                 )
-                Text(label, color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+                Text(demoText(label), color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
             }
         }
     }
@@ -829,11 +909,11 @@ private fun DemoToggleRow(vararg items: Pair<String, Boolean>, onToggle: (String
 @Composable
 private fun DemoChoiceRow(title: String, options: List<String>, current: String, onSelect: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+        Text(demoText(title), color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
         NativeRadioGroup(value = current, onUpdateValue = { onSelect(it.toString()) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                 options.forEach { item ->
-                    NativeRadioButton(value = item, label = item)
+                    NativeRadioButton(value = item, label = demoText(item))
                 }
             }
         }

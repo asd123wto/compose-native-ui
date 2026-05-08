@@ -47,6 +47,7 @@ import xyz.labmem.nativeui.components.NativeGridItem
 import xyz.labmem.nativeui.components.NativeResponsiveInt
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSpace
+import xyz.labmem.nativeui.components.NativeTooltip
 import xyz.labmem.nativeui.core.NativeCardSize
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
@@ -200,7 +201,8 @@ private fun RowScope.DocApiCell(text: String, weight: Float, header: Boolean = f
         modifier = Modifier.weight(weight),
         color = if (header) palette.text else palette.textMuted,
         fontWeight = if (header) FontWeight.Medium else FontWeight.Normal,
-        fontSize = 12.sp,
+        fontSize = if (header) 13.sp else 12.sp,
+        lineHeight = 20.sp,
     )
 }
 
@@ -292,25 +294,29 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
         title = demoText(spec.title),
         size = NativeCardSize.Small,
         headerExtra = {
-            NativeButton(
-                text = if (showCode) demoText("隐藏代码") else demoText("查看代码"),
-                level = NativeButtonLevel.Secondary,
-                size = NativeSize.Small,
-                onClick = { showCode = !showCode },
-            )
+            NativeTooltip(tooltip = if (showCode) demoText("隐藏代码") else demoText("查看代码")) {
+                NativeButton(
+                    text = "",
+                    level = NativeButtonLevel.Text,
+                    size = NativeSize.Small,
+                    circle = true,
+                    icon = { DocCodeGlyph(expanded = showCode, color = palette.textMuted) },
+                    onClick = { showCode = !showCode },
+                )
+            }
         },
     ) {
         if (spec.description.isNotBlank()) {
             Text(
                 text = demoText(spec.description),
-                color = palette.text,
-                fontSize = 14.sp,
-                lineHeight = 22.sp,
+                color = palette.textMuted,
+                fontSize = 13.sp,
+                lineHeight = 21.sp,
             )
         }
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             content = spec.content,
         )
         NativeCollapseTransition(show = showCode) {
@@ -328,10 +334,35 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
                         color = palette.text,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
-                        lineHeight = 18.sp,
+                        lineHeight = 20.sp,
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DocCodeGlyph(expanded: Boolean, color: Color) {
+    Canvas(modifier = Modifier.size(15.dp)) {
+        val stroke = 1.5f
+        val left = size.width * 0.18f
+        val right = size.width * 0.82f
+        val top = size.height * 0.24f
+        val mid = size.height * 0.5f
+        val bottom = size.height * 0.76f
+        if (expanded) {
+            drawLine(
+                color = color,
+                start = androidx.compose.ui.geometry.Offset(left, mid),
+                end = androidx.compose.ui.geometry.Offset(right, mid),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        } else {
+            drawLine(color, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Offset(right, top), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(color, androidx.compose.ui.geometry.Offset(left, mid), androidx.compose.ui.geometry.Offset(right, mid), strokeWidth = stroke, cap = StrokeCap.Round)
+            drawLine(color, androidx.compose.ui.geometry.Offset(left, bottom), androidx.compose.ui.geometry.Offset(right, bottom), strokeWidth = stroke, cap = StrokeCap.Round)
         }
     }
 }

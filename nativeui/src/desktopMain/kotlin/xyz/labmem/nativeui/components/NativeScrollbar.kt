@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -49,6 +50,16 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeScrollbarRailInlineInset = 2.dp
 private val NativeScrollbarRailEdgeInset = 4.dp
+
+@Composable
+private fun nativeScrollbarThumbColor(inverted: Boolean, hovered: Boolean): Color {
+    val tokens = NativeThemeDefaults.semantic.scrollbar
+    return if (inverted && !NativeThemeDefaults.palette.isDark) {
+        if (hovered) Color(0x66FFFFFF) else Color(0x4DFFFFFF)
+    } else {
+        if (hovered) tokens.colorHover else tokens.color
+    }
+}
 
 enum class NativeScrollbarTrigger {
     Hover,
@@ -117,6 +128,7 @@ fun NativeScrollbar(
     xPlacement: NativeScrollbarXPlacement = NativeScrollbarXPlacement.Bottom,
     yPlacement: NativeScrollbarYPlacement = NativeScrollbarYPlacement.Right,
     contentPadding: Dp = 0.dp,
+    inverted: Boolean = false,
     onScroll: ((top: Int, left: Int) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -171,6 +183,7 @@ fun NativeScrollbar(
                 state = state.verticalScrollState,
                 containerHeight = containerHeight,
                 size = size.takeOrElse { tokens.width },
+                inverted = inverted,
             )
         }
 
@@ -189,6 +202,7 @@ fun NativeScrollbar(
                 state = state.horizontalScrollState,
                 containerWidth = containerWidth,
                 size = size.takeOrElse { tokens.height },
+                inverted = inverted,
             )
         }
     }
@@ -216,6 +230,7 @@ internal fun NativeLazyVerticalScrollbar(
     yPlacement: NativeScrollbarYPlacement = NativeScrollbarYPlacement.Right,
     visible: Boolean = true,
     itemSize: Dp = Dp.Unspecified,
+    inverted: Boolean = false,
 ) {
     val tokens = NativeThemeDefaults.semantic.scrollbar
     val resolvedSize = size.takeOrElse { tokens.width }
@@ -239,6 +254,7 @@ internal fun NativeLazyVerticalScrollbar(
                 state = state,
                 size = resolvedSize,
                 itemSize = itemSize,
+                inverted = inverted,
             )
         }
     }
@@ -251,6 +267,7 @@ internal fun NativeScrollStateVerticalScrollbar(
     size: Dp = Dp.Unspecified,
     yPlacement: NativeScrollbarYPlacement = NativeScrollbarYPlacement.Right,
     visible: Boolean = true,
+    inverted: Boolean = false,
 ) {
     val tokens = NativeThemeDefaults.semantic.scrollbar
     val resolvedSize = size.takeOrElse { tokens.width }
@@ -275,6 +292,7 @@ internal fun NativeScrollStateVerticalScrollbar(
                 state = state,
                 containerHeight = containerHeight,
                 size = resolvedSize,
+                inverted = inverted,
             )
         }
     }
@@ -286,11 +304,11 @@ private fun NativeVerticalScrollbarThumb(
     state: ScrollState,
     containerHeight: Int,
     size: Dp,
+    inverted: Boolean,
 ) {
     if (containerHeight <= 0 || state.maxValue <= 0) return
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val tokens = NativeThemeDefaults.semantic.scrollbar
     var hovered by remember { mutableStateOf(false) }
     val railHeightPx = (containerHeight - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
     if (railHeightPx <= 0) return
@@ -330,7 +348,10 @@ private fun NativeVerticalScrollbarThumb(
                         currentScrollByThumb(dragAmount.y)
                     }
                 }
-                .background(if (hovered) tokens.colorHover else tokens.color, RoundedCornerShape(tokens.borderRadius)),
+                .background(
+                    nativeScrollbarThumbColor(inverted = inverted, hovered = hovered),
+                    RoundedCornerShape(NativeThemeDefaults.semantic.scrollbar.borderRadius),
+                ),
         )
     }
 }
@@ -341,6 +362,7 @@ private fun NativeLazyVerticalScrollbarThumb(
     state: LazyListState,
     size: Dp,
     itemSize: Dp,
+    inverted: Boolean,
 ) {
     val layoutInfo = state.layoutInfo
     val totalItemsCount = layoutInfo.totalItemsCount
@@ -367,7 +389,6 @@ private fun NativeLazyVerticalScrollbarThumb(
     if (estimatedContentHeightPx <= viewportHeightPx) return
 
     val scope = rememberCoroutineScope()
-    val tokens = NativeThemeDefaults.semantic.scrollbar
     var hovered by remember { mutableStateOf(false) }
     val railHeightPx = (viewportHeightPx - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
     if (railHeightPx <= 0) return
@@ -448,7 +469,10 @@ private fun NativeLazyVerticalScrollbarThumb(
                 .height(with(density) { thumbHeightPx.toDp() })
                 .onPointerEvent(PointerEventType.Enter) { hovered = true }
                 .onPointerEvent(PointerEventType.Exit) { hovered = false }
-                .background(if (hovered) tokens.colorHover else tokens.color, RoundedCornerShape(tokens.borderRadius)),
+                .background(
+                    nativeScrollbarThumbColor(inverted = inverted, hovered = hovered),
+                    RoundedCornerShape(NativeThemeDefaults.semantic.scrollbar.borderRadius),
+                ),
         )
     }
 }
@@ -459,11 +483,11 @@ private fun NativeHorizontalScrollbarThumb(
     state: ScrollState,
     containerWidth: Int,
     size: Dp,
+    inverted: Boolean,
 ) {
     if (containerWidth <= 0 || state.maxValue <= 0) return
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val tokens = NativeThemeDefaults.semantic.scrollbar
     var hovered by remember { mutableStateOf(false) }
     val railWidthPx = (containerWidth - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
     if (railWidthPx <= 0) return
@@ -502,7 +526,10 @@ private fun NativeHorizontalScrollbarThumb(
                         scrollByThumb(dragAmount.x)
                     }
                 }
-                .background(if (hovered) tokens.colorHover else tokens.color, RoundedCornerShape(tokens.borderRadius)),
+                .background(
+                    nativeScrollbarThumbColor(inverted = inverted, hovered = hovered),
+                    RoundedCornerShape(NativeThemeDefaults.semantic.scrollbar.borderRadius),
+                ),
         )
     }
 }

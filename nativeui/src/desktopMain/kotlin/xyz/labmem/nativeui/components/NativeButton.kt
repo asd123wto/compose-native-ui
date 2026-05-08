@@ -11,7 +11,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,7 +29,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
@@ -72,16 +69,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -230,33 +220,6 @@ fun NativeButtonGroup(
                 content()
             }
         }
-    }
-}
-
-private data class NativeButtonPopoverPositionProvider(
-    val gapPx: Int,
-    val marginPx: Int,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val centeredX = anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
-        val safeX = centeredX.coerceIn(
-            marginPx,
-            (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx),
-        )
-        val preferredTopY = anchorBounds.top - popupContentSize.height - gapPx
-        val y = if (preferredTopY >= marginPx) {
-            preferredTopY
-        } else {
-            (anchorBounds.bottom + gapPx).coerceAtMost(
-                (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx),
-            )
-        }
-        return IntOffset(safeX, y)
     }
 }
 
@@ -764,16 +727,6 @@ fun NativeButton(
         }
     }
 
-    val popoverAlpha by animateFloatAsState(
-        targetValue = if (showHoverTagPopover) 1f else 0f,
-        animationSpec = tween(motion.durationMid, easing = NaiveEasing),
-        label = "nativeButtonPopoverAlpha",
-    )
-    val popoverScale by animateFloatAsState(
-        targetValue = if (showHoverTagPopover) 1f else 0.94f,
-        animationSpec = tween(motion.durationMid, easing = NaiveEasing),
-        label = "nativeButtonPopoverScale",
-    )
     val leftSlot = if (icon == null) {
         leading
     } else if (iconPlacement == NativeButtonIconPlacement.Left) {
@@ -804,99 +757,114 @@ fun NativeButton(
             .then(if (effectiveCircle) Modifier.size(minHeight) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .padding(
-                    start = wavePaddingStart,
-                    top = wavePaddingTop,
-                    end = wavePaddingEnd,
-                    bottom = wavePaddingBottom,
+        NativeTooltip(
+            disabled = tag.isNullOrBlank() || !tagOnHover,
+            show = showHoverTagPopover,
+            placement = NativeTooltipPlacement.Top,
+            arrow = true,
+            tooltip = {
+                Text(
+                    text = tag.orEmpty(),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium,
                 )
-                .alpha(if (enabledNow) 1f else disabledOpacity)
-                .shadow(
-                    elevation = subtleShadowElevation.dp,
-                    shape = shape,
-                    ambientColor = subtleShadowColor,
-                    spotColor = subtleShadowColor,
-                )
-                .background(background, shape)
-                .focusable(enabled = focusable && enabledNow)
-                .onFocusChanged { state ->
-                    if (!state.isFocused) keyPressed = false
-                }
-                .onPreviewKeyEvent { event ->
-                    if (!keyboard || !focusable || !enabledNow || loading) return@onPreviewKeyEvent false
-                    val isTrigger = event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.Spacebar
-                    if (!isTrigger) return@onPreviewKeyEvent false
-                    when (event.type) {
-                        KeyEventType.KeyDown -> {
-                            keyPressed = true
-                            true
-                        }
-                        KeyEventType.KeyUp -> {
-                            val shouldClick = keyPressed
-                            keyPressed = false
-                            if (shouldClick) {
-                                onClick()
-                                playReleaseWave()
-                            }
-                            true
-                        }
-                        else -> false
+            },
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(
+                        start = wavePaddingStart,
+                        top = wavePaddingTop,
+                        end = wavePaddingEnd,
+                        bottom = wavePaddingBottom,
+                    )
+                    .alpha(if (enabledNow) 1f else disabledOpacity)
+                    .shadow(
+                        elevation = subtleShadowElevation.dp,
+                        shape = shape,
+                        ambientColor = subtleShadowColor,
+                        spotColor = subtleShadowColor,
+                    )
+                    .background(background, shape)
+                    .focusable(enabled = focusable && enabledNow)
+                    .onFocusChanged { state ->
+                        if (!state.isFocused) keyPressed = false
                     }
-                }
-                .hoverable(
-                    interactionSource = interactionSource,
-                    enabled = true,
-                )
-                .then(
-                    if (pressRepeat == null) {
-                        Modifier.clickable(
-                            enabled = enabledNow && !loading,
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = {
-                                onClick()
-                                playReleaseWave()
-                            },
-                        )
-                    } else {
-                        Modifier.pointerInput(enabledNow, loading, pressRepeat) {
-                            detectTapGestures(
-                                onPress = { offset ->
-                                    if (!enabledNow || loading) return@detectTapGestures
-                                    val press = PressInteraction.Press(offset)
-                                    interactionSource.emit(press)
-                                    coroutineScope {
-                                        var repeated = false
-                                        val repeatJob = launch {
-                                            delay(pressRepeat.thresholdMillis)
-                                            while (true) {
-                                                delay(pressRepeat.intervalMillis)
-                                                repeated = true
-                                                pressRepeat.onRepeat()
-                                            }
-                                        }
-                                        val released = tryAwaitRelease()
-                                        repeatJob.cancel()
-                                        if (released) {
-                                            interactionSource.emit(PressInteraction.Release(press))
-                                            if (!repeated) {
-                                                onClick()
-                                                playReleaseWave()
-                                            }
-                                        } else {
-                                            interactionSource.emit(PressInteraction.Cancel(press))
-                                        }
-                                    }
+                    .onPreviewKeyEvent { event ->
+                        if (!keyboard || !focusable || !enabledNow || loading) return@onPreviewKeyEvent false
+                        val isTrigger = event.key == Key.Enter || event.key == Key.NumPadEnter || event.key == Key.Spacebar
+                        if (!isTrigger) return@onPreviewKeyEvent false
+                        when (event.type) {
+                            KeyEventType.KeyDown -> {
+                                keyPressed = true
+                                true
+                            }
+                            KeyEventType.KeyUp -> {
+                                val shouldClick = keyPressed
+                                keyPressed = false
+                                if (shouldClick) {
+                                    onClick()
+                                    playReleaseWave()
+                                }
+                                true
+                            }
+                            else -> false
+                        }
+                    }
+                    .hoverable(
+                        interactionSource = interactionSource,
+                        enabled = true,
+                    )
+                    .then(
+                        if (pressRepeat == null) {
+                            Modifier.clickable(
+                                enabled = enabledNow && !loading,
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = {
+                                    onClick()
+                                    playReleaseWave()
                                 },
                             )
-                        }
-                    },
-                )
-                .pointerHoverIcon(nativeClickablePointerIcon(enabledNow && !loading))
-                .then(if (contentMinHeight > 0.dp) Modifier.defaultMinSize(minHeight = contentMinHeight) else Modifier)
-                .drawWithContent {
+                        } else {
+                            Modifier.pointerInput(enabledNow, loading, pressRepeat) {
+                                detectTapGestures(
+                                    onPress = { offset ->
+                                        if (!enabledNow || loading) return@detectTapGestures
+                                        val press = PressInteraction.Press(offset)
+                                        interactionSource.emit(press)
+                                        coroutineScope {
+                                            var repeated = false
+                                            val repeatJob = launch {
+                                                delay(pressRepeat.thresholdMillis)
+                                                while (true) {
+                                                    delay(pressRepeat.intervalMillis)
+                                                    repeated = true
+                                                    pressRepeat.onRepeat()
+                                                }
+                                            }
+                                            val released = tryAwaitRelease()
+                                            repeatJob.cancel()
+                                            if (released) {
+                                                interactionSource.emit(PressInteraction.Release(press))
+                                                if (!repeated) {
+                                                    onClick()
+                                                    playReleaseWave()
+                                                }
+                                            } else {
+                                                interactionSource.emit(PressInteraction.Cancel(press))
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                        },
+                    )
+                    .pointerHoverIcon(nativeClickablePointerIcon(enabledNow && !loading))
+                    .then(if (contentMinHeight > 0.dp) Modifier.defaultMinSize(minHeight = contentMinHeight) else Modifier)
+                    .drawWithContent {
                     drawContent()
                     val minDim = kotlin.math.min(this.size.width, this.size.height)
                     fun radiusPx(corner: Dp): Float = corner.toPx().coerceAtMost(minDim / 2f)
@@ -973,14 +941,14 @@ fun NativeButton(
                             style = Stroke(width = ringStrokeWidth),
                         )
                     }
-                }
-                .padding(
-                    horizontal = contentHorizontalPadding,
-                    vertical = contentVerticalPadding,
-                )
-                .then(if (contentMinHeight > 0.dp) Modifier.defaultMinSize(minHeight = contentMinHeight) else Modifier),
-            contentAlignment = Alignment.Center,
-        ) {
+                    }
+                    .padding(
+                        horizontal = contentHorizontalPadding,
+                        vertical = contentVerticalPadding,
+                    )
+                    .then(if (contentMinHeight > 0.dp) Modifier.defaultMinSize(minHeight = contentMinHeight) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
             if (effectiveCircle) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     when {
@@ -1089,61 +1057,6 @@ fun NativeButton(
                     )
                 }
             }
-        }
-
-        if (!tag.isNullOrBlank() && tagOnHover && popoverAlpha > 0.01f) {
-            val popoverPositionProvider = remember {
-                NativeButtonPopoverPositionProvider(
-                    gapPx = 4,
-                    marginPx = 8,
-                )
-            }
-            Popup(
-                popupPositionProvider = popoverPositionProvider,
-                properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false),
-            ) {
-                val hoverTagBackground = if (palette.isDark) Color(0xFF4A4A51) else Color(0xFF1F1F23)
-                val hoverTagBorder = if (palette.isDark) Color(0xFF62626A) else Color(0xFF2A2A30)
-                val hoverTagText = Color.White
-                val hoverTagShape = RoundedCornerShape(metrics.radiusLarge)
-                Column(
-                    modifier = Modifier.scale(popoverScale),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(hoverTagShape)
-                            .background(hoverTagBackground.copy(alpha = popoverAlpha), hoverTagShape)
-                            .border(1.dp, hoverTagBorder.copy(alpha = popoverAlpha), hoverTagShape)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Text(
-                            text = tag!!,
-                            color = hoverTagText.copy(alpha = popoverAlpha),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                    Canvas(
-                        modifier = Modifier
-                            .offset(y = (-1).dp)
-                            .size(14.dp, 8.dp),
-                    ) {
-                        val canvasWidth = this.size.width
-                        val canvasHeight = this.size.height
-                        val path = Path().apply {
-                            moveTo(canvasWidth / 2f, canvasHeight)
-                            lineTo(0f, 0f)
-                            lineTo(canvasWidth, 0f)
-                            close()
-                        }
-                        drawPath(
-                            path = path,
-                            color = hoverTagBackground.copy(alpha = popoverAlpha),
-                        )
-                    }
-                }
             }
         }
     }

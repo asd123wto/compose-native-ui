@@ -1,13 +1,9 @@
 package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,29 +14,35 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -60,6 +62,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.delay
 import xyz.labmem.nativeui.core.NativeFieldSlots
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
@@ -132,12 +135,28 @@ data class NativeAutoCompleteInputScope(
     val handleInput: (String) -> Unit,
     val handleFocus: () -> Unit,
     val handleBlur: () -> Unit,
+    val handleKeyDown: (Key) -> Boolean,
+    val size: NativeSize,
+    val status: NativeStatus,
+    val disabled: Boolean,
 )
 
 private sealed interface NativeAutoCompleteMenuNode {
     data class Group(val key: String, val label: String) : NativeAutoCompleteMenuNode
     data class Option(val item: NativeAutoCompleteOption) : NativeAutoCompleteMenuNode
 }
+
+private fun nativeAutoCompleteMenuNodeKey(node: NativeAutoCompleteMenuNode): String {
+    return when (node) {
+        is NativeAutoCompleteMenuNode.Group -> "group-${node.key}"
+        is NativeAutoCompleteMenuNode.Option -> "option-${node.item.value}"
+    }
+}
+
+private data class NativeAutoCompletePendingTarget(
+    val key: String,
+    val option: NativeAutoCompleteOption,
+)
 
 private data class NativeAutoCompletePopupPositionProvider(
     val placement: NativeAutoCompletePlacement,
@@ -224,7 +243,7 @@ fun NativeAutoComplete(
     bordered: Boolean? = null,
     clearable: Boolean? = null,
     disabled: Boolean? = null,
-    loading: Boolean = false,
+    loading: Boolean? = null,
     placeholder: String? = null,
     placement: NativeAutoCompletePlacement = NativeAutoCompletePlacement.BottomStart,
     getShow: ((String) -> Boolean)? = null,
@@ -252,16 +271,18 @@ fun NativeAutoComplete(
         defaultSize = inputDefaults?.size ?: NativeSize.Medium,
     )
     val inputController = rememberNativeInputController()
-    val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.select
     val locale = NativeThemeDefaults.locale
     val density = androidx.compose.ui.platform.LocalDensity.current
-    var widthPx by remember { mutableIntStateOf(0) }
+    var widthPx by remember { mutableStateOf(0) }
     var canBeActivated by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    var pendingIndex by remember { mutableIntStateOf(0) }
+    var menuMounted by remember { mutableStateOf(false) }
+    var menuAnimatingIn by remember { mutableStateOf(false) }
+    var pendingKey by remember { mutableStateOf<String?>(null) }
+    var pendingScrollSignal by remember { mutableLongStateOf(0L) }
     val displayValue = value.orEmpty()
     val resolvedDisabled = formFieldState.disabled
     val resolvedSize = formFieldState.size
@@ -282,23 +303,54 @@ fun NativeAutoComplete(
             }
         }
     }
-    val selectableOptions = remember(nodes) {
+    val pendingTargets = remember(nodes) {
         nodes.mapNotNull { node ->
-            (node as? NativeAutoCompleteMenuNode.Option)?.item?.takeUnless { it.disabled }
+            (node as? NativeAutoCompleteMenuNode.Option)
+                ?.item
+                ?.takeUnless { it.disabled }
+                ?.let { NativeAutoCompletePendingTarget("option-${it.value}", it) }
         }
     }
     val shouldShowByValue = getShow?.invoke(displayValue) ?: displayValue.isNotEmpty()
     val expanded = !resolvedDisabled && canBeActivated && focused && shouldShowByValue && (showEmpty || nodes.isNotEmpty())
     val menuPositionProvider = remember(placement) {
-        NativeAutoCompletePopupPositionProvider(placement = placement, gapPx = 6, marginPx = 8)
+        NativeAutoCompletePopupPositionProvider(placement = placement, gapPx = 4, marginPx = 8)
     }
+    // Naive UI AutoComplete passes size="medium" to NInternalSelectMenu even when the input size changes.
+    val optionHeight = metrics.heightMedium
+    val menuFontSize = tokens.menuFontSizeMedium
+    val menuMaxHeightResolved = menuMaxHeight.coerceAtMost(optionHeight * tokens.menuMaxOptionCount + tokens.menuVerticalPadding * 2)
 
-    LaunchedEffect(expanded, selectableOptions) {
-        if (expanded) pendingIndex = selectableOptions.indexOfFirst { !it.disabled }.coerceAtLeast(0)
+    fun defaultPendingKey(): String? = pendingTargets.firstOrNull()?.key
+
+    LaunchedEffect(expanded, nodes) {
+        if (expanded) {
+            pendingKey = pendingKey?.takeIf { key -> pendingTargets.any { it.key == key } } ?: defaultPendingKey()
+            if (pendingKey != null) pendingScrollSignal += 1
+        } else {
+            pendingKey = null
+        }
     }
-    LaunchedEffect(controller, resolvedDisabled) {
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            menuMounted = true
+            withFrameNanos { }
+            menuAnimatingIn = true
+        } else {
+            menuAnimatingIn = false
+            delay(motion.durationFast.toLong())
+            if (!expanded) menuMounted = false
+        }
+    }
+    SideEffect {
         controller?.focusAction = { if (!resolvedDisabled) inputController.focus() }
         controller?.blurAction = { inputController.blur() }
+    }
+    DisposableEffect(controller) {
+        onDispose {
+            controller?.focusAction = null
+            controller?.blurAction = null
+        }
     }
 
     fun handleInput(next: String) {
@@ -336,9 +388,41 @@ fun NativeAutoComplete(
     }
 
     fun movePending(offset: Int): Boolean {
-        if (!expanded || selectableOptions.isEmpty()) return false
-        pendingIndex = (pendingIndex + offset).floorMod(selectableOptions.size)
+        if (!expanded || pendingTargets.isEmpty()) return false
+        val currentIndex = pendingTargets.indexOfFirst { it.key == pendingKey }
+        val nextIndex = if (currentIndex == -1) {
+            if (offset >= 0) 0 else pendingTargets.lastIndex
+        } else {
+            (currentIndex + offset).floorMod(pendingTargets.size)
+        }
+        pendingKey = pendingTargets[nextIndex].key
+        pendingScrollSignal += 1
         return true
+    }
+
+    fun selectPending(): Boolean {
+        val option = pendingTargets.firstOrNull { it.key == pendingKey }?.option ?: return false
+        select(option)
+        return true
+    }
+
+    fun handleMenuKey(key: Key): Boolean {
+        return when (key) {
+            Key.DirectionDown -> movePending(1)
+            Key.DirectionUp -> movePending(-1)
+            Key.Enter, Key.NumPadEnter -> {
+                if (expanded) selectPending() else false
+            }
+            Key.Escape -> {
+                if (expanded) {
+                    canBeActivated = false
+                    true
+                } else {
+                    false
+                }
+            }
+            else -> false
+        }
     }
 
     Box(
@@ -352,6 +436,10 @@ fun NativeAutoComplete(
                         handleInput = ::handleInput,
                         handleFocus = ::handleFocus,
                         handleBlur = ::handleBlur,
+                        handleKeyDown = ::handleMenuKey,
+                        size = resolvedSize,
+                        status = resolvedStatus,
+                        disabled = resolvedDisabled,
                     ),
                 )
             }
@@ -375,141 +463,78 @@ fun NativeAutoComplete(
                     },
                     onFocus = ::handleFocus,
                     onBlur = ::handleBlur,
-                    onKeyDown = { key ->
-                        when (key) {
-                            Key.DirectionDown -> movePending(1)
-                            Key.DirectionUp -> movePending(-1)
-                            Key.Enter, Key.NumPadEnter -> {
-                                val option = selectableOptions.getOrNull(pendingIndex)
-                                if (expanded && option != null) {
-                                    select(option)
-                                    true
-                                } else {
-                                    false
-                                }
-                            }
-                            else -> false
-                        }
-                    },
+                    onKeyDown = ::handleMenuKey,
                     slots = NativeFieldSlots(prefix = prefix, suffix = suffix),
                     controller = inputController,
                 )
             }
         }
 
-        if (expanded) {
+        if (menuMounted) {
             val width = with(density) { max(widthPx, 1).toDp() }
-            val menuShape = RoundedCornerShape(metrics.radiusMedium)
+            val menuShape = RoundedCornerShape(metrics.radiusSmall)
             val transformOrigin = autoCompleteMenuTransformOrigin(placement)
+            val menuProgress by animateFloatAsState(
+                targetValue = if (menuAnimatingIn) 1f else 0f,
+                animationSpec = tween(motion.durationFast, easing = if (menuAnimatingIn) NativeAutoCompleteEaseOut else NativeAutoCompleteEaseIn),
+                label = "nativeAutoCompleteMenuProgress",
+            )
+            val menuScale = 0.9f + 0.1f * menuProgress
             key(placement) {
                 Popup(
                     popupPositionProvider = menuPositionProvider,
-                    onDismissRequest = {
-                        canBeActivated = false
-                    },
+                    onDismissRequest = { canBeActivated = false },
                     properties = PopupProperties(
                         focusable = false,
                         dismissOnBackPress = false,
                         dismissOnClickOutside = true,
                     ),
                 ) {
-                    val menuVisibleState = remember { MutableTransitionState(false) }
-                    menuVisibleState.targetState = true
-                    AnimatedVisibility(
-                        visibleState = menuVisibleState,
-                        enter = fadeIn(tween(motion.durationFast, easing = NativeAutoCompleteEaseOut)) +
-                            scaleIn(
-                                animationSpec = tween(motion.durationFast, easing = NativeAutoCompleteEaseOut),
-                                initialScale = 0.98f,
-                                transformOrigin = transformOrigin,
-                            ),
-                        exit = fadeOut(tween(motion.durationFast, easing = NativeAutoCompleteEaseIn)) +
-                            scaleOut(
-                                animationSpec = tween(motion.durationFast, easing = NativeAutoCompleteEaseIn),
-                                targetScale = 0.94f,
-                                transformOrigin = transformOrigin,
-                            ),
+                    Box(
+                        modifier = Modifier
+                            .zIndex(zIndex)
+                            .width(width)
+                            .graphicsLayer {
+                                alpha = menuProgress
+                                scaleX = menuScale
+                                scaleY = menuScale
+                                this.transformOrigin = transformOrigin
+                                shape = menuShape
+                                clip = false
+                                shadowElevation = 8.dp.toPx()
+                            },
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .zIndex(zIndex)
-                                .width(width)
-                                .shadow(elevation = 7.dp, shape = menuShape, clip = false),
+                                .fillMaxWidth()
+                                .background(tokens.menuBackground, menuShape)
+                                .border(1.dp, tokens.menuBorder, menuShape),
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(tokens.menuBackground, menuShape)
-                                    .border(1.dp, tokens.menuBorder, menuShape)
-                                    .padding(vertical = 6.dp),
-                            ) {
-                        if (nodes.isEmpty() && !loading) {
-                            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp)) {
-                            if (empty != null) empty() else Text(locale.emptyDescription, color = tokens.emptyText, fontSize = 12.sp)
-                            }
-                        } else {
-                            val listState = rememberLazyListState()
-                            val showScrollbar = listState.canScrollBackward || listState.canScrollForward
-                            var listHovered by remember { mutableStateOf(false) }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = menuMaxHeight)
-                                    .onPointerEvent(PointerEventType.Enter) { listHovered = true }
-                                    .onPointerEvent(PointerEventType.Exit) { listHovered = false },
-                            ) {
-                                LazyColumn(
-                                    state = listState,
+                            if (nodes.isEmpty()) {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(max = menuMaxHeight)
-                                        .padding(end = if (showScrollbar) 8.dp else 0.dp),
+                                        .padding(
+                                            horizontal = tokens.menuOptionHorizontalPadding,
+                                            vertical = tokens.loadingPaddingVertical,
+                                        ),
                                 ) {
-                                    items(
-                                        items = nodes,
-                                        key = { node ->
-                                            when (node) {
-                                                is NativeAutoCompleteMenuNode.Group -> "group-${node.key}"
-                                                is NativeAutoCompleteMenuNode.Option -> "option-${node.item.value}"
-                                            }
-                                        },
-                                    ) { node ->
-                                        when (node) {
-                                            is NativeAutoCompleteMenuNode.Group -> {
-                                                Text(
-                                                    text = node.label,
-                                                    color = tokens.groupText,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-                                                )
-                                            }
-                                            is NativeAutoCompleteMenuNode.Option -> {
-                                                val optionIndex = selectableOptions.indexOfFirst { it.value == node.item.value }
-                                                NativeAutoCompleteOptionRow(
-                                                    option = node.item,
-                                                    selected = node.item.value == value,
-                                                    pending = optionIndex == pendingIndex,
-                                                    renderLabel = renderLabel,
-                                                    renderOption = renderOption,
-                                                    onSelect = { select(node.item) },
-                                                )
-                                            }
-                                        }
-                                    }
+                                    if (empty != null) empty() else NativeAutoCompleteEmptyState(locale.emptyDescription)
                                 }
-                                if (showScrollbar) {
-                                    NativeLazyVerticalScrollbar(
-                                        state = listState,
-                                        modifier = Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .fillMaxHeight()
-                                            .padding(vertical = 2.dp),
-                                        visible = listHovered,
-                                    )
-                                }
+                            } else {
+                                NativeAutoCompleteMenu(
+                                    nodes = nodes,
+                                    pendingKey = pendingKey,
+                                    pendingScrollSignal = pendingScrollSignal,
+                                    itemHeight = optionHeight,
+                                    itemFontSize = menuFontSize,
+                                    maxHeight = menuMaxHeightResolved,
+                                    renderLabel = renderLabel,
+                                    renderOption = renderOption,
+                                    onPendingChange = { pendingKey = it },
+                                    onOptionSelect = { select(it) },
+                                )
                             }
-                        }
                         }
                     }
                 }
@@ -517,17 +542,106 @@ fun NativeAutoComplete(
         }
     }
 }
-}
 
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun NativeAutoCompleteMenu(
+    nodes: List<NativeAutoCompleteMenuNode>,
+    pendingKey: String?,
+    pendingScrollSignal: Long,
+    itemHeight: Dp,
+    itemFontSize: androidx.compose.ui.unit.TextUnit,
+    maxHeight: Dp,
+    renderLabel: (@Composable (NativeAutoCompleteOption, Boolean) -> Unit)?,
+    renderOption: (@Composable (NativeAutoCompleteOption, Boolean, () -> Unit) -> Unit)?,
+    onPendingChange: (String) -> Unit,
+    onOptionSelect: (NativeAutoCompleteOption) -> Unit,
+) {
+    val tokens = NativeThemeDefaults.semantic.select
+    val listState = rememberLazyListState()
+    val menuHeight = (itemHeight * nodes.size.toFloat() + tokens.menuVerticalPadding * 2).coerceAtMost(maxHeight)
+    LaunchedEffect(nodes, pendingScrollSignal) {
+        val targetIndex = nodes.indexOfFirst { nativeAutoCompleteMenuNodeKey(it) == pendingKey }
+        if (targetIndex >= 0) listState.scrollToItem(targetIndex)
+    }
+    var listHovered by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(menuHeight)
+            .onPointerEvent(PointerEventType.Enter) { listHovered = true }
+            .onPointerEvent(PointerEventType.Exit) { listHovered = false },
+    ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(menuHeight)
+                .padding(
+                    top = tokens.menuVerticalPadding,
+                    bottom = tokens.menuVerticalPadding,
+                ),
+        ) {
+            items(
+                items = nodes,
+                key = { nativeAutoCompleteMenuNodeKey(it) },
+            ) { node ->
+                when (node) {
+                    is NativeAutoCompleteMenuNode.Group -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = itemHeight)
+                                .padding(horizontal = tokens.menuOptionHorizontalPadding),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = node.label,
+                                color = tokens.groupText,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    is NativeAutoCompleteMenuNode.Option -> {
+                        val key = "option-${node.item.value}"
+                        NativeAutoCompleteOptionRow(
+                            option = node.item,
+                            pending = key == pendingKey,
+                            itemHeight = itemHeight,
+                            itemFontSize = itemFontSize,
+                            renderLabel = renderLabel,
+                            renderOption = renderOption,
+                            onPending = { onPendingChange(key) },
+                            onSelect = { onOptionSelect(node.item) },
+                        )
+                    }
+                }
+            }
+        }
+        NativeLazyVerticalScrollbar(
+            state = listState,
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight(),
+            visible = listHovered,
+            itemSize = itemHeight,
+        )
+    }
+}
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun NativeAutoCompleteOptionRow(
     option: NativeAutoCompleteOption,
-    selected: Boolean,
     pending: Boolean,
+    itemHeight: Dp,
+    itemFontSize: androidx.compose.ui.unit.TextUnit,
     renderLabel: (@Composable (NativeAutoCompleteOption, Boolean) -> Unit)?,
     renderOption: (@Composable (NativeAutoCompleteOption, Boolean, () -> Unit) -> Unit)?,
+    onPending: () -> Unit,
     onSelect: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -536,22 +650,25 @@ private fun NativeAutoCompleteOptionRow(
     var hovered by remember { mutableStateOf(false) }
     val background = when {
         option.disabled -> Color.Transparent
-        selected -> tokens.optionSelectedBackground
         hovered || pending -> tokens.optionHover
         else -> Color.Transparent
     }
     val textColor = when {
         option.disabled -> tokens.optionDisabledText
-        selected -> tokens.optionSelectedText
         else -> palette.text
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 2.dp)
-            .heightIn(min = 34.dp)
-            .onPointerEvent(PointerEventType.Enter) { hovered = true }
+            .heightIn(min = itemHeight)
+            .onPointerEvent(PointerEventType.Enter) {
+                if (!option.disabled) {
+                    hovered = true
+                    onPending()
+                }
+            }
             .onPointerEvent(PointerEventType.Exit) { hovered = false }
+            .padding(horizontal = tokens.menuOptionBackgroundInset)
             .background(background, RoundedCornerShape(4.dp))
             .pointerHoverIcon(if (option.disabled) PointerIcon.Default else PointerIcon.Hand)
             .clickable(
@@ -559,22 +676,87 @@ private fun NativeAutoCompleteOptionRow(
                 indication = null,
                 interactionSource = interactionSource,
             ) { onSelect() }
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = tokens.menuOptionHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when {
-            renderOption != null -> renderOption(option, selected, onSelect)
-            renderLabel != null -> renderLabel(option, selected)
+            renderOption != null -> Box(modifier = Modifier.weight(1f)) { renderOption(option, false, onSelect) }
+            renderLabel != null -> Box(modifier = Modifier.weight(1f)) { renderLabel(option, false) }
             else -> Text(
                 text = option.label,
                 color = textColor,
-                fontSize = 13.sp,
+                fontSize = itemFontSize,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+    }
+}
+
+@Composable
+private fun NativeAutoCompleteEmptyState(text: String) {
+    val tokens = NativeThemeDefaults.semantic.select
+    val iconColor = tokens.emptyText
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Canvas(modifier = Modifier.width(38.dp).height(30.dp)) {
+            val stroke = 2.dp.toPx()
+            val tray = Path().apply {
+                moveTo(size.width * 0.18f, size.height * 0.38f)
+                lineTo(size.width * 0.34f, size.height * 0.38f)
+                cubicTo(
+                    size.width * 0.39f,
+                    size.height * 0.38f,
+                    size.width * 0.42f,
+                    size.height * 0.5f,
+                    size.width * 0.5f,
+                    size.height * 0.5f,
+                )
+                cubicTo(
+                    size.width * 0.58f,
+                    size.height * 0.5f,
+                    size.width * 0.61f,
+                    size.height * 0.38f,
+                    size.width * 0.66f,
+                    size.height * 0.38f,
+                )
+                lineTo(size.width * 0.82f, size.height * 0.38f)
+                lineTo(size.width * 0.76f, size.height * 0.82f)
+                lineTo(size.width * 0.24f, size.height * 0.82f)
+                close()
+            }
+            drawPath(
+                path = tray,
+                color = iconColor,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            drawCircle(
+                color = iconColor,
+                radius = size.minDimension * 0.16f,
+                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.2f),
+            )
+            drawLine(
+                color = tokens.menuBackground,
+                start = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.14f),
+                end = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.26f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = tokens.menuBackground,
+                start = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.14f),
+                end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.26f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        Text(text = text, color = tokens.emptyText, fontSize = 14.sp)
     }
 }
 

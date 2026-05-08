@@ -895,7 +895,7 @@ private fun RenderDocPage(
             PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RADIO -> RadioPageAdvanced()
             PAGE_TABS -> TabsPageAdvanced()
-            PAGE_MENU -> MenuPageAdvanced()
+            PAGE_MENU -> MenuPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
             PAGE_MESSAGE -> MessagePageAdvanced(
                 onPushMessage = onPushMessage,
