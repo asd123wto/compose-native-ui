@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.sp
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeMenuEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-private const val NativeMenuSubmenuTransitionMillis = 200
+private const val NativeMenuSubmenuTransitionMillis = 300
 private const val NativeMenuDropdownOptionTextSize = 14
 private val NativeMenuDropdownOptionIconSize = 18.dp
 

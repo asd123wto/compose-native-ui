@@ -403,12 +403,8 @@ internal fun buildTabsTokens(palette: NativePalette): NativeTabsTokens {
         },
         lineSelectedIndicator = palette.primary,
         segmentTrackBackground = if (palette.isDark) Color(0x1AFFFFFF) else Color(0xFFF7F7FA),
-        segmentTrackBorder = if (palette.isDark) Color.Transparent else Color(0xFFEFEFF5),
-        segmentPillBackground = if (palette.isDark) {
-            Color(0x1AFFFFFF)
-        } else {
-            Color(0xFFFFFFFF)
-        },
+        segmentTrackBorder = if (palette.isDark) Color(0x17FFFFFF) else Color(0xFFEFEFF5),
+        segmentPillBackground = if (palette.isDark) Color(0x1AFFFFFF) else Color(0xFFFFFFFF),
         segmentPillBorder = if (palette.isDark) {
             Color(0x2BFFFFFF)
         } else {

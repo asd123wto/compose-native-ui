@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
@@ -57,14 +58,18 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.drawscope.withTransform
 import java.awt.Cursor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -99,6 +104,19 @@ enum class NativeLayoutScrollbarMode {
     Custom,
     Hidden,
 }
+
+private enum class NativeLayoutLayer {
+    Root,
+    Header,
+    Footer,
+    Sider,
+}
+
+private data class NativeLayoutLayerColors(
+    val background: Color,
+    val text: Color,
+    val border: Color,
+)
 
 @Stable
 class NativeLayoutState {
@@ -138,20 +156,50 @@ class NativeLayoutScrollController {
 fun rememberNativeLayoutScrollController(): NativeLayoutScrollController = remember { NativeLayoutScrollController() }
 
 @Composable
-private fun layoutLayerColor(
-    embedded: Boolean,
+private fun layoutLayerColors(
+    layer: NativeLayoutLayer,
+    embedded: Boolean = false,
     inverted: Boolean,
-): Color {
+): NativeLayoutLayerColors {
     val palette = NativeThemeDefaults.palette
-    return when {
-        inverted && palette.isDark -> Color(0xFF000000)
-        inverted -> Color(0xFF001428)
-        embedded -> palette.cardAlt
-        else -> palette.card
+    val invertedLightColor = Color(0xFF001428)
+    val dividerColor = if (palette.isDark) Color(0x17FFFFFF) else Color(0xFFEFEFF5)
+    val background = when (layer) {
+        NativeLayoutLayer.Root -> {
+            when {
+                inverted && !palette.isDark -> invertedLightColor
+                embedded && !palette.isDark -> palette.cardAlt
+                else -> palette.body
+            }
+        }
+
+        NativeLayoutLayer.Header -> {
+            if (inverted && !palette.isDark) invertedLightColor else palette.card
+        }
+
+        NativeLayoutLayer.Footer -> {
+            if (inverted && !palette.isDark) invertedLightColor else if (palette.isDark) palette.card else palette.cardAlt
+        }
+
+        NativeLayoutLayer.Sider -> {
+            if (inverted && !palette.isDark) invertedLightColor else palette.card
+        }
     }
+    return NativeLayoutLayerColors(
+        background = background,
+        text = if (inverted && !palette.isDark) Color.White else palette.text,
+        border = if (inverted && !palette.isDark) invertedLightColor else dividerColor,
+    )
 }
 
 private fun layoutPositionModifier(modifier: Modifier, position: NativeLayoutPosition): Modifier {
+    return when (position) {
+        NativeLayoutPosition.Static -> modifier
+        NativeLayoutPosition.Absolute -> modifier
+    }
+}
+
+private fun layoutRootPositionModifier(modifier: Modifier, position: NativeLayoutPosition): Modifier {
     return when (position) {
         NativeLayoutPosition.Static -> modifier
         NativeLayoutPosition.Absolute -> modifier.fillMaxSize()
@@ -278,6 +326,10 @@ private fun NativeLayoutScrollableBox(
     }
 }
 
+/**
+ * Root layout container. In Compose, scrolling is opt-in through [scrollable] so the component can
+ * be safely used inside the documentation LazyColumn and other vertically constrained parents.
+ */
 @Composable
 fun NativeLayout(
     modifier: Modifier = Modifier,
@@ -286,20 +338,20 @@ fun NativeLayout(
     embedded: Boolean = false,
     inverted: Boolean = false,
     position: NativeLayoutPosition = NativeLayoutPosition.Static,
-    bordered: Boolean = true,
+    bordered: Boolean = false,
     rounded: Dp = 0.dp,
     scrollable: Boolean = false,
-    scrollbarMode: NativeLayoutScrollbarMode = NativeLayoutScrollbarMode.Custom,
+    scrollbarMode: NativeLayoutScrollbarMode = NativeLayoutScrollbarMode.Native,
     onScroll: ((Int) -> Unit)? = null,
     controller: NativeLayoutScrollController? = null,
     state: NativeLayoutState? = null,
     stateKey: String = "layout",
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
+    val colors = layoutLayerColors(NativeLayoutLayer.Root, embedded = embedded, inverted = inverted)
     val radius = RoundedCornerShape(rounded)
     val scrollState = rememberScrollState()
-    val baseModifier = layoutPositionModifier(modifier, position)
+    val baseModifier = layoutRootPositionModifier(modifier, position)
     var containerWidthPx by remember { mutableIntStateOf(0) }
 
     BindNativeLayoutScrollState(
@@ -318,13 +370,14 @@ fun NativeLayout(
     Box(
         modifier = baseModifier
             .onSizeChanged { containerWidthPx = it.width }
-            .background(layoutLayerColor(embedded = embedded, inverted = inverted), radius)
+            .background(colors.background, radius)
             .then(
-                if (bordered) Modifier.border(1.dp, palette.border, radius) else Modifier,
+                if (bordered) Modifier.border(1.dp, colors.border, radius) else Modifier,
             )
             .clipToBounds(),
     ) {
         CompositionLocalProvider(
+            LocalContentColor provides colors.text,
             LocalNativeLayoutContainerWidthPx provides containerWidthPx.takeIf { it > 0 },
         ) {
             NativeLayoutScrollableBox(
@@ -339,62 +392,109 @@ fun NativeLayout(
     }
 }
 
+/**
+ * Header area. Naive UI does not impose height or padding, so both are explicit Compose params.
+ */
 @Composable
 fun NativeLayoutHeader(
     modifier: Modifier = Modifier,
-    height: Dp = 56.dp,
-    paddingHorizontal: Dp = 16.dp,
-    embedded: Boolean = true,
+    height: Dp = Dp.Unspecified,
+    paddingHorizontal: Dp = 0.dp,
+    paddingVertical: Dp = 0.dp,
     inverted: Boolean = false,
     bordered: Boolean = false,
     position: NativeLayoutPosition = NativeLayoutPosition.Static,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
+    val colors = layoutLayerColors(NativeLayoutLayer.Header, inverted = inverted)
+    val sizeModifier = if (height != Dp.Unspecified) Modifier.height(height) else Modifier
     Box(
         modifier = layoutPositionModifier(modifier, position)
             .fillMaxWidth()
-            .height(height)
-            .background(layoutLayerColor(embedded = embedded, inverted = inverted))
-            .then(if (bordered) Modifier.border(0.5.dp, palette.border) else Modifier)
-            .padding(horizontal = paddingHorizontal),
-        content = content,
-    )
+            .then(sizeModifier)
+            .background(colors.background),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colors.text) {
+                content()
+            }
+        }
+        if (bordered) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val strokeWidth = 1.dp.toPx()
+                drawLine(
+                    color = colors.border,
+                    start = Offset(0f, size.height - strokeWidth / 2f),
+                    end = Offset(size.width, size.height - strokeWidth / 2f),
+                    strokeWidth = strokeWidth,
+                )
+            }
+        }
+    }
 }
 
+/**
+ * Footer area. Border rendering follows Naive UI by drawing only the top edge.
+ */
 @Composable
 fun NativeLayoutFooter(
     modifier: Modifier = Modifier,
-    height: Dp = 52.dp,
-    paddingHorizontal: Dp = 16.dp,
-    embedded: Boolean = true,
+    height: Dp = Dp.Unspecified,
+    paddingHorizontal: Dp = 0.dp,
+    paddingVertical: Dp = 0.dp,
     inverted: Boolean = false,
     bordered: Boolean = false,
     position: NativeLayoutPosition = NativeLayoutPosition.Static,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
+    val colors = layoutLayerColors(NativeLayoutLayer.Footer, inverted = inverted)
+    val sizeModifier = if (height != Dp.Unspecified) Modifier.height(height) else Modifier
     Box(
         modifier = layoutPositionModifier(modifier, position)
             .fillMaxWidth()
-            .height(height)
-            .background(layoutLayerColor(embedded = embedded, inverted = inverted))
-            .then(if (bordered) Modifier.border(0.5.dp, palette.border) else Modifier)
-            .padding(horizontal = paddingHorizontal),
-        content = content,
-    )
+            .then(sizeModifier)
+            .background(colors.background),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
+        ) {
+            CompositionLocalProvider(LocalContentColor provides colors.text) {
+                content()
+            }
+        }
+        if (bordered) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val strokeWidth = 1.dp.toPx()
+                drawLine(
+                    color = colors.border,
+                    start = Offset(0f, strokeWidth / 2f),
+                    end = Offset(size.width, strokeWidth / 2f),
+                    strokeWidth = strokeWidth,
+                )
+            }
+        }
+    }
 }
 
+/**
+ * Layout content area. [padded] is a convenience for Naive UI's content-style padding pattern.
+ */
 @Composable
 fun NativeLayoutContent(
     modifier: Modifier = Modifier,
-    padded: Boolean = true,
+    padded: Boolean = false,
     padding: Dp = 16.dp,
     embedded: Boolean = false,
     inverted: Boolean = false,
     position: NativeLayoutPosition = NativeLayoutPosition.Static,
     scrollable: Boolean = false,
-    scrollbarMode: NativeLayoutScrollbarMode = NativeLayoutScrollbarMode.Custom,
+    scrollbarMode: NativeLayoutScrollbarMode = NativeLayoutScrollbarMode.Native,
     onScroll: ((Int) -> Unit)? = null,
     controller: NativeLayoutScrollController? = null,
     state: NativeLayoutState? = null,
@@ -403,6 +503,7 @@ fun NativeLayoutContent(
 ) {
     val scrollState = rememberScrollState()
     val baseModifier = layoutPositionModifier(modifier, position)
+    val colors = layoutLayerColors(NativeLayoutLayer.Root, embedded = embedded, inverted = inverted)
 
     BindNativeLayoutScrollState(
         scrollState = scrollState,
@@ -420,28 +521,33 @@ fun NativeLayoutContent(
     Box(
         modifier = baseModifier
             .fillMaxSize()
-            .background(layoutLayerColor(embedded = embedded, inverted = inverted))
+            .background(colors.background)
             .clipToBounds(),
     ) {
-        NativeLayoutScrollableBox(
-            modifier = Modifier.fillMaxSize(),
-            scrollable = scrollable,
-            scrollbarMode = scrollbarMode,
-            scrollState = scrollState,
-            contentPadding = if (padded) padding else 0.dp,
-            inverted = inverted,
-            content = content,
-        )
+        CompositionLocalProvider(LocalContentColor provides colors.text) {
+            NativeLayoutScrollableBox(
+                modifier = Modifier.fillMaxSize(),
+                scrollable = scrollable,
+                scrollbarMode = scrollbarMode,
+                scrollState = scrollState,
+                contentPadding = if (padded) padding else 0.dp,
+                inverted = inverted,
+                content = content,
+            )
+        }
     }
 }
 
+/**
+ * Side navigation/content container with Naive UI compatible collapse modes and trigger styles.
+ */
 @Composable
 fun NativeLayoutSider(
     modifier: Modifier = Modifier,
-    width: Dp = 220.dp,
+    width: Dp = 272.dp,
     minWidth: Dp = 140.dp,
     maxWidth: Dp = 420.dp,
-    collapsedWidth: Dp = 64.dp,
+    collapsedWidth: Dp = 48.dp,
     collapsed: Boolean? = null,
     defaultCollapsed: Boolean = false,
     breakpointWidth: Dp? = null,
@@ -462,19 +568,23 @@ fun NativeLayoutSider(
     onAfterLeave: (() -> Unit)? = null,
     onUpdateWidth: ((Dp) -> Unit)? = null,
     scrollable: Boolean = false,
-    scrollbarMode: NativeLayoutScrollbarMode = NativeLayoutScrollbarMode.Custom,
+    scrollbarMode: NativeLayoutScrollbarMode = NativeLayoutScrollbarMode.Native,
     onScroll: ((Int) -> Unit)? = null,
     controller: NativeLayoutScrollController? = null,
     state: NativeLayoutState? = null,
     stateKey: String = "sider",
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
     val motion = NativeThemeDefaults.motion
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val colors = layoutLayerColors(NativeLayoutLayer.Sider, inverted = inverted)
     val scrollState = rememberScrollState()
-    val resolvedMinWidth = minWidth.coerceAtMost(maxWidth)
-    val resolvedMaxWidth = maxWidth.coerceAtLeast(resolvedMinWidth)
+    val resolvedMinWidth = if (resizable) minWidth.coerceAtMost(maxWidth) else 0.dp
+    val resolvedMaxWidth = if (resizable) {
+        maxWidth.coerceAtLeast(resolvedMinWidth)
+    } else {
+        width.coerceAtLeast(0.dp)
+    }
     var uncontrolledWidth by remember(stateKey) { mutableStateOf(width.coerceIn(resolvedMinWidth, resolvedMaxWidth)) }
     var resizing by remember { mutableStateOf(false) }
     var resizingWidthAnchor by remember { mutableStateOf(uncontrolledWidth) }
@@ -496,9 +606,13 @@ fun NativeLayoutSider(
         }
     }
 
-    val effectiveWidth = uncontrolledWidth.coerceIn(resolvedMinWidth, resolvedMaxWidth)
+    val effectiveWidth = if (resizable) {
+        uncontrolledWidth.coerceIn(resolvedMinWidth, resolvedMaxWidth)
+    } else {
+        width.coerceAtLeast(0.dp)
+    }
     val isCollapsed = collapsed ?: state?.collapsedOf(stateKey) ?: uncontrolledCollapsed
-    val actualCollapsedWidth = collapsedWidth.coerceAtMost(effectiveWidth)
+    val actualCollapsedWidth = collapsedWidth.coerceAtLeast(0.dp).coerceAtMost(effectiveWidth)
 
     fun updateCollapsed(next: Boolean) {
         if (collapsed == null) {
@@ -536,8 +650,13 @@ fun NativeLayoutSider(
         }
     }
 
-    LaunchedEffect(isCollapsed) {
-        delay(motion.durationMid.toLong())
+    var afterTransitionInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(isCollapsed, resolvedAnimationDuration) {
+        if (!afterTransitionInitialized) {
+            afterTransitionInitialized = true
+            return@LaunchedEffect
+        }
+        delay(resolvedAnimationDuration.toLong())
         if (isCollapsed) onAfterLeave?.invoke() else onAfterEnter?.invoke()
     }
     BindNativeLayoutScrollState(
@@ -566,23 +685,18 @@ fun NativeLayoutSider(
         },
         label = "nativeLayoutSiderVisibleWidth",
     )
-    val translateTarget = if (
-        collapseMode == NativeLayoutSiderCollapseMode.Transform &&
-        isCollapsed &&
-        !showCollapsedContent
+    val contentWidth = if (collapseMode == NativeLayoutSiderCollapseMode.Width) visibleWidth else effectiveWidth
+    val transformTranslationX = if (collapseMode == NativeLayoutSiderCollapseMode.Transform &&
+        position == NativeLayoutSiderPosition.Left
     ) {
-        with(density) { (effectiveWidth - actualCollapsedWidth).toPx() } * if (position == NativeLayoutSiderPosition.Left) -1f else 1f
+        with(density) { (visibleWidth - effectiveWidth).toPx().coerceAtMost(0f) }
     } else {
         0f
     }
-    val translationX by animateFloatAsState(
-        targetValue = translateTarget,
-        animationSpec = if (resizing) {
-            snap()
-        } else {
-            tween(resolvedAnimationDuration, easing = animationEasing)
-        },
-        label = "nativeLayoutSiderTranslation",
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (isCollapsed && !showCollapsedContent) 0f else 1f,
+        animationSpec = tween(resolvedAnimationDuration, easing = animationEasing),
+        label = "nativeLayoutSiderContentAlpha",
     )
 
     Box(
@@ -590,19 +704,20 @@ fun NativeLayoutSider(
             .zIndex(if (showTrigger != NativeLayoutSiderTrigger.None) 1f else 0f)
             .width(visibleWidth)
             .fillMaxHeight()
-            .background(layoutLayerColor(embedded = embedded, inverted = inverted)),
+            .background(colors.background),
     ) {
         Box(
             modifier = Modifier.fillMaxSize().clipToBounds(),
         ) {
             Box(
                 modifier = Modifier
-                    .width(effectiveWidth)
+                    .width(contentWidth)
                     .fillMaxHeight()
-                    .graphicsLayer { this.translationX = translationX }
-                    .alpha(if (isCollapsed && !showCollapsedContent) 0f else 1f),
+                    .graphicsLayer { this.translationX = transformTranslationX }
+                    .alpha(contentAlpha),
             ) {
                 CompositionLocalProvider(
+                    LocalContentColor provides colors.text,
                     LocalNativeLayoutSiderCollapsed provides if (collapseMode == NativeLayoutSiderCollapseMode.Width) {
                         isCollapsed
                     } else {
@@ -666,7 +781,7 @@ fun NativeLayoutSider(
                     strokeWidth / 2f
                 }
                 drawLine(
-                    color = palette.border,
+                    color = colors.border,
                     start = Offset(x, 0f),
                     end = Offset(x, size.height),
                     strokeWidth = strokeWidth,
@@ -682,6 +797,7 @@ fun NativeLayoutSider(
                 collapsed = isCollapsed,
                 position = position,
                 trigger = showTrigger,
+                inverted = inverted,
                 triggerContent = triggerContent,
                 onClick = { updateCollapsed(!isCollapsed) },
             )
@@ -755,37 +871,44 @@ private fun NativeLayoutSiderResizeHandle(
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun NativeLayoutSiderTriggerButton(
     modifier: Modifier,
     collapsed: Boolean,
     position: NativeLayoutSiderPosition,
     trigger: NativeLayoutSiderTrigger,
+    inverted: Boolean,
     triggerContent: (@Composable BoxScope.(collapsed: Boolean) -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
     val density = androidx.compose.ui.platform.LocalDensity.current
     val interactionSource = remember { MutableInteractionSource() }
-    val background = palette.card
-    val border = palette.border
+    var hovered by remember { mutableStateOf(false) }
+    val background = if (palette.isDark) palette.cardAlt else palette.card
+    val border = if (palette.isDark) Color.Transparent else palette.border
     val iconColor = palette.text
     val arrowPointsRight = if (position == NativeLayoutSiderPosition.Left) collapsed else !collapsed
     val arrowRotation by animateFloatAsState(
         targetValue = if (arrowPointsRight) 0f else 180f,
-        animationSpec = tween(200, easing = NativeLayoutEasing),
+        animationSpec = tween(300, easing = NativeLayoutEasing),
         label = "nativeLayoutSiderTriggerArrowRotation",
     )
     val circleShiftPx = with(density) {
         if (position == NativeLayoutSiderPosition.Left) 12.dp.toPx() else (-12).dp.toPx()
     }
+    val barShiftPx = with(density) {
+        if (position == NativeLayoutSiderPosition.Left) 28.dp.toPx() else (-28).dp.toPx()
+    }
 
     val triggerModifier = when (trigger) {
         NativeLayoutSiderTrigger.Bar -> modifier
-            .padding(horizontal = 2.dp)
-            .size(width = 14.dp, height = 56.dp)
-            .background(background, RoundedCornerShape(999.dp))
-            .border(1.dp, border, RoundedCornerShape(999.dp))
+            .graphicsLayer {
+                translationX = barShiftPx
+                rotationZ = if (position == NativeLayoutSiderPosition.Right) 180f else 0f
+            }
+            .size(width = 32.dp, height = 72.dp)
 
         NativeLayoutSiderTrigger.ArrowCircle -> modifier
             .zIndex(4f)
@@ -807,6 +930,8 @@ private fun NativeLayoutSiderTriggerButton(
     Box(
         modifier = triggerModifier
             .pointerHoverIcon(PointerIcon.Hand)
+            .onPointerEvent(PointerEventType.Enter) { hovered = true }
+            .onPointerEvent(PointerEventType.Exit) { hovered = false }
             .semantics { role = Role.Button }
             .focusable()
             .onPreviewKeyEvent { event ->
@@ -826,6 +951,65 @@ private fun NativeLayoutSiderTriggerButton(
     ) {
         if (triggerContent != null) {
             triggerContent(collapsed)
+        } else if (trigger == NativeLayoutSiderTrigger.Bar) {
+            val barColor = if (hovered) {
+                nativeLayoutToggleBarColor(inverted = inverted, hovered = true)
+            } else {
+                nativeLayoutToggleBarColor(inverted = inverted, hovered = false)
+            }
+            val topRotation = if (hovered) {
+                if (collapsed) -12f else 12f
+            } else {
+                0f
+            }
+            val bottomRotation = if (hovered) {
+                if (collapsed) 12f else -12f
+            } else {
+                0f
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val strokeWidth = 4.dp.toPx()
+                val centerX = size.width / 2f
+                val barCenterY = 36.dp.toPx()
+                val topEndY = 38.dp.toPx()
+                val bottomStartY = 34.dp.toPx()
+                val bottomEndY = 72.dp.toPx()
+                val hoverOffset = 2.dp.toPx()
+                val topStart = Offset(centerX, 0f)
+                val topEnd = Offset(centerX, topEndY)
+                val bottomStart = Offset(centerX, bottomStartY)
+                val bottomEnd = Offset(centerX, bottomEndY)
+                withTransform({
+                    rotate(degrees = topRotation, pivot = Offset(centerX, barCenterY))
+                    if (hovered) {
+                        scale(scaleX = 1.15f, scaleY = 1.15f, pivot = Offset(centerX, barCenterY))
+                        translate(top = -hoverOffset)
+                    }
+                }) {
+                    drawLine(
+                        color = barColor,
+                        start = topStart,
+                        end = topEnd,
+                        strokeWidth = strokeWidth,
+                        cap = StrokeCap.Round,
+                    )
+                }
+                withTransform({
+                    rotate(degrees = bottomRotation, pivot = Offset(centerX, barCenterY))
+                    if (hovered) {
+                        scale(scaleX = 1.15f, scaleY = 1.15f, pivot = Offset(centerX, barCenterY))
+                        translate(top = hoverOffset)
+                    }
+                }) {
+                    drawLine(
+                        color = barColor,
+                        start = bottomStart,
+                        end = bottomEnd,
+                        strokeWidth = strokeWidth,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
         } else {
             Canvas(
                 modifier = Modifier
@@ -850,5 +1034,19 @@ private fun NativeLayoutSiderTriggerButton(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun nativeLayoutToggleBarColor(
+    inverted: Boolean,
+    hovered: Boolean,
+): Color {
+    val palette = NativeThemeDefaults.palette
+    return when {
+        inverted && !palette.isDark -> if (hovered) Color(0x66FFFFFF) else Color(0x4DFFFFFF)
+        palette.isDark -> if (hovered) Color(0x80FFFFFF) else Color(0x66FFFFFF)
+        hovered -> Color(0x66000000)
+        else -> Color(0x40000000)
     }
 }

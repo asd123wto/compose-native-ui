@@ -73,6 +73,7 @@ import xyz.labmem.nativeui.components.NativeTextField
 import xyz.labmem.nativeui.components.rememberNativeInputController
 import xyz.labmem.nativeui.core.NativeComponentStandards
 import xyz.labmem.nativeui.core.NativeRuleGroup
+import xyz.labmem.nativeui.core.rememberNativeDeferredCommit
 import xyz.labmem.nativeui.theme.NativeLocale
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
@@ -747,6 +748,18 @@ private fun DocSidebar(
         DemoLanguage.ZhCN -> 0
         DemoLanguage.EnUS -> 1
     }
+    val deferredTheme = rememberNativeDeferredCommit(
+        committedValue = themeIndex,
+        delayMillis = NativeThemeDefaults.motion.durationMid,
+    ) { index ->
+        onThemeModeChange(
+            when (index) {
+                0 -> ThemeMode.Light
+                1 -> ThemeMode.Dark
+                else -> ThemeMode.System
+            },
+        )
+    }
 
     NativeSurface(modifier = Modifier.width(296.dp).fillMaxHeight(), padded = false) {
         Column(
@@ -792,15 +805,8 @@ private fun DocSidebar(
                 )
                 NativeTabs(
                     items = themeItems,
-                    selectedIndex = themeIndex,
-                    onSelectedChange = { index ->
-                        val mode = when (index) {
-                            0 -> ThemeMode.Light
-                            1 -> ThemeMode.Dark
-                            else -> ThemeMode.System
-                        }
-                        onThemeModeChange(mode)
-                    },
+                    selectedIndex = deferredTheme.visualValue,
+                    onSelectedChange = deferredTheme.requestCommit,
                     type = NativeTabsType.Segment,
                 )
             }
@@ -894,7 +900,7 @@ private fun RenderDocPage(
             PAGE_SWITCH -> SwitchPageAdvanced()
             PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RADIO -> RadioPageAdvanced()
-            PAGE_TABS -> TabsPageAdvanced()
+            PAGE_TABS -> TabsPageAdvanced(onPushMessage = onPushMessage)
             PAGE_MENU -> MenuPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
             PAGE_MESSAGE -> MessagePageAdvanced(
