@@ -2,6 +2,10 @@ package xyz.labmem.nativeui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
@@ -21,6 +25,7 @@ data class NativeResponsiveInt(
     val l: Int? = null,
     val xl: Int? = null,
     val xxl: Int? = null,
+    val breakpoints: Map<Int, Int> = emptyMap(),
 )
 
 data class NativeResponsiveDp(
@@ -30,6 +35,7 @@ data class NativeResponsiveDp(
     val l: Dp? = null,
     val xl: Dp? = null,
     val xxl: Dp? = null,
+    val breakpoints: Map<Int, Dp> = emptyMap(),
 )
 
 enum class NativeGridResponsiveMode {
@@ -38,25 +44,35 @@ enum class NativeGridResponsiveMode {
 }
 
 private fun NativeResponsiveInt.resolve(widthDp: Float, fallback: Int): Int {
-    return when {
-        widthDp >= 1536f -> xxl ?: xl ?: l ?: m ?: s ?: xs ?: fallback
-        widthDp >= 1280f -> xl ?: l ?: m ?: s ?: xs ?: fallback
-        widthDp >= 1024f -> l ?: m ?: s ?: xs ?: fallback
-        widthDp >= 768f -> m ?: s ?: xs ?: fallback
-        widthDp >= 640f -> s ?: xs ?: fallback
-        else -> xs ?: fallback
-    }
+    return listOfNotNull(
+        xs?.let { 0 to it },
+        s?.let { 640 to it },
+        m?.let { 1024 to it },
+        l?.let { 1280 to it },
+        xl?.let { 1536 to it },
+        xxl?.let { 1920 to it },
+        *breakpoints.map { it.key to it.value }.toTypedArray(),
+    ).filter { (breakpoint, _) ->
+        widthDp >= breakpoint
+    }.maxByOrNull { (breakpoint, _) ->
+        breakpoint
+    }?.second ?: fallback
 }
 
 private fun NativeResponsiveDp.resolve(widthDp: Float, fallback: Dp): Dp {
-    return when {
-        widthDp >= 1536f -> xxl ?: xl ?: l ?: m ?: s ?: xs ?: fallback
-        widthDp >= 1280f -> xl ?: l ?: m ?: s ?: xs ?: fallback
-        widthDp >= 1024f -> l ?: m ?: s ?: xs ?: fallback
-        widthDp >= 768f -> m ?: s ?: xs ?: fallback
-        widthDp >= 640f -> s ?: xs ?: fallback
-        else -> xs ?: fallback
-    }
+    return listOfNotNull(
+        xs?.let { 0 to it },
+        s?.let { 640 to it },
+        m?.let { 1024 to it },
+        l?.let { 1280 to it },
+        xl?.let { 1536 to it },
+        xxl?.let { 1920 to it },
+        *breakpoints.map { it.key to it.value }.toTypedArray(),
+    ).filter { (breakpoint, _) ->
+        widthDp >= breakpoint
+    }.maxByOrNull { (breakpoint, _) ->
+        breakpoint
+    }?.second ?: fallback
 }
 
 private data class NativeGridItemData(
@@ -65,6 +81,7 @@ private data class NativeGridItemData(
     val suffix: Boolean,
     val spanResponsive: NativeResponsiveInt?,
     val offsetResponsive: NativeResponsiveInt?,
+    val overflowState: MutableState<Boolean>,
 )
 
 private class NativeGridItemParentDataModifier(
@@ -73,6 +90,7 @@ private class NativeGridItemParentDataModifier(
     private val suffix: Boolean,
     private val spanResponsive: NativeResponsiveInt?,
     private val offsetResponsive: NativeResponsiveInt?,
+    private val overflowState: MutableState<Boolean>,
 ) : ParentDataModifier {
     override fun Density.modifyParentData(parentData: Any?): Any {
         return NativeGridItemData(
@@ -81,9 +99,16 @@ private class NativeGridItemParentDataModifier(
             suffix = suffix,
             spanResponsive = spanResponsive,
             offsetResponsive = offsetResponsive,
+            overflowState = overflowState,
         )
     }
 }
+
+class NativeGridItemScope internal constructor(
+    val overflow: Boolean,
+)
+
+private val LocalNativeGridItemModifier = compositionLocalOf<Modifier> { Modifier }
 
 @Composable
 fun NativeGrid(
@@ -99,6 +124,7 @@ fun NativeGrid(
     collapsed: Boolean = false,
     collapsedRows: Int = 1,
     layoutShiftDisabled: Boolean = false,
+    itemModifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val localDensity = LocalDensity.current
@@ -110,10 +136,11 @@ fun NativeGrid(
         }.getOrDefault(0f)
     }
 
-    Layout(
-        modifier = modifier,
-        content = content,
-    ) { measurables, constraints ->
+    CompositionLocalProvider(LocalNativeGridItemModifier provides itemModifier) {
+        Layout(
+            modifier = modifier,
+            content = content,
+        ) { measurables, constraints ->
         val width = constraints.maxWidth
         if (measurables.isEmpty() || width <= 0) {
             return@Layout layout(constraints.minWidth, 0) {}
@@ -147,31 +174,23 @@ fun NativeGrid(
         val colWidth = ((width - totalGap).coerceAtLeast(0)) / resolvedCols
         val colUnit = colWidth + xGapPx
 
+        data class ResolvedItem(
+            val measurable: androidx.compose.ui.layout.Measurable,
+            val data: NativeGridItemData?,
+            val index: Int,
+            val span: Int,
+            val offset: Int,
+            val suffix: Boolean,
+        )
+
         data class Placement(
             val placeable: androidx.compose.ui.layout.Placeable,
             val x: Int,
             val y: Int,
         )
 
-        val placements = mutableListOf<Placement>()
-        var cursorCol = 0
-        var rowY = 0
-        var rowHeight = 0
-        var rowIndex = 0
-        var hasAny = false
-        val safeCollapsedRows = collapsedRows.coerceAtLeast(1)
-
-        fun nextRow() {
-            rowY += rowHeight + yGapPx
-            rowHeight = 0
-            cursorCol = 0
-            rowIndex += 1
-        }
-
-        for (measurable in measurables) {
-            if (collapsed && rowIndex >= safeCollapsedRows) break
-            val pd = (measurable.parentData as? NativeGridItemData)
-
+        val resolvedItems = measurables.mapIndexed { index, measurable ->
+            val pd = measurable.parentData as? NativeGridItemData
             val baseSpan = pd?.span ?: 1
             val baseOffset = pd?.offset ?: 0
             val resolvedSpan = if (!layoutShiftDisabled && itemResponsive) {
@@ -182,32 +201,91 @@ fun NativeGrid(
             val resolvedOffset = if (!layoutShiftDisabled && itemResponsive) {
                 pd?.offsetResponsive?.resolve(responsiveWidthDp, baseOffset) ?: baseOffset
             } else {
-                if (layoutShiftDisabled) 0 else baseOffset
+                baseOffset
             }
-            val suffix = if (layoutShiftDisabled) false else (pd?.suffix == true)
+            ResolvedItem(
+                measurable = measurable,
+                data = pd,
+                index = index,
+                span = resolvedSpan,
+                offset = resolvedOffset,
+                suffix = !layoutShiftDisabled && pd?.suffix == true,
+            )
+        }.filter { it.span > 0 }
 
-            val span = resolvedSpan.coerceIn(0, resolvedCols)
-            if (span == 0) continue
-            val offset = resolvedOffset.coerceIn(0, resolvedCols - 1)
+        val suffixItem = if (!layoutShiftDisabled) {
+            resolvedItems.lastOrNull()?.takeIf { it.suffix }
+        } else {
+            null
+        }
+        val suffixSpan = suffixItem?.span?.coerceIn(1, resolvedCols) ?: 0
+        val visibleItemIndexes = linkedSetOf<Int>()
 
-            if (suffix) {
-                if (cursorCol != 0) nextRow()
+        if (layoutShiftDisabled || !collapsed) {
+            resolvedItems.forEach { visibleItemIndexes += it.index }
+        } else {
+            var spanCounter = 0
+            var done = false
+            val maxCollapsedSpan = collapsedRows.coerceAtLeast(1) * resolvedCols
+            resolvedItems.forEach { item ->
+                if (!done) {
+                    val childSpan = (item.span + item.offset).coerceAtMost(resolvedCols).coerceAtLeast(0)
+                    val remainder = spanCounter % resolvedCols
+                    if (childSpan + remainder > resolvedCols) {
+                        spanCounter += resolvedCols - remainder
+                    }
+                    if (childSpan + spanCounter + suffixSpan > maxCollapsedSpan) {
+                        done = true
+                    } else {
+                        spanCounter += childSpan
+                    }
+                }
+                if (!done || item.index == suffixItem?.index) {
+                    visibleItemIndexes += item.index
+                }
+            }
+        }
+
+        val overflow = resolvedItems.any { it.index !in visibleItemIndexes && it.index != suffixItem?.index }
+        resolvedItems.forEach { item ->
+            val state = item.data?.overflowState
+            if (state != null && state.value != overflow) {
+                state.value = overflow
+            }
+        }
+
+        val placements = mutableListOf<Placement>()
+        var cursorCol = 0
+        var rowY = 0
+        var rowHeight = 0
+        var hasAny = false
+
+        fun nextRow() {
+            rowY += rowHeight + yGapPx
+            rowHeight = 0
+            cursorCol = 0
+        }
+
+        for (item in resolvedItems) {
+            if (item.index !in visibleItemIndexes) continue
+            val span = item.span.coerceIn(1, resolvedCols)
+            val offset = item.offset.coerceIn(0, resolvedCols - 1)
+
+            if (item.index == suffixItem?.index) {
+                if (cursorCol > (resolvedCols - span).coerceAtLeast(0)) {
+                    nextRow()
+                }
                 cursorCol = (resolvedCols - span).coerceAtLeast(0)
             } else {
                 if (cursorCol > 0 && cursorCol + offset + span > resolvedCols) {
                     nextRow()
-                    if (collapsed && rowIndex >= safeCollapsedRows) break
                 }
-                val effectiveOffset = if (cursorCol == 0) {
-                    offset
-                } else {
-                    offset.coerceAtMost((resolvedCols - cursorCol - span).coerceAtLeast(0))
-                }
+                val effectiveOffset = offset.coerceAtMost((resolvedCols - cursorCol - span).coerceAtLeast(0))
                 cursorCol += effectiveOffset
             }
 
             val itemWidth = (span * colWidth + (span - 1) * xGapPx).coerceAtLeast(0)
-            val placeable = measurable.measure(
+            val placeable = item.measurable.measure(
                 Constraints(
                     minWidth = itemWidth,
                     maxWidth = itemWidth,
@@ -238,6 +316,7 @@ fun NativeGrid(
                 placement.placeable.place(placement.x, placement.y)
             }
         }
+        }
     }
 }
 
@@ -249,18 +328,24 @@ fun NativeGridItem(
     suffix: Boolean = false,
     spanResponsive: NativeResponsiveInt? = null,
     offsetResponsive: NativeResponsiveInt? = null,
-    content: @Composable () -> Unit,
+    content: @Composable NativeGridItemScope.() -> Unit,
 ) {
+    val overflowState = remember { mutableStateOf(false) }
+    val scope = remember(overflowState.value) { NativeGridItemScope(overflowState.value) }
+    val itemModifier = LocalNativeGridItemModifier.current
     Box(
-        modifier = modifier.then(
-            NativeGridItemParentDataModifier(
-                span = span,
-                offset = offset,
-                suffix = suffix,
-                spanResponsive = spanResponsive,
-                offsetResponsive = offsetResponsive,
+        modifier = itemModifier
+            .then(modifier)
+            .then(
+                NativeGridItemParentDataModifier(
+                    span = span,
+                    offset = offset,
+                    suffix = suffix,
+                    spanResponsive = spanResponsive,
+                    offsetResponsive = offsetResponsive,
+                    overflowState = overflowState,
+                ),
             ),
-        ),
-        content = { content() },
+        content = { with(scope) { content() } },
     )
 }

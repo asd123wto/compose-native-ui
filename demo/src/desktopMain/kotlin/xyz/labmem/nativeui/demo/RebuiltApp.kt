@@ -880,7 +880,7 @@ private fun RenderDocPage(
             PAGE_SPACE -> SpacePageAdvanced()
             PAGE_GRID -> GridPageAdvanced()
             PAGE_FLEX -> FlexPageAdvanced()
-            PAGE_SPLIT -> SplitPageAdvanced()
+            PAGE_SPLIT -> SplitPageAdvanced(onPushMessage = onPushMessage)
             PAGE_BUTTON -> ButtonPageAdvanced()
             PAGE_CARD -> CardPageAdvanced()
             PAGE_TAG -> TagPageAdvanced(onPushMessage = onPushMessage)
@@ -917,7 +917,7 @@ private fun RenderDocPage(
                 max = notificationMax,
                 onMaxChange = onNotificationMaxChange,
             )
-            PAGE_DIALOG -> DialogPageAdvanced()
+            PAGE_DIALOG -> DialogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_SKELETON -> SkeletonPageAdvanced()
             PAGE_SPIN -> SpinPageAdvanced()
             PAGE_TREE -> TreePageAdvanced(onPushMessage = onPushMessage)

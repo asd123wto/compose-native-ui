@@ -1,12 +1,9 @@
 ﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +23,7 @@ import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeFlex
 import xyz.labmem.nativeui.components.NativeFlexSize
-import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeSwitch
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
@@ -44,11 +41,6 @@ fun FlexPageAdvanced() {
                 title = "弹性布局 Flex",
                 subtitle = "自 `2.37.0` 开始提供。",
             )
-
-        }
-
-        item {
-
         }
 
         item {
@@ -56,10 +48,11 @@ fun FlexPageAdvanced() {
         DocCardGrid(
             cards = { listOf(
                 DocDemoCardSpec(
-                    title = "基础用法（basic）",
-                    description = "默认横向排列，支持自动换行。",
+                    title = "基础用法",
+                    description = "",
                     code = { """
                         NativeFlex {
+                            // Defaults to display:flex with Naive UI medium gap: 8px 12px.
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -77,10 +70,11 @@ fun FlexPageAdvanced() {
                     }
                 },
                 DocDemoCardSpec(
-                    title = "垂直布局（vertical）",
-                    description = "vertical=true 时，主轴改为纵向。",
+                    title = "垂直",
+                    description = "",
                     code = { """
-                        NativeFlex(vertical = true, inline = true) {
+                        NativeFlex(vertical = true) {
+                            // vertical maps to flex-direction: column; wrap is ignored.
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -88,7 +82,7 @@ fun FlexPageAdvanced() {
                     """.trimIndent() },
                 ) {
                     FlexLane {
-                        NativeFlex(vertical = true, inline = true) {
+                        NativeFlex(vertical = true) {
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -96,25 +90,20 @@ fun FlexPageAdvanced() {
                     }
                 },
                 DocDemoCardSpec(
-                    title = "末端对齐（from-end）",
-                    description = "justify=\"end\"，整体靠主轴末端。",
+                    title = "从尾部",
+                    description = "",
                     code = { """
+                        NativeFlex(justify = "end") {
+                            // justify accepts CSS flex values such as flex-end/end.
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                            FlexDemoChip("Oops!")
+                        }
+                    """.trimIndent() },
+                ) {
+                    FlexLane {
                         NativeFlex(
-                            modifier = Modifier.fillMaxWidth(),
                             justify = "end",
-                            wrap = false,
-                        ) {
-                            FlexDemoChip("Oops!")
-                            FlexDemoChip("Oops!")
-                            FlexDemoChip("Oops!")
-                        }
-                    """.trimIndent() },
-                ) {
-                    FlexLane {
-                        NativeFlex(
-                            modifier = Modifier.fillMaxWidth(),
-                            justify = "end",
-                            wrap = false,
                         ) {
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -123,14 +112,11 @@ fun FlexPageAdvanced() {
                     }
                 },
                 DocDemoCardSpec(
-                    title = "两端分布（space-between）",
-                    description = "justify=\"space-between\"，首尾贴边，中间均分。",
+                    title = "间隔",
+                    description = "",
                     code = { """
-                        NativeFlex(
-                            modifier = Modifier.fillMaxWidth(),
-                            justify = "space-between",
-                            wrap = false,
-                        ) {
+                        NativeFlex(justify = "space-between") {
+                            // space-between distributes free space between items.
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -139,9 +125,7 @@ fun FlexPageAdvanced() {
                 ) {
                     FlexLane {
                         NativeFlex(
-                            modifier = Modifier.fillMaxWidth(),
                             justify = "space-between",
-                            wrap = false,
                         ) {
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -150,14 +134,13 @@ fun FlexPageAdvanced() {
                     }
                 },
                 DocDemoCardSpec(
-                    title = "环绕分布（space-around）",
-                    description = "justify=\"space-around\"，左右留白对称。",
+                    title = "空间围绕",
+                    description = "",
                     code = { """
                         NativeFlex(
-                            modifier = Modifier.fillMaxWidth(),
+                            // Large maps to Naive UI gapLarge: 12px 16px.
                             justify = "space-around",
                             size = NativeFlexSize.Large,
-                            wrap = false,
                         ) {
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -167,10 +150,8 @@ fun FlexPageAdvanced() {
                 ) {
                     FlexLane {
                         NativeFlex(
-                            modifier = Modifier.fillMaxWidth(),
                             justify = "space-around",
                             size = NativeFlexSize.Large,
-                            wrap = false,
                         ) {
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -179,14 +160,11 @@ fun FlexPageAdvanced() {
                     }
                 },
                 DocDemoCardSpec(
-                    title = "居中分布（center）",
-                    description = "justify=\"center\"，整体居中。",
+                    title = "从中间",
+                    description = "",
                     code = { """
-                        NativeFlex(
-                            modifier = Modifier.fillMaxWidth(),
-                            justify = "center",
-                            wrap = false,
-                        ) {
+                        NativeFlex(justify = "center") {
+                            // Center aligns the whole flex line on the main axis.
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -195,9 +173,7 @@ fun FlexPageAdvanced() {
                 ) {
                     FlexLane {
                         NativeFlex(
-                            modifier = Modifier.fillMaxWidth(),
                             justify = "center",
-                            wrap = false,
                         ) {
                             FlexDemoChip("Oops!")
                             FlexDemoChip("Oops!")
@@ -207,41 +183,54 @@ fun FlexPageAdvanced() {
                 },
                 DocDemoCardSpec(
                     title = "Grid Debug",
-                    description = "对齐 Naive UI 的调试示例：两行色块验证间距。",
+                    description = "",
                     code = { """
-                        NativeFlex(vertical = true, size = NativeFlexSize.Number(20.dp), inline = true) {
+                        NativeFlex(vertical = true) {
+                            // Child rows use inline flex so they keep their grid width.
                             FlexTomatoRow()
                             FlexTomatoRow()
                         }
                     """.trimIndent() },
                 ) {
-                    NativeFlex(vertical = true, size = NativeFlexSize.Number(20.dp), inline = true) {
+                    NativeFlex(vertical = true) {
                         FlexTomatoRow()
                         FlexTomatoRow()
                     }
                 },
                 DocDemoCardSpec(
                     title = "Rtl Debug",
-                    description = "通过 RTL 环境验证排列方向。",
+                    description = "",
                     code = { """
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                        NativeFlex(vertical = true) {
                             NativeFlex {
-                                FlexDemoChip("Oops!")
-                                FlexDemoChip("Oops!")
-                                FlexDemoChip("Long! Long! Cross the line!")
+                                NativeSwitch(value = rtlEnabled, onValueChange = { rtlEnabled = it as Boolean })
+                                Text("Rtl")
+                            }
+                            // Naive UI gets RTL from ConfigProvider; Compose uses LocalLayoutDirection.
+                            if (rtlEnabled) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                                NativeFlex {
+                                    FlexDemoChip("Oops!")
+                                    FlexDemoChip("Oops!")
+                                    FlexDemoChip("Long! Long! Cross the line!")
+                                }
+                            } else {
+                                NativeFlex {
+                                    FlexDemoChip("Oops!")
+                                    FlexDemoChip("Oops!")
+                                    FlexDemoChip("Long! Long! Cross the line!")
+                                }
                             }
                         }
                     """.trimIndent() },
                 ) {
-                    DocDemoRow {
-                        NativeButton(
-                            text = if (rtlEnabled) "RTL：开" else "RTL：关",
-                            size = NativeSize.Small,
-                            level = if (rtlEnabled) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { rtlEnabled = !rtlEnabled },
-                        )
-                    }
-                    FlexLane {
+                    NativeFlex(vertical = true) {
+                        NativeFlex {
+                            NativeSwitch(
+                                value = rtlEnabled,
+                                onValueChange = { rtlEnabled = it as Boolean },
+                            )
+                            Text(text = demoStaticText("Rtl"), color = palette.text, fontSize = 14.sp)
+                        }
                         if (rtlEnabled) {
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                                 NativeFlex {
@@ -264,6 +253,7 @@ fun FlexPageAdvanced() {
                     description = "补充官方示例外的交互调试：size、align、wrap 组合。",
                     code = { """
                         NativeFlex(
+                            // align=null follows CSS normal/stretch; explicit values override it.
                             align = alignMode,
                             wrap = wrapEnabled,
                             size = sizeMode,
@@ -276,7 +266,7 @@ fun FlexPageAdvanced() {
                 ) {
                     DocDemoRow {
                         NativeButton(
-                            text = if (wrapEnabled) "换行：开" else "换行：关",
+                            text = if (wrapEnabled) demoStaticText("换行：开") else demoStaticText("换行：关"),
                             size = NativeSize.Small,
                             level = if (wrapEnabled) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
                             onClick = { wrapEnabled = !wrapEnabled },
@@ -355,53 +345,60 @@ fun FlexPageAdvanced() {
 
         item {
             DocApiSection(
-        title = "NativeFlex API",
-        rows = listOf(
-            DocApiRow("align", "String?", "null", "交叉轴对齐方式，参考 align-items（start/end/center/stretch 等）"),
-            DocApiRow("inline", "Boolean", "false", "是否为行内布局（不自动 fillMaxWidth）"),
-            DocApiRow("justify", "String", "\"start\"", "主轴排列方式，参考 justify-content"),
-            DocApiRow("size", "NativeFlexSize", "NativeFlexSize.Medium", "间距配置：预设/单值/水平垂直双值"),
-            DocApiRow("vertical", "Boolean", "false", "是否垂直布局"),
-            DocApiRow("wrap", "Boolean", "true", "是否允许换行（仅横向布局生效）"),
-            DocApiRow("content", "@Composable () -> Unit", "-", "Flex 子内容"),
-            DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
-        ),
-    )
-
+                title = "NativeFlex API",
+                rows = listOf(
+                    DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
+                    DocApiRow("align", "String?", "null", "交叉轴对齐方式；null/normal 遵循 CSS flex 默认 stretch，支持 start/end/center/stretch/baseline"),
+                    DocApiRow("inline", "Boolean", "false", "是否为行内 flex；false 时占满可用宽度，true 时按内容宽度测量"),
+                    DocApiRow("justify", "String", "\"start\"", "主轴排列方式；支持 start/end/center/space-between/space-around/space-evenly"),
+                    DocApiRow("size", "NativeFlexSize", "NativeFlexSize.Medium", "间距配置：预设、单值或水平/垂直双值，对齐 Naive UI gap token"),
+                    DocApiRow("vertical", "Boolean", "false", "是否垂直布局；true 时等价于 flex-direction: column"),
+                    DocApiRow("reverse", "Boolean", "false", "是否按 row-reverse / column-reverse 反向排列"),
+                    DocApiRow("wrap", "Boolean", "true", "是否允许横向换行；vertical=true 时和 Naive UI 一样强制 nowrap"),
+                    DocApiRow("content", "@Composable () -> Unit", "-", "默认内容插槽；Compose 子项直接参与测量，不生成额外 DOM 包裹层"),
+                ),
+            )
         }
 
         item {
             DocApiSection(
-        title = "NativeFlexSize API",
-        rows = listOf(
-            DocApiRow("Small", "object", "-", "预设间距：水平 8dp，垂直 4dp"),
-            DocApiRow("Medium", "object", "-", "预设间距：水平 12dp，垂直 8dp"),
-            DocApiRow("Large", "object", "-", "预设间距：水平 16dp，垂直 12dp"),
-            DocApiRow("Number(value)", "data class", "-", "统一水平/垂直间距"),
-            DocApiRow("Pair(horizontal, vertical)", "data class", "-", "分别指定水平、垂直间距"),
-        ),
-    )
-
+                title = "Flex Compose API 差异",
+                rows = listOf(
+                    DocApiRow("size=[x, y]", "NativeFlexSize.Pair", "-", "Naive UI 数组 size 映射为 Pair(horizontal, vertical)"),
+                    DocApiRow("rtl", "LocalLayoutDirection", "-", "Naive UI 通过 ConfigProvider rtl 注入；Compose 通过 LocalLayoutDirection 继承"),
+                    DocApiRow("theme props", "NativeConfigProvider", "-", "Flex 没有独立视觉表面，主题差异主要体现在 gap token 与全局布局方向"),
+                    DocApiRow("role=\"none\"", "平台差异", "-", "Web DOM role 在 Compose Desktop 中没有对应参数"),
+                ),
+            )
         }
 
         item {
+            DocApiSection(
+                title = "NativeFlexSize API",
+                rows = listOf(
+                    DocApiRow("Small", "object", "-", "预设间距：水平 8dp，垂直 4dp"),
+                    DocApiRow("Medium", "object", "-", "预设间距：水平 12dp，垂直 8dp"),
+                    DocApiRow("Large", "object", "-", "预设间距：水平 16dp，垂直 12dp"),
+                    DocApiRow("Number(value)", "data class", "-", "统一水平/垂直间距"),
+                    DocApiRow("Pair(horizontal, vertical)", "data class", "-", "分别指定水平、垂直间距"),
+                ),
+            )
         }
     }
 }
 
 @Composable
 private fun FlexLane(
-    height: androidx.compose.ui.unit.Dp = 90.dp,
+    height: androidx.compose.ui.unit.Dp? = null,
     content: @Composable () -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
+    val laneModifier = if (height == null) {
+        Modifier.fillMaxWidth()
+    } else {
+        Modifier.fillMaxWidth().height(height)
+    }
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = height)
-            .background(palette.cardAlt)
-            .border(1.dp, palette.border)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+        modifier = laneModifier,
     ) {
         content()
     }
@@ -439,8 +436,8 @@ private fun FlexColorCell(text: String) {
     }
     Box(
         modifier = Modifier
-            .width(56.dp)
-            .height(56.dp)
+            .width(100.dp)
+            .height(100.dp)
             .background(bg),
         contentAlignment = Alignment.Center,
     ) {

@@ -2,15 +2,12 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -29,7 +27,6 @@ import xyz.labmem.nativeui.components.NativeButtonLevel
 import xyz.labmem.nativeui.components.NativeGrid
 import xyz.labmem.nativeui.components.NativeGridItem
 import xyz.labmem.nativeui.components.NativeGridResponsiveMode
-import xyz.labmem.nativeui.components.NativeResponsiveDp
 import xyz.labmem.nativeui.components.NativeResponsiveInt
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.core.NativeSize
@@ -37,17 +34,11 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 @Composable
 fun GridPageAdvanced() {
-    var selfResponsiveWidth by remember { mutableIntStateOf(560) }
-    var itemResponsiveWidth by remember { mutableIntStateOf(380) }
     var collapseEnabled by remember { mutableStateOf(false) }
     var collapseRows by remember { mutableIntStateOf(1) }
     var collapseItemCount by remember { mutableIntStateOf(8) }
     var showSuffix by remember { mutableStateOf(true) }
-    var disableLayoutShift by remember { mutableStateOf(false) }
-    var shiftPreviewWidth by remember { mutableIntStateOf(640) }
     var debugCollapsed by remember { mutableStateOf(true) }
-
-    val collapseOverflow = collapseEnabled && collapseItemCount > collapseRows * 5
 
     DocLazyPage {
         item {
@@ -135,11 +126,11 @@ fun GridPageAdvanced() {
                     code = { """
                         NativeGrid(
                             cols = 2,
-                            colsResponsive = NativeResponsiveInt(xs = 2, s = 3, m = 4, l = 6),
+                            colsResponsive = NativeResponsiveInt(breakpoints = mapOf(400 to 4, 600 to 6)),
                             responsive = NativeGridResponsiveMode.Self,
                         ) {
-                            repeat(12) { index ->
-                                NativeGridItem { GridBlock(label = "${'$'}{index + 1}", toneIndex = index, height = 84.dp) }
+                            repeat(6) { index ->
+                                NativeGridItem { GridBlock(label = "${'$'}{index + 1}", toneIndex = index) }
                             }
                         }
 
@@ -155,50 +146,15 @@ fun GridPageAdvanced() {
                     """.trimIndent() },
                 ) {
                     Text(demoText("Self 响应式"), color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
-                    DocDemoRow {
-                        NativeButton(
-                            text = demoText("窄容器"),
-                            size = NativeSize.Small,
-                            level = if (selfResponsiveWidth == 560) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { selfResponsiveWidth = 560 },
-                        )
-                        NativeButton(
-                            text = demoText("中容器"),
-                            size = NativeSize.Small,
-                            level = if (selfResponsiveWidth == 760) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { selfResponsiveWidth = 760 },
-                        )
-                        NativeButton(
-                            text = demoText("宽容器"),
-                            size = NativeSize.Small,
-                            level = if (selfResponsiveWidth == 980) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { selfResponsiveWidth = 980 },
-                        )
-                        Text(
-                            demoText("预览宽度：{width}dp", mapOf("width" to selfResponsiveWidth)),
-                            color = NativeThemeDefaults.palette.textMuted,
-                            fontSize = 12.sp,
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                    ) {
-                        GridPanel(modifier = Modifier.width(selfResponsiveWidth.dp)) {
-                            NativeGrid(
-                                cols = 2,
-                                colsResponsive = NativeResponsiveInt(xs = 2, s = 3, m = 4, l = 6),
-                                xGap = 8.dp,
-                                yGap = 8.dp,
-                                xGapResponsive = NativeResponsiveDp(xs = 8.dp, m = 12.dp, l = 16.dp),
-                                yGapResponsive = NativeResponsiveDp(xs = 8.dp, m = 12.dp, l = 16.dp),
-                                responsive = NativeGridResponsiveMode.Self,
-                            ) {
-                                repeat(12) { index ->
-                                    NativeGridItem {
-                                        GridBlock(label = "${index + 1}", toneIndex = index, height = 84.dp)
-                                    }
+                    GridPanel {
+                        NativeGrid(
+                            cols = 2,
+                            colsResponsive = NativeResponsiveInt(breakpoints = mapOf(400 to 4, 600 to 6)),
+                            responsive = NativeGridResponsiveMode.Self,
+                        ) {
+                            repeat(6) { index ->
+                                NativeGridItem {
+                                    GridBlock(label = "${index + 1}", toneIndex = index)
                                 }
                             }
                         }
@@ -208,8 +164,6 @@ fun GridPageAdvanced() {
                         NativeGrid(
                             cols = 2,
                             colsResponsive = NativeResponsiveInt(xs = 2, s = 3, m = 4, l = 5, xl = 6, xxl = 7),
-                            xGap = 8.dp,
-                            yGap = 8.dp,
                             responsive = NativeGridResponsiveMode.Screen,
                         ) {
                             repeat(7) { index ->
@@ -226,68 +180,35 @@ fun GridPageAdvanced() {
                     code = { """
                         NativeGrid(cols = 4, itemResponsive = true, responsive = NativeGridResponsiveMode.Self) {
                             NativeGridItem(
-                                span = 1,
-                                spanResponsive = NativeResponsiveInt(xs = 0, s = 1, m = 2, l = 3),
+                                span = 0,
+                                spanResponsive = NativeResponsiveInt(breakpoints = mapOf(400 to 1, 600 to 2, 800 to 3)),
                             ) {
-                                GridInfoBlock(line1 = "xs：隐藏（span=0）", line2 = "s 占 1 列，m 占 2 列，l+ 占 3 列")
+                                GridInfoBlock(line1 = "0-400px：不显示", line2 = "400-600px：占 1 列，600-800px：占 2 列，800px 以上：占 3 列")
                             }
                             NativeGridItem {
-                                GridBlock(label = "固定项 2", toneIndex = 1, height = 140.dp)
+                                GridBlock(label = "固定项 2", toneIndex = 1, height = 200.dp)
                             }
                         }
                     """.trimIndent() },
                 ) {
-                    DocDemoRow {
-                        NativeButton(
-                            text = demoText("窄"),
-                            size = NativeSize.Small,
-                            level = if (itemResponsiveWidth == 380) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { itemResponsiveWidth = 380 },
-                        )
-                        NativeButton(
-                            text = demoText("中"),
-                            size = NativeSize.Small,
-                            level = if (itemResponsiveWidth == 620) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { itemResponsiveWidth = 620 },
-                        )
-                        NativeButton(
-                            text = demoText("宽"),
-                            size = NativeSize.Small,
-                            level = if (itemResponsiveWidth == 860) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { itemResponsiveWidth = 860 },
-                        )
-                        Text(
-                            demoText("当前容器：{width}dp", mapOf("width" to itemResponsiveWidth)),
-                            color = NativeThemeDefaults.palette.textMuted,
-                            fontSize = 12.sp,
-                        )
-                    }
                     Text(demoText("Self 响应式项"), color = NativeThemeDefaults.palette.text, fontWeight = FontWeight.Medium)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                    ) {
-                        GridPanel(modifier = Modifier.width(itemResponsiveWidth.dp)) {
-                            NativeGrid(
-                                cols = 4,
-                                xGap = 10.dp,
-                                yGap = 10.dp,
-                                itemResponsive = true,
-                                responsive = NativeGridResponsiveMode.Self,
+                    GridPanel {
+                        NativeGrid(
+                            cols = 4,
+                            itemResponsive = true,
+                            responsive = NativeGridResponsiveMode.Self,
+                        ) {
+                            NativeGridItem(
+                                span = 0,
+                                spanResponsive = NativeResponsiveInt(breakpoints = mapOf(400 to 1, 600 to 2, 800 to 3)),
                             ) {
-                                NativeGridItem(
-                                    span = 1,
-                                    spanResponsive = NativeResponsiveInt(xs = 0, s = 1, m = 2, l = 3),
-                                ) {
-                                    GridInfoBlock(
-                                        line1 = "xs：隐藏（span=0）",
-                                        line2 = "s：占 1 列，m：占 2 列，l+：占 3 列",
-                                    )
-                                }
-                                NativeGridItem {
-                                    GridBlock(label = demoStaticText("固定项 2"), toneIndex = 1, height = 140.dp)
-                                }
+                                GridInfoBlock(
+                                    line1 = "0-400px：不显示",
+                                    line2 = "400-600px：占 1 列，600-800px：占 2 列，800px 以上：占 3 列",
+                                )
+                            }
+                            NativeGridItem {
+                                GridBlock(label = demoStaticText("固定项 2"), toneIndex = 1, height = 200.dp)
                             }
                         }
                     }
@@ -301,16 +222,16 @@ fun GridPageAdvanced() {
                             responsive = NativeGridResponsiveMode.Screen,
                         ) {
                             NativeGridItem(
-                                span = 1,
+                                span = 0,
                                 spanResponsive = NativeResponsiveInt(xs = 0, m = 1, l = 2),
                             ) {
                                 GridInfoBlock(
-                                    line1 = "m 以下：隐藏（span=0）",
-                                    line2 = "m-l：占 1 列，l+：占 2 列",
+                                    line1 = "m 以下：不显示",
+                                    line2 = "m 到 l：占 1 列，l 以上：占 2 列",
                                 )
                             }
                             NativeGridItem {
-                                GridBlock(label = demoStaticText("固定项 2"), toneIndex = 1, height = 140.dp)
+                                GridBlock(label = demoStaticText("固定项 2"), toneIndex = 1, height = 200.dp)
                             }
                         }
                     }
@@ -371,12 +292,8 @@ fun GridPageAdvanced() {
                     }
                     Text(
                         text = demoText(
-                            "当前：{count} 项，折叠行数 {rows}，{overflow}",
-                            mapOf(
-                                "count" to collapseItemCount,
-                                "rows" to collapseRows,
-                                "overflow" to if (collapseOverflow) demoText("存在溢出") else demoText("不存在溢出"),
-                            ),
+                            "当前：{count} 项，折叠行数 {rows}",
+                            mapOf("count" to collapseItemCount, "rows" to collapseRows),
                         ),
                         color = NativeThemeDefaults.palette.textMuted,
                         fontSize = 12.sp,
@@ -397,7 +314,7 @@ fun GridPageAdvanced() {
                             if (showSuffix) {
                                 NativeGridItem(suffix = true) {
                                     GridSuffixBlock(
-                                        text = if (collapseOverflow) "存在溢出" else "不存在溢出",
+                                        text = if (overflow) "存在溢出" else "不存在溢出",
                                     )
                                 }
                             }
@@ -406,88 +323,39 @@ fun GridPageAdvanced() {
                 },
                 DocDemoCardSpec(
                     title = "避免 Layout Shift（layout-shift-disabled）",
-                    description = "开启后会关闭所有响应式行为，并禁用 `suffix` 与 `offset`，用于稳定布局场景。",
+                    description = "关闭响应式计算，避免容器宽度变化时发生布局位移。",
                     code = { """
-                        // 关闭响应式位移，避免容器宽度变化时发生跳动。
                         NativeGrid(
                             cols = 4,
-                            itemResponsive = true,
-                            layoutShiftDisabled = disableLayoutShift,
+                            xGap = 12.dp,
+                            yGap = 12.dp,
+                            layoutShiftDisabled = true,
                         ) {
-                            NativeGridItem(span = 1) { GridBlock("A", toneIndex = 0) }
-                            NativeGridItem(span = 2, offset = 1) { GridBlock("B", toneIndex = 1) }
-                            NativeGridItem(suffix = true) { GridBlock("C", toneIndex = 2) }
+                            NativeGridItem { GridBlock("", toneIndex = 0) }
+                            NativeGridItem(span = 2) { GridBlock("", toneIndex = 1) }
+                            NativeGridItem { GridBlock("", toneIndex = 2) }
+                            NativeGridItem { GridBlock("", toneIndex = 3) }
                         }
                     """.trimIndent() },
                 ) {
-                    DocDemoRow {
-                        NativeButton(
-                            text = if (disableLayoutShift) "layout-shift-disabled：开" else "layout-shift-disabled：关",
-                            size = NativeSize.Small,
-                            level = if (disableLayoutShift) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { disableLayoutShift = !disableLayoutShift },
-                        )
-                        NativeButton(
-                            text = demoText("窄预览"),
-                            size = NativeSize.Tiny,
-                            level = if (shiftPreviewWidth == 640) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { shiftPreviewWidth = 640 },
-                        )
-                        NativeButton(
-                            text = demoText("宽预览"),
-                            size = NativeSize.Tiny,
-                            level = if (shiftPreviewWidth == 920) NativeButtonLevel.Solid else NativeButtonLevel.Secondary,
-                            onClick = { shiftPreviewWidth = 920 },
-                        )
-                    }
-                    Text(
-                        text = if (disableLayoutShift) {
-                            "当前已禁用响应式与 offset/suffix 位移，布局保持静态。"
-                        } else {
-                            "当前启用响应式与位移能力，容器变化时会重新计算栅格布局。"
-                        },
-                        color = NativeThemeDefaults.palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                    ) {
-                        GridPanel(modifier = Modifier.width(shiftPreviewWidth.dp)) {
-                            NativeGrid(
-                                cols = 4,
-                                colsResponsive = NativeResponsiveInt(xs = 2, m = 4, l = 6),
-                                xGap = 12.dp,
-                                yGap = 12.dp,
-                                xGapResponsive = NativeResponsiveDp(xs = 8.dp, m = 12.dp, l = 16.dp),
-                                yGapResponsive = NativeResponsiveDp(xs = 8.dp, m = 12.dp, l = 16.dp),
-                                responsive = NativeGridResponsiveMode.Self,
-                                itemResponsive = true,
-                                layoutShiftDisabled = disableLayoutShift,
-                            ) {
-                                NativeGridItem(
-                                    span = 1,
-                                    spanResponsive = NativeResponsiveInt(xs = 2, m = 2, l = 1),
-                                ) {
-                                    GridBlock("A", toneIndex = 0, height = 84.dp)
-                                }
-                                NativeGridItem(
-                                    span = 2,
-                                    offset = 1,
-                                    spanResponsive = NativeResponsiveInt(xs = 2, m = 2, l = 2),
-                                    offsetResponsive = NativeResponsiveInt(xs = 0, m = 1, l = 2),
-                                ) {
-                                    GridBlock("B（offset）", toneIndex = 1, height = 84.dp)
-                                }
-                                NativeGridItem(
-                                    suffix = true,
-                                ) {
-                                    GridBlock("C（suffix）", toneIndex = 2, height = 84.dp)
-                                }
-                                NativeGridItem {
-                                    GridBlock("D", toneIndex = 3, height = 84.dp)
-                                }
+                    GridPanel {
+                        NativeGrid(
+                            cols = 4,
+                            xGap = 12.dp,
+                            yGap = 12.dp,
+                            layoutShiftDisabled = true,
+                        ) {
+                            NativeGridItem {
+                                GridBlock("", toneIndex = 0)
+                            }
+                            NativeGridItem(span = 2) {
+                                GridBlock("", toneIndex = 1)
+                            }
+                            NativeGridItem {
+                                GridBlock("", toneIndex = 2)
+                            }
+                            NativeGridItem {
+                                GridBlock("", toneIndex = 3)
                             }
                         }
                     }
@@ -499,7 +367,7 @@ fun GridPageAdvanced() {
                         // 混合 span / offset / suffix，观察栅格调试行为。
                         NativeGrid(
                             cols = 3,
-                            colsResponsive = NativeResponsiveInt(xs = 3, s = 4, m = 5, l = 6, xl = 7),
+                            colsResponsive = NativeResponsiveInt(breakpoints = mapOf(400 to 4, 500 to 5, 600 to 6, 700 to 7)),
                             itemResponsive = true,
                             collapsed = debugCollapsed,
                             collapsedRows = 3,
@@ -522,7 +390,7 @@ fun GridPageAdvanced() {
                     GridPanel {
                         NativeGrid(
                             cols = 3,
-                            colsResponsive = NativeResponsiveInt(xs = 3, s = 4, m = 5, l = 6, xl = 7),
+                            colsResponsive = NativeResponsiveInt(breakpoints = mapOf(400 to 4, 500 to 5, 600 to 6, 700 to 7)),
                             xGap = 12.dp,
                             yGap = 8.dp,
                             collapsed = debugCollapsed,
@@ -557,12 +425,14 @@ fun GridPageAdvanced() {
                                 }
                             }
                             NativeGridItem(suffix = true) {
-                                NativeButton(
-                                    text = if (debugCollapsed) "展开" else "折叠",
-                                    size = NativeSize.Small,
-                                    level = NativeButtonLevel.Secondary,
-                                    onClick = { debugCollapsed = !debugCollapsed },
-                                )
+                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                    NativeButton(
+                                        text = if (debugCollapsed) "展开" else "折叠",
+                                        size = NativeSize.Small,
+                                        level = NativeButtonLevel.Secondary,
+                                        onClick = { debugCollapsed = !debugCollapsed },
+                                    )
+                                }
                             }
                         }
                     }
@@ -585,7 +455,8 @@ fun GridPageAdvanced() {
             DocApiRow("itemResponsive", "Boolean", "false", "是否允许 item 使用响应式 span/offset"),
             DocApiRow("collapsed", "Boolean", "false", "是否折叠"),
             DocApiRow("collapsedRows", "Int", "1", "折叠后展示行数"),
-            DocApiRow("layoutShiftDisabled", "Boolean", "false", "禁用所有响应式能力，并关闭 suffix/offset 位移"),
+            DocApiRow("layoutShiftDisabled", "Boolean", "false", "关闭响应式与折叠/后缀动态计算，固定使用 cols/xGap/yGap/span/offset"),
+            DocApiRow("itemModifier", "Modifier", "Modifier", "统一追加到每个 GridItem；等价于 Naive UI itemStyle 的 Compose 语义"),
             DocApiRow("content", "@Composable () -> Unit", "-", "栅格内容"),
         ),
     )
@@ -601,7 +472,7 @@ fun GridPageAdvanced() {
             DocApiRow("suffix", "Boolean", "false", "将项贴到当前行尾"),
             DocApiRow("spanResponsive", "NativeResponsiveInt?", "null", "响应式 span"),
             DocApiRow("offsetResponsive", "NativeResponsiveInt?", "null", "响应式 offset"),
-            DocApiRow("content", "@Composable () -> Unit", "-", "栅格节点内容"),
+            DocApiRow("content", "@Composable NativeGridItemScope.() -> Unit", "-", "栅格节点内容，可读取 overflow"),
         ),
     )
 
@@ -611,9 +482,19 @@ fun GridPageAdvanced() {
             DocApiSection(
         title = "响应式描述类型",
         rows = listOf(
-            DocApiRow("NativeResponsiveInt", "data class", "-", "支持 xs/s/m/l/xl/xxl 六个断点"),
-            DocApiRow("NativeResponsiveDp", "data class", "-", "支持 xs/s/m/l/xl/xxl 六个断点"),
+            DocApiRow("NativeResponsiveInt", "data class", "-", "支持 xs/s/m/l/xl/xxl 与 breakpoints 数值断点"),
+            DocApiRow("NativeResponsiveDp", "data class", "-", "支持 xs/s/m/l/xl/xxl 与 breakpoints 数值断点"),
             DocApiRow("NativeGridResponsiveMode", "enum", "Self", "Self | Screen"),
+        ),
+    )
+
+        }
+
+        item {
+            DocApiSection(
+        title = "NativeGridItemScope API",
+        rows = listOf(
+            DocApiRow("overflow", "Boolean", "false", "折叠状态下是否存在被隐藏的栅格项"),
         ),
     )
 
@@ -629,12 +510,8 @@ private fun GridPanel(
     modifier: Modifier = Modifier.fillMaxWidth(),
     content: @Composable () -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
     Box(
-        modifier = modifier
-            .background(palette.cardAlt)
-            .border(1.dp, palette.border)
-            .padding(10.dp),
+        modifier = modifier,
     ) {
         content()
     }
@@ -648,14 +525,12 @@ private fun GridBlock(
 ) {
     val palette = NativeThemeDefaults.palette
     val isEven = toneIndex % 2 == 0
-    val fill = if (isEven) palette.primary.copy(alpha = 0.16f) else palette.primary.copy(alpha = 0.28f)
-    val border = palette.primary.copy(alpha = 0.36f)
+    val fill = GridDemoGreen.copy(alpha = if (isEven) 0.12f else 0.24f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
-            .background(fill)
-            .border(1.dp, border),
+            .background(fill),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -676,9 +551,8 @@ private fun GridInfoBlock(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(140.dp)
-            .background(palette.primary.copy(alpha = 0.16f))
-            .border(1.dp, palette.primary.copy(alpha = 0.36f))
+            .height(200.dp)
+            .background(GridDemoGreen.copy(alpha = 0.12f))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -696,8 +570,7 @@ private fun GridSuffixBlock(text: String) {
         modifier = Modifier
             .fillMaxWidth()
             .height(108.dp)
-            .border(1.dp, palette.primary.copy(alpha = 0.45f))
-            .background(palette.primary.copy(alpha = 0.08f)),
+            .border(1.dp, GridDemoGreen.copy(alpha = 0.36f)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -708,3 +581,5 @@ private fun GridSuffixBlock(text: String) {
         )
     }
 }
+
+private val GridDemoGreen = Color(0xFF008000)

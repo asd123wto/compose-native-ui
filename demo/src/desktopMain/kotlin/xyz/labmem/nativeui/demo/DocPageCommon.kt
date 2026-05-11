@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -44,7 +45,6 @@ import xyz.labmem.nativeui.components.NativeCard
 import xyz.labmem.nativeui.components.NativeCollapseTransition
 import xyz.labmem.nativeui.components.NativeGrid
 import xyz.labmem.nativeui.components.NativeGridItem
-import xyz.labmem.nativeui.components.NativeResponsiveInt
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSpace
 import xyz.labmem.nativeui.components.NativeTooltip
@@ -218,16 +218,35 @@ fun DocCardGrid(cards: @Composable () -> List<DocDemoCardSpec>) {
         )
         val visibleCards = remember(cardList, revealCount) { cardList.take(revealCount) }
 
-        NativeGrid(
-            modifier = Modifier.fillMaxWidth(),
-            cols = 2,
-            colsResponsive = NativeResponsiveInt(xs = 1, s = 1, m = 1, l = 2),
-            xGap = 12.dp,
-            yGap = 12.dp,
-        ) {
-            visibleCards.forEach { spec ->
-                NativeGridItem {
-                    DocDemoCard(spec)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val useTwoColumns = maxWidth >= 960.dp
+            if (!useTwoColumns) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    visibleCards.forEach { spec ->
+                        DocDemoCard(spec)
+                    }
+                }
+            } else {
+                NativeGrid(
+                    modifier = Modifier.fillMaxWidth(),
+                    cols = 2,
+                    xGap = 16.dp,
+                ) {
+                    NativeGridItem {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            visibleCards.filterIndexed { index, _ -> index % 2 == 0 }
+                                .forEach { spec -> DocDemoCard(spec) }
+                        }
+                    }
+                    NativeGridItem {
+                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            visibleCards.filterIndexed { index, _ -> index % 2 == 1 }
+                                .forEach { spec -> DocDemoCard(spec) }
+                        }
+                    }
                 }
             }
         }

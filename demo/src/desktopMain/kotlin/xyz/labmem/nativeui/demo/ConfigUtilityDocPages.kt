@@ -546,7 +546,7 @@ fun CollapseTransitionPageAdvanced() {
                     listOf(
                         DocDemoCardSpec(
                             title = "基础用法",
-                            description = "通过 show 控制内容展开和收起。",
+                            description = "",
                             code = """
                                 var show by remember { mutableStateOf(true) }
                                 
@@ -555,10 +555,14 @@ fun CollapseTransitionPageAdvanced() {
                                         value = show,
                                         onValueChange = { show = it as Boolean },
                                         checkedContent = { Text("展开") },
-                                        uncheckedContent = { Text("折叠") }
+                                        uncheckedContent = { Text("折叠") },
                                     )
-                                    NativeCollapseTransition(show = show) {
-                                        Text("感知度，方法论，组合拳，引爆点，点线面，精细化，差异化，平台化，结构化，影响力，耦合性，便捷性，一致性，端到端，短平快，护城河，体验感，颗粒度")
+                                    // show=false removes the transition content after the height/opacity leave animation.
+                                    // Naive UI Space wraps children, so the item gap remains after collapse.
+                                    Box(modifier = Modifier.fillMaxWidth()) {
+                                        NativeCollapseTransition(show = show) {
+                                            Text("感知度，方法论，组合拳，引爆点，点线面，精细化，差异化，平台化，结构化，影响力，耦合性，便捷性，一致性，端到端，短平快，护城河，体验感，颗粒度")
+                                        }
                                     }
                                 }
                             """.trimIndent(),
@@ -572,12 +576,14 @@ fun CollapseTransitionPageAdvanced() {
                                     checkedContent = { Text(demoText("展开"), fontSize = 11.sp) },
                                     uncheckedContent = { Text(demoText("折叠"), fontSize = 11.sp) },
                                 )
-                                NativeCollapseTransition(show = show, appear = true) {
-                                    Text(
-                                        text = demoText("感知度，方法论，组合拳，引爆点，点线面，精细化，差异化，平台化，结构化，影响力，耦合性，便捷性，一致性，端到端，短平快，护城河，体验感，颗粒度"),
-                                        color = palette.text,
-                                        lineHeight = 22.sp,
-                                    )
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    NativeCollapseTransition(show = show) {
+                                        Text(
+                                            text = demoText("感知度，方法论，组合拳，引爆点，点线面，精细化，差异化，平台化，结构化，影响力，耦合性，便捷性，一致性，端到端，短平快，护城河，体验感，颗粒度"),
+                                            color = palette.text,
+                                            lineHeight = 22.sp,
+                                        )
+                                    }
                                 }
                             }
                         },
@@ -591,8 +597,17 @@ fun CollapseTransitionPageAdvanced() {
                 rows = listOf(
                     DocApiRow("appear", "Boolean", "false", "是否在首次出现时播放动画"),
                     DocApiRow("show", "Boolean", "true", "是否展示内容"),
-                    DocApiRow("durationMillis", "Int?", "null", "动画时长；null 时读取 NativeThemeDefaults.motion.durationMid"),
-                    DocApiRow("content", "@Composable BoxScope.() -> Unit", "-", "渐变的内容"),
+                    DocApiRow("collapsed", "Boolean?", "null", "已废弃；保留 Naive UI 历史兼容语义，传入后优先于 show"),
+                    DocApiRow("modifier", "Modifier", "Modifier", "Compose 外层布局修饰"),
+                    DocApiRow("durationMillis", "Int?", "null", "Compose 增强；动画时长，null 时使用 300ms"),
+                ),
+            )
+        }
+        item {
+            DocApiSection(
+                title = "CollapseTransition Slots",
+                rows = listOf(
+                    DocApiRow("default", "@Composable BoxScope.() -> Unit", "-", "渐变的内容"),
                 ),
             )
         }

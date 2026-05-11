@@ -1,14 +1,10 @@
 package xyz.labmem.nativeui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 sealed interface NativeFlexSize {
@@ -40,47 +36,27 @@ private fun String.normalizeCssAxisValue(): String {
         .replace(" ", "-")
 }
 
-private fun nativeHorizontalArrangement(justify: String, gap: Dp): Arrangement.Horizontal {
+private fun nativeFlexJustify(justify: String): NativeSpaceJustify {
     return when (justify.normalizeCssAxisValue()) {
-        "start", "flex-start", "left" -> Arrangement.spacedBy(gap, Alignment.Start)
-        "end", "flex-end", "right" -> Arrangement.spacedBy(gap, Alignment.End)
-        "center" -> Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
-        "space-between" -> Arrangement.SpaceBetween
-        "space-around" -> Arrangement.SpaceAround
-        "space-evenly" -> Arrangement.SpaceEvenly
-        else -> Arrangement.spacedBy(gap, Alignment.Start)
+        "start", "flex-start", "left", "normal" -> NativeSpaceJustify.Start
+        "end", "flex-end", "right" -> NativeSpaceJustify.End
+        "center" -> NativeSpaceJustify.Center
+        "space-between" -> NativeSpaceJustify.SpaceBetween
+        "space-around" -> NativeSpaceJustify.SpaceAround
+        "space-evenly" -> NativeSpaceJustify.SpaceEvenly
+        else -> NativeSpaceJustify.Start
     }
 }
 
-private fun nativeVerticalArrangement(justify: String, gap: Dp): Arrangement.Vertical {
-    return when (justify.normalizeCssAxisValue()) {
-        "start", "flex-start", "top" -> Arrangement.spacedBy(gap, Alignment.Top)
-        "end", "flex-end", "bottom" -> Arrangement.spacedBy(gap, Alignment.Bottom)
-        "center" -> Arrangement.spacedBy(gap, Alignment.CenterVertically)
-        "space-between" -> Arrangement.SpaceBetween
-        "space-around" -> Arrangement.SpaceAround
-        "space-evenly" -> Arrangement.SpaceEvenly
-        else -> Arrangement.spacedBy(gap, Alignment.Top)
-    }
-}
-
-private fun nativeHorizontalAlign(align: String?): Alignment.Horizontal {
+private fun nativeFlexAlign(align: String?): NativeSpaceAlign? {
     return when (align?.normalizeCssAxisValue()) {
-        "start", "flex-start", "left" -> Alignment.Start
-        "end", "flex-end", "right" -> Alignment.End
-        "center" -> Alignment.CenterHorizontally
-        "stretch", "baseline" -> Alignment.Start
-        else -> Alignment.Start
-    }
-}
-
-private fun nativeVerticalAlign(align: String?): Alignment.Vertical {
-    return when (align?.normalizeCssAxisValue()) {
-        "start", "flex-start", "top" -> Alignment.Top
-        "end", "flex-end", "bottom" -> Alignment.Bottom
-        "center" -> Alignment.CenterVertically
-        "stretch", "baseline" -> Alignment.CenterVertically
-        else -> Alignment.Top
+        null -> null
+        "start", "flex-start", "left", "top" -> NativeSpaceAlign.Start
+        "end", "flex-end", "right", "bottom" -> NativeSpaceAlign.End
+        "center" -> NativeSpaceAlign.Center
+        "normal", "stretch" -> NativeSpaceAlign.Stretch
+        "baseline" -> NativeSpaceAlign.Baseline
+        else -> null
     }
 }
 
@@ -92,37 +68,27 @@ fun NativeFlex(
     justify: String = "start",
     size: NativeFlexSize = NativeFlexSize.Medium,
     vertical: Boolean = false,
+    reverse: Boolean = false,
     wrap: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val gap = size.resolve()
-    val baseModifier = if (inline) modifier else modifier.fillMaxWidth()
-
-    if (vertical) {
-        Column(
-            modifier = baseModifier,
-            verticalArrangement = nativeVerticalArrangement(justify, gap.vertical),
-            horizontalAlignment = nativeHorizontalAlign(align),
-            content = { content() },
-        )
-        return
-    }
-
-    if (wrap) {
-        FlowRow(
-            modifier = baseModifier,
-            horizontalArrangement = nativeHorizontalArrangement(justify, gap.horizontal),
-            verticalArrangement = Arrangement.spacedBy(gap.vertical),
-            content = { content() },
-        )
-        return
-    }
-
-    Row(
-        modifier = baseModifier,
-        horizontalArrangement = nativeHorizontalArrangement(justify, gap.horizontal),
-        verticalAlignment = nativeVerticalAlign(align),
-        content = { content() },
+    val layoutDirection = LocalLayoutDirection.current
+    val resolvedAlign = nativeFlexAlign(align)
+    val stretchCrossAxis = resolvedAlign == null || resolvedAlign == NativeSpaceAlign.Stretch
+    NativeSpace(
+        modifier = modifier,
+        vertical = vertical,
+        horizontalSize = gap.horizontal,
+        verticalSize = gap.vertical,
+        wrap = wrap,
+        inline = inline,
+        reverse = reverse,
+        rtl = layoutDirection == LayoutDirection.Rtl,
+        align = resolvedAlign,
+        justify = nativeFlexJustify(justify),
+        stretchCrossAxis = stretchCrossAxis,
+        content = content,
     )
 }
 

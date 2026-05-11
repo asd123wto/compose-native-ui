@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -128,7 +129,6 @@ fun NativeSplit(
 ) {
     val density = LocalDensity.current
     val splitTokens = NativeThemeDefaults.semantic.split
-    val motion = NativeThemeDefaults.motion
     val triggerFocusRequester = remember { FocusRequester() }
 
     var uncontrolledSize by remember { mutableStateOf(defaultSize) }
@@ -142,7 +142,7 @@ fun NativeSplit(
     val mergedKind = mergedSize.kind()
 
     BoxWithConstraints(modifier = modifier) {
-        val triggerPx = if (disabled) 0f else with(density) { resizeTriggerSize.toPx() }
+        val triggerPx = with(density) { resizeTriggerSize.toPx() }
         val containerMainPx = if (direction == NativeSplitDirection.Horizontal) {
             with(density) { maxWidth.toPx() }
         } else {
@@ -267,7 +267,7 @@ fun NativeSplit(
                 hovered -> splitTokens.resizeTriggerColorHover
                 else -> splitTokens.resizeTriggerColor
             },
-            animationSpec = tween(durationMillis = motion.durationFast, easing = NativeSplitEasing),
+            animationSpec = tween(durationMillis = 300, easing = NativeSplitEasing),
             label = "nativeSplitTriggerColor",
         )
 
@@ -276,7 +276,8 @@ fun NativeSplit(
                 Box(
                     modifier = pane1Modifier
                         .width(pane1MainDp)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .clipToBounds(),
                     content = { first() },
                 )
                 if (!disabled) {
@@ -339,8 +340,7 @@ fun NativeSplit(
                         if (resizeTrigger == null) {
                             Box(
                                 modifier = Modifier
-                                    .width(2.dp)
-                                    .height(28.dp)
+                                    .fillMaxSize()
                                     .background(triggerColor),
                             )
                         } else {
@@ -351,7 +351,8 @@ fun NativeSplit(
                 Box(
                     modifier = pane2Modifier
                         .fillMaxHeight()
-                        .weight(1f),
+                        .weight(1f)
+                        .clipToBounds(),
                     content = { second() },
                 )
             }
@@ -360,7 +361,8 @@ fun NativeSplit(
                 Box(
                     modifier = pane1Modifier
                         .height(pane1MainDp)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .clipToBounds(),
                     content = { first() },
                 )
                 if (!disabled) {
@@ -423,8 +425,7 @@ fun NativeSplit(
                         if (resizeTrigger == null) {
                             Box(
                                 modifier = Modifier
-                                    .height(2.dp)
-                                    .width(28.dp)
+                                    .fillMaxSize()
                                     .background(triggerColor),
                             )
                         } else {
@@ -435,7 +436,8 @@ fun NativeSplit(
                 Box(
                     modifier = pane2Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .clipToBounds(),
                     content = { second() },
                 )
             }

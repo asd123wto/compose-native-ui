@@ -1,295 +1,421 @@
-﻿package xyz.labmem.nativeui.demo
+package xyz.labmem.nativeui.demo
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.components.NativeButton
 import xyz.labmem.nativeui.components.NativeButtonTone
 import xyz.labmem.nativeui.components.NativeDialog
+import xyz.labmem.nativeui.components.NativeDialogCard
+import xyz.labmem.nativeui.components.NativeDialogIconPlacement
 import xyz.labmem.nativeui.components.NativeDialogMode
-import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeDialogType
+import xyz.labmem.nativeui.components.NativeMessageItem
+import xyz.labmem.nativeui.components.NativeMessageType
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 @Composable
-fun DialogPageAdvanced() {
-    var status by remember { mutableStateOf("等待操作") }
-    var basicOpen by remember { mutableStateOf(false) }
-    var customTextOpen by remember { mutableStateOf(false) }
-    var noCloseOpen by remember { mutableStateOf(false) }
-    var dismissOpen by remember { mutableStateOf(false) }
-    var softCloseOpen by remember { mutableStateOf(false) }
-    var screenCenterOpen by remember { mutableStateOf(false) }
+fun DialogPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
+    val scope = rememberCoroutineScope()
+    var warningOpen by remember { mutableStateOf(false) }
+    var successOpen by remember { mutableStateOf(false) }
+    var errorOpen by remember { mutableStateOf(false) }
+    var asyncOpen by remember { mutableStateOf(false) }
+    var asyncLoading by remember { mutableStateOf(false) }
+    var asyncContent by remember { mutableStateOf("点击，倒计时 3 秒") }
+    var maskOpen by remember { mutableStateOf(false) }
+    var actionOpen by remember { mutableStateOf(false) }
+    var composeNativeOpen by remember { mutableStateOf(false) }
+
+    fun push(content: String, type: NativeMessageType = NativeMessageType.Info) {
+        onPushMessage?.invoke(NativeMessageItem(id = 0L, content = content, type = type))
+    }
+
+    val openDialogCount = listOf(
+        warningOpen,
+        successOpen,
+        errorOpen,
+        asyncOpen,
+        maskOpen,
+        actionOpen,
+        composeNativeOpen,
+    ).count { it }
 
     DocPageHeader(
         title = "对话框 Dialog",
         subtitle = "执行之前，请确认。",
     )
 
-
-    DocSection(title = "组件实例", subtitle = "代码展示为当前卡片实际实现（省略 import）") {
+    DocSection(title = "演示", subtitle = "代码展示为当前卡片实际实现（省略 import）") {
         DocCardGrid(
-            cards = { listOf(
-                DocDemoCardSpec(
-                    title = "基础确认",
-                    description = "最基础的确认弹窗，展示 show、onConfirm、onCancel 的配合方式。",
-                    code = { """
-                        NativeDialog(
-                            show = basicOpen,
-                            title = "删除确认",
-                            content = "确定要删除这条记录吗？",
-                            onConfirm = {
-                                status = "已确认"
-                                basicOpen = false
+            cards = {
+                listOf(
+                    DocDemoCardSpec(
+                        title = "基础用法",
+                        description = "注入 dialog 来创建一个弹框。Compose 示例使用页面注入的 message 回调展示点击结果。",
+                        code = { dialogBasicCode() },
+                    ) {
+                        DocDemoRow {
+                            NativeButton(text = demoText("警告"), onClick = { warningOpen = true })
+                            NativeButton(text = demoText("成功"), onClick = { successOpen = true })
+                            NativeButton(text = demoText("错误"), onClick = { errorOpen = true })
+                        }
+                    },
+                    DocDemoCardSpec(
+                        title = "异步",
+                        description = "对话框可以异步。回调期间把 loading 置为 true，并在任务结束后关闭。",
+                        code = { dialogAsyncCode() },
+                    ) {
+                        NativeButton(
+                            text = demoText("成功"),
+                            onClick = {
+                                asyncContent = "点击，倒计时 3 秒"
+                                asyncLoading = false
+                                asyncOpen = true
                             },
-                            onCancel = {
-                                status = "已取消"
-                                basicOpen = false
-                            },
-                            onDismissRequest = {
-                                status = "已关闭"
-                                basicOpen = false
-                            }
                         )
-                    """.trimIndent() },
-                ) {
-                    DocDemoRow {
-                        NativeButton(text = demoText("打开基础弹窗"), tone = NativeButtonTone.Primary) { basicOpen = true }
+                    },
+                    DocDemoCardSpec(
+                        title = "使用组件",
+                        description = "有的时候你可能想把它用作一个组件。",
+                        code = { dialogComponentCode() },
+                    ) {
+                        NativeDialogCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            title = demoText("确认"),
+                            content = demoText("你确定？"),
+                            negativeText = demoText("不确认"),
+                            positiveText = demoText("确认"),
+                            onNegativeClick = { push("取消", NativeMessageType.Warning) },
+                            onPositiveClick = { push("确认", NativeMessageType.Success) },
+                        )
+                    },
+                    DocDemoCardSpec(
+                        title = "点击遮罩",
+                        description = "需要用户明确确认时，可以阻止遮罩点击关闭，同时保留遮罩点击事件。",
+                        code = { dialogMaskCode() },
+                    ) {
+                        NativeButton(text = demoText("点击遮罩的事件"), onClick = { maskOpen = true })
+                    },
+                    DocDemoCardSpec(
+                        title = "自定义 Action",
+                        description = "有的时候你想自定义 action 和 content。",
+                        code = { dialogActionCode() },
+                    ) {
+                        NativeButton(text = demoText("使用渲染函数"), onClick = { actionOpen = true })
+                    },
+                    DocDemoCardSpec(
+                        title = "访问全部 Dialog 实例",
+                        description = "Compose 没有 Vue 的 Ref；这里展示当前页面受控 Dialog 实例数量。",
+                        code = { dialogReactiveListCode() },
+                    ) {
                         Text(
-                            demoText("状态：{status}", mapOf("status" to status)),
-                            color = NativeThemeDefaults.palette.textMuted,
-                            fontSize = 12.sp,
+                            text = demoText("当前页面中共有 {count} 个对话框。", mapOf("count" to openDialogCount)),
+                            color = NativeThemeDefaults.palette.text,
+                            fontSize = 14.sp,
                         )
-                    }
-                },
-                DocDemoCardSpec(
-                    title = "自定义按钮文案",
-                    description = "通过 confirmText 和 cancelText 让动作表达更明确。",
-                    code = { """
-                        NativeDialog(
-                            show = customTextOpen,
-                            title = "发布确认",
-                            content = "是否立即发布当前版本？",
-                            confirmText = "立即发布",
-                            cancelText = "稍后再说",
-                            onConfirm = {
-                                status = "已发布"
-                                customTextOpen = false
-                            },
-                            onCancel = {
-                                status = "稍后发布"
-                                customTextOpen = false
-                            }
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeButton(text = demoText("打开自定义文案"), tone = NativeButtonTone.Info) { customTextOpen = true }
-                },
-                DocDemoCardSpec(
-                    title = "隐藏右上角关闭",
-                    description = "设置 closable = false，适合需要明确选择结果的流程。",
-                    code = { """
-                        NativeDialog(
-                            show = noCloseOpen,
-                            title = "强确认弹窗",
-                            content = "该弹窗隐藏了右上角关闭按钮。",
-                            closable = false,
-                            onConfirm = { noCloseOpen = false },
-                            onCancel = { noCloseOpen = false }
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeButton(text = demoText("打开不可右上角关闭"), tone = NativeButtonTone.Warning) { noCloseOpen = true }
-                },
-                DocDemoCardSpec(
-                    title = "默认关闭策略",
-                    description = "默认不会因 ESC 或遮罩点击而关闭，适合关键确认场景。",
-                    code = { """
-                        NativeDialog(
-                            show = dismissOpen,
-                            title = "默认行为",
-                            content = "ESC 和遮罩点击默认不会关闭，请通过按钮或右上角关闭。",
-                            onConfirm = { dismissOpen = false },
-                            onCancel = { dismissOpen = false }
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeButton(text = demoText("打开默认关闭策略")) { dismissOpen = true }
-                },
-                DocDemoCardSpec(
-                    title = "允许 ESC 与遮罩关闭",
-                    description = "开启 closeOnEsc 和 closeOnClickOutside 后，可恢复轻量关闭方式。",
-                    code = { """
-                        NativeDialog(
-                            show = softCloseOpen,
-                            title = "轻量关闭",
-                            content = "现在可以通过 ESC 或点击遮罩关闭。",
-                            closeOnEsc = true,
-                            closeOnClickOutside = true,
-                            onConfirm = { softCloseOpen = false },
-                            onCancel = { softCloseOpen = false },
-                            onDismissRequest = { softCloseOpen = false }
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeButton(text = demoText("打开 ESC/遮罩可关闭示例")) { softCloseOpen = true }
-                },
-                DocDemoCardSpec(
-                    title = "屏幕居中弹窗",
-                    description = "设置 mode = ScreenCentered 后，以独立窗口方式居中显示。",
-                    code = { """
-                        NativeDialog(
-                            show = screenCenterOpen,
-                            mode = NativeDialogMode.ScreenCentered,
-                            title = "屏幕居中",
-                            content = "这是一个独立窗口模式。",
-                            onConfirm = { screenCenterOpen = false },
-                            onCancel = { screenCenterOpen = false }
-                        )
-                    """.trimIndent() },
-                ) {
-                    NativeButton(text = demoText("打开屏幕居中弹窗"), tone = NativeButtonTone.Success) { screenCenterOpen = true }
-                },
-            ) },
+                    },
+                    DocDemoCardSpec(
+                        title = "Compose 原生对话框",
+                        description = "使用 Compose Desktop DialogWindow 承载，内部仍渲染 Native UI 风格的 Dialog 卡片。",
+                        code = { dialogComposeNativeCode() },
+                    ) {
+                        NativeButton(text = demoText("打开 Compose 原生对话框"), tone = NativeButtonTone.Success) {
+                            composeNativeOpen = true
+                        }
+                    },
+                )
+            },
         )
     }
 
     DocApiSection(
         title = "NativeDialog API",
         rows = listOf(
-            DocApiRow("show", "Boolean", "-", "是否显示弹窗"),
-            DocApiRow("mode", "NativeDialogMode", "InWindow", "弹窗模式：主窗口内或屏幕居中"),
-            DocApiRow("title", "String", "-", "弹窗标题"),
-            DocApiRow("content", "String", "-", "弹窗正文"),
-            DocApiRow("confirmText", "String?", "locale.dialogConfirmText", "确认按钮文案"),
-            DocApiRow("cancelText", "String?", "locale.dialogCancelText", "取消按钮文案"),
-            DocApiRow("closable", "Boolean?", "null", "显式值优先；null 时读取 Dialog 全局默认，最终默认 true"),
-            DocApiRow("closeOnEsc", "Boolean?", "null", "显式值优先；null 时读取 Dialog 全局默认，最终默认 false"),
-            DocApiRow("closeOnClickOutside", "Boolean?", "null", "显式值优先；null 时读取 Dialog 全局默认，最终默认 false"),
-            DocApiRow("modifier", "Modifier", "Modifier", "面板修饰符"),
+            DocApiRow("show", "Boolean", "-", "是否显示弹窗；对应 DialogProvider 创建后的可见状态"),
+            DocApiRow("mode", "NativeDialogMode", "InWindow", "弹窗承载方式；InWindow 在当前窗口内弹出，ComposeNative 使用 Compose Desktop DialogWindow，ScreenCentered 为旧别名"),
+            DocApiRow("type", "NativeDialogType", "Default", "类型：Default / Info / Success / Warning / Error"),
+            DocApiRow("title", "String?", "null", "标题；对应 title"),
+            DocApiRow("content", "String?", "null", "正文；对应 content"),
+            DocApiRow("positiveText", "String?", "null", "确认按钮文案；不传则不显示确认按钮"),
+            DocApiRow("negativeText", "String?", "null", "取消按钮文案；不传则不显示取消按钮"),
+            DocApiRow("confirmText / cancelText", "String?", "null", "兼容旧 Compose API；分别映射到 positiveText / negativeText"),
+            DocApiRow("closable", "Boolean?", "null", "是否显示右上角关闭按钮；null 时读取全局 Dialog 默认，最终默认 true"),
+            DocApiRow("closeOnEsc", "Boolean?", "null", "是否允许 ESC 关闭；null 时读取全局 Dialog 默认，最终默认 true"),
+            DocApiRow("maskClosable", "Boolean?", "null", "是否允许点击遮罩关闭；优先级高于 closeOnClickOutside，最终默认 true"),
+            DocApiRow("loading", "Boolean", "false", "确认按钮 loading 状态"),
+            DocApiRow("bordered", "Boolean", "false", "是否显示边框"),
+            DocApiRow("showIcon", "Boolean", "true", "是否显示类型图标"),
+            DocApiRow("iconPlacement", "NativeDialogIconPlacement", "Left", "图标位置：Left / Top"),
+            DocApiRow("modifier", "Modifier", "Modifier", "弹窗卡片修饰符"),
         ),
         eventRows = listOf(
-            DocApiRow("onConfirm", "() -> Unit", "-", "确认回调"),
-            DocApiRow("onCancel", "() -> Unit", "-", "取消回调"),
-            DocApiRow("onDismissRequest", "(() -> Unit)?", "onCancel", "关闭请求回调"),
+            DocApiRow("onPositiveClick", "() -> Boolean", "null", "确认点击回调；返回 false 可阻止后续 onConfirm"),
+            DocApiRow("onNegativeClick", "() -> Boolean", "null", "取消点击回调；返回 false 可阻止后续 onCancel"),
+            DocApiRow("onClose", "() -> Boolean", "null", "右上角关闭回调；返回 false 可阻止关闭请求"),
+            DocApiRow("onMaskClick", "() -> Unit", "null", "点击遮罩后的回调"),
+            DocApiRow("onEsc", "() -> Unit", "null", "按下 ESC 后的回调"),
+            DocApiRow("onConfirm", "() -> Unit", "null", "确认后的状态更新回调；兼容旧 Compose API"),
+            DocApiRow("onCancel", "() -> Unit", "null", "取消后的状态更新回调；兼容旧 Compose API"),
+            DocApiRow("onDismissRequest", "(() -> Unit)?", "null", "关闭请求回调，未传时回落到 onCancel"),
         ),
     )
 
+    DocApiSection(
+        title = "NativeDialogCard Slots",
+        rows = listOf(
+            DocApiRow("header", "@Composable () -> Unit", "null", "标题区域内容，对应 header slot"),
+            DocApiRow("body", "@Composable () -> Unit", "null", "正文区域内容，对应 default slot"),
+            DocApiRow("icon", "@Composable () -> Unit", "null", "图标区域内容，对应 icon slot"),
+            DocApiRow("close", "@Composable () -> Unit", "null", "关闭按钮内容，对应 close slot"),
+            DocApiRow("action", "@Composable () -> Unit", "null", "操作区域内容，对应 action slot；存在时替代 positive/negative 按钮"),
+        ),
+    )
 
     NativeDialog(
-        show = basicOpen,
-        title = "删除确认",
-        content = "确定要删除这条记录吗？",
+        show = warningOpen,
+        type = NativeDialogType.Warning,
+        title = demoText("警告"),
+        content = demoText("你确定？"),
+        positiveText = demoText("确定"),
+        negativeText = demoText("不确定"),
         onConfirm = {
-            status = "已确认"
-            basicOpen = false
+            push("确定", NativeMessageType.Success)
+            warningOpen = false
         },
         onCancel = {
-            status = "已取消"
-            basicOpen = false
+            push("不确定", NativeMessageType.Error)
+            warningOpen = false
+        },
+        onDismissRequest = { warningOpen = false },
+    )
+
+    NativeDialog(
+        show = successOpen,
+        type = NativeDialogType.Success,
+        title = demoText("成功"),
+        content = demoText("厉害"),
+        positiveText = demoText("哇"),
+        onConfirm = {
+            push("耶！", NativeMessageType.Success)
+            successOpen = false
+        },
+        onDismissRequest = { successOpen = false },
+    )
+
+    NativeDialog(
+        show = errorOpen,
+        type = NativeDialogType.Error,
+        title = demoText("错误"),
+        content = demoText("错了"),
+        positiveText = demoText("啊"),
+        onConfirm = {
+            push("我就知道", NativeMessageType.Success)
+            errorOpen = false
+        },
+        onDismissRequest = { errorOpen = false },
+    )
+
+    NativeDialog(
+        show = asyncOpen,
+        type = NativeDialogType.Success,
+        title = demoText("异步"),
+        content = demoText(asyncContent),
+        positiveText = demoText("确认"),
+        loading = asyncLoading,
+        onConfirm = {
+            if (!asyncLoading) {
+                scope.launch {
+                    asyncLoading = true
+                    delay(1000)
+                    asyncContent = "倒计时 2 秒"
+                    delay(1000)
+                    asyncContent = "倒计时 1 秒"
+                    delay(1000)
+                    asyncContent = "倒计时 0 秒"
+                    delay(250)
+                    asyncLoading = false
+                    asyncOpen = false
+                }
+            }
         },
         onDismissRequest = {
-            status = "已关闭"
-            basicOpen = false
+            if (!asyncLoading) asyncOpen = false
         },
     )
 
     NativeDialog(
-        show = customTextOpen,
-        title = "发布确认",
-        content = "是否立即发布当前版本？",
-        confirmText = "立即发布",
-        cancelText = "稍后再说",
-        onConfirm = {
-            status = "已发布"
-            customTextOpen = false
-        },
-        onCancel = {
-            status = "稍后发布"
-            customTextOpen = false
-        },
-        onDismissRequest = {
-            status = "已关闭"
-            customTextOpen = false
-        },
+        show = maskOpen,
+        type = NativeDialogType.Success,
+        title = demoText("关闭"),
+        content = demoText("你确定？"),
+        positiveText = demoText("确定"),
+        negativeText = demoText("不确定"),
+        maskClosable = false,
+        onMaskClick = { push("不能关闭", NativeMessageType.Success) },
+        onEsc = { push("通过 esc 关闭", NativeMessageType.Success) },
+        onConfirm = { maskOpen = false },
+        onCancel = { maskOpen = false },
+        onDismissRequest = { maskOpen = false },
     )
 
     NativeDialog(
-        show = noCloseOpen,
-        title = "强确认弹窗",
-        content = "该弹窗隐藏了右上角关闭按钮。",
-        closable = false,
-        onConfirm = {
-            status = "已确认"
-            noCloseOpen = false
+        show = actionOpen,
+        type = NativeDialogType.Warning,
+        title = demoText("使用渲染函数"),
+        iconPlacement = NativeDialogIconPlacement.Left,
+        body = {
+            Text(
+                text = demoText("Content"),
+                color = NativeThemeDefaults.palette.textMuted,
+                fontSize = 14.sp,
+            )
         },
-        onCancel = {
-            status = "已取消"
-            noCloseOpen = false
+        action = {
+            Text(
+                text = demoText("Action"),
+                color = NativeThemeDefaults.palette.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+            )
         },
-        onDismissRequest = {
-            status = "已关闭"
-            noCloseOpen = false
-        },
+        onDismissRequest = { actionOpen = false },
     )
 
     NativeDialog(
-        show = dismissOpen,
-        title = "默认行为",
-        content = "ESC 和遮罩点击默认不会关闭，请点击按钮或右上角关闭。",
-        onConfirm = {
-            status = "已确认"
-            dismissOpen = false
-        },
-        onCancel = {
-            status = "已取消"
-            dismissOpen = false
-        },
-        onDismissRequest = {
-            status = "已关闭"
-            dismissOpen = false
-        },
-    )
-
-    NativeDialog(
-        show = softCloseOpen,
-        title = "轻量关闭",
-        content = "现在可以通过 ESC 或点击遮罩关闭。",
-        closeOnEsc = true,
-        closeOnClickOutside = true,
-        onConfirm = {
-            status = "已确认"
-            softCloseOpen = false
-        },
-        onCancel = {
-            status = "已取消"
-            softCloseOpen = false
-        },
-        onDismissRequest = {
-            status = "ESC/遮罩关闭"
-            softCloseOpen = false
-        },
-    )
-
-    NativeDialog(
-        show = screenCenterOpen,
-        mode = NativeDialogMode.ScreenCentered,
-        title = "屏幕居中",
-        content = "这是一个独立窗口模式，适合全局确认场景。",
-        onConfirm = {
-            status = "已确认（屏幕居中）"
-            screenCenterOpen = false
-        },
-        onCancel = {
-            status = "已取消（屏幕居中）"
-            screenCenterOpen = false
-        },
-        onDismissRequest = {
-            status = "已关闭（屏幕居中）"
-            screenCenterOpen = false
-        },
+        show = composeNativeOpen,
+        mode = NativeDialogMode.ComposeNative,
+        type = NativeDialogType.Info,
+        title = demoText("Compose 原生对话框"),
+        content = demoText("使用 Compose Desktop DialogWindow 承载，卡片样式仍和 Native UI Dialog 一致。"),
+        positiveText = demoText("确认"),
+        negativeText = demoText("取消"),
+        onConfirm = { composeNativeOpen = false },
+        onCancel = { composeNativeOpen = false },
+        onDismissRequest = { composeNativeOpen = false },
     )
 }
+
+private fun dialogBasicCode(): String = """
+    // Compose 页面通过 onPushMessage 使用全局 message host。
+    NativeButton(text = "警告", onClick = { warningOpen = true })
+
+    NativeDialog(
+        show = warningOpen,
+        type = NativeDialogType.Warning,
+        title = "警告",
+        content = "你确定？",
+        positiveText = "确定",
+        negativeText = "不确定",
+        onConfirm = {
+            push("确定", NativeMessageType.Success)
+            warningOpen = false
+        },
+        onCancel = {
+            push("不确定", NativeMessageType.Error)
+            warningOpen = false
+        }
+    )
+""".trimIndent()
+
+private fun dialogAsyncCode(): String = """
+    NativeDialog(
+        show = asyncOpen,
+        type = NativeDialogType.Success,
+        title = "异步",
+        content = asyncContent,
+        positiveText = "确认",
+        loading = asyncLoading,
+        onConfirm = {
+            // 返回 Promise 的语义在 Compose 中映射为协程 + loading 受控。
+            scope.launch {
+                asyncLoading = true
+                delay(1000)
+                asyncContent = "倒计时 2 秒"
+                delay(1000)
+                asyncContent = "倒计时 1 秒"
+                delay(1000)
+                asyncOpen = false
+                asyncLoading = false
+            }
+        }
+    )
+""".trimIndent()
+
+private fun dialogComponentCode(): String = """
+    NativeDialogCard(
+        title = "确认",
+        content = "你确定？",
+        negativeText = "不确认",
+        positiveText = "确认",
+        onNegativeClick = { push("取消", NativeMessageType.Warning) },
+        onPositiveClick = { push("确认", NativeMessageType.Success) }
+    )
+""".trimIndent()
+
+private fun dialogMaskCode(): String = """
+    NativeDialog(
+        show = maskOpen,
+        type = NativeDialogType.Success,
+        title = "关闭",
+        content = "你确定？",
+        positiveText = "确定",
+        negativeText = "不确定",
+        maskClosable = false,
+        onMaskClick = { push("不能关闭", NativeMessageType.Success) },
+        onEsc = { push("通过 esc 关闭", NativeMessageType.Success) },
+        onConfirm = { maskOpen = false },
+        onCancel = { maskOpen = false }
+    )
+""".trimIndent()
+
+private fun dialogActionCode(): String = """
+    NativeDialog(
+        show = actionOpen,
+        type = NativeDialogType.Warning,
+        title = "使用渲染函数",
+        body = { Text("Content") },
+        // action slot 存在时会替代 positiveText / negativeText 按钮。
+        action = { Text("Action") },
+        onDismissRequest = { actionOpen = false }
+    )
+""".trimIndent()
+
+private fun dialogReactiveListCode(): String = """
+    val openDialogCount = listOf(
+        warningOpen,
+        successOpen,
+        errorOpen,
+        asyncOpen,
+        maskOpen,
+        actionOpen
+    ).count { it }
+
+    Text("当前页面中共有 ${'$'}openDialogCount 个对话框。")
+""".trimIndent()
+
+private fun dialogComposeNativeCode(): String = """
+    // 使用 Compose Desktop 原生 DialogWindow 承载。
+    // 视觉内容仍由 NativeDialogCard 渲染，所以样式和 Native UI Dialog 保持一致。
+    NativeDialog(
+        show = composeNativeOpen,
+        mode = NativeDialogMode.ComposeNative,
+        type = NativeDialogType.Info,
+        title = "Compose 原生对话框",
+        content = "使用 Compose Desktop DialogWindow 承载，卡片样式仍和 Native UI Dialog 一致。",
+        positiveText = "确认",
+        negativeText = "取消",
+        onConfirm = { composeNativeOpen = false },
+        onCancel = { composeNativeOpen = false }
+    )
+""".trimIndent()
