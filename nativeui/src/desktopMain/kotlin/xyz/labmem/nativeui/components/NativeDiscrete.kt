@@ -39,6 +39,66 @@ data class NativeDiscreteDialogItem(
 )
 
 @Stable
+class NativeMessageReactive internal constructor(
+    private val host: NativeMessageHostState,
+    val id: Long,
+) {
+    private fun current(): NativeMessageItem? = host.items.firstOrNull { it.id == id }
+
+    var content: String
+        get() = current()?.content.orEmpty()
+        set(value) {
+            host.update(id) { it.copy(content = value) }
+        }
+
+    var durationMillis: Long?
+        get() = current()?.durationMillis
+        set(value) {
+            host.update(id) { it.copy(durationMillis = value) }
+        }
+
+    var closable: Boolean?
+        get() = current()?.closable
+        set(value) {
+            host.update(id) { it.copy(closable = value) }
+        }
+
+    var keepAliveOnHover: Boolean?
+        get() = current()?.keepAliveOnHover
+        set(value) {
+            host.update(id) { it.copy(keepAliveOnHover = value) }
+        }
+
+    var showIcon: Boolean
+        get() = current()?.showIcon ?: true
+        set(value) {
+            host.update(id) { it.copy(showIcon = value) }
+        }
+
+    var type: NativeMessageType
+        get() = current()?.type ?: NativeMessageType.Default
+        set(value) {
+            host.update(id) { it.copy(type = value) }
+        }
+
+    var icon: (@Composable () -> Unit)?
+        get() = current()?.icon
+        set(value) {
+            host.update(id) { it.copy(icon = value) }
+        }
+
+    var onClose: (() -> Unit)?
+        get() = current()?.onClose
+        set(value) {
+            host.update(id) { it.copy(onClose = value) }
+        }
+
+    fun destroy() {
+        host.destroy(id)
+    }
+}
+
+@Stable
 class NativeMessageHostState {
     private var idSeed by mutableLongStateOf(0L)
     var items by mutableStateOf(listOf<NativeMessageItem>())
@@ -49,25 +109,65 @@ class NativeMessageHostState {
         return idSeed
     }
 
+    private fun normalizeId(id: Long): Long {
+        if (id <= 0L || items.any { it.id == id }) return nextId()
+        if (id > idSeed) idSeed = id
+        return id
+    }
+
     fun create(item: NativeMessageItem): Long {
-        val id = if (item.id > 0L && items.none { it.id == item.id }) item.id else nextId()
+        val id = normalizeId(item.id)
         items = items + item.copy(id = id)
         return id
     }
 
-    fun open(content: String, type: NativeMessageType = NativeMessageType.Info, durationMillis: Long? = 2400L): Long {
+    fun create(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        val id = create(
+            options.toNativeMessageItem(
+                id = 0L,
+                content = content,
+                fallbackType = NativeMessageType.Default,
+            ),
+        )
+        return NativeMessageReactive(this, id)
+    }
+
+    fun open(
+        content: String,
+        type: NativeMessageType = NativeMessageType.Default,
+        durationMillis: Long? = null,
+    ): Long {
         return create(NativeMessageItem(id = 0L, content = content, type = type, durationMillis = durationMillis))
     }
 
-    fun info(content: String): Long = open(content, NativeMessageType.Info)
+    fun info(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return create(content, options.copy(type = NativeMessageType.Info))
+    }
 
-    fun success(content: String): Long = open(content, NativeMessageType.Success)
+    fun success(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return create(content, options.copy(type = NativeMessageType.Success))
+    }
 
-    fun warning(content: String): Long = open(content, NativeMessageType.Warning)
+    fun warning(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return create(content, options.copy(type = NativeMessageType.Warning))
+    }
 
-    fun error(content: String): Long = open(content, NativeMessageType.Error)
+    fun error(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return create(content, options.copy(type = NativeMessageType.Error))
+    }
 
-    fun loading(content: String): Long = open(content, NativeMessageType.Loading, durationMillis = null)
+    fun loading(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return create(content, options.copy(type = NativeMessageType.Loading))
+    }
+
+    fun update(id: Long, transform: (NativeMessageItem) -> NativeMessageItem): Boolean {
+        val index = items.indexOfFirst { it.id == id }
+        if (index < 0) return false
+        val updated = items.toMutableList()
+        updated[index] = transform(updated[index]).copy(id = id)
+        items = updated
+        return true
+    }
 
     fun destroy(id: Long) {
         items = items.filterNot { it.id == id }

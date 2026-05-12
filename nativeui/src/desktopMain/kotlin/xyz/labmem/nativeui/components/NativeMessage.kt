@@ -1,7 +1,8 @@
 package xyz.labmem.nativeui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -11,11 +12,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -24,38 +24,65 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import try_compose_desktop.generated.resources.Res
+import try_compose_desktop.generated.resources.message_error
+import try_compose_desktop.generated.resources.message_info
+import try_compose_desktop.generated.resources.message_success
+import try_compose_desktop.generated.resources.message_warning
 import xyz.labmem.nativeui.theme.NativeMessageTypeTokens
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
+const val NativeMessageDefaultDurationMillis: Long = 3000L
+
 enum class NativeMessageType {
-    Info, Success, Warning, Error, Loading
+    Default,
+    Info,
+    Success,
+    Warning,
+    Error,
+    Loading,
 }
 
 enum class NativeMessagePlacement {
@@ -67,24 +94,84 @@ enum class NativeMessagePlacement {
     BottomRight,
 }
 
-data class NativeMessageItem(
-    val id: Long,
+@Stable
+class NativeMessageRenderProps internal constructor(
     val content: String,
+    val type: NativeMessageType,
+    val closable: Boolean,
+    val showIcon: Boolean,
+    val icon: (@Composable () -> Unit)?,
+    val onClose: () -> Unit,
+)
+
+data class NativeMessageSpinProps(
+    val strokeWidth: Float? = null,
+    val color: Color? = null,
+    val scale: Float? = null,
+    val size: Dp? = null,
+    val durationMillis: Int? = null,
+)
+
+data class NativeMessageOptions(
+    val type: NativeMessageType? = null,
     val title: String? = null,
-    val type: NativeMessageType = NativeMessageType.Info,
-    val closable: Boolean = true,
-    val durationMillis: Long? = 2400L,
+    val closable: Boolean? = null,
+    val durationMillis: Long? = null,
     val showIcon: Boolean = true,
-    val keepAliveOnHover: Boolean = true,
+    val keepAliveOnHover: Boolean? = null,
     val timestampText: String? = null,
     val multiline: Boolean = false,
     val maxLines: Int = 2,
+    val placement: NativeMessagePlacement? = null,
     val icon: (@Composable () -> Unit)? = null,
+    val spinProps: NativeMessageSpinProps? = null,
     val renderContent: (@Composable ColumnScope.() -> Unit)? = null,
+    val renderMessage: (@Composable (NativeMessageRenderProps) -> Unit)? = null,
     val onClose: (() -> Unit)? = null,
+    val onLeave: (() -> Unit)? = null,
+    val onAfterLeave: (() -> Unit)? = null,
 )
 
-private val MessageEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+data class NativeMessageItem(
+    val id: Long = 0L,
+    val content: String,
+    val title: String? = null,
+    val type: NativeMessageType = NativeMessageType.Default,
+    val closable: Boolean? = null,
+    val durationMillis: Long? = null,
+    val showIcon: Boolean = true,
+    val keepAliveOnHover: Boolean? = null,
+    val timestampText: String? = null,
+    val multiline: Boolean = false,
+    val maxLines: Int = 2,
+    val placement: NativeMessagePlacement? = null,
+    val icon: (@Composable () -> Unit)? = null,
+    val spinProps: NativeMessageSpinProps? = null,
+    val renderContent: (@Composable ColumnScope.() -> Unit)? = null,
+    val renderMessage: (@Composable (NativeMessageRenderProps) -> Unit)? = null,
+    val onClose: (() -> Unit)? = null,
+    val onLeave: (() -> Unit)? = null,
+    val onAfterLeave: (() -> Unit)? = null,
+)
+
+private val MessageEaseInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val MessageEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private val MessageEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+private const val NativeMessageTransitionMillis = 300
+private val NativeMessageTransformOrigin = TransformOrigin(0.5f, 0f)
+private val NativeMessageSurfaceMaxWidth = 720.dp
+private val NativeMessageShadowHorizontalInset = 7.dp
+private val NativeMessageShadowTopInset = 2.dp
+private val NativeMessageShadowBottomInset = 6.dp
+private val NativeMessagePlacementRenderOrder = listOf(
+    NativeMessagePlacement.Top,
+    NativeMessagePlacement.TopLeft,
+    NativeMessagePlacement.TopRight,
+    NativeMessagePlacement.Bottom,
+    NativeMessagePlacement.BottomLeft,
+    NativeMessagePlacement.BottomRight,
+)
+
 private enum class NativeMessagePhase {
     Visible,
     Exiting,
@@ -95,6 +182,46 @@ private data class NativeMessageNode(
     val phase: NativeMessagePhase = NativeMessagePhase.Visible,
 )
 
+private data class NativeMessageIconState(
+    val type: NativeMessageType,
+    val hasCustomIcon: Boolean,
+    val color: Color,
+)
+
+private fun NativeMessageOptions.toItem(
+    id: Long,
+    content: String,
+    fallbackType: NativeMessageType,
+): NativeMessageItem {
+    return NativeMessageItem(
+        id = id,
+        content = content,
+        title = title,
+        type = type ?: fallbackType,
+        closable = closable,
+        durationMillis = durationMillis,
+        showIcon = showIcon,
+        keepAliveOnHover = keepAliveOnHover,
+        timestampText = timestampText,
+        multiline = multiline,
+        maxLines = maxLines,
+        placement = placement,
+        icon = icon,
+        spinProps = spinProps,
+        renderContent = renderContent,
+        renderMessage = renderMessage,
+        onClose = onClose,
+        onLeave = onLeave,
+        onAfterLeave = onAfterLeave,
+    )
+}
+
+internal fun NativeMessageOptions.toNativeMessageItem(
+    id: Long,
+    content: String,
+    fallbackType: NativeMessageType,
+): NativeMessageItem = toItem(id = id, content = content, fallbackType = fallbackType)
+
 private fun messageTokensOf(
     type: NativeMessageType,
     info: NativeMessageTypeTokens,
@@ -103,11 +230,12 @@ private fun messageTokensOf(
     error: NativeMessageTypeTokens,
 ): NativeMessageTypeTokens {
     return when (type) {
-        NativeMessageType.Info -> info
+        NativeMessageType.Default,
+        NativeMessageType.Info,
+        NativeMessageType.Loading -> info
         NativeMessageType.Success -> success
         NativeMessageType.Warning -> warning
         NativeMessageType.Error -> error
-        NativeMessageType.Loading -> info
     }
 }
 
@@ -122,20 +250,27 @@ fun NativeMessage(
     durationMillis: Long? = null,
     visible: Boolean = true,
     showIcon: Boolean = true,
-    keepAliveOnHover: Boolean = true,
+    keepAliveOnHover: Boolean? = null,
     timestampText: String? = null,
     multiline: Boolean = false,
     maxLines: Int = 2,
     icon: (@Composable () -> Unit)? = null,
+    spinProps: NativeMessageSpinProps? = null,
     renderContent: (@Composable ColumnScope.() -> Unit)? = null,
+    renderMessage: (@Composable (NativeMessageRenderProps) -> Unit)? = null,
     placement: NativeMessagePlacement = NativeMessagePlacement.Top,
+    animateVisibility: Boolean = true,
     onClose: (() -> Unit)? = null,
+    onRequestClose: (() -> Unit)? = null,
+    onLeave: (() -> Unit)? = null,
     onAfterLeave: (() -> Unit)? = null,
 ) {
     val palette = NativeThemeDefaults.palette
     val messageTokens = NativeThemeDefaults.semantic.message
-    val motion = NativeThemeDefaults.motion
-    val resolvedClosable = closable ?: NativeThemeDefaults.componentDefaults.message?.closable ?: true
+    val messageDefaults = NativeThemeDefaults.componentDefaults.message
+    val resolvedClosable = closable ?: messageDefaults?.closable ?: false
+    val resolvedDuration = durationMillis ?: messageDefaults?.durationMillis ?: NativeMessageDefaultDurationMillis
+    val resolvedKeepAlive = keepAliveOnHover ?: messageDefaults?.keepAliveOnHover ?: false
     val typeTokens = messageTokensOf(
         type = type,
         info = messageTokens.info,
@@ -143,19 +278,29 @@ fun NativeMessage(
         warning = messageTokens.warning,
         error = messageTokens.error,
     )
-
+    val resolvedIconColor = if (type == NativeMessageType.Loading) {
+        palette.primary
+    } else {
+        typeTokens.icon
+    }
     val transitionState = remember { MutableTransitionState(false) }
     var hovered by remember { mutableStateOf(false) }
-    var remainingMillis by remember(visible, durationMillis) { mutableLongStateOf(durationMillis ?: 0L) }
-    var lastCountdownStartedAt by remember { mutableLongStateOf(0L) }
-    val fromBottom = remember(placement) {
-        placement == NativeMessagePlacement.Bottom ||
-            placement == NativeMessagePlacement.BottomLeft ||
-            placement == NativeMessagePlacement.BottomRight
+    var leaveStarted by remember { mutableStateOf(false) }
+    val pauseAutoClose = resolvedKeepAlive && hovered
+    val fromBottom = remember(placement) { placement.isBottomPlacement() }
+
+    fun requestCloseFromButton() {
+        onClose?.invoke()
+        onRequestClose?.invoke()
     }
-    val pauseTimer = keepAliveOnHover && hovered
 
     LaunchedEffect(visible) {
+        if (visible) {
+            leaveStarted = false
+        } else if (transitionState.currentState || transitionState.targetState) {
+            leaveStarted = true
+            onLeave?.invoke()
+        }
         transitionState.targetState = visible
     }
 
@@ -164,268 +309,415 @@ fun NativeMessage(
         transitionState.targetState,
         transitionState.isIdle,
     ) {
-        if (!transitionState.currentState && !transitionState.targetState && transitionState.isIdle) {
+        if (leaveStarted && !transitionState.currentState && !transitionState.targetState && transitionState.isIdle) {
+            leaveStarted = false
             onAfterLeave?.invoke()
         }
     }
 
-    LaunchedEffect(visible, durationMillis) {
-        if (!visible || durationMillis == null || durationMillis <= 0L) {
-            remainingMillis = 0L
-            lastCountdownStartedAt = 0L
-            return@LaunchedEffect
+    LaunchedEffect(visible, resolvedDuration, pauseAutoClose) {
+        if (!visible || resolvedDuration <= 0L) return@LaunchedEffect
+        if (pauseAutoClose) return@LaunchedEffect
+        delay(resolvedDuration)
+        if (visible && !pauseAutoClose) {
+            onRequestClose?.invoke()
         }
-        remainingMillis = durationMillis
-        lastCountdownStartedAt = System.currentTimeMillis()
     }
 
-    LaunchedEffect(visible, durationMillis, pauseTimer) {
-        if (!visible || durationMillis == null || durationMillis <= 0L || !pauseTimer) return@LaunchedEffect
-        val elapsed = (System.currentTimeMillis() - lastCountdownStartedAt).coerceAtLeast(0L)
-        remainingMillis = (remainingMillis - elapsed).coerceAtLeast(0L)
-    }
-
-    LaunchedEffect(visible, durationMillis, pauseTimer, remainingMillis) {
-        if (!visible || durationMillis == null || durationMillis <= 0L || pauseTimer || remainingMillis <= 0L) {
-            if (visible && durationMillis != null && durationMillis > 0L && !pauseTimer && remainingMillis <= 0L) {
-                onClose?.invoke()
+    val messageContent: @Composable () -> Unit = {
+        if (renderMessage != null) {
+            val renderPropsIcon: (@Composable () -> Unit)? = icon?.let { customIcon ->
+                {
+                    CompositionLocalProvider(LocalContentColor provides resolvedIconColor) {
+                        customIcon()
+                    }
+                }
             }
-            return@LaunchedEffect
+            Box(
+                modifier = Modifier
+                    .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { hovered = false },
+            ) {
+                renderMessage(
+                    NativeMessageRenderProps(
+                        content = content,
+                        type = type,
+                        closable = resolvedClosable,
+                        showIcon = showIcon,
+                        icon = renderPropsIcon,
+                        onClose = ::requestCloseFromButton,
+                    ),
+                )
+            }
+        } else {
+            NativeMessageBody(
+                modifier = Modifier
+                    .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { hovered = false },
+                content = content,
+                title = title,
+                timestampText = timestampText,
+                type = type,
+                iconColor = resolvedIconColor,
+                closeIconColor = messageTokens.closeIcon,
+                closeIconHoverColor = messageTokens.closeIconHover,
+                showIcon = showIcon,
+                icon = icon,
+                spinProps = spinProps,
+                closable = resolvedClosable,
+                multiline = multiline,
+                maxLines = maxLines,
+                renderContent = renderContent,
+                onClose = ::requestCloseFromButton,
+            )
         }
-        lastCountdownStartedAt = System.currentTimeMillis()
-        delay(remainingMillis)
-        if (visible && !(keepAliveOnHover && hovered)) onClose?.invoke()
+    }
+
+    if (!animateVisibility) {
+        if (visible) Box(modifier = modifier, contentAlignment = Alignment.Center) { messageContent() }
+        return
     }
 
     AnimatedVisibility(
         visibleState = transitionState,
-        enter = fadeIn(tween(motion.durationFast, easing = MessageEasing)) +
-            slideInVertically(
-                tween(motion.durationMid, easing = MessageEasing),
-                initialOffsetY = { if (fromBottom) 20 else -20 },
-            ) +
-            scaleIn(tween(motion.durationMid, easing = MessageEasing), initialScale = 0.95f),
-        exit = fadeOut(tween(motion.durationFast, easing = MessageEasing)) +
-            slideOutVertically(
-                tween(motion.durationFast, easing = MessageEasing),
-                targetOffsetY = { if (fromBottom) 14 else -14 },
-            ) +
-            scaleOut(tween(motion.durationFast, easing = MessageEasing), targetScale = 0.98f),
+        enter = expandVertically(
+            animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+            expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
+            clip = false,
+        ) + fadeIn(tween(NativeMessageTransitionMillis, easing = MessageEaseIn)) +
+            scaleIn(
+                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                initialScale = 0.85f,
+                transformOrigin = NativeMessageTransformOrigin,
+            ),
+        exit = shrinkVertically(
+            animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+            shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
+            clip = false,
+        ) + fadeOut(tween(NativeMessageTransitionMillis, easing = MessageEaseOut)) +
+            scaleOut(
+                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                targetScale = 0.85f,
+                transformOrigin = NativeMessageTransformOrigin,
+            ),
         modifier = modifier,
+    ) {
+        Box(contentAlignment = Alignment.Center) { messageContent() }
+    }
+}
+
+@Composable
+private fun NativeMessageBody(
+    content: String,
+    title: String?,
+    timestampText: String?,
+    type: NativeMessageType,
+    iconColor: Color,
+    closeIconColor: Color,
+    closeIconHoverColor: Color,
+    showIcon: Boolean,
+    icon: (@Composable () -> Unit)?,
+    spinProps: NativeMessageSpinProps?,
+    closable: Boolean,
+    multiline: Boolean,
+    maxLines: Int,
+    renderContent: (@Composable ColumnScope.() -> Unit)?,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = NativeThemeDefaults.palette
+    val metrics = NativeThemeDefaults.metrics
+    val shape = RoundedCornerShape(metrics.radiusSmall)
+    val hasIcon = showIcon && (icon != null || type != NativeMessageType.Default)
+    val surfaceColor = if (palette.isDark) Color(0xFF48484E) else Color.White
+    val contentMaxWidth = (
+        NativeMessageSurfaceMaxWidth -
+            40.dp -
+            if (hasIcon) 30.dp else 0.dp -
+            if (closable) 26.dp else 0.dp
+        ).coerceAtLeast(0.dp)
+
+    Box(
+        modifier = modifier
+            .widthIn(
+                max = NativeMessageSurfaceMaxWidth + NativeMessageShadowHorizontalInset * 2,
+            )
+            .nativeMessageSubtleShadow(radius = metrics.radiusSmall, isDark = palette.isDark)
+            .padding(
+                start = NativeMessageShadowHorizontalInset,
+                top = NativeMessageShadowTopInset,
+                end = NativeMessageShadowHorizontalInset,
+                bottom = NativeMessageShadowBottomInset,
+            ),
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                .onPointerEvent(PointerEventType.Exit) { hovered = false }
-                .background(typeTokens.background, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-                .border(1.dp, typeTokens.border, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-                .padding(horizontal = 0.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .widthIn(max = NativeMessageSurfaceMaxWidth)
+                .background(surfaceColor, shape)
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = if (multiline || title != null || timestampText != null) {
+                Alignment.Top
+            } else {
+                Alignment.CenterVertically
+            },
         ) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(if (multiline) 34.dp else 28.dp)
-                    .background(
-                        typeTokens.icon,
-                        androidx.compose.foundation.shape.RoundedCornerShape(
-                            topEnd = 999.dp,
-                            bottomEnd = 999.dp,
-                        ),
-                    ),
-            )
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = if (multiline) Alignment.Top else Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                if (showIcon) {
-                    Box(
-                        modifier = Modifier.padding(top = if (multiline) 2.dp else 0.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .background(
-                                    typeTokens.iconBackground,
-                                    androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
-                                ),
-                        contentAlignment = Alignment.Center,
-                        ) {
-                            if (icon != null) {
-                                icon()
-                            } else {
-                                NativeMessageGlyph(type = type, color = typeTokens.icon)
-                            }
-                        }
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+            if (hasIcon) {
+                Box(
+                    modifier = Modifier
+                        .size(20.dp)
+                        .padding(top = if (multiline || title != null || timestampText != null) 1.dp else 0.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    if (title != null || timestampText != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            title?.let {
-                                Text(
-                                    text = it,
-                                    color = palette.text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } ?: Box(modifier = Modifier.weight(1f))
-                            timestampText?.let {
-                                Text(
-                                    text = it,
-                                    color = palette.textMuted,
-                                )
-                            }
-                        }
-                    }
-
-                    if (renderContent != null) {
-                        renderContent()
-                    } else {
-                        Text(
-                            text = content,
-                            color = palette.text,
-                            maxLines = if (multiline) Int.MAX_VALUE else maxLines.coerceAtLeast(1),
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    NativeMessageIconSlot(
+                        type = type,
+                        color = iconColor,
+                        icon = icon,
+                        spinProps = spinProps,
+                    )
                 }
+                Box(modifier = Modifier.size(10.dp))
+            }
 
-            if (resolvedClosable) {
-                    val closeInteraction = remember { MutableInteractionSource() }
-                    val closeHovered by closeInteraction.collectIsHoveredAsState()
-                    val closePressed by closeInteraction.collectIsPressedAsState()
-                    val closeIconColor = when {
-                        closePressed -> messageTokens.closeIconHover
-                        closeHovered -> messageTokens.closeIconHover
-                        else -> messageTokens.closeIcon
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clickable(
-                                interactionSource = closeInteraction,
-                                indication = null,
-                                onClick = { onClose?.invoke() },
-                            ),
-                        contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier.widthIn(max = contentMaxWidth),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (title != null || timestampText != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Canvas(modifier = Modifier.size(11.dp)) {
-                            drawLine(
-                                color = closeIconColor,
-                                start = androidx.compose.ui.geometry.Offset(1.6f, 1.6f),
-                                end = androidx.compose.ui.geometry.Offset(size.width - 1.6f, size.height - 1.6f),
-                                strokeWidth = 1.6f,
-                                cap = StrokeCap.Round,
+                        if (title != null) {
+                            Text(
+                                text = title,
+                                color = palette.text,
+                                fontSize = 14.sp,
+                                lineHeight = 22.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            drawLine(
-                                color = closeIconColor,
-                                start = androidx.compose.ui.geometry.Offset(size.width - 1.6f, 1.6f),
-                                end = androidx.compose.ui.geometry.Offset(1.6f, size.height - 1.6f),
-                                strokeWidth = 1.6f,
-                                cap = StrokeCap.Round,
+                        } else {
+                            Box(modifier = Modifier.weight(1f))
+                        }
+                        if (timestampText != null) {
+                            Text(
+                                text = timestampText,
+                                color = palette.textMuted,
+                                fontSize = 12.sp,
+                                lineHeight = 20.sp,
                             )
                         }
                     }
                 }
+
+                if (renderContent != null) {
+                    renderContent()
+                } else {
+                    Text(
+                        text = content,
+                        color = palette.text,
+                        fontSize = 14.sp,
+                        lineHeight = 22.sp,
+                        maxLines = if (multiline) Int.MAX_VALUE else maxLines.coerceAtLeast(1),
+                        overflow = if (multiline) TextOverflow.Clip else TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            if (closable) {
+                Box(modifier = Modifier.size(10.dp))
+                NativeMessageCloseButton(
+                    baseColor = closeIconColor,
+                    hoverColor = closeIconHoverColor,
+                    onClick = onClose,
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.nativeMessageSubtleShadow(
+    radius: Dp,
+    isDark: Boolean,
+): Modifier = drawBehind {
+    val horizontalInset = NativeMessageShadowHorizontalInset.toPx()
+    val topInset = NativeMessageShadowTopInset.toPx()
+    val bottomInset = NativeMessageShadowBottomInset.toPx()
+    val cardWidth = size.width - horizontalInset * 2
+    val cardHeight = size.height - topInset - bottomInset
+    if (cardWidth <= 0f || cardHeight <= 0f) return@drawBehind
+
+    val scale = if (isDark) 1.45f else 1f
+    val radiusPx = radius.toPx()
+    val layers = listOf(
+        MessageShadowLayer(expand = 5.dp, offsetY = 0.8.dp, alpha = 0.009f),
+        MessageShadowLayer(expand = 4.dp, offsetY = 1.4.dp, alpha = 0.011f),
+        MessageShadowLayer(expand = 3.dp, offsetY = 2.dp, alpha = 0.013f),
+        MessageShadowLayer(expand = 1.5.dp, offsetY = 1.dp, alpha = 0.015f),
+    )
+    layers.forEach { layer ->
+        val expand = layer.expand.toPx()
+        drawRoundRect(
+            color = Color.Black.copy(alpha = layer.alpha * scale),
+            topLeft = Offset(horizontalInset - expand, topInset + layer.offsetY.toPx() - expand),
+            size = Size(cardWidth + expand * 2, cardHeight + expand * 2),
+            cornerRadius = CornerRadius(radiusPx + expand, radiusPx + expand),
+        )
+    }
+}
+
+private data class MessageShadowLayer(
+    val expand: Dp,
+    val offsetY: Dp,
+    val alpha: Float,
+)
+
+@Composable
+private fun NativeMessageCloseButton(
+    baseColor: Color,
+    hoverColor: Color,
+    onClick: () -> Unit,
+) {
+    val palette = NativeThemeDefaults.palette
+    val metrics = NativeThemeDefaults.metrics
+    val closeInteraction = remember { MutableInteractionSource() }
+    val closeHovered by closeInteraction.collectIsHoveredAsState()
+    val closePressed by closeInteraction.collectIsPressedAsState()
+    val targetIconColor = when {
+        closePressed -> baseColor
+        closeHovered -> hoverColor
+        else -> baseColor
+    }
+    val targetBackground = when {
+        closePressed -> if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.13f)
+        closeHovered -> if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.09f)
+        else -> Color.Transparent
+    }
+    val closeIconColor by animateColorAsState(
+        targetValue = targetIconColor,
+        animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+        label = "nativeMessageCloseIconColor",
+    )
+    val closeBackground by animateColorAsState(
+        targetValue = targetBackground,
+        animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+        label = "nativeMessageCloseBackground",
+    )
+
+    Box(
+        modifier = Modifier
+            .size(16.dp)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(
+                interactionSource = closeInteraction,
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .background(closeBackground, RoundedCornerShape(metrics.radiusSmall)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(modifier = Modifier.size(16.dp)) {
+                val inset = 4.2f
+                drawLine(
+                    color = closeIconColor,
+                    start = androidx.compose.ui.geometry.Offset(inset, inset),
+                    end = androidx.compose.ui.geometry.Offset(size.width - inset, size.height - inset),
+                    strokeWidth = 1.7f,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = closeIconColor,
+                    start = androidx.compose.ui.geometry.Offset(size.width - inset, inset),
+                    end = androidx.compose.ui.geometry.Offset(inset, size.height - inset),
+                    strokeWidth = 1.7f,
+                    cap = StrokeCap.Round,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun NativeMessageGlyph(type: NativeMessageType, color: Color) {
+private fun NativeMessageIconSlot(
+    type: NativeMessageType,
+    color: Color,
+    icon: (@Composable () -> Unit)?,
+    spinProps: NativeMessageSpinProps?,
+) {
+    AnimatedContent(
+        targetState = NativeMessageIconState(
+            type = type,
+            hasCustomIcon = icon != null,
+            color = color,
+        ),
+        transitionSpec = {
+            val enter = fadeIn(
+                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+            ) + scaleIn(
+                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                initialScale = 0.75f,
+            )
+            val exit = fadeOut(
+                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+            ) + scaleOut(
+                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                targetScale = 0.75f,
+            )
+            enter togetherWith exit
+        },
+        contentAlignment = Alignment.Center,
+        label = "nativeMessageIconSwitch",
+    ) { iconState ->
+        if (iconState.hasCustomIcon && icon != null) {
+            CompositionLocalProvider(LocalContentColor provides iconState.color) {
+                icon()
+            }
+        } else {
+            NativeMessageGlyph(type = iconState.type, color = iconState.color, spinProps = spinProps)
+        }
+    }
+}
+
+@Composable
+private fun NativeMessageGlyph(
+    type: NativeMessageType,
+    color: Color,
+    spinProps: NativeMessageSpinProps?,
+) {
     if (type == NativeMessageType.Loading) {
         NativeLoadingSpinner(
-            size = 10.dp,
-            color = color,
-            strokeWidth = 1.8f,
+            size = spinProps?.size ?: 20.dp,
+            color = spinProps?.color ?: color,
+            strokeWidth = spinProps?.strokeWidth ?: 2.8f,
+            durationMillis = spinProps?.durationMillis ?: 1600,
+            scale = spinProps?.scale ?: 1f,
         )
         return
     }
 
-    Canvas(modifier = Modifier.size(10.dp)) {
-        when (type) {
-            NativeMessageType.Info -> {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(size.width / 2f, 3.3f),
-                    end = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - 2f),
-                    strokeWidth = 1.8f,
-                    cap = StrokeCap.Round,
-                )
-                drawCircle(
-                    color = color,
-                    radius = 1.2f,
-                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, 1.6f),
-                )
-            }
+    val resource = messageIconResource(type) ?: return
+    Image(
+        painter = painterResource(resource),
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(color),
+        modifier = Modifier.size(20.dp),
+    )
+}
 
-            NativeMessageType.Success -> {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(1.4f, size.height * 0.56f),
-                    end = androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height - 1.7f),
-                    strokeWidth = 1.8f,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height - 1.7f),
-                    end = androidx.compose.ui.geometry.Offset(size.width - 1.3f, 2f),
-                    strokeWidth = 1.8f,
-                    cap = StrokeCap.Round,
-                )
-            }
-
-            NativeMessageType.Warning -> {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(size.width / 2f, 1.6f),
-                    end = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - 3f),
-                    strokeWidth = 1.8f,
-                    cap = StrokeCap.Round,
-                )
-                drawCircle(
-                    color = color,
-                    radius = 1.1f,
-                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - 1.2f),
-                )
-            }
-
-            NativeMessageType.Error -> {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(1.7f, 1.7f),
-                    end = androidx.compose.ui.geometry.Offset(size.width - 1.7f, size.height - 1.7f),
-                    strokeWidth = 1.8f,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(size.width - 1.7f, 1.7f),
-                    end = androidx.compose.ui.geometry.Offset(1.7f, size.height - 1.7f),
-                    strokeWidth = 1.8f,
-                    cap = StrokeCap.Round,
-                )
-            }
-
-            NativeMessageType.Loading -> Unit
-        }
+private fun messageIconResource(type: NativeMessageType): DrawableResource? {
+    return when (type) {
+        NativeMessageType.Info -> Res.drawable.message_info
+        NativeMessageType.Success -> Res.drawable.message_success
+        NativeMessageType.Warning -> Res.drawable.message_warning
+        NativeMessageType.Error -> Res.drawable.message_error
+        NativeMessageType.Default,
+        NativeMessageType.Loading -> null
     }
 }
 
@@ -434,38 +726,29 @@ fun NativeMessageViewport(
     messages: List<NativeMessageItem>,
     onDismiss: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp = 360.dp,
-    maxVisible: Int = 6,
+    width: Dp = 720.dp,
+    maxVisible: Int = 0,
     placement: NativeMessagePlacement = NativeMessagePlacement.Top,
-    edgePadding: Dp = 24.dp,
+    edgePadding: Dp = 12.dp,
+    defaultDurationMillis: Long = NativeMessageDefaultDurationMillis,
 ) {
     var nodes by remember { mutableStateOf(listOf<NativeMessageNode>()) }
-    val motion = NativeThemeDefaults.motion
-    val exitCleanupMillis = motion.durationMid.toLong()
-    val fromBottom = remember(placement) {
-        placement == NativeMessagePlacement.Bottom ||
-            placement == NativeMessagePlacement.BottomLeft ||
-            placement == NativeMessagePlacement.BottomRight
+    val messageDefaults = NativeThemeDefaults.componentDefaults.message
+    val resolvedMax = when {
+        maxVisible > 0 -> maxVisible
+        messageDefaults?.max != null -> messageDefaults.max
+        else -> 0
     }
-    val viewportAlignment = when (placement) {
-        NativeMessagePlacement.Top -> Alignment.TopCenter
-        NativeMessagePlacement.TopLeft -> Alignment.TopStart
-        NativeMessagePlacement.TopRight -> Alignment.TopEnd
-        NativeMessagePlacement.Bottom -> Alignment.BottomCenter
-        NativeMessagePlacement.BottomLeft -> Alignment.BottomStart
-        NativeMessagePlacement.BottomRight -> Alignment.BottomEnd
+    val exitCleanupMillis = NativeMessageTransitionMillis.toLong()
+
+    val limitedMessages = remember(messages, resolvedMax) {
+        if (resolvedMax <= 0 || messages.size <= resolvedMax) messages
+        else messages.takeLast(resolvedMax)
     }
 
-    val limitedMessages = remember(messages, maxVisible) {
-        if (maxVisible <= 0 || messages.size <= maxVisible) messages
-        else messages.takeLast(maxVisible)
-    }
-
-    LaunchedEffect(messages, maxVisible) {
-        if (maxVisible > 0 && messages.size > maxVisible) {
-            messages
-                .dropLast(maxVisible)
-                .forEach { stale -> onDismiss(stale.id) }
+    LaunchedEffect(messages, resolvedMax) {
+        if (resolvedMax > 0 && messages.size > resolvedMax) {
+            messages.dropLast(resolvedMax).forEach { stale -> onDismiss(stale.id) }
         }
     }
 
@@ -495,67 +778,134 @@ fun NativeMessageViewport(
 
         nodes = merged
     }
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .align(viewportAlignment)
-                .padding(horizontal = edgePadding, vertical = 12.dp)
-                .width(width)
-                .animateContentSize(animationSpec = tween(motion.durationMid, easing = MessageEasing)),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-        nodes.forEach { node ->
-            key(node.item.id) {
-                val isVisible = node.phase == NativeMessagePhase.Visible
 
-                LaunchedEffect(node.phase, node.item.id) {
-                    if (node.phase == NativeMessagePhase.Exiting) {
-                        delay(exitCleanupMillis)
-                        nodes = nodes.filterNot { it.item.id == node.item.id }
+    Box(modifier = modifier.fillMaxSize()) {
+        NativeMessagePlacementRenderOrder.forEach { groupPlacement ->
+            val placementNodes = nodes.filter { (it.item.placement ?: placement) == groupPlacement }
+            if (placementNodes.isEmpty()) return@forEach
+            val fromBottom = groupPlacement.isBottomPlacement()
+
+            Column(
+                modifier = Modifier
+                    .align(groupPlacement.viewportAlignment())
+                    .padding(groupPlacement.viewportPadding(edgePadding))
+                    .width(width + NativeMessageShadowHorizontalInset * 2),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                horizontalAlignment = groupPlacement.messageAlignment(),
+            ) {
+                placementNodes.forEach { node ->
+                    key(node.item.id) {
+                        val isVisible = node.phase == NativeMessagePhase.Visible
+                        val itemTransitionState = remember { MutableTransitionState(false) }
+
+                        LaunchedEffect(isVisible) {
+                            itemTransitionState.targetState = isVisible
+                        }
+
+                        LaunchedEffect(node.phase, node.item.id) {
+                            if (node.phase == NativeMessagePhase.Exiting) {
+                                node.item.onLeave?.invoke()
+                                delay(exitCleanupMillis)
+                                node.item.onAfterLeave?.invoke()
+                                nodes = nodes.filterNot { it.item.id == node.item.id }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visibleState = itemTransitionState,
+                            enter = expandVertically(
+                                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                                expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
+                                clip = false,
+                            ) + fadeIn(tween(NativeMessageTransitionMillis, easing = MessageEaseIn)) +
+                                scaleIn(
+                                    animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                                    initialScale = 0.85f,
+                                    transformOrigin = NativeMessageTransformOrigin,
+                                ),
+                            exit = shrinkVertically(
+                                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                                shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
+                                clip = false,
+                            ) + fadeOut(tween(NativeMessageTransitionMillis, easing = MessageEaseOut)) +
+                                scaleOut(
+                                    animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                                    targetScale = 0.85f,
+                                    transformOrigin = NativeMessageTransformOrigin,
+                                ),
+                            modifier = Modifier,
+                        ) {
+                            NativeMessage(
+                                modifier = Modifier,
+                                content = node.item.content,
+                                title = node.item.title,
+                                type = node.item.type,
+                                closable = node.item.closable,
+                                durationMillis = if (isVisible) {
+                                    node.item.durationMillis ?: messageDefaults?.durationMillis ?: defaultDurationMillis
+                                } else {
+                                    0L
+                                },
+                                visible = true,
+                                showIcon = node.item.showIcon,
+                                keepAliveOnHover = node.item.keepAliveOnHover,
+                                timestampText = node.item.timestampText,
+                                multiline = node.item.multiline,
+                                maxLines = node.item.maxLines,
+                                icon = node.item.icon,
+                                spinProps = node.item.spinProps,
+                                renderContent = node.item.renderContent,
+                                renderMessage = node.item.renderMessage,
+                                placement = groupPlacement,
+                                animateVisibility = false,
+                                onClose = node.item.onClose,
+                                onRequestClose = {
+                                    if (node.phase == NativeMessagePhase.Visible) {
+                                        onDismiss(node.item.id)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
-
-                AnimatedVisibility(
-                    visible = isVisible,
-                    enter = expandVertically(
-                        animationSpec = tween(motion.durationMid, easing = MessageEasing),
-                        expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                    ) + fadeIn(tween(motion.durationFast, easing = MessageEasing)),
-                    exit = shrinkVertically(
-                        animationSpec = tween(motion.durationMid, easing = MessageEasing),
-                        shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                    ) + fadeOut(tween(motion.durationFast, easing = MessageEasing)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    NativeMessage(
-                        modifier = Modifier.fillMaxWidth(),
-                        content = node.item.content,
-                        title = node.item.title,
-                        type = node.item.type,
-                        closable = node.item.closable,
-                        durationMillis = if (isVisible) node.item.durationMillis else null,
-                        visible = true,
-                        showIcon = node.item.showIcon,
-                        keepAliveOnHover = node.item.keepAliveOnHover,
-                        timestampText = node.item.timestampText,
-                        multiline = node.item.multiline,
-                        maxLines = node.item.maxLines,
-                        icon = node.item.icon,
-                        renderContent = node.item.renderContent,
-                        placement = placement,
-                        onClose = {
-                            if (node.phase == NativeMessagePhase.Visible) {
-                                node.item.onClose?.invoke()
-                                onDismiss(node.item.id)
-                            }
-                        },
-                    )
-                }
             }
-        }
         }
     }
 }
 
+private fun NativeMessagePlacement.isBottomPlacement(): Boolean {
+    return this == NativeMessagePlacement.Bottom ||
+        this == NativeMessagePlacement.BottomLeft ||
+        this == NativeMessagePlacement.BottomRight
+}
 
+private fun NativeMessagePlacement.viewportAlignment(): Alignment {
+    return when (this) {
+        NativeMessagePlacement.Top -> Alignment.TopCenter
+        NativeMessagePlacement.TopLeft -> Alignment.TopStart
+        NativeMessagePlacement.TopRight -> Alignment.TopEnd
+        NativeMessagePlacement.Bottom -> Alignment.BottomCenter
+        NativeMessagePlacement.BottomLeft -> Alignment.BottomStart
+        NativeMessagePlacement.BottomRight -> Alignment.BottomEnd
+    }
+}
+
+private fun NativeMessagePlacement.messageAlignment(): Alignment.Horizontal {
+    return when (this) {
+        NativeMessagePlacement.Top,
+        NativeMessagePlacement.Bottom -> Alignment.CenterHorizontally
+        NativeMessagePlacement.TopLeft,
+        NativeMessagePlacement.BottomLeft -> Alignment.Start
+        NativeMessagePlacement.TopRight,
+        NativeMessagePlacement.BottomRight -> Alignment.End
+    }
+}
+
+private fun NativeMessagePlacement.viewportPadding(edgePadding: Dp): PaddingValues {
+    return PaddingValues(
+        start = if (this == NativeMessagePlacement.TopLeft || this == NativeMessagePlacement.BottomLeft) edgePadding else 0.dp,
+        end = if (this == NativeMessagePlacement.TopRight || this == NativeMessagePlacement.BottomRight) edgePadding else 0.dp,
+        top = if (isBottomPlacement()) 0.dp else 12.dp,
+        bottom = if (isBottomPlacement()) 4.dp else 0.dp,
+    )
+}

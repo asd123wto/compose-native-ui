@@ -1,7 +1,7 @@
 ﻿package xyz.labmem.nativeui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -11,19 +11,21 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,14 +52,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import try_compose_desktop.generated.resources.Res
+import try_compose_desktop.generated.resources.message_error
+import try_compose_desktop.generated.resources.message_info
+import try_compose_desktop.generated.resources.message_success
+import try_compose_desktop.generated.resources.message_warning
 import xyz.labmem.nativeui.theme.NativeNotificationTokens
 import xyz.labmem.nativeui.theme.NativeNotificationTypeTokens
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
@@ -71,28 +91,170 @@ enum class NativeNotificationType {
 }
 
 enum class NativeNotificationPlacement {
+    Top,
     TopLeft,
     TopRight,
+    Bottom,
     BottomLeft,
     BottomRight,
 }
 
 data class NativeNotificationItem(
     val id: Long = 0L,
-    val title: String,
+    val title: String? = null,
+    val description: String? = null,
     val content: String? = null,
     val type: NativeNotificationType = NativeNotificationType.Default,
     val closable: Boolean? = null,
-    val durationMillis: Long? = 4500L,
-    val keepAliveOnHover: Boolean = true,
+    val durationMillis: Long? = null,
+    val keepAliveOnHover: Boolean? = null,
     val showIcon: Boolean = true,
     val icon: (@Composable () -> Unit)? = null,
     val avatar: (@Composable () -> Unit)? = null,
     val meta: (@Composable () -> Unit)? = null,
     val action: (@Composable RowScope.() -> Unit)? = null,
+    val renderDescription: (@Composable ColumnScope.() -> Unit)? = null,
     val renderContent: (@Composable ColumnScope.() -> Unit)? = null,
+    val onBeforeClose: (() -> Boolean)? = null,
     val onClose: (() -> Unit)? = null,
+    val onLeave: (() -> Unit)? = null,
+    val onAfterEnter: (() -> Unit)? = null,
+    val onAfterLeave: (() -> Unit)? = null,
 )
+
+@Stable
+class NativeNotificationReactive internal constructor(
+    private val host: NativeNotificationHostState,
+    val id: Long,
+) {
+    private fun current(): NativeNotificationItem? = host.items.firstOrNull { it.id == id }
+
+    var title: String?
+        get() = current()?.title
+        set(value) {
+            host.update(id) { it.copy(title = value) }
+        }
+
+    var description: String?
+        get() = current()?.description
+        set(value) {
+            host.update(id) { it.copy(description = value) }
+        }
+
+    var content: String?
+        get() = current()?.content
+        set(value) {
+            host.update(id) { it.copy(content = value) }
+        }
+
+    var durationMillis: Long?
+        get() = current()?.durationMillis
+        set(value) {
+            host.update(id) { it.copy(durationMillis = value) }
+        }
+
+    var closable: Boolean?
+        get() = current()?.closable
+        set(value) {
+            host.update(id) { it.copy(closable = value) }
+        }
+
+    var keepAliveOnHover: Boolean?
+        get() = current()?.keepAliveOnHover
+        set(value) {
+            host.update(id) { it.copy(keepAliveOnHover = value) }
+        }
+
+    var type: NativeNotificationType
+        get() = current()?.type ?: NativeNotificationType.Default
+        set(value) {
+            host.update(id) { it.copy(type = value) }
+        }
+
+    var showIcon: Boolean
+        get() = current()?.showIcon ?: true
+        set(value) {
+            host.update(id) { it.copy(showIcon = value) }
+        }
+
+    var icon: (@Composable () -> Unit)?
+        get() = current()?.icon
+        set(value) {
+            host.update(id) { it.copy(icon = value) }
+        }
+
+    var avatar: (@Composable () -> Unit)?
+        get() = current()?.avatar
+        set(value) {
+            host.update(id) { it.copy(avatar = value) }
+        }
+
+    var meta: (@Composable () -> Unit)?
+        get() = current()?.meta
+        set(value) {
+            host.update(id) { it.copy(meta = value) }
+        }
+
+    var action: (@Composable RowScope.() -> Unit)?
+        get() = current()?.action
+        set(value) {
+            host.update(id) { it.copy(action = value) }
+        }
+
+    var renderDescription: (@Composable ColumnScope.() -> Unit)?
+        get() = current()?.renderDescription
+        set(value) {
+            host.update(id) { it.copy(renderDescription = value) }
+        }
+
+    var renderContent: (@Composable ColumnScope.() -> Unit)?
+        get() = current()?.renderContent
+        set(value) {
+            host.update(id) { it.copy(renderContent = value) }
+        }
+
+    var onBeforeClose: (() -> Boolean)?
+        get() = current()?.onBeforeClose
+        set(value) {
+            host.update(id) { it.copy(onBeforeClose = value) }
+        }
+
+    var onClose: (() -> Unit)?
+        get() = current()?.onClose
+        set(value) {
+            host.update(id) { it.copy(onClose = value) }
+        }
+
+    var onLeave: (() -> Unit)?
+        get() = current()?.onLeave
+        set(value) {
+            host.update(id) { it.copy(onLeave = value) }
+        }
+
+    var onAfterEnter: (() -> Unit)?
+        get() = current()?.onAfterEnter
+        set(value) {
+            host.update(id) { it.copy(onAfterEnter = value) }
+        }
+
+    var onAfterLeave: (() -> Unit)?
+        get() = current()?.onAfterLeave
+        set(value) {
+            host.update(id) { it.copy(onAfterLeave = value) }
+        }
+
+    fun destroy() {
+        host.destroy(id)
+    }
+
+    fun hide() {
+        destroy()
+    }
+
+    fun deactivate() {
+        destroy()
+    }
+}
 
 @Stable
 class NativeNotificationHostState {
@@ -117,19 +279,49 @@ class NativeNotificationHostState {
         return assigned
     }
 
+    fun createReactive(item: NativeNotificationItem): NativeNotificationReactive {
+        return NativeNotificationReactive(this, create(item))
+    }
+
+    fun open(item: NativeNotificationItem): NativeNotificationReactive {
+        return createReactive(item)
+    }
+
+    fun info(item: NativeNotificationItem): NativeNotificationReactive {
+        return createReactive(item.copy(type = NativeNotificationType.Info))
+    }
+
+    fun success(item: NativeNotificationItem): NativeNotificationReactive {
+        return createReactive(item.copy(type = NativeNotificationType.Success))
+    }
+
+    fun warning(item: NativeNotificationItem): NativeNotificationReactive {
+        return createReactive(item.copy(type = NativeNotificationType.Warning))
+    }
+
+    fun error(item: NativeNotificationItem): NativeNotificationReactive {
+        return createReactive(item.copy(type = NativeNotificationType.Error))
+    }
+
+    fun loading(item: NativeNotificationItem): NativeNotificationReactive {
+        return createReactive(item.copy(type = NativeNotificationType.Loading, closable = item.closable ?: true))
+    }
+
     fun open(
-        title: String,
+        title: String? = null,
+        description: String? = null,
         content: String? = null,
         type: NativeNotificationType = NativeNotificationType.Default,
         closable: Boolean? = null,
-        durationMillis: Long? = 4500L,
-        keepAliveOnHover: Boolean = true,
+        durationMillis: Long? = null,
+        keepAliveOnHover: Boolean? = null,
         showIcon: Boolean = true,
         onClose: (() -> Unit)? = null,
     ): Long {
         return create(
             NativeNotificationItem(
                 title = title,
+                description = description,
                 content = content,
                 type = type,
                 closable = closable,
@@ -141,11 +333,11 @@ class NativeNotificationHostState {
         )
     }
 
-    fun info(title: String, content: String? = null, durationMillis: Long? = 4500L): Long {
+    fun info(title: String? = null, content: String? = null, durationMillis: Long? = null): Long {
         return open(title = title, content = content, type = NativeNotificationType.Info, durationMillis = durationMillis)
     }
 
-    fun success(title: String, content: String? = null, durationMillis: Long? = 4500L): Long {
+    fun success(title: String? = null, content: String? = null, durationMillis: Long? = null): Long {
         return open(
             title = title,
             content = content,
@@ -154,7 +346,7 @@ class NativeNotificationHostState {
         )
     }
 
-    fun warning(title: String, content: String? = null, durationMillis: Long? = 4500L): Long {
+    fun warning(title: String? = null, content: String? = null, durationMillis: Long? = null): Long {
         return open(
             title = title,
             content = content,
@@ -163,7 +355,7 @@ class NativeNotificationHostState {
         )
     }
 
-    fun error(title: String, content: String? = null, durationMillis: Long? = 4500L): Long {
+    fun error(title: String? = null, content: String? = null, durationMillis: Long? = null): Long {
         return open(
             title = title,
             content = content,
@@ -208,6 +400,16 @@ fun rememberNativeNotificationHostState(): NativeNotificationHostState {
 }
 
 private val NotificationEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val NotificationEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private val NotificationEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+private const val NativeNotificationTransitionMillis = 300
+private val NativeNotificationTopOrigin = TransformOrigin(0.5f, 0f)
+private val NativeNotificationBottomOrigin = TransformOrigin(0.5f, 1f)
+private val NativeNotificationWidth = 365.dp
+private val NativeNotificationHorizontalInset = 9.dp
+private val NativeNotificationTopInset = 3.dp
+private val NativeNotificationBottomInset = 8.dp
+
 private enum class NativeNotificationPhase {
     Visible,
     Exiting,
@@ -239,27 +441,43 @@ fun NativeNotification(
     modifier: Modifier = Modifier,
     visible: Boolean = true,
     placement: NativeNotificationPlacement = NativeNotificationPlacement.TopRight,
+    animateVisibility: Boolean = true,
     onClose: (() -> Unit)? = null,
+    onAfterEnter: (() -> Unit)? = null,
     onAfterLeave: (() -> Unit)? = null,
 ) {
     val palette = NativeThemeDefaults.palette
     val notificationTokens = NativeThemeDefaults.semantic.notification
-    val motion = NativeThemeDefaults.motion
     val notificationDefaults = NativeThemeDefaults.componentDefaults.notification
     val typeTokens = notificationTokensOf(item.type, notificationTokens)
-    val metrics = NativeThemeDefaults.metrics
     val resolvedClosable = item.closable ?: notificationDefaults?.closable ?: true
+    val resolvedKeepAlive = item.keepAliveOnHover ?: notificationDefaults?.keepAliveOnHover ?: false
     val transitionState = remember { MutableTransitionState(false) }
     var hovered by remember { mutableStateOf(false) }
     var remainingMillis by remember(visible, item.durationMillis) { mutableLongStateOf(item.durationMillis ?: 0L) }
     var lastCountdownStartedAt by remember { mutableLongStateOf(0L) }
-    val fromBottom = remember(placement) {
-        placement == NativeNotificationPlacement.BottomLeft ||
-            placement == NativeNotificationPlacement.BottomRight
+    var enterStarted by remember { mutableStateOf(false) }
+    var leaveStarted by remember { mutableStateOf(false) }
+    val pauseTimer = resolvedKeepAlive && hovered
+
+    fun requestDismiss() {
+        onClose?.invoke()
     }
-    val pauseTimer = item.keepAliveOnHover && hovered
+
+    fun requestClose() {
+        if (item.onBeforeClose?.invoke() == false) return
+        item.onClose?.invoke()
+        requestDismiss()
+    }
 
     LaunchedEffect(visible) {
+        if (visible) {
+            leaveStarted = false
+            enterStarted = true
+        } else if (transitionState.currentState || transitionState.targetState) {
+            leaveStarted = true
+            item.onLeave?.invoke()
+        }
         transitionState.targetState = visible
     }
 
@@ -268,7 +486,16 @@ fun NativeNotification(
         transitionState.targetState,
         transitionState.isIdle,
     ) {
+        if (enterStarted && transitionState.currentState && transitionState.targetState && transitionState.isIdle) {
+            enterStarted = false
+            item.onAfterEnter?.invoke()
+            onAfterEnter?.invoke()
+        }
         if (!transitionState.currentState && !transitionState.targetState && transitionState.isIdle) {
+            if (leaveStarted) {
+                item.onAfterLeave?.invoke()
+            }
+            leaveStarted = false
             onAfterLeave?.invoke()
         }
     }
@@ -295,139 +522,197 @@ fun NativeNotification(
         val duration = item.durationMillis
         if (!visible || duration == null || duration <= 0L || pauseTimer || remainingMillis <= 0L) {
             if (visible && duration != null && duration > 0L && !pauseTimer && remainingMillis <= 0L) {
-                onClose?.invoke()
+                requestDismiss()
             }
             return@LaunchedEffect
         }
         lastCountdownStartedAt = System.currentTimeMillis()
         delay(remainingMillis)
-        if (visible && !(item.keepAliveOnHover && hovered)) onClose?.invoke()
+        if (visible && !(resolvedKeepAlive && hovered)) requestDismiss()
+    }
+
+    val notificationContent: @Composable () -> Unit = {
+        NativeNotificationSurface(
+            item = item,
+            typeTokens = typeTokens,
+            closeIconColor = notificationTokens.closeIcon,
+            closeIconHoverColor = notificationTokens.closeIconHover,
+            resolvedClosable = resolvedClosable,
+            onClose = ::requestClose,
+            modifier = Modifier
+                .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                .onPointerEvent(PointerEventType.Exit) { hovered = false },
+        )
+    }
+
+    if (!animateVisibility) {
+        if (visible) notificationContent()
+        return
     }
 
     AnimatedVisibility(
         visibleState = transitionState,
-        enter = fadeIn(tween(motion.durationFast, easing = NotificationEasing)) +
-            slideInVertically(
-                tween(motion.durationMid, easing = NotificationEasing),
-                initialOffsetY = { if (fromBottom) 24 else -24 },
-            ) +
-            scaleIn(tween(motion.durationMid, easing = NotificationEasing), initialScale = 0.96f),
-        exit = fadeOut(tween(motion.durationFast, easing = NotificationEasing)) +
-            slideOutVertically(
-                tween(motion.durationFast, easing = NotificationEasing),
-                targetOffsetY = { if (fromBottom) 18 else -18 },
-            ) +
-            scaleOut(tween(motion.durationFast, easing = NotificationEasing), targetScale = 0.98f),
+        enter = nativeNotificationEnterTransition(placement),
+        exit = nativeNotificationExitTransition(placement),
         modifier = modifier,
     ) {
-        Row(
+        notificationContent()
+    }
+}
+
+@Composable
+private fun NativeNotificationSurface(
+    item: NativeNotificationItem,
+    typeTokens: NativeNotificationTypeTokens,
+    closeIconColor: Color,
+    closeIconHoverColor: Color,
+    resolvedClosable: Boolean,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = NativeThemeDefaults.palette
+    val metrics = NativeThemeDefaults.metrics
+    val shape = RoundedCornerShape(metrics.radiusSmall)
+    val surfaceColor = typeTokens.background
+    val hasAvatar = item.avatar != null ||
+        item.icon != null ||
+        (item.showIcon && item.type != NativeNotificationType.Default)
+
+    Box(
+        modifier = modifier
+            .widthIn(max = NativeNotificationWidth + NativeNotificationHorizontalInset * 2)
+            .nativeNotificationShadow(radius = metrics.radiusSmall, isDark = palette.isDark)
+            .padding(
+                start = NativeNotificationHorizontalInset,
+                top = NativeNotificationTopInset,
+                end = NativeNotificationHorizontalInset,
+                bottom = NativeNotificationBottomInset,
+            ),
+    ) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                .onPointerEvent(PointerEventType.Exit) { hovered = false }
-                .background(typeTokens.background, RoundedCornerShape(metrics.radiusLarge))
-                .border(1.dp, typeTokens.border, RoundedCornerShape(metrics.radiusLarge))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .width(NativeNotificationWidth)
+                .background(surfaceColor, shape),
         ) {
-            if (item.avatar != null) {
-                Box(
-                    modifier = Modifier.size(34.dp),
-                    contentAlignment = Alignment.Center,
-                ) { item.avatar.invoke() }
-            }
-
-            if (item.showIcon) {
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .background(typeTokens.iconBackground, RoundedCornerShape(999.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (item.icon != null) item.icon.invoke()
-                    else NativeNotificationGlyph(item.type, color = typeTokens.icon)
-                }
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = item.title,
-                        color = palette.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (item.meta != null) {
-                        Box(
-                            modifier = Modifier.padding(start = 10.dp),
-                            contentAlignment = Alignment.CenterEnd,
-                        ) { item.meta.invoke() }
+                if (hasAvatar) {
+                    Box(
+                        modifier = Modifier.size(28.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (item.avatar != null) {
+                            item.avatar.invoke()
+                        } else if (item.icon != null) {
+                            item.icon.invoke()
+                        } else {
+                            NativeNotificationGlyph(item.type, color = typeTokens.icon)
+                        }
                     }
+                    Box(modifier = Modifier.size(12.dp))
+                } else {
+                    Box(modifier = Modifier.size(8.dp))
                 }
 
-                if (item.renderContent != null) {
-                    item.renderContent.invoke(this)
-                } else if (!item.content.isNullOrBlank()) {
-                    Text(
-                        text = item.content,
-                        color = palette.textMuted,
-                        maxLines = 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                NativeNotificationMain(
+                    item = item,
+                    closable = resolvedClosable,
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
+            if (resolvedClosable) {
+                NativeNotificationCloseButton(
+                    baseColor = closeIconColor,
+                    hoverColor = closeIconHoverColor,
+                    onClick = onClose,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 16.dp, end = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeNotificationMain(
+    item: NativeNotificationItem,
+    closable: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val palette = NativeThemeDefaults.palette
+    Column(
+        modifier = modifier,
+    ) {
+        if (!item.title.isNullOrBlank()) {
+            Text(
+                text = item.title,
+                color = palette.text,
+                fontSize = 16.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = if (closable) Modifier.padding(end = 20.dp) else Modifier,
+            )
+        }
+
+        if (item.renderDescription != null) {
+            Column(
+                modifier = Modifier.padding(top = if (item.title.isNullOrBlank()) 0.dp else 8.dp),
+            ) {
+                item.renderDescription.invoke(this)
+            }
+        } else if (!item.description.isNullOrBlank()) {
+            Text(
+                text = item.description,
+                color = palette.textMuted,
+                fontSize = 12.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier.padding(top = if (item.title.isNullOrBlank()) 0.dp else 8.dp),
+            )
+        }
+
+        if (item.renderContent != null) {
+            Column(
+                modifier = Modifier.padding(top = if (item.title.isNullOrBlank() && item.description.isNullOrBlank()) 0.dp else 12.dp),
+                content = item.renderContent,
+            )
+        } else if (!item.content.isNullOrBlank()) {
+            Text(
+                text = item.content,
+                color = palette.text,
+                fontSize = 14.sp,
+                lineHeight = 22.sp,
+                modifier = Modifier.padding(top = if (item.title.isNullOrBlank() && item.description.isNullOrBlank()) 0.dp else 12.dp),
+            )
+        }
+
+        if (item.meta != null || item.action != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (item.meta != null) {
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        item.meta.invoke()
+                    }
+                } else {
+                    Box(modifier = Modifier.weight(1f))
+                }
                 if (item.action != null) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                         content = item.action,
                     )
-                }
-            }
-
-            if (resolvedClosable) {
-                val closeInteraction = remember { MutableInteractionSource() }
-                val closeHovered by closeInteraction.collectIsHoveredAsState()
-                val closePressed by closeInteraction.collectIsPressedAsState()
-                val closeIconColor = when {
-                    closePressed -> notificationTokens.closeIconHover
-                    closeHovered -> notificationTokens.closeIconHover
-                    else -> notificationTokens.closeIcon
-                }
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .clickable(
-                            interactionSource = closeInteraction,
-                            indication = null,
-                            onClick = { onClose?.invoke() },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Canvas(modifier = Modifier.size(11.dp)) {
-                        drawLine(
-                            color = closeIconColor,
-                            start = androidx.compose.ui.geometry.Offset(1.6f, 1.6f),
-                            end = androidx.compose.ui.geometry.Offset(size.width - 1.6f, size.height - 1.6f),
-                            strokeWidth = 1.6f,
-                            cap = StrokeCap.Round,
-                        )
-                        drawLine(
-                            color = closeIconColor,
-                            start = androidx.compose.ui.geometry.Offset(size.width - 1.6f, 1.6f),
-                            end = androidx.compose.ui.geometry.Offset(1.6f, size.height - 1.6f),
-                            strokeWidth = 1.6f,
-                            cap = StrokeCap.Round,
-                        )
-                    }
                 }
             }
         }
@@ -435,92 +720,188 @@ fun NativeNotification(
 }
 
 @Composable
+private fun NativeNotificationCloseButton(
+    baseColor: Color,
+    hoverColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val palette = NativeThemeDefaults.palette
+    val metrics = NativeThemeDefaults.metrics
+    val closeInteraction = remember { MutableInteractionSource() }
+    val closeHovered by closeInteraction.collectIsHoveredAsState()
+    val closePressed by closeInteraction.collectIsPressedAsState()
+    val closeIconColor by animateColorAsState(
+        targetValue = if (closeHovered || closePressed) hoverColor else baseColor,
+        animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEasing),
+        label = "nativeNotificationCloseIcon",
+    )
+    val closeBackground by animateColorAsState(
+        targetValue = when {
+            closePressed -> if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.13f)
+            closeHovered -> if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.09f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEasing),
+        label = "nativeNotificationCloseBackground",
+    )
+
+    Box(
+        modifier = modifier
+            .size(20.dp)
+            .background(closeBackground, RoundedCornerShape(metrics.radiusSmall))
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(
+                interactionSource = closeInteraction,
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.size(16.dp)) {
+            val inset = 4.2f
+            drawLine(
+                color = closeIconColor,
+                start = Offset(inset, inset),
+                end = Offset(size.width - inset, size.height - inset),
+                strokeWidth = 1.7f,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = closeIconColor,
+                start = Offset(size.width - inset, inset),
+                end = Offset(inset, size.height - inset),
+                strokeWidth = 1.7f,
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+private fun Modifier.nativeNotificationShadow(
+    radius: Dp,
+    isDark: Boolean,
+): Modifier = drawBehind {
+    val horizontalInset = NativeNotificationHorizontalInset.toPx()
+    val topInset = NativeNotificationTopInset.toPx()
+    val bottomInset = NativeNotificationBottomInset.toPx()
+    val cardWidth = size.width - horizontalInset * 2
+    val cardHeight = size.height - topInset - bottomInset
+    if (cardWidth <= 0f || cardHeight <= 0f) return@drawBehind
+
+    val scale = if (isDark) 1.45f else 1f
+    val radiusPx = radius.toPx()
+    val layers = listOf(
+        NotificationShadowLayer(expand = 8.dp, offsetY = 2.dp, alpha = 0.010f),
+        NotificationShadowLayer(expand = 6.dp, offsetY = 4.dp, alpha = 0.012f),
+        NotificationShadowLayer(expand = 4.dp, offsetY = 6.dp, alpha = 0.014f),
+        NotificationShadowLayer(expand = 2.dp, offsetY = 2.dp, alpha = 0.016f),
+    )
+    layers.forEach { layer ->
+        val expand = layer.expand.toPx()
+        drawRoundRect(
+            color = Color.Black.copy(alpha = layer.alpha * scale),
+            topLeft = Offset(horizontalInset - expand, topInset + layer.offsetY.toPx() - expand),
+            size = Size(cardWidth + expand * 2, cardHeight + expand * 2),
+            cornerRadius = CornerRadius(radiusPx + expand, radiusPx + expand),
+        )
+    }
+}
+
+private data class NotificationShadowLayer(
+    val expand: Dp,
+    val offsetY: Dp,
+    val alpha: Float,
+)
+
+private fun nativeNotificationEnterTransition(
+    placement: NativeNotificationPlacement,
+) = expandVertically(
+    animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEasing),
+    expandFrom = if (placement.isBottomPlacement()) Alignment.Bottom else Alignment.Top,
+    clip = false,
+) + fadeIn(tween(NativeNotificationTransitionMillis, easing = NotificationEasing)) +
+    when (placement) {
+        NativeNotificationPlacement.TopLeft,
+        NativeNotificationPlacement.BottomLeft -> slideInHorizontally(
+            animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEaseOut),
+            initialOffsetX = { -it },
+        )
+        NativeNotificationPlacement.TopRight,
+        NativeNotificationPlacement.BottomRight -> slideInHorizontally(
+            animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEaseOut),
+            initialOffsetX = { it },
+        )
+        NativeNotificationPlacement.Top,
+        NativeNotificationPlacement.Bottom -> scaleIn(
+            animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEaseOut),
+            initialScale = 0.85f,
+            transformOrigin = if (placement == NativeNotificationPlacement.Bottom) {
+                NativeNotificationBottomOrigin
+            } else {
+                NativeNotificationTopOrigin
+            }
+        )
+    }
+
+private fun nativeNotificationExitTransition(
+    placement: NativeNotificationPlacement,
+) = shrinkVertically(
+    animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEasing),
+    shrinkTowards = if (placement.isBottomPlacement()) Alignment.Bottom else Alignment.Top,
+    clip = false,
+) + fadeOut(tween(NativeNotificationTransitionMillis, easing = NotificationEasing)) +
+    when (placement) {
+        NativeNotificationPlacement.TopLeft,
+        NativeNotificationPlacement.BottomLeft -> slideOutHorizontally(
+            animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEaseIn),
+            targetOffsetX = { -it },
+        )
+        NativeNotificationPlacement.TopRight,
+        NativeNotificationPlacement.BottomRight -> slideOutHorizontally(
+            animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEaseIn),
+            targetOffsetX = { it },
+        )
+        NativeNotificationPlacement.Top,
+        NativeNotificationPlacement.Bottom -> scaleOut(
+            animationSpec = tween(NativeNotificationTransitionMillis, easing = NotificationEaseIn),
+            targetScale = 0.85f,
+            transformOrigin = if (placement == NativeNotificationPlacement.Bottom) {
+                NativeNotificationBottomOrigin
+            } else {
+                NativeNotificationTopOrigin
+            },
+        )
+    }
+
+@Composable
 private fun NativeNotificationGlyph(type: NativeNotificationType, color: Color) {
     if (type == NativeNotificationType.Loading) {
         NativeLoadingSpinner(
-            size = 12.dp,
+            size = 28.dp,
             color = color,
-            strokeWidth = 1.9f,
+            strokeWidth = 3f,
         )
         return
     }
 
-    Canvas(modifier = Modifier.size(12.dp)) {
-        when (type) {
-            NativeNotificationType.Default -> {
-                drawCircle(
-                    color = color,
-                    radius = 2f,
-                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f),
-                )
-            }
+    val resource = notificationIconResource(type) ?: return
+    Image(
+        painter = painterResource(resource),
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(color),
+        modifier = Modifier.size(28.dp),
+    )
+}
 
-            NativeNotificationType.Info -> {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(size.width / 2f, 3.6f),
-                    end = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - 2.2f),
-                    strokeWidth = 1.9f,
-                    cap = StrokeCap.Round,
-                )
-                drawCircle(
-                    color = color,
-                    radius = 1.3f,
-                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, 1.8f),
-                )
-            }
-
-            NativeNotificationType.Success -> {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(1.8f, size.height * 0.58f),
-                    end = androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height - 2f),
-                    strokeWidth = 1.9f,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(size.width * 0.42f, size.height - 2f),
-                    end = androidx.compose.ui.geometry.Offset(size.width - 1.7f, 2.2f),
-                    strokeWidth = 1.9f,
-                    cap = StrokeCap.Round,
-                )
-            }
-
-            NativeNotificationType.Warning -> {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(size.width / 2f, 1.9f),
-                    end = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - 3.3f),
-                    strokeWidth = 1.9f,
-                    cap = StrokeCap.Round,
-                )
-                drawCircle(
-                    color = color,
-                    radius = 1.15f,
-                    center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height - 1.4f),
-                )
-            }
-
-            NativeNotificationType.Error -> {
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(2f, 2f),
-                    end = androidx.compose.ui.geometry.Offset(size.width - 2f, size.height - 2f),
-                    strokeWidth = 1.9f,
-                    cap = StrokeCap.Round,
-                )
-                drawLine(
-                    color = color,
-                    start = androidx.compose.ui.geometry.Offset(size.width - 2f, 2f),
-                    end = androidx.compose.ui.geometry.Offset(2f, size.height - 2f),
-                    strokeWidth = 1.9f,
-                    cap = StrokeCap.Round,
-                )
-            }
-
-            NativeNotificationType.Loading -> Unit
-        }
+private fun notificationIconResource(type: NativeNotificationType): DrawableResource? {
+    return when (type) {
+        NativeNotificationType.Info -> Res.drawable.message_info
+        NativeNotificationType.Success -> Res.drawable.message_success
+        NativeNotificationType.Warning -> Res.drawable.message_warning
+        NativeNotificationType.Error -> Res.drawable.message_error
+        NativeNotificationType.Default,
+        NativeNotificationType.Loading -> null
     }
 }
 
@@ -530,34 +911,31 @@ fun NativeNotificationViewport(
     items: List<NativeNotificationItem>,
     onDismiss: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp = 380.dp,
-    max: Int = 5,
-    scrollable: Boolean = false,
+    width: Dp = NativeNotificationWidth,
+    max: Int = 0,
+    scrollable: Boolean = true,
     placement: NativeNotificationPlacement = NativeNotificationPlacement.TopRight,
-    edgePadding: Dp = 20.dp,
-    maxHeight: Dp = 560.dp,
+    edgePadding: Dp = 12.dp,
+    maxHeight: Dp = Dp.Unspecified,
 ) {
     var nodes by remember { mutableStateOf(listOf<NativeNotificationNode>()) }
-    val motion = NativeThemeDefaults.motion
-    val exitCleanupMillis = motion.durationMid.toLong()
+    val exitCleanupMillis = NativeNotificationTransitionMillis.toLong()
     val viewportScrollState = rememberScrollState()
-    val fromBottom = remember(placement) {
-        placement == NativeNotificationPlacement.BottomLeft ||
-            placement == NativeNotificationPlacement.BottomRight
-    }
     val viewportAlignment = when (placement) {
+        NativeNotificationPlacement.Top -> Alignment.TopCenter
         NativeNotificationPlacement.TopLeft -> Alignment.TopStart
         NativeNotificationPlacement.TopRight -> Alignment.TopEnd
+        NativeNotificationPlacement.Bottom -> Alignment.BottomCenter
         NativeNotificationPlacement.BottomLeft -> Alignment.BottomStart
         NativeNotificationPlacement.BottomRight -> Alignment.BottomEnd
     }
-    val incomingItems = remember(items, max, scrollable) {
-        if (scrollable || max <= 0 || items.size <= max) items
+    val incomingItems = remember(items, max) {
+        if (max <= 0 || items.size <= max) items
         else items.takeLast(max)
     }
 
-    LaunchedEffect(items, max, scrollable) {
-        if (!scrollable && max > 0 && items.size > max) {
+    LaunchedEffect(items, max) {
+        if (max > 0 && items.size > max) {
             items.dropLast(max).forEach { stale -> onDismiss(stale.id) }
         }
     }
@@ -590,15 +968,25 @@ fun NativeNotificationViewport(
     }
 
     var viewportHovered by remember { mutableStateOf(false) }
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val availableMaxHeight = if (this.maxHeight == Dp.Infinity) {
+            560.dp
+        } else {
+            this.maxHeight
+        }
+        val resolvedMaxHeight = if (maxHeight == Dp.Unspecified) {
+            availableMaxHeight
+        } else {
+            minOf(maxHeight, availableMaxHeight)
+        }
         Box(
             modifier = Modifier
                 .align(viewportAlignment)
-                .padding(horizontal = edgePadding, vertical = 14.dp)
-                .width(width)
+                .padding(placement.notificationViewportPadding(edgePadding))
+                .width(width + NativeNotificationHorizontalInset * 2)
                 .then(
-                    if (scrollable) {
-                        Modifier.heightIn(max = maxHeight)
+                    if (scrollable && !placement.isCenterPlacement()) {
+                        Modifier.heightIn(max = resolvedMaxHeight)
                     } else {
                         Modifier
                     }
@@ -610,39 +998,56 @@ fun NativeNotificationViewport(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
-                        if (scrollable) {
+                        if (scrollable && !placement.isCenterPlacement()) {
                             Modifier
                                 .verticalScroll(viewportScrollState)
                                 .padding(end = 8.dp)
                         } else {
                             Modifier
                         },
-                    )
-                    .animateContentSize(animationSpec = tween(motion.durationMid, easing = NotificationEasing)),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 nodes.forEach { node ->
                     key(node.item.id) {
                         val isVisible = node.phase == NativeNotificationPhase.Visible
+                        val itemTransitionState = remember { MutableTransitionState(false) }
+                        var afterEnterDispatched by remember(node.item.id) { mutableStateOf(false) }
+
+                        LaunchedEffect(isVisible) {
+                            itemTransitionState.targetState = isVisible
+                        }
+
+                        LaunchedEffect(
+                            itemTransitionState.currentState,
+                            itemTransitionState.targetState,
+                            itemTransitionState.isIdle,
+                        ) {
+                            if (
+                                !afterEnterDispatched &&
+                                itemTransitionState.currentState &&
+                                itemTransitionState.targetState &&
+                                itemTransitionState.isIdle
+                            ) {
+                                afterEnterDispatched = true
+                                node.item.onAfterEnter?.invoke()
+                            }
+                        }
 
                         LaunchedEffect(node.phase, node.item.id) {
                             if (node.phase == NativeNotificationPhase.Exiting) {
+                                node.item.onLeave?.invoke()
                                 delay(exitCleanupMillis)
+                                node.item.onAfterLeave?.invoke()
                                 nodes = nodes.filterNot { it.item.id == node.item.id }
                             }
                         }
 
                         AnimatedVisibility(
-                            visible = isVisible,
-                            enter = expandVertically(
-                                animationSpec = tween(motion.durationMid, easing = NotificationEasing),
-                                expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                            ) + fadeIn(tween(motion.durationFast, easing = NotificationEasing)),
-                            exit = shrinkVertically(
-                                animationSpec = tween(motion.durationMid, easing = NotificationEasing),
-                                shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                            ) + fadeOut(tween(motion.durationFast, easing = NotificationEasing)),
+                            visibleState = itemTransitionState,
+                            enter = nativeNotificationEnterTransition(placement),
+                            exit = nativeNotificationExitTransition(placement),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             NativeNotification(
@@ -650,9 +1055,9 @@ fun NativeNotificationViewport(
                                 modifier = Modifier.fillMaxWidth(),
                                 visible = true,
                                 placement = placement,
+                                animateVisibility = false,
                                 onClose = {
                                     if (node.phase == NativeNotificationPhase.Visible) {
-                                        node.item.onClose?.invoke()
                                         onDismiss(node.item.id)
                                     }
                                 },
@@ -661,7 +1066,7 @@ fun NativeNotificationViewport(
                     }
                 }
             }
-            if (scrollable) {
+            if (scrollable && !placement.isCenterPlacement()) {
                 NativeScrollStateVerticalScrollbar(
                     state = viewportScrollState,
                     modifier = Modifier
@@ -675,3 +1080,21 @@ fun NativeNotificationViewport(
     }
 }
 
+private fun NativeNotificationPlacement.isBottomPlacement(): Boolean {
+    return this == NativeNotificationPlacement.Bottom ||
+        this == NativeNotificationPlacement.BottomLeft ||
+        this == NativeNotificationPlacement.BottomRight
+}
+
+private fun NativeNotificationPlacement.isCenterPlacement(): Boolean {
+    return this == NativeNotificationPlacement.Top || this == NativeNotificationPlacement.Bottom
+}
+
+private fun NativeNotificationPlacement.notificationViewportPadding(edgePadding: Dp): PaddingValues {
+    return PaddingValues(
+        start = if (this == NativeNotificationPlacement.TopLeft || this == NativeNotificationPlacement.BottomLeft) edgePadding else 0.dp,
+        end = if (this == NativeNotificationPlacement.TopRight || this == NativeNotificationPlacement.BottomRight) edgePadding else 0.dp,
+        top = if (isBottomPlacement()) 0.dp else 12.dp,
+        bottom = if (isBottomPlacement()) 12.dp else 0.dp,
+    )
+}

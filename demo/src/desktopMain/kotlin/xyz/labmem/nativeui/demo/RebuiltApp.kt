@@ -28,7 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,13 +52,15 @@ import xyz.labmem.demo.DemoLanguage
 import xyz.labmem.demo.StartupSplashHandle
 import xyz.labmem.demo.ThemeMode
 import xyz.labmem.nativeui.components.NativeMessageItem
-import xyz.labmem.nativeui.components.NativeMessagePlacement
+import xyz.labmem.nativeui.components.NativeMessageHostState
 import xyz.labmem.nativeui.components.NativeMessageViewport
 import xyz.labmem.nativeui.components.NativeMenu
 import xyz.labmem.nativeui.components.NativeMenuGroupOption
 import xyz.labmem.nativeui.components.NativeMenuMode
 import xyz.labmem.nativeui.components.NativeMenuNode
 import xyz.labmem.nativeui.components.NativeMenuOption
+import xyz.labmem.nativeui.components.NativeNotificationHostState
+import xyz.labmem.nativeui.components.NativeNotificationItem
 import xyz.labmem.nativeui.components.NativeNotificationPlacement
 import xyz.labmem.nativeui.components.NativeNotificationViewport
 import xyz.labmem.nativeui.components.rememberNativeNotificationHostState
@@ -307,12 +308,8 @@ fun RebuiltApp(
     var renderedKey by remember { mutableStateOf(PAGE_OVERVIEW) }
     var contentLoading by remember { mutableStateOf(false) }
     var warmedPageKeys by remember { mutableStateOf(setOf(PAGE_OVERVIEW)) }
-    var messageIdSeed by remember { mutableLongStateOf(0L) }
-    var messages by remember { mutableStateOf(listOf<NativeMessageItem>()) }
-    var messagePlacement by remember { mutableStateOf(NativeMessagePlacement.Top) }
+    val messageHostState = remember { NativeMessageHostState() }
     var notificationPlacement by remember { mutableStateOf(NativeNotificationPlacement.TopRight) }
-    var notificationScrollable by remember { mutableStateOf(false) }
-    var notificationMax by remember { mutableIntStateOf(5) }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchHighlightIndex by remember { mutableIntStateOf(0) }
@@ -321,6 +318,8 @@ fun RebuiltApp(
         filterSidebarSearchEntries(sidebarSearchEntries, searchQuery)
     }
     val notificationHostState = if (interactiveReady) rememberNativeNotificationHostState() else null
+    val notificationMaxHostState = if (interactiveReady) rememberNativeNotificationHostState() else null
+    val notificationPlacementHostState = if (interactiveReady) rememberNativeNotificationHostState() else null
 
     fun openComponentSearch() {
         searchVisible = true
@@ -360,8 +359,7 @@ fun RebuiltApp(
     }
 
     fun pushMessage(item: NativeMessageItem) {
-        messageIdSeed += 1
-        messages = messages + item.copy(id = messageIdSeed)
+        messageHostState.create(item)
     }
 
     LaunchedEffect(selectedKey) {
@@ -444,15 +442,11 @@ fun RebuiltApp(
                                 RenderDocPage(
                                     pageKey = renderedKey,
                                     onPushMessage = ::pushMessage,
-                                    messagePlacement = messagePlacement,
-                                    onMessagePlacementChange = { messagePlacement = it },
+                                    messageHostState = messageHostState,
                                     notificationHostState = notificationHostState,
-                                    notificationPlacement = notificationPlacement,
+                                    notificationMaxHostState = notificationMaxHostState,
+                                    notificationPlacementHostState = notificationPlacementHostState,
                                     onNotificationPlacementChange = { notificationPlacement = it },
-                                    notificationScrollable = notificationScrollable,
-                                    onNotificationScrollableChange = { notificationScrollable = it },
-                                    notificationMax = notificationMax,
-                                    onNotificationMaxChange = { notificationMax = it.coerceIn(1, 12) },
                                     componentLabels = menuItemLabelMap,
                                 )
                             } else {
@@ -466,15 +460,11 @@ fun RebuiltApp(
                                     RenderDocPage(
                                         pageKey = renderedKey,
                                         onPushMessage = ::pushMessage,
-                                        messagePlacement = messagePlacement,
-                                        onMessagePlacementChange = { messagePlacement = it },
+                                        messageHostState = messageHostState,
                                         notificationHostState = notificationHostState,
-                                        notificationPlacement = notificationPlacement,
+                                        notificationMaxHostState = notificationMaxHostState,
+                                        notificationPlacementHostState = notificationPlacementHostState,
                                         onNotificationPlacementChange = { notificationPlacement = it },
-                                        notificationScrollable = notificationScrollable,
-                                        onNotificationScrollableChange = { notificationScrollable = it },
-                                        notificationMax = notificationMax,
-                                        onNotificationMaxChange = { notificationMax = it.coerceIn(1, 12) },
                                         componentLabels = menuItemLabelMap,
                                     )
                                 }
@@ -500,26 +490,38 @@ fun RebuiltApp(
 
         if (interactiveReady) {
             NativeMessageViewport(
-                messages = messages,
-                onDismiss = { id -> messages = messages.filterNot { it.id == id } },
+                messages = messageHostState.items,
+                onDismiss = messageHostState::destroy,
                 modifier = Modifier.fillMaxSize(),
-                width = 396.dp,
-                maxVisible = 6,
-                placement = messagePlacement,
-                edgePadding = 24.dp,
+                width = 720.dp,
+                edgePadding = 12.dp,
             )
 
             if (notificationHostState != null) {
-                NativeNotificationViewport(
-                    items = notificationHostState.items,
-                    onDismiss = { id -> notificationHostState.destroy(id) },
-                    modifier = Modifier.fillMaxSize(),
-                    width = 392.dp,
-                    max = notificationMax,
-                    scrollable = notificationScrollable,
-                    placement = notificationPlacement,
-                    edgePadding = 24.dp,
-                )
+                if (
+                    renderedKey == PAGE_NOTIFICATION &&
+                    notificationMaxHostState != null &&
+                    notificationPlacementHostState != null
+                ) {
+                    NotificationDemoViewports(
+                        hostState = notificationHostState,
+                        maxHostState = notificationMaxHostState,
+                        placementHostState = notificationPlacementHostState,
+                        placement = notificationPlacement,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    NativeNotificationViewport(
+                        items = notificationHostState.items,
+                        onDismiss = { id -> notificationHostState.destroy(id) },
+                        modifier = Modifier.fillMaxSize(),
+                        width = 365.dp,
+                        max = 0,
+                        scrollable = true,
+                        placement = NativeNotificationPlacement.TopRight,
+                        edgePadding = 24.dp,
+                    )
+                }
             }
         }
 
@@ -845,6 +847,84 @@ private fun DocSidebar(
     }
 }
 
+private const val NotificationMaxHostIdOffset = 1_000_000_000_000L
+private const val NotificationPlacementHostIdOffset = 2_000_000_000_000L
+
+@Composable
+private fun NotificationDemoViewports(
+    hostState: NativeNotificationHostState,
+    maxHostState: NativeNotificationHostState,
+    placementHostState: NativeNotificationHostState,
+    placement: NativeNotificationPlacement,
+    modifier: Modifier = Modifier,
+) {
+    // Naive UI 多个同 placement 的 Provider 会叠在同一视觉通道。
+    // 这里保持各 demo host 隔离，同时合并同 placement 项，避免固定浮层互相覆盖。
+    val topRightItems =
+        hostState.items +
+            maxHostState.items.withNotificationIdOffset(NotificationMaxHostIdOffset) +
+            if (placement == NativeNotificationPlacement.TopRight) {
+                placementHostState.items.withNotificationIdOffset(NotificationPlacementHostIdOffset)
+            } else {
+                emptyList()
+            }
+
+    NativeNotificationViewport(
+        items = topRightItems,
+        onDismiss = { id ->
+            destroyDemoNotificationByScopedId(
+                id = id,
+                hostState = hostState,
+                maxHostState = maxHostState,
+                placementHostState = placementHostState,
+            )
+        },
+        modifier = modifier,
+        width = 365.dp,
+        max = 0,
+        scrollable = true,
+        placement = NativeNotificationPlacement.TopRight,
+        edgePadding = 24.dp,
+    )
+
+    if (placement != NativeNotificationPlacement.TopRight) {
+        NativeNotificationViewport(
+            items = placementHostState.items.withNotificationIdOffset(NotificationPlacementHostIdOffset),
+            onDismiss = { id ->
+                destroyDemoNotificationByScopedId(
+                    id = id,
+                    hostState = hostState,
+                    maxHostState = maxHostState,
+                    placementHostState = placementHostState,
+                )
+            },
+            modifier = modifier,
+            width = 365.dp,
+            max = 0,
+            scrollable = true,
+            placement = placement,
+            edgePadding = 24.dp,
+        )
+    }
+}
+
+private fun List<NativeNotificationItem>.withNotificationIdOffset(offset: Long): List<NativeNotificationItem> {
+    return map { it.copy(id = it.id + offset) }
+}
+
+private fun destroyDemoNotificationByScopedId(
+    id: Long,
+    hostState: NativeNotificationHostState,
+    maxHostState: NativeNotificationHostState,
+    placementHostState: NativeNotificationHostState,
+) {
+    when {
+        id >= NotificationPlacementHostIdOffset -> placementHostState.destroy(id - NotificationPlacementHostIdOffset)
+        id >= NotificationMaxHostIdOffset -> maxHostState.destroy(id - NotificationMaxHostIdOffset)
+        else -> hostState.destroy(id)
+    }
+}
+
 private fun isLazyDocPage(pageKey: String): Boolean {
     return pageKey == PAGE_SPACE ||
         pageKey == PAGE_GRID ||
@@ -861,15 +941,11 @@ private fun isLazyDocPage(pageKey: String): Boolean {
 private fun RenderDocPage(
     pageKey: String,
     onPushMessage: (NativeMessageItem) -> Unit,
-    messagePlacement: NativeMessagePlacement,
-    onMessagePlacementChange: (NativeMessagePlacement) -> Unit,
-    notificationHostState: xyz.labmem.nativeui.components.NativeNotificationHostState,
-    notificationPlacement: NativeNotificationPlacement,
+    messageHostState: NativeMessageHostState,
+    notificationHostState: NativeNotificationHostState,
+    notificationMaxHostState: NativeNotificationHostState?,
+    notificationPlacementHostState: NativeNotificationHostState?,
     onNotificationPlacementChange: (NativeNotificationPlacement) -> Unit,
-    notificationScrollable: Boolean,
-    onNotificationScrollableChange: (Boolean) -> Unit,
-    notificationMax: Int,
-    onNotificationMaxChange: (Int) -> Unit,
     componentLabels: Map<String, String>,
 ) {
     ProvideDemoPageKey(pageKey) {
@@ -905,17 +981,14 @@ private fun RenderDocPage(
             PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
             PAGE_MESSAGE -> MessagePageAdvanced(
                 onPushMessage = onPushMessage,
-                messagePlacement = messagePlacement,
-                onMessagePlacementChange = onMessagePlacementChange,
+                messageHostState = messageHostState,
             )
             PAGE_NOTIFICATION -> NotificationPageAdvanced(
                 hostState = notificationHostState,
-                placement = notificationPlacement,
+                maxHostState = notificationMaxHostState ?: notificationHostState,
+                placementHostState = notificationPlacementHostState ?: notificationHostState,
                 onPlacementChange = onNotificationPlacementChange,
-                scrollable = notificationScrollable,
-                onScrollableChange = onNotificationScrollableChange,
-                max = notificationMax,
-                onMaxChange = onNotificationMaxChange,
+                onPushMessage = onPushMessage,
             )
             PAGE_DIALOG -> DialogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_SKELETON -> SkeletonPageAdvanced()

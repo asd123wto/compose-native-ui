@@ -129,11 +129,15 @@ data class NativeDialogDefaults(
 @Immutable
 data class NativeMessageDefaults(
     val closable: Boolean? = null,
+    val durationMillis: Long? = null,
+    val keepAliveOnHover: Boolean? = null,
+    val max: Int? = null,
 )
 
 @Immutable
 data class NativeNotificationDefaults(
     val closable: Boolean? = null,
+    val keepAliveOnHover: Boolean? = null,
 )
 
 @Immutable
@@ -573,13 +577,21 @@ private fun NativeDialogDefaults?.merge(other: NativeDialogDefaults?): NativeDia
 private fun NativeMessageDefaults?.merge(other: NativeMessageDefaults?): NativeMessageDefaults? {
     if (this == null) return other
     if (other == null) return this
-    return copy(closable = other.closable ?: closable)
+    return copy(
+        closable = other.closable ?: closable,
+        durationMillis = other.durationMillis ?: durationMillis,
+        keepAliveOnHover = other.keepAliveOnHover ?: keepAliveOnHover,
+        max = other.max ?: max,
+    )
 }
 
 private fun NativeNotificationDefaults?.merge(other: NativeNotificationDefaults?): NativeNotificationDefaults? {
     if (this == null) return other
     if (other == null) return this
-    return copy(closable = other.closable ?: closable)
+    return copy(
+        closable = other.closable ?: closable,
+        keepAliveOnHover = other.keepAliveOnHover ?: keepAliveOnHover,
+    )
 }
 
 private fun NativeMenuDefaults?.merge(other: NativeMenuDefaults?): NativeMenuDefaults? {
