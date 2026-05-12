@@ -513,6 +513,12 @@ internal val DarkPalette = NativePalette(
     shadow = Color(0x29000000),
 )
 
+/** 内置浅色 palette，对应 Naive UI 的 lightTheme 语义。 */
+val NativeLightPalette: NativePalette = LightPalette
+
+/** 内置深色 palette，对应 Naive UI 的 darkTheme 语义。 */
+val NativeDarkPalette: NativePalette = DarkPalette
+
 internal val DefaultMetrics = NativeMetrics(
     radiusTiny = 2.dp,
     radiusSmall = 3.dp,

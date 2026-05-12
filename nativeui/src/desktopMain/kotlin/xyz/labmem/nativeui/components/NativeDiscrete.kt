@@ -1,7 +1,8 @@
 package xyz.labmem.nativeui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -20,10 +23,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import xyz.labmem.nativeui.theme.NativeConfig
 import xyz.labmem.nativeui.theme.NativeConfigProvider
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+
+enum class NativeDiscreteApiType {
+    Message,
+    Dialog,
+    Notification,
+    LoadingBar,
+    Modal,
+
+    ;
+
+    companion object {
+        val All: Set<NativeDiscreteApiType> = entries.toSet()
+    }
+}
 
 data class NativeDiscreteDialogItem(
     val id: Long,
@@ -36,6 +56,24 @@ data class NativeDiscreteDialogItem(
     val closeOnClickOutside: Boolean? = null,
     val onConfirm: (() -> Unit)? = null,
     val onCancel: (() -> Unit)? = null,
+)
+
+data class NativeDiscreteModalItem(
+    val id: Long = 0L,
+    val title: String? = null,
+    val content: String? = null,
+    val closable: Boolean? = null,
+    val closeOnEsc: Boolean? = null,
+    val maskClosable: Boolean? = null,
+    val onClose: (() -> Unit)? = null,
+    val body: (@Composable () -> Unit)? = null,
+)
+
+@Immutable
+data class NativeLoadingBarStyle(
+    val loadingColor: Color? = null,
+    val errorColor: Color? = null,
+    val height: Dp = 2.dp,
 )
 
 @Stable
@@ -184,9 +222,19 @@ class NativeDialogHostState {
     var items by mutableStateOf(listOf<NativeDiscreteDialogItem>())
         private set
 
-    fun create(item: NativeDiscreteDialogItem): Long {
+    private fun nextId(): Long {
         idSeed += 1L
-        val id = if (item.id > 0L && items.none { it.id == item.id }) item.id else idSeed
+        return idSeed
+    }
+
+    private fun normalizeId(id: Long): Long {
+        if (id <= 0L || items.any { it.id == id }) return nextId()
+        if (id > idSeed) idSeed = id
+        return id
+    }
+
+    fun create(item: NativeDiscreteDialogItem): Long {
+        val id = normalizeId(item.id)
         items = items + item.copy(id = id)
         return id
     }
@@ -222,35 +270,168 @@ class NativeDialogHostState {
 }
 
 @Stable
+class NativeDiscreteModalHostState {
+    private var idSeed by mutableLongStateOf(0L)
+    var items by mutableStateOf(listOf<NativeDiscreteModalItem>())
+        private set
+
+    private fun nextId(): Long {
+        idSeed += 1L
+        return idSeed
+    }
+
+    private fun normalizeId(id: Long): Long {
+        if (id <= 0L || items.any { it.id == id }) return nextId()
+        if (id > idSeed) idSeed = id
+        return id
+    }
+
+    fun create(item: NativeDiscreteModalItem): Long {
+        val id = normalizeId(item.id)
+        items = items + item.copy(id = id)
+        return id
+    }
+
+    fun open(
+        title: String? = null,
+        content: String? = null,
+        closable: Boolean? = null,
+        closeOnEsc: Boolean? = null,
+        maskClosable: Boolean? = null,
+        onClose: (() -> Unit)? = null,
+        body: (@Composable () -> Unit)? = null,
+    ): Long {
+        return create(
+            NativeDiscreteModalItem(
+                title = title,
+                content = content,
+                closable = closable,
+                closeOnEsc = closeOnEsc,
+                maskClosable = maskClosable,
+                onClose = onClose,
+                body = body,
+            ),
+        )
+    }
+
+    fun destroy(id: Long) {
+        items = items.filterNot { it.id == id }
+    }
+
+    fun destroyAll() {
+        items = emptyList()
+    }
+}
+
+enum class NativeLoadingBarStatus {
+    Idle,
+    Starting,
+    Finishing,
+    Error,
+}
+
+internal enum class NativeLoadingBarAction {
+    Idle,
+    Start,
+    Update,
+    Finish,
+    Error,
+}
+
+@Stable
 class NativeLoadingBarState {
+    internal var commandVersion by mutableLongStateOf(0L)
+        private set
+    internal var visible by mutableStateOf(false)
+        private set
+    internal var targetProgress by mutableStateOf(0f)
+        private set
+    internal var action by mutableStateOf(NativeLoadingBarAction.Idle)
+        private set
+
     var active by mutableStateOf(false)
         private set
-    var error by mutableStateOf(false)
+    var erroring by mutableStateOf(false)
         private set
     var progress by mutableStateOf(0f)
         private set
+    var status by mutableStateOf(NativeLoadingBarStatus.Idle)
+        private set
 
     fun start() {
+        commandVersion += 1L
+        action = NativeLoadingBarAction.Start
+        visible = true
         active = true
-        error = false
-        progress = 0.18f
+        erroring = false
+        progress = 0f
+        targetProgress = 0.8f
+        status = NativeLoadingBarStatus.Starting
     }
 
     fun update(value: Float) {
+        commandVersion += 1L
+        action = NativeLoadingBarAction.Update
+        visible = true
         active = true
-        progress = value.coerceIn(0f, 0.95f)
+        erroring = false
+        targetProgress = value.coerceIn(0f, 0.95f)
+        status = NativeLoadingBarStatus.Starting
     }
 
     fun finish() {
+        if (!visible && !active && progress == 0f) return
+        commandVersion += 1L
+        action = NativeLoadingBarAction.Finish
+        visible = true
         active = false
-        error = false
-        progress = 1f
+        erroring = false
+        targetProgress = 1f
+        status = NativeLoadingBarStatus.Finishing
+    }
+
+    fun error() {
+        commandVersion += 1L
+        action = NativeLoadingBarAction.Error
+        visible = true
+        active = false
+        erroring = true
+        targetProgress = 1f
+        status = NativeLoadingBarStatus.Error
     }
 
     fun fail() {
+        error()
+    }
+
+    fun destroy() {
+        commandVersion += 1L
+        action = NativeLoadingBarAction.Idle
+        visible = false
         active = false
-        error = true
-        progress = 1f
+        erroring = false
+        progress = 0f
+        targetProgress = 0f
+        status = NativeLoadingBarStatus.Idle
+    }
+
+    internal fun setProgress(value: Float) {
+        progress = value.coerceIn(0f, 1f)
+    }
+
+    internal fun hide() {
+        visible = false
+        active = false
+    }
+
+    internal fun resetIfCurrent(version: Long) {
+        if (version == commandVersion && !visible && !active) {
+            erroring = false
+            progress = 0f
+            targetProgress = 0f
+            status = NativeLoadingBarStatus.Idle
+            action = NativeLoadingBarAction.Idle
+        }
     }
 }
 
@@ -260,22 +441,48 @@ class NativeDiscreteApi internal constructor(
     val notification: NativeNotificationHostState,
     val dialog: NativeDialogHostState,
     val loadingBar: NativeLoadingBarState,
-)
+    val modal: NativeDiscreteModalHostState,
+    val includes: Set<NativeDiscreteApiType>,
+) {
+    val app: NativeDiscreteApp = NativeDiscreteApp(this)
+
+    fun has(type: NativeDiscreteApiType): Boolean {
+        return type in includes
+    }
+
+    fun unmount() {
+        message.destroyAll()
+        notification.destroyAll()
+        dialog.destroyAll()
+        loadingBar.destroy()
+        modal.destroyAll()
+    }
+}
+
+class NativeDiscreteApp internal constructor(private val api: NativeDiscreteApi) {
+    fun unmount() {
+        api.unmount()
+    }
+}
+
+fun createNativeDiscreteApi(
+    includes: Set<NativeDiscreteApiType> = NativeDiscreteApiType.All,
+): NativeDiscreteApi {
+    return NativeDiscreteApi(
+        message = NativeMessageHostState(),
+        notification = NativeNotificationHostState(),
+        dialog = NativeDialogHostState(),
+        loadingBar = NativeLoadingBarState(),
+        modal = NativeDiscreteModalHostState(),
+        includes = includes.toSet(),
+    )
+}
 
 @Composable
-fun rememberNativeDiscreteApi(): NativeDiscreteApi {
-    val message = remember { NativeMessageHostState() }
-    val notification = rememberNativeNotificationHostState()
-    val dialog = remember { NativeDialogHostState() }
-    val loadingBar = remember { NativeLoadingBarState() }
-    return remember(message, notification, dialog, loadingBar) {
-        NativeDiscreteApi(
-            message = message,
-            notification = notification,
-            dialog = dialog,
-            loadingBar = loadingBar,
-        )
-    }
+fun rememberNativeDiscreteApi(
+    includes: Set<NativeDiscreteApiType> = NativeDiscreteApiType.All,
+): NativeDiscreteApi {
+    return remember(includes) { createNativeDiscreteApi(includes) }
 }
 
 @Composable
@@ -285,41 +492,82 @@ fun NativeDiscreteHost(
     config: NativeConfig? = null,
     messagePlacement: NativeMessagePlacement = NativeMessagePlacement.Top,
     notificationPlacement: NativeNotificationPlacement = NativeNotificationPlacement.TopRight,
+    loadingBarModifier: Modifier = Modifier,
+    loadingBarStyle: NativeLoadingBarStyle = NativeLoadingBarStyle(),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val hostContent: @Composable () -> Unit = {
         Box(modifier = modifier.fillMaxSize()) {
             content()
-            NativeMessageViewport(
-                messages = api.message.items,
-                onDismiss = api.message::destroy,
-                placement = messagePlacement,
-            )
-            NativeNotificationViewport(
-                items = api.notification.items,
-                onDismiss = api.notification::destroy,
-                placement = notificationPlacement,
-            )
-            NativeDiscreteLoadingBar(api.loadingBar)
-            api.dialog.items.forEach { item ->
-                NativeDialog(
-                    show = true,
-                    title = item.title,
-                    content = item.content,
-                    confirmText = item.confirmText,
-                    cancelText = item.cancelText,
-                    closable = item.closable,
-                    closeOnEsc = item.closeOnEsc,
-                    closeOnClickOutside = item.closeOnClickOutside,
-                    onConfirm = {
-                        item.onConfirm?.invoke()
-                        api.dialog.destroy(item.id)
-                    },
-                    onCancel = {
-                        item.onCancel?.invoke()
-                        api.dialog.destroy(item.id)
-                    },
+            if (api.has(NativeDiscreteApiType.Message)) {
+                NativeMessageViewport(
+                    messages = api.message.items,
+                    onDismiss = api.message::destroy,
+                    placement = messagePlacement,
                 )
+            }
+            if (api.has(NativeDiscreteApiType.Notification)) {
+                NativeNotificationViewport(
+                    items = api.notification.items,
+                    onDismiss = api.notification::destroy,
+                    placement = notificationPlacement,
+                )
+            }
+            if (api.has(NativeDiscreteApiType.LoadingBar)) {
+                NativeDiscreteLoadingBar(
+                    state = api.loadingBar,
+                    modifier = loadingBarModifier,
+                    style = loadingBarStyle,
+                )
+            }
+            if (api.has(NativeDiscreteApiType.Dialog)) {
+                api.dialog.items.forEach { item ->
+                    NativeDialog(
+                        show = true,
+                        title = item.title,
+                        content = item.content,
+                        confirmText = item.confirmText,
+                        cancelText = item.cancelText,
+                        closable = item.closable,
+                        closeOnEsc = item.closeOnEsc,
+                        closeOnClickOutside = item.closeOnClickOutside,
+                        onConfirm = {
+                            item.onConfirm?.invoke()
+                            api.dialog.destroy(item.id)
+                        },
+                        onCancel = {
+                            item.onCancel?.invoke()
+                            api.dialog.destroy(item.id)
+                        },
+                        onDismissRequest = {
+                            item.onCancel?.invoke()
+                            api.dialog.destroy(item.id)
+                        },
+                    )
+                }
+            }
+            if (api.has(NativeDiscreteApiType.Modal)) {
+                api.modal.items.forEach { item ->
+                    val closeModal = {
+                        item.onClose?.invoke()
+                        api.modal.destroy(item.id)
+                    }
+                    NativeDialog(
+                        show = true,
+                        title = item.title,
+                        content = item.content,
+                        showIcon = false,
+                        closable = item.closable,
+                        closeOnEsc = item.closeOnEsc,
+                        maskClosable = item.maskClosable,
+                        body = item.body,
+                        onClose = {
+                            closeModal()
+                            false
+                        },
+                        onDismissRequest = closeModal,
+                    )
+                }
             }
         }
     }
@@ -331,25 +579,78 @@ fun NativeDiscreteHost(
 }
 
 @Composable
-private fun BoxScope.NativeDiscreteLoadingBar(state: NativeLoadingBarState) {
+private fun BoxScope.NativeDiscreteLoadingBar(
+    state: NativeLoadingBarState,
+    modifier: Modifier,
+    style: NativeLoadingBarStyle,
+) {
     val palette = NativeThemeDefaults.palette
-    val motion = NativeThemeDefaults.motion
-    val widthFraction by animateFloatAsState(
-        targetValue = state.progress.coerceIn(0f, 1f),
-        animationSpec = tween(motion.durationMid),
-        label = "nativeDiscreteLoadingBarProgress",
-    )
+    val progress = remember { Animatable(state.progress.coerceIn(0f, 1f)) }
+    LaunchedEffect(state.commandVersion) {
+        val version = state.commandVersion
+        when (state.action) {
+            NativeLoadingBarAction.Idle -> Unit
+            NativeLoadingBarAction.Start -> {
+                progress.snapTo(0f)
+                state.setProgress(0f)
+                progress.animateTo(
+                    targetValue = state.targetProgress,
+                    animationSpec = tween(durationMillis = 4000, easing = LinearEasing),
+                ) {
+                    state.setProgress(value)
+                }
+            }
+
+            NativeLoadingBarAction.Update -> {
+                progress.animateTo(
+                    targetValue = state.targetProgress,
+                    animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+                ) {
+                    state.setProgress(value)
+                }
+            }
+
+            NativeLoadingBarAction.Finish,
+            NativeLoadingBarAction.Error -> {
+                if (state.action == NativeLoadingBarAction.Error && progress.value == 0f) {
+                    progress.snapTo(1f)
+                    state.setProgress(1f)
+                } else {
+                    progress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 200, easing = LinearEasing),
+                    ) {
+                        state.setProgress(value)
+                    }
+                }
+                if (version == state.commandVersion) {
+                    state.hide()
+                    delay(800)
+                    state.resetIfCurrent(version)
+                    progress.snapTo(state.progress)
+                }
+            }
+        }
+    }
     AnimatedVisibility(
-        visible = state.active || state.progress >= 1f,
-        enter = fadeIn(tween(motion.durationFast)),
-        exit = fadeOut(tween(motion.durationMid)),
-        modifier = Modifier.align(Alignment.TopStart),
+        visible = state.visible,
+        enter = fadeIn(tween(300)),
+        exit = fadeOut(tween(800)),
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .then(modifier),
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(widthFraction)
-                .height(2.dp)
-                .background(if (state.error) palette.error else palette.primary),
+                .fillMaxWidth(progress.value.coerceIn(0f, 1f))
+                .height(style.height)
+                .background(
+                    if (state.erroring) {
+                        style.errorColor ?: palette.error
+                    } else {
+                        style.loadingColor ?: palette.primary
+                    },
+                ),
         )
     }
 }

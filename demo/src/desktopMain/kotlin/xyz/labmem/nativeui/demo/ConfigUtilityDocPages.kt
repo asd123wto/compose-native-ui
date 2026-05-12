@@ -51,7 +51,9 @@ import xyz.labmem.nativeui.components.rememberNativeVirtualListState
 import xyz.labmem.nativeui.theme.NativeConfig
 import xyz.labmem.nativeui.theme.NativeComponentThemeOverrides
 import xyz.labmem.nativeui.theme.NativeConfigProvider
+import xyz.labmem.nativeui.theme.NativeDarkPalette
 import xyz.labmem.nativeui.theme.NativeMetricsOverrides
+import xyz.labmem.nativeui.theme.NativeLightPalette
 import xyz.labmem.nativeui.theme.NativePaletteOverrides
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.nativeui.theme.NativeThemeOverrides
@@ -87,27 +89,7 @@ fun ElementPageAdvanced() {
                             """.trimIndent(),
                         ) {
                             var dark by remember { mutableStateOf(false) }
-                            val basePalette = NativeThemeDefaults.palette
-                            val scopedPalette = if (dark) {
-                                basePalette.copy(
-                                    isDark = true,
-                                    body = Color(0xFF101014),
-                                    card = Color(0xFF18181C),
-                                    cardAlt = Color(0xFF24242A),
-                                    cardPressed = Color(0x17FFFFFF),
-                                    border = Color(0x3DFFFFFF),
-                                    borderHover = Color(0xFF63E2B7),
-                                    text = Color(0xFFD1D1D6),
-                                    textMuted = Color(0xFF85858A),
-                                    textDisabled = Color(0xFF616166),
-                                    primary = Color(0xFF63E2B7),
-                                    primaryHover = Color(0xFF7FE7C4),
-                                    primaryPressed = Color(0xFF5ACEA7),
-                                    primarySuppl = Color(0xFF2A947D),
-                                )
-                            } else {
-                                basePalette.copy(isDark = false)
-                            }
+                            val scopedPalette = if (dark) NativeDarkPalette else NativeLightPalette
 
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 DocDemoRow {
@@ -317,29 +299,7 @@ fun GlobalStylePageAdvanced() {
                             """.trimIndent(),
                         ) {
                             var dark by remember { mutableStateOf(false) }
-                            val basePalette = NativeThemeDefaults.palette
-                            val scopedPalette = if (dark) {
-                                basePalette.copy(
-                                    isDark = true,
-                                    body = Color(0xFF101014),
-                                    card = Color(0xFF18181C),
-                                    cardAlt = Color(0xFF24242A),
-                                    text = Color(0xFFD1D1D6),
-                                    textMuted = Color(0xFF85858A),
-                                    primary = Color(0xFF63E2B7),
-                                    primaryHover = Color(0xFF7FE7C4),
-                                    primaryPressed = Color(0xFF5ACEA7),
-                                )
-                            } else {
-                                basePalette.copy(
-                                    isDark = false,
-                                    body = Color(0xFFFFFFFF),
-                                    card = Color(0xFFFFFFFF),
-                                    cardAlt = Color(0xFFFAFAFC),
-                                    text = Color(0xFF333639),
-                                    textMuted = Color(0xFF767C82),
-                                )
-                            }
+                            val scopedPalette = if (dark) NativeDarkPalette else NativeLightPalette
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 DocDemoRow {
                                     NativeButton(
@@ -620,8 +580,11 @@ fun DiscretePageAdvanced() {
         item {
             DocPageHeader(
                 title = "脱离上下文的 API",
-                subtitle = "如果你想在 setup 外使用 useDialog、useMessage、useNotification、useLoadingBar，可以通过 createDiscreteApi 来构建对应的 API。",
+                subtitle = "如果你想在 setup 外使用 useDialog、useMessage、useNotification、useLoadingBar、useModal，可以通过 createDiscreteApi 来构建对应的 API。",
             )
+        }
+        item {
+            DiscreteNotice()
         }
         item {
             DocSection(title = "组件示例") {
@@ -632,19 +595,37 @@ fun DiscretePageAdvanced() {
                             description = "使用 createDiscreteApi 来创建一系列 API。",
                             code = """
                                 val api = rememberNativeDiscreteApi()
+                                var dark by remember { mutableStateOf(false) }
+                                val scope = rememberCoroutineScope()
+                                // 离散 API 不会自动继承外层 provider，需要手动同步配置。
+                                val config = NativeConfig(
+                                    palette = if (dark) NativeDarkPalette else NativeLightPalette
+                                )
                                 
                                 NativeDiscreteHost(api = api, config = config) {
-                                    NativeButton(text = "message") {
-                                        api.message.info("Message")
-                                    }
-                                    NativeButton(text = "notification") {
-                                        api.notification.open(title = "Notification")
-                                    }
-                                    NativeButton(text = "dialog") {
-                                        api.dialog.open(title = "Dialog", content = "")
-                                    }
-                                    NativeButton(text = "loadingBar") {
-                                        api.loadingBar.start()
+                                    NativeSpace {
+                                        NativeButton(text = "theme: ${'$'}{if (dark) "dark" else "light"}") {
+                                            dark = !dark
+                                        }
+                                        NativeButton(text = "message") {
+                                            api.message.info("Message")
+                                        }
+                                        NativeButton(text = "notification") {
+                                            api.notification.open(title = "Notification")
+                                        }
+                                        NativeButton(text = "dialog") {
+                                            api.dialog.open(title = "Dialog", content = "")
+                                        }
+                                        NativeButton(text = "loadingBar") {
+                                            api.loadingBar.start()
+                                            scope.launch {
+                                                kotlinx.coroutines.delay(1000)
+                                                api.loadingBar.finish()
+                                            }
+                                        }
+                                        NativeButton(text = "modal") {
+                                            api.modal.open(title = "Modal")
+                                        }
                                     }
                                 }
                             """.trimIndent(),
@@ -652,48 +633,32 @@ fun DiscretePageAdvanced() {
                             val api = rememberNativeDiscreteApi()
                             var dark by remember { mutableStateOf(false) }
                             val scope = rememberCoroutineScope()
-                            val basePalette = NativeThemeDefaults.palette
-                            val hostPalette = if (dark) {
-                                basePalette.copy(
-                                    isDark = true,
-                                    body = Color(0xFF101014),
-                                    card = Color(0xFF18181C),
-                                    cardAlt = Color(0xFF24242A),
-                                    border = Color(0x3DFFFFFF),
-                                    text = Color(0xFFD1D1D6),
-                                    textMuted = Color(0xFF85858A),
-                                    primary = Color(0xFF63E2B7),
-                                    primaryHover = Color(0xFF7FE7C4),
-                                    primaryPressed = Color(0xFF5ACEA7),
-                                    primarySuppl = Color(0xFF2A947D),
-                                )
-                            } else {
-                                basePalette.copy(isDark = false)
-                            }
+                            val hostPalette = if (dark) NativeDarkPalette else NativeLightPalette
                             NativeDiscreteHost(
                                 api = api,
                                 config = NativeConfig(palette = hostPalette),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(236.dp)
-                                    .background(NativeThemeDefaults.palette.cardAlt, RoundedCornerShape(6.dp))
-                                    .border(1.dp, NativeThemeDefaults.palette.border, RoundedCornerShape(6.dp)),
+                                    .background(hostPalette.cardAlt, RoundedCornerShape(6.dp))
+                                    .border(1.dp, hostPalette.border, RoundedCornerShape(6.dp)),
                             ) {
                                 NativeSpace(
                                     modifier = Modifier.padding(16.dp),
                                     size = 10.dp,
                                 ) {
-                                    NativeButton(text = "theme: ${if (dark) "dark" else "light"}", onClick = { dark = !dark })
-                                    NativeButton(text = "message", onClick = { api.message.info("Message") })
-                                    NativeButton(text = "notification", onClick = { api.notification.open(title = "Notification") })
-                                    NativeButton(text = "dialog", onClick = { api.dialog.open(title = "Dialog", content = "") })
-                                    NativeButton(text = "loadingBar", onClick = {
+                                    NativeButton(text = demoStaticText("theme: {mode}", mapOf("mode" to if (dark) "dark" else "light")), onClick = { dark = !dark })
+                                    NativeButton(text = demoStaticText("message"), onClick = { api.message.info("Message") })
+                                    NativeButton(text = demoStaticText("notification"), onClick = { api.notification.open(title = "Notification") })
+                                    NativeButton(text = demoStaticText("dialog"), onClick = { api.dialog.open(title = "Dialog", content = "") })
+                                    NativeButton(text = demoStaticText("loadingBar"), onClick = {
                                         api.loadingBar.start()
                                         scope.launch {
                                             kotlinx.coroutines.delay(1000)
                                             api.loadingBar.finish()
                                         }
                                     })
+                                    NativeButton(text = demoStaticText("modal"), onClick = { api.modal.open(title = "Modal") })
                                 }
                             }
                         },
@@ -705,14 +670,104 @@ fun DiscretePageAdvanced() {
             DocApiSection(
                 title = "createDiscreteApi",
                 rows = listOf(
-                    DocApiRow("rememberNativeDiscreteApi", "() -> NativeDiscreteApi", "-", "创建离散 message / dialog / notification / loadingBar API"),
-                    DocApiRow("NativeDiscreteHost", "@Composable", "-", "挂载离散 API 的渲染容器"),
-                    DocApiRow("config", "NativeConfig?", "null", "手动同步 Config Provider 配置"),
-                    DocApiRow("messagePlacement", "NativeMessagePlacement", "Top", "消息的显示位置"),
-                    DocApiRow("notificationPlacement", "NativeNotificationPlacement", "TopRight", "通知的显示位置"),
+                    DocApiRow("createNativeDiscreteApi", "(includes) -> NativeDiscreteApi", "NativeDiscreteApiType.All", "在组合外创建离散 message / dialog / notification / loadingBar / modal API"),
+                    DocApiRow("rememberNativeDiscreteApi", "(includes) -> NativeDiscreteApi", "NativeDiscreteApiType.All", "在组合中记住离散 API，避免重组时重复创建 Host 状态"),
+                    DocApiRow("NativeDiscreteApi.includes", "Set<NativeDiscreteApiType>", "all", "对齐 Naive UI includes；Host 只渲染被包含的 API"),
+                    DocApiRow("NativeDiscreteApi.app", "NativeDiscreteApp", "-", "Compose 映射；提供 unmount 清理能力，不对应真实 Vue App"),
+                    DocApiRow("NativeDiscreteApi.unmount", "() -> Unit", "-", "清空 message、notification、dialog、loadingBar 和 modal 队列"),
                 ),
             )
         }
+        item {
+            DocApiSection(
+                title = "NativeDiscreteApiType",
+                rows = listOf(
+                    DocApiRow("All", "Set<NativeDiscreteApiType>", "-", "包含全部离散 API 的默认集合"),
+                    DocApiRow("Message", "NativeDiscreteApiType", "-", "创建并挂载 message API"),
+                    DocApiRow("Dialog", "NativeDiscreteApiType", "-", "创建并挂载 dialog API"),
+                    DocApiRow("Notification", "NativeDiscreteApiType", "-", "创建并挂载 notification API"),
+                    DocApiRow("LoadingBar", "NativeDiscreteApiType", "-", "创建并挂载 loadingBar API"),
+                    DocApiRow("Modal", "NativeDiscreteApiType", "-", "创建并挂载 modal API"),
+                ),
+            )
+        }
+        item {
+            DocApiSection(
+                title = "NativeDiscreteHost Props",
+                rows = listOf(
+                    DocApiRow("api", "NativeDiscreteApi", "required", "需要挂载的离散 API"),
+                    DocApiRow("modifier", "Modifier", "Modifier", "Host 的 Compose 容器修饰符，决定浮层可用区域"),
+                    DocApiRow("config", "NativeConfig?", "null", "手动同步 Config Provider 配置"),
+                    DocApiRow("messagePlacement", "NativeMessagePlacement", "Top", "消息的显示位置，对应 messageProviderProps.placement"),
+                    DocApiRow("notificationPlacement", "NativeNotificationPlacement", "TopRight", "通知的显示位置，对应 notificationProviderProps.placement"),
+                    DocApiRow("loadingBarStyle", "NativeLoadingBarStyle", "-", "对应 loadingBarProviderProps.loadingBarStyle 的 Compose 映射"),
+                    DocApiRow("loadingBarModifier", "Modifier", "Modifier", "对应 containerClass/containerStyle 的 Compose 映射"),
+                ),
+            )
+        }
+        item {
+            DocApiSection(
+                title = "LoadingBar Methods",
+                rows = listOf(
+                    DocApiRow("start", "() -> Unit", "-", "开始加载条，宽度从 0% 线性推进到 80%"),
+                    DocApiRow("finish", "() -> Unit", "-", "以 0.2s 推进到 100%，随后按 Naive UI 的 0.8s 离场淡出"),
+                    DocApiRow("error", "() -> Unit", "-", "切换为错误色并完成离场"),
+                    DocApiRow("fail", "() -> Unit", "-", "兼容别名；等同于 error"),
+                    DocApiRow("update", "(Float) -> Unit", "-", "Compose 扩展；手动设置 0% 到 95% 的中间进度"),
+                ),
+            )
+        }
+        item {
+            DocApiSection(
+                title = "NativeLoadingBarStyle Props",
+                rows = listOf(
+                    DocApiRow("loadingColor", "Color?", "null", "加载状态颜色；null 时使用当前主题 primary"),
+                    DocApiRow("errorColor", "Color?", "null", "错误状态颜色；null 时使用当前主题 error"),
+                    DocApiRow("height", "Dp", "2.dp", "加载条高度，对齐 Naive UI 默认 2px"),
+                ),
+            )
+        }
+        item {
+            DocApiSection(
+                title = "NativeDiscreteModalHostState Methods",
+                rows = listOf(
+                    DocApiRow("create", "(NativeDiscreteModalItem) -> Long", "-", "创建一个离散 modal 项"),
+                    DocApiRow("open", "(title, content, body...) -> Long", "-", "打开 card preset 语义的 modal"),
+                    DocApiRow("destroy", "(id) -> Unit", "-", "关闭指定 modal"),
+                    DocApiRow("destroyAll", "() -> Unit", "-", "关闭全部 modal"),
+                ),
+            )
+        }
+        item {
+            DocApiSection(
+                title = "Compose 差异",
+                rows = listOf(
+                    DocApiRow("configProviderProps", "NativeConfig", "-", "Compose 使用 NativeConfig 手动同步主题、语言和组件默认值"),
+                    DocApiRow("messageProviderProps / notificationProviderProps", "Host 参数", "-", "位置等 Provider 参数通过 NativeDiscreteHost 的显式参数传入"),
+                    DocApiRow("modal", "NativeDiscreteModalHostState", "-", "当前只覆盖 Naive UI modal card preset 的最小离散调用；完整 Modal 组件后续单独稳态"),
+                    DocApiRow("to / containerClass / containerStyle", "Modifier", "-", "DOM 挂载点和 class/style 在 Compose 中由 Host 所在位置与 Modifier 表达"),
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiscreteNotice() {
+    val palette = NativeThemeDefaults.palette
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.warning.copy(alpha = if (palette.isDark) 0.16f else 0.10f), RoundedCornerShape(4.dp))
+            .border(1.dp, palette.warning.copy(alpha = if (palette.isDark) 0.36f else 0.22f), RoundedCornerShape(4.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            text = demoText("脱离上下文的 API 不会受当前页面 n-xxx-provider 的影响。如果需要共享主题、语言或组件默认值，需要手动同步配置；同时不要在频繁重组的位置反复创建离散 API。"),
+            color = palette.text,
+            lineHeight = 20.sp,
+            fontSize = 13.sp,
+        )
     }
 }
 

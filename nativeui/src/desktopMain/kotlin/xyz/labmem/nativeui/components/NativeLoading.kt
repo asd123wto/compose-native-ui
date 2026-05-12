@@ -1,14 +1,16 @@
 package xyz.labmem.nativeui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -17,19 +19,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.Text
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +40,11 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
+/**
+ * 基础加载圆环，供 Spin、Button、Message 等组件复用。
+ *
+ * strokeWidth 使用绘制像素；Spin 自身会先把 Naive UI 的相对线宽换算成这个值。
+ */
 @Composable
 fun NativeLoadingSpinner(
     modifier: Modifier = Modifier,
@@ -48,9 +56,9 @@ fun NativeLoadingSpinner(
     scale: Float = 1f,
     trackAlpha: Float = 0f,
 ) {
-    val resolvedDurationMillis = durationMillis ?: NativeThemeDefaults.motion.durationSlow
-    val safeScale = scale.coerceAtLeast(0.6f)
-    val safeStroke = strokeWidth.coerceIn(1f, 5f)
+    val resolvedDurationMillis = (durationMillis ?: NativeThemeDefaults.motion.durationSlow).coerceAtLeast(1)
+    val safeScale = scale.coerceAtLeast(0.01f)
+    val safeStroke = strokeWidth.coerceAtLeast(0.6f)
     val safeSweep = sweepAngle.coerceIn(20f, 340f)
     val safeTrackAlpha = trackAlpha.coerceIn(0f, 1f)
 
@@ -61,24 +69,35 @@ fun NativeLoadingSpinner(
         animationSpec = infiniteRepeatable(animation = tween(resolvedDurationMillis, easing = LinearEasing)),
         label = "nativeLoadingSpinnerPhase",
     )
+    val containerPhase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(NativeBaseLoadingContainerDurationMillis, easing = LinearEasing)),
+        label = "nativeLoadingSpinnerContainerPhase",
+    )
 
     val headRotation = 270f * phase
     val arcRotation = lerpThreeStops(phase, 0f, 135f, 450f)
     val dashOffsetFactor = lerpThreeStops(phase, 5.67f, 1.42f, 5.67f)
+    val containerRotation = 360f * containerPhase
 
     Canvas(
         modifier = modifier
-            .padding((safeStroke * 0.5f).dp)
             .size(size)
-            .scale(safeScale)
+            .graphicsLayer {
+                scaleX = safeScale
+                scaleY = safeScale
+            }
     ) {
-        val radius = (minOf(this.size.width, this.size.height) / 2f) - safeStroke / 2f
+        val minDimension = minOf(this.size.width, this.size.height).coerceAtLeast(1f)
+        val stroke = safeStroke.coerceAtMost(minDimension)
+        val radius = (minDimension / 2f - stroke / 2f).coerceAtLeast(0.1f)
         val circumference = (2f * PI.toFloat() * radius).coerceAtLeast(1f)
         val dashArrayLength = 5.67f * radius
         val dashOffsetLength = dashOffsetFactor * radius
         val dynamicSweep = (((dashArrayLength - dashOffsetLength).coerceAtLeast(0f) / circumference) * 360f)
             .coerceIn(8f, safeSweep)
-        val start = headRotation + arcRotation - 90f
+        val start = containerRotation + headRotation + arcRotation - 90f
 
         if (safeTrackAlpha > 0f) {
             drawArc(
@@ -86,7 +105,7 @@ fun NativeLoadingSpinner(
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
-                style = Stroke(width = safeStroke, cap = StrokeCap.Round),
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
             )
         }
 
@@ -95,10 +114,14 @@ fun NativeLoadingSpinner(
             startAngle = start,
             sweepAngle = dynamicSweep,
             useCenter = false,
-            style = Stroke(width = safeStroke, cap = StrokeCap.Round),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
         )
     }
 }
+
+private const val NativeBaseLoadingContainerDurationMillis = 3000
+private const val NativeSpinCustomIconRotateDurationMillis = 2000
+private const val NativeSpinContentSpinningOpacity = 0.5f
 
 private fun lerpThreeStops(phase: Float, start: Float, middle: Float, end: Float): Float {
     val p = phase.coerceIn(0f, 1f)
@@ -111,101 +134,161 @@ private fun lerpThreeStops(phase: Float, start: Float, middle: Float, end: Float
     }
 }
 
+/**
+ * Naive UI Spin 的 Compose 映射。
+ *
+ * 直接使用时始终显示加载图标；只有包裹内容时，show/spinning/delayMillis 才会控制覆盖态。
+ */
 @Composable
 fun NativeSpin(
     modifier: Modifier = Modifier,
     spinning: Boolean = true,
     show: Boolean? = null,
     description: String? = null,
-    size: Dp = 20.dp,
+    size: Dp = NativeThemeDefaults.metrics.heightMedium,
     color: Color = NativeThemeDefaults.palette.primary,
     stroke: Color? = null,
     delayMillis: Int = 0,
     rotateIcon: Boolean = true,
-    strokeWidth: Float = 2.2f,
+    strokeWidth: Float? = null,
+    radius: Float = 100f,
     scale: Float = 1f,
     icon: (@Composable () -> Unit)? = null,
+    descriptionContent: (@Composable () -> Unit)? = null,
+    contentModifier: Modifier = Modifier,
     content: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    val palette = NativeThemeDefaults.palette
-    val metrics = NativeThemeDefaults.metrics
-    val overlayShape = RoundedCornerShape(metrics.radiusLarge)
+    val motion = NativeThemeDefaults.motion
     val actualSpinning = show ?: spinning
     val actualColor = stroke ?: color
-    val actualTrackAlpha = if (palette.isDark) 0.18f else 0.12f
-    var visible by remember(actualSpinning, delayMillis) {
-        mutableStateOf(actualSpinning && delayMillis <= 0)
+    val hasContent = content != null
+    val resolvedStrokeWidth = remember(size, strokeWidth, radius) {
+        nativeSpinStrokeWidthDp(size = size, strokeWidth = strokeWidth, radius = radius)
     }
+    var visible by remember(hasContent) { mutableStateOf(!hasContent || (actualSpinning && delayMillis <= 0)) }
 
-    LaunchedEffect(actualSpinning, delayMillis) {
+    LaunchedEffect(hasContent, actualSpinning, delayMillis) {
+        if (!hasContent) {
+            visible = true
+            return@LaunchedEffect
+        }
         if (!actualSpinning) {
             visible = false
             return@LaunchedEffect
         }
-        if (delayMillis <= 0) {
+        val safeDelay = delayMillis.coerceAtLeast(0)
+        if (safeDelay <= 0) {
             visible = true
             return@LaunchedEffect
         }
         visible = false
-        delay(delayMillis.toLong())
+        delay(safeDelay.toLong())
         if (actualSpinning) {
             visible = true
         }
     }
 
     if (content == null) {
-        if (!visible) return
-        Column(
+        NativeSpinBody(
             modifier = modifier,
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            NativeSpinIndicator(
-                size = size,
-                color = actualColor,
-                strokeWidth = strokeWidth,
-                scale = scale,
-                rotateIcon = rotateIcon,
-                trackAlpha = if (palette.isDark) 0.16f else 0.1f,
-                icon = icon,
-            )
-            NativeSpinDescription(
-                description = description,
-                color = palette.textMuted,
-            )
-        }
+            size = size,
+            color = actualColor,
+            strokeWidth = resolvedStrokeWidth,
+            scale = scale,
+            rotateIcon = rotateIcon,
+            icon = icon,
+            description = description,
+            descriptionContent = descriptionContent,
+        )
         return
     }
 
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (visible) NativeSpinContentSpinningOpacity else 1f,
+        animationSpec = tween(motion.durationMid, easing = FastOutSlowInEasing),
+        label = "nativeSpinContentOpacity",
+    )
+
     Box(modifier = modifier) {
-        content()
+        Box(
+            modifier = contentModifier.graphicsLayer {
+                alpha = contentAlpha
+            },
+            content = content,
+        )
         if (visible) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .background(
-                        color = if (palette.isDark) palette.body.copy(alpha = 0.72f) else palette.body.copy(alpha = 0.74f),
-                        shape = overlayShape,
-                    )
-                    .border(1.dp, palette.border.copy(alpha = 0.6f), overlayShape),
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                event.changes.forEach { it.consume() }
+                            }
+                        }
+                    },
+            )
+        }
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(animationSpec = tween(motion.durationMid, easing = FastOutSlowInEasing)),
+            exit = fadeOut(animationSpec = tween(motion.durationMid, easing = FastOutSlowInEasing)),
+            modifier = Modifier.matchParentSize(),
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    NativeSpinIndicator(
-                        size = size,
-                        color = actualColor,
-                        strokeWidth = strokeWidth + 0.2f,
-                        scale = scale,
-                        rotateIcon = rotateIcon,
-                        trackAlpha = actualTrackAlpha,
-                        icon = icon,
-                    )
+                NativeSpinBody(
+                    size = size,
+                    color = actualColor,
+                    strokeWidth = resolvedStrokeWidth,
+                    scale = scale,
+                    rotateIcon = rotateIcon,
+                    icon = icon,
+                    description = description,
+                    descriptionContent = descriptionContent,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NativeSpinBody(
+    modifier: Modifier = Modifier,
+    size: Dp,
+    color: Color,
+    strokeWidth: Float,
+    scale: Float,
+    rotateIcon: Boolean,
+    icon: (@Composable () -> Unit)?,
+    description: String?,
+    descriptionContent: (@Composable () -> Unit)?,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NativeSpinIndicator(
+            size = size,
+            color = color,
+            strokeWidth = strokeWidth,
+            scale = scale,
+            rotateIcon = rotateIcon,
+            trackAlpha = 0f,
+            icon = icon,
+        )
+        if (description != null || descriptionContent != null) {
+            CompositionLocalProvider(LocalContentColor provides color) {
+                if (descriptionContent != null) {
+                    descriptionContent()
+                } else {
                     NativeSpinDescription(
                         description = description,
-                        color = palette.text,
+                        color = color,
                     )
                 }
             }
@@ -234,14 +317,18 @@ private fun NativeSpinIndicator(
         return
     }
 
-    val motion = NativeThemeDefaults.motion
-    val transition = rememberInfiniteTransition(label = "nativeSpinIcon")
-    val rotation by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(motion.durationSlow, easing = LinearEasing)),
-        label = "nativeSpinIconRotation",
-    )
+    val rotation = if (rotateIcon) {
+        val transition = rememberInfiniteTransition(label = "nativeSpinIcon")
+        val animatedRotation by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(animation = tween(NativeSpinCustomIconRotateDurationMillis, easing = LinearEasing)),
+            label = "nativeSpinIconRotation",
+        )
+        animatedRotation
+    } else {
+        0f
+    }
 
     Box(
         modifier = Modifier
@@ -251,7 +338,9 @@ private fun NativeSpinIndicator(
             },
         contentAlignment = Alignment.Center,
     ) {
-        icon()
+        CompositionLocalProvider(LocalContentColor provides color) {
+            icon()
+        }
     }
 }
 
@@ -264,6 +353,24 @@ private fun NativeSpinDescription(
     Text(
         text = description,
         color = color,
-        fontSize = 13.sp,
+        fontSize = 14.sp,
     )
+}
+
+private fun nativeSpinStrokeWidthDp(
+    size: Dp,
+    strokeWidth: Float?,
+    radius: Float,
+): Float {
+    val safeRadius = radius.coerceAtLeast(1f)
+    val relativeStrokeWidth = strokeWidth ?: nativeSpinDefaultRelativeStrokeWidth(size)
+    return (size.value * relativeStrokeWidth / (safeRadius * 2f)).coerceAtLeast(0.6f)
+}
+
+private fun nativeSpinDefaultRelativeStrokeWidth(size: Dp): Float {
+    return when {
+        size <= 28.dp -> 20f
+        size >= 40.dp -> 16f
+        else -> 18f
+    }
 }
