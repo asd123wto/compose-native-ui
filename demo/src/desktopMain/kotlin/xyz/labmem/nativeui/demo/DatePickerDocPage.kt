@@ -24,6 +24,7 @@ import xyz.labmem.nativeui.components.NativeDatePicker
 import xyz.labmem.nativeui.components.NativeDatePickerAction
 import xyz.labmem.nativeui.components.NativeDatePickerDisabledTime
 import xyz.labmem.nativeui.components.NativeDatePickerType
+import xyz.labmem.nativeui.components.NativeDateRangePosition
 import xyz.labmem.nativeui.components.NativeForm
 import xyz.labmem.nativeui.components.NativeFormItem
 import xyz.labmem.nativeui.components.NativeFormRule
@@ -359,15 +360,19 @@ fun DatePickerPageAdvanced(
                 },
                 datePickerCard("默认时间", "可以设定选择日期后默认使用的时间。", {
                     """
+                    // 固定默认时间：选择日期后补上指定时分秒。
                     NativeDatePicker(
                         type = NativeDatePickerType.Datetime,
                         clearable = true,
                         defaultTime = "13:22:11",
                     )
+                    // 动态默认时间：根据选择日期和范围位置返回默认时分秒。
                     NativeDatePicker(
                         type = NativeDatePickerType.Datetime,
                         clearable = true,
-                        defaultTime = "16:00:00",
+                        defaultTimeResolver = { timestamp, _, _ ->
+                            if (timestamp < System.currentTimeMillis()) "23:59:59" else "00:00:00"
+                        },
                     )
                     NativeDatePicker(
                         type = NativeDatePickerType.Datetimerange,
@@ -378,7 +383,13 @@ fun DatePickerPageAdvanced(
                 }) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeDatePicker(type = NativeDatePickerType.Datetime, clearable = true, defaultTime = "13:22:11")
-                        NativeDatePicker(type = NativeDatePickerType.Datetime, clearable = true, defaultTime = "16:00:00")
+                        NativeDatePicker(
+                            type = NativeDatePickerType.Datetime,
+                            clearable = true,
+                            defaultTimeResolver = { timestamp, _, _ ->
+                                if (timestamp < System.currentTimeMillis()) "23:59:59" else "00:00:00"
+                            },
+                        )
                         NativeDatePicker(type = NativeDatePickerType.Datetimerange, clearable = true, rangeDefaultTime = "13:22:11" to "16:00:00")
                     }
                 },
@@ -424,6 +435,18 @@ fun DatePickerPageAdvanced(
                             )
                         },
                     )
+                    NativeDatePicker(
+                        type = NativeDatePickerType.Daterange,
+                        defaultValue = System.currentTimeMillis() to (System.currentTimeMillis() + 86400000L),
+                        isRangeDateDisabled = { ts, position, range ->
+                            val day = 24 * 60 * 60 * 1000L
+                            range != null && if (position == NativeDateRangePosition.Start) {
+                                range.second - ts <= day * 6
+                            } else {
+                                ts - range.first <= day * 6
+                            }
+                        },
+                    )
                     """.trimIndent()
                 }) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -447,6 +470,18 @@ fun DatePickerPageAdvanced(
                                 )
                             },
                         )
+                        NativeDatePicker(
+                            type = NativeDatePickerType.Daterange,
+                            defaultValue = System.currentTimeMillis() to (System.currentTimeMillis() + 86400000L),
+                            isRangeDateDisabled = { ts, position, range ->
+                                val day = 24 * 60 * 60 * 1000L
+                                range != null && if (position == NativeDateRangePosition.Start) {
+                                    range.second - ts <= day * 6
+                                } else {
+                                    ts - range.first <= day * 6
+                                }
+                            },
+                        )
                     }
                 },
                 datePickerCard("操作", "不同类型支持不同的底部操作。", {
@@ -466,33 +501,54 @@ fun DatePickerPageAdvanced(
                 },
                 datePickerCard("快捷选项", "支持自定义快捷按钮。", {
                     """
+                    var ts1 by remember { mutableStateOf<Any?>(null) }
+                    var ts2 by remember { mutableStateOf<Any?>(1183135260000L) }
+                    var range1 by remember { mutableStateOf<Any?>(null) }
+                    var range2 by remember { mutableStateOf<Any?>(null) }
                     val shortcuts = mapOf(
+                        "亲爱的生日" to 1631203200000L,
+                        "派对日" to 1629216000000L,
                         "昨天" to { System.currentTimeMillis() - 24 * 60 * 60 * 1000L },
                     )
-                    NativeDatePicker(type = NativeDatePickerType.Date, shortcuts = shortcuts)
-                    NativeDatePicker(type = NativeDatePickerType.Datetime, shortcuts = shortcuts)
+                    val rangeShortcuts = mapOf(
+                        "快乐假期" to (1629216000000L to 1631203200000L),
+                        "近 2 小时" to {
+                            val now = System.currentTimeMillis()
+                            now - 2 * 60 * 60 * 1000L to now
+                        },
+                    )
+                    // 悬浮快捷按钮会先预览候选值，点击后才提交。
+                    NativeDatePicker(value = ts1, onUpdateValue = { raw, _ -> ts1 = raw }, type = NativeDatePickerType.Date, shortcuts = shortcuts)
+                    NativeDatePicker(value = ts2, onUpdateValue = { raw, _ -> ts2 = raw }, type = NativeDatePickerType.Datetime, shortcuts = shortcuts)
+                    NativeDatePicker(value = range1, onUpdateValue = { raw, _ -> range1 = raw }, type = NativeDatePickerType.Daterange, shortcuts = rangeShortcuts, updateValueOnClose = true)
+                    NativeDatePicker(value = range2, onUpdateValue = { raw, _ -> range2 = raw }, type = NativeDatePickerType.Datetimerange, shortcuts = rangeShortcuts)
                     """.trimIndent()
                 }) {
+                    var ts1 by remember { mutableStateOf<Any?>(null) }
+                    var ts2 by remember { mutableStateOf<Any?>(1183135260000L) }
+                    var range1 by remember { mutableStateOf<Any?>(null) }
+                    var range2 by remember { mutableStateOf<Any?>(null) }
                     val shortcuts = remember {
                         mapOf<String, Any>(
-                            "昨天" to { System.currentTimeMillis() - 24 * 60 * 60 * 1000L },
+                            "亲爱的生日" to 1631203200000L,
                             "派对日" to 1629216000000L,
+                            "昨天" to { System.currentTimeMillis() - 24 * 60 * 60 * 1000L },
                         )
                     }
                     val rangeShortcuts = remember {
                         mapOf<String, Any>(
-                            "暑期" to (1629216000000L to 1631203200000L),
-                            "近2时" to {
+                            "快乐假期" to (1629216000000L to 1631203200000L),
+                            "近 2 小时" to {
                                 val now = System.currentTimeMillis()
                                 now - 2 * 60 * 60 * 1000L to now
                             },
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NativeDatePicker(type = NativeDatePickerType.Date, shortcuts = shortcuts)
-                        NativeDatePicker(type = NativeDatePickerType.Datetime, shortcuts = shortcuts)
-                        NativeDatePicker(type = NativeDatePickerType.Daterange, shortcuts = rangeShortcuts, updateValueOnClose = true)
-                        NativeDatePicker(type = NativeDatePickerType.Datetimerange, shortcuts = rangeShortcuts)
+                        NativeDatePicker(value = ts1, onUpdateValue = { raw, _ -> ts1 = raw }, type = NativeDatePickerType.Date, shortcuts = shortcuts)
+                        NativeDatePicker(value = ts2, onUpdateValue = { raw, _ -> ts2 = raw }, type = NativeDatePickerType.Datetime, shortcuts = shortcuts)
+                        NativeDatePicker(value = range1, onUpdateValue = { raw, _ -> range1 = raw }, type = NativeDatePickerType.Daterange, shortcuts = rangeShortcuts, updateValueOnClose = true)
+                        NativeDatePicker(value = range2, onUpdateValue = { raw, _ -> range2 = raw }, type = NativeDatePickerType.Datetimerange, shortcuts = rangeShortcuts)
                     }
                 },
                 datePickerCard("事件", "blur、update:value、clear 和 confirm 都会回调。", {
@@ -519,7 +575,7 @@ fun DatePickerPageAdvanced(
                         NativeSwitch(value = disabled, onValueChange = { disabled = it as Boolean })
                     }
                 },
-                datePickerCard("格式化", "用 format 改变展示文本。", {
+                datePickerCard("格式化", "用 format 改变输入框文本，也可以调整面板标题和星期文本。", {
                     """
                     var one by remember { mutableStateOf<Any?>(null) }
                     var two by remember { mutableStateOf<Any?>(1183135260000L) }
@@ -537,6 +593,13 @@ fun DatePickerPageAdvanced(
                         format = "yyyy/MM/dd - HH:mm",
                         clearable = true,
                     )
+                    NativeDatePicker(
+                        type = NativeDatePickerType.Date,
+                        calendarDayFormat = "E",
+                        calendarHeaderMonthFormat = "MMM",
+                        calendarHeaderYearFormat = "yyyy",
+                        calendarHeaderMonthBeforeYear = true,
+                    )
                     """.trimIndent()
                 }) {
                     var one by remember { mutableStateOf<Any?>(null) }
@@ -544,6 +607,13 @@ fun DatePickerPageAdvanced(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeDatePicker(value = one, onUpdateValue = { raw, _ -> one = raw }, type = NativeDatePickerType.Datetime, format = "yyyy/MM/dd - HH:mm", clearable = true)
                         NativeDatePicker(value = two, onUpdateValue = { raw, _ -> two = raw }, type = NativeDatePickerType.Datetime, format = "yyyy/MM/dd - HH:mm", clearable = true)
+                        NativeDatePicker(
+                            type = NativeDatePickerType.Date,
+                            calendarDayFormat = "E",
+                            calendarHeaderMonthFormat = "MMM",
+                            calendarHeaderYearFormat = "yyyy",
+                            calendarHeaderMonthBeforeYear = true,
+                        )
                     }
                 },
                 datePickerCard("额外内容", "使用 footer 插槽追加面板底部内容。", {
@@ -576,7 +646,7 @@ fun DatePickerPageAdvanced(
                         NativeDatePicker(status = NativeStatus.Error)
                     }
                 },
-                datePickerCard("Form Debug", "在表单中配合校验规则使用日期选择器。", {
+                datePickerCard("表单校验", "在表单中配合校验规则使用日期选择器。", {
                     """
                     var date by remember { mutableStateOf<Any?>(null) }
                     NativeForm {
@@ -628,13 +698,24 @@ fun DatePickerPageAdvanced(
                     }
                     DateValueText(date)
                 },
-                datePickerCard("图标", "支持 dateIcon 和 separatorContent。", {
+                datePickerCard("图标", "支持输入框图标、范围分隔图标和面板翻页图标。", {
                     """
                     NativeDatePicker(
                         value = null,
                         onUpdateValue = { _, _ -> },
                         type = NativeDatePickerType.Date,
                         dateIcon = { DatePickerSvgIcon("ionicons5:RocketOutline") },
+                        prevYearIcon = { DatePickerSvgIcon("ionicons5:ChevronBackCircle") },
+                        prevMonthIcon = { DatePickerSvgIcon("ionicons5:ChevronBackCircleOutline") },
+                        nextMonthIcon = { DatePickerSvgIcon("ionicons5:ChevronForwardCircleOutline") },
+                        nextYearIcon = { DatePickerSvgIcon("ionicons5:ChevronForwardCircle") },
+                    )
+                    NativeDatePicker(
+                        value = null,
+                        onUpdateValue = { _, _ -> },
+                        type = NativeDatePickerType.Daterange,
+                        dateIcon = { DatePickerSvgIcon("ionicons5:RocketOutline") },
+                        separator = "to",
                     )
                     NativeDatePicker(
                         value = null,
@@ -649,6 +730,15 @@ fun DatePickerPageAdvanced(
                         NativeDatePicker(
                             type = NativeDatePickerType.Date,
                             dateIcon = { DatePickerSvgIcon("ionicons5:RocketOutline") },
+                            prevYearIcon = { DatePickerSvgIcon("ionicons5:ChevronBackCircle") },
+                            prevMonthIcon = { DatePickerSvgIcon("ionicons5:ChevronBackCircleOutline") },
+                            nextMonthIcon = { DatePickerSvgIcon("ionicons5:ChevronForwardCircleOutline") },
+                            nextYearIcon = { DatePickerSvgIcon("ionicons5:ChevronForwardCircle") },
+                        )
+                        NativeDatePicker(
+                            type = NativeDatePickerType.Daterange,
+                            dateIcon = { DatePickerSvgIcon("ionicons5:RocketOutline") },
+                            separator = "to",
                         )
                         NativeDatePicker(
                             type = NativeDatePickerType.Daterange,
@@ -742,40 +832,6 @@ fun DatePickerPageAdvanced(
         }
     }
 
-    DocSection(title = "Panel Debug", subtitle = "单独查看不同 type 的 panel 模式，避免压缩范围面板。") {
-        DocCardColumn {
-            listOf(
-                datePickerCard("Panel Debug", "集中查看不同 type 在 panel 模式下的表现。", {
-                    """
-                    NativeDatePicker(panel = true, type = NativeDatePickerType.Date)
-                    NativeDatePicker(panel = true, type = NativeDatePickerType.Datetime)
-                    NativeDatePicker(panel = true, type = NativeDatePickerType.Daterange)
-                    NativeDatePicker(
-                        panel = true,
-                        type = NativeDatePickerType.Datetimerange,
-                        rangeDefaultTime = "13:22:11" to "16:00:00",
-                    )
-                    NativeDatePicker(panel = true, type = NativeDatePickerType.Month)
-                    NativeDatePicker(panel = true, type = NativeDatePickerType.Quarter)
-                    NativeDatePicker(panel = true, type = NativeDatePickerType.Year)
-                    NativeDatePicker(panel = true, type = NativeDatePickerType.Monthrange)
-                    """.trimIndent()
-                }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        NativeDatePicker(panel = true, type = NativeDatePickerType.Date)
-                        NativeDatePicker(panel = true, type = NativeDatePickerType.Datetime)
-                        NativeDatePicker(panel = true, type = NativeDatePickerType.Daterange)
-                        NativeDatePicker(panel = true, type = NativeDatePickerType.Datetimerange, rangeDefaultTime = "13:22:11" to "16:00:00")
-                        NativeDatePicker(panel = true, type = NativeDatePickerType.Month)
-                        NativeDatePicker(panel = true, type = NativeDatePickerType.Quarter)
-                        NativeDatePicker(panel = true, type = NativeDatePickerType.Year)
-                        NativeDatePicker(panel = true, type = NativeDatePickerType.Monthrange)
-                    }
-                },
-            )
-        }
-    }
-
     DocApiSection(
         title = "NativeDatePicker API",
         rows = listOf(
@@ -785,25 +841,37 @@ fun DatePickerPageAdvanced(
             DocApiRow("show / defaultShow", "Boolean", "false", "受控或非受控的弹层显示状态。"),
             DocApiRow("clearable", "Boolean", "false", "是否可清除。"),
             DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
+            DocApiRow("bordered", "Boolean", "true", "边框显示状态，对应 Naive UI bordered。"),
+            DocApiRow("inputReadonly", "Boolean", "true", "是否把触发器作为只读输入；Compose 当前不做完整文本编辑，参数保留用于和 Naive UI API 对齐。"),
             DocApiRow("placement", "NativeDatePickerPlacement", "BottomStart", "弹层位置。"),
             DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem，最终默认 Medium。"),
             DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default。"),
             DocApiRow("placeholder / startPlaceholder / endPlaceholder", "String?", "NativeDateLocale", "占位文本默认读取 NativeLocale.date。"),
+            DocApiRow("separator", "String?", "null", "范围输入框中 start 和 end 之间的分隔符；null 时使用内置图标。"),
             DocApiRow("format / valueFormat", "String", "随 type 变化", "展示格式和绑定格式。"),
+            DocApiRow("dateFormat / timePickerFormat", "String?", "NativeDateLocale / HH:mm:ss", "面板内日期输入框和时间选择器的显示格式；dateFormat 为空时读取当前 locale 的默认格式，timePickerFormat 为空时使用 HH:mm:ss。"),
+            DocApiRow("calendarDayFormat", "String?", "null", "面板星期标题格式，按当前 locale 渲染。"),
+            DocApiRow("calendarHeaderYearFormat / calendarHeaderMonthFormat", "String?", "null", "面板标题中的年、月格式。"),
+            DocApiRow("calendarHeaderMonthBeforeYear / calendarHeaderMonthYearSeparator", "Boolean? / String", "null / \" \"", "控制面板标题中月与年的顺序和分隔符。"),
             DocApiRow("monthFormat / yearFormat / quarterFormat", "String", "M / y / 'Q'Q", "月份、年份、季度列文本格式。"),
+            DocApiRow("yearRange", "Pair<Int, Int>", "1901 to 2100", "年份面板可选范围。"),
             DocApiRow("panel", "Boolean", "false", "只使用面板。"),
-            DocApiRow("actions", "List<NativeDatePickerAction>", "按 type 默认", "clear / confirm / now。"),
-            DocApiRow("shortcuts", "Map<String, Any>?", "null", "快捷选项，值支持固定值或 lambda。"),
+            DocApiRow("actions", "List<NativeDatePickerAction>?", "按 type 默认", "clear 只在 clearable=true 的默认 actions 中出现；传 emptyList() 可隐藏底部操作。"),
+            DocApiRow("shortcuts", "Map<String, Any>?", "null", "Naive UI 的 ranges 在 Compose 中并入 shortcuts；范围值使用 Pair<Long, Long> 或 lambda，悬浮会预览候选值。"),
             DocApiRow("footer", "Composable slot", "null", "面板底部额外内容。"),
             DocApiRow("dateIcon / separatorContent", "Composable slot", "null", "自定义输入框右侧日期图标和范围分隔图标。"),
-            DocApiRow("closeOnSelect / updateValueOnClose", "Boolean", "false", "范围关闭策略和收起时提交策略。"),
+            DocApiRow("prevYearIcon / prevMonthIcon / nextMonthIcon / nextYearIcon", "Composable slot", "null", "自定义面板翻页图标。"),
+            DocApiRow("closeOnSelect / updateValueOnClose", "Boolean", "false", "daterange 在第二次选择后可自动关闭；updateValueOnClose 为 true 时关闭时再提交。"),
             DocApiRow("fastYearSelect / fastMonthSelect", "Boolean", "false", "快速选择年份和月份。"),
+            DocApiRow("defaultCalendarStartTime / defaultCalendarEndTime", "Long?", "null", "面板默认展示月份；范围模式可以分别控制左右日历。"),
+            DocApiRow("bindCalendarMonths", "Boolean", "false", "范围面板左右月份是否保持连续。"),
+            DocApiRow("firstDayOfWeek", "Int?", "NativeDateLocale", "日历一周开始日，和 Naive UI 一致：0 表示周一，6 表示周日。"),
             DocApiRow("defaultTime / rangeDefaultTime", "String / Pair<String?, String?>", "null", "默认时间。"),
             DocApiRow("defaultTimeResolver", "((Long, NativeDateRangePosition?, NativeDateRangeValue?) -> String?)?", "null", "按当前候选值动态计算默认时间。"),
             DocApiRow("isDateDisabled / isRangeDateDisabled", "callback", "null", "单值和范围日期禁用回调。"),
             DocApiRow("isTimeDisabled / isRangeTimeDisabled", "callback", "null", "单值和范围时间禁用回调。"),
             DocApiRow("controller", "NativeDatePickerController?", "null", "focus / blur / open / close。"),
-            DocApiRow("未完全照搬", "to / timePickerProps / DOM slot ref", "-", "这些浏览器专属能力当前没有 1:1 实现。"),
+            DocApiRow("未完全照搬", "to / timePickerProps / DOM slot ref / input editing", "-", "这些浏览器/DOM 或完整文本输入能力当前没有 1:1 实现；Compose 侧使用 placement、slot 和面板选择表达。"),
         ),
         eventRows = listOf(
             DocApiRow("onUpdateValue", "((Any?, Any?) -> Unit)?", "null", "回传原始值和格式化值。"),

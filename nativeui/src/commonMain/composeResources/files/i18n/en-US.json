@@ -53,7 +53,13 @@
     "timePlaceholder": "Select Time",
     "clear": "Clear",
     "now": "Now",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "dateFormat": "yyyy-MM-dd",
+    "yearFormat": "yyyy",
+    "monthFormat": "MMM",
+    "dayFormat": "eeeeee",
+    "monthBeforeYear": "true",
+    "firstDayOfWeek": "6"
   },
   "timePicker": {
     "placeholder": "Select Time",

@@ -249,6 +249,25 @@ data class NativeDateLocale(
     val confirmText: String
         get() = t("datePicker.confirm", "确认")
 
+    val dateFormat: String
+        get() = t("datePicker.dateFormat", "yyyy-MM-dd")
+    val yearFormat: String
+        get() = t("datePicker.yearFormat", if (localeTag.startsWith("zh") || localeTag == "ja-JP" || localeTag == "ko-KR") "yyyy年" else "yyyy")
+    val monthFormat: String
+        get() = t("datePicker.monthFormat", "MMM")
+    val dayFormat: String
+        get() = t("datePicker.dayFormat", "eeeeee")
+    val monthBeforeYear: Boolean
+        get() = t(
+            "datePicker.monthBeforeYear",
+            if (localeTag.startsWith("zh") || localeTag == "ja-JP" || localeTag == "ko-KR") "false" else "true",
+        ).toBooleanStrictOrNull() ?: false
+    val firstDayOfWeek: Int
+        get() = t("datePicker.firstDayOfWeek", if (localeTag == "en-US") "6" else "0")
+            .toIntOrNull()
+            ?.coerceIn(0, 6)
+            ?: 0
+
     private fun t(key: String, fallback: String): String {
         return bundle.message(key = key, fallback = fallback)
     }

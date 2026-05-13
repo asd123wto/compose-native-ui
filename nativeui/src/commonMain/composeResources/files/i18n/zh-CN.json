@@ -53,7 +53,13 @@
     "timePlaceholder": "请选择时间",
     "clear": "清除",
     "now": "此刻",
-    "confirm": "确认"
+    "confirm": "确认",
+    "dateFormat": "yyyy-MM-dd",
+    "yearFormat": "yyyy\u5e74",
+    "monthFormat": "MMM",
+    "dayFormat": "eeeeee",
+    "monthBeforeYear": "false",
+    "firstDayOfWeek": "0"
   },
   "timePicker": {
     "placeholder": "请选择时间",

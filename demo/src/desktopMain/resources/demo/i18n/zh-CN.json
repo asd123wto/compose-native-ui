@@ -3384,7 +3384,31 @@
       "3ebcfd60": "圆环伸缩动画时长；null 使用主题慢速动画，最小会按 1ms 处理。",
       "17b0bc2d": "圆环整体缩放，最小按 0.01 处理。",
       "defcafce": "轨道透明度；0 表示不绘制轨道。",
-      "4fca3190": "`content` 目前是 String；复杂内容使用 renderContent 或 renderMessage。"
+      "4fca3190": "`content` 目前是 String；复杂内容使用 renderContent 或 renderMessage。",
+      "3cf44dab": "表单校验",
+      "21a6802f": "在表单中配合校验规则使用日期选择器。",
+      "1c5af6cf": "用 format 改变输入框文本，也可以调整面板标题和星期文本。",
+      "778ed249": "支持输入框图标、范围分隔图标和面板翻页图标。",
+      "a5ea9a86": "面板内日期输入框和时间选择器的显示格式；null 时使用 yyyy-MM-dd / HH:mm:ss。",
+      "f37d968e": "面板星期标题格式，按当前 locale 渲染。",
+      "83426bea": "面板标题中的年、月格式。",
+      "08096ddc": "控制面板标题中月与年的顺序和分隔符。",
+      "bfd46146": "自定义面板翻页图标。",
+      "a4bce468": "面板默认展示月份；范围模式可以分别控制左右日历。",
+      "6def84b3": "范围面板左右月份是否保持连续。",
+      "38e62a10": "日历一周开始日，和 Naive UI 一致：0 表示周一，6 表示周日。",
+      "08468a00": "范围输入框中 start 和 end 之间的分隔符；null 时使用内置图标。",
+      "5f1237b6": "边框显示状态，对应 Naive UI bordered。",
+      "1307dd4f": "是否把触发器作为只读输入；当前 Compose 触发器以面板选择为主，保留该参数用于 API 对齐。",
+      "0773fd86": "是否把触发器作为只读输入；Compose 当前不做完整文本编辑，参数保留用于和 Naive UI API 对齐。",
+      "ffc8c0d0": "年份面板可选范围。",
+      "d4aacddf": "clear 只在 clearable=true 的默认 actions 中出现；传 emptyList() 可隐藏底部操作。",
+      "c520e5e9": "Naive UI 的 ranges 在 Compose 中并入 shortcuts；范围值使用 Pair<Long, Long> 或 lambda。",
+      "2f21af91": "面板内日期输入框和时间选择器的显示格式；dateFormat 为空时读取当前 locale 的默认格式，timePickerFormat 为空时使用 HH:mm:ss。",
+      "122f7b7d": "Naive UI 的 ranges 在 Compose 中并入 shortcuts；范围值使用 Pair<Long, Long> 或 lambda，悬浮会预览候选值。",
+      "472aa2ef": "daterange 在第二次选择后可自动关闭；updateValueOnClose 为 true 时关闭时再提交。",
+      "3b7eef65": "to / timePickerProps / DOM slot ref / input editing",
+      "8bcb2292": "这些浏览器/DOM 或完整文本输入能力当前没有 1:1 实现；Compose 侧使用 placement、slot 和面板选择表达。"
     }
   }
 }

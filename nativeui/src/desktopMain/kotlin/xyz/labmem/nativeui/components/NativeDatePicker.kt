@@ -1,15 +1,9 @@
 ﻿package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,14 +17,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -51,6 +46,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -66,8 +62,12 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -158,6 +158,15 @@ fun rememberNativeDatePickerController(): NativeDatePickerController = remember 
 private val NativeDateZone: ZoneId = ZoneId.systemDefault()
 private val NativeDatePickerEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 private val NativeDatePickerEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private val NativeDatePanelItemSize = 24.dp
+private val NativeDatePanelCellWidth = 38.dp
+private val NativeDatePanelCellHeight = 32.dp
+private val NativeDatePanelGridWidth = NativeDatePanelCellWidth * 7
+private val NativeDatePanelScrollItemWidth = 80.dp
+private val NativeDatePanelScrollItemHeight = 40.dp
+private val NativeDatePanelCalendarHorizontalPadding = 12.dp
+private val NativeDatePanelActionPaddingHorizontal = 12.dp
+private val NativeDatePanelActionButtonGap = 8.dp
 
 private data class NativeDatePickerPopupPositionProvider(
     val placement: NativeDatePickerPlacement,
@@ -268,10 +277,22 @@ private fun defaultPlaceholder(type: NativeDatePickerType, locale: NativeDateLoc
     NativeDatePickerType.Week -> locale.weekPlaceholder
 }
 
-private fun defaultActions(type: NativeDatePickerType): List<NativeDatePickerAction> = when (type) {
-    NativeDatePickerType.Date, NativeDatePickerType.Year, NativeDatePickerType.Week -> listOf(NativeDatePickerAction.Clear, NativeDatePickerAction.Now)
-    NativeDatePickerType.Month, NativeDatePickerType.Quarter, NativeDatePickerType.Datetime -> listOf(NativeDatePickerAction.Clear, NativeDatePickerAction.Now, NativeDatePickerAction.Confirm)
-    NativeDatePickerType.Daterange, NativeDatePickerType.Datetimerange, NativeDatePickerType.Monthrange, NativeDatePickerType.Yearrange, NativeDatePickerType.Quarterrange -> listOf(NativeDatePickerAction.Clear, NativeDatePickerAction.Confirm)
+private fun defaultActions(type: NativeDatePickerType, clearable: Boolean): List<NativeDatePickerAction> {
+    val result = if (clearable) mutableListOf(NativeDatePickerAction.Clear) else mutableListOf()
+    when (type) {
+        NativeDatePickerType.Date,
+        NativeDatePickerType.Year,
+        NativeDatePickerType.Week -> result += NativeDatePickerAction.Now
+        NativeDatePickerType.Month,
+        NativeDatePickerType.Quarter,
+        NativeDatePickerType.Datetime -> result += listOf(NativeDatePickerAction.Now, NativeDatePickerAction.Confirm)
+        NativeDatePickerType.Daterange,
+        NativeDatePickerType.Datetimerange,
+        NativeDatePickerType.Monthrange,
+        NativeDatePickerType.Yearrange,
+        NativeDatePickerType.Quarterrange -> result += NativeDatePickerAction.Confirm
+    }
+    return result
 }
 
 private fun isRangeType(type: NativeDatePickerType): Boolean {
@@ -334,6 +355,39 @@ private fun coerceRangeValue(value: Any?): NativeDateRangeValue? = when (value) 
 private fun formatterForPattern(pattern: String, localeTag: String): DateTimeFormatter {
     val javaPattern = pattern.replace("yyyy", "uuuu")
     return DateTimeFormatter.ofPattern(javaPattern, Locale.forLanguageTag(localeTag))
+}
+
+private fun formatCalendarWeekday(day: DayOfWeek, pattern: String, localeTag: String): String {
+    if (pattern == "eeeeee") {
+        if (localeTag.startsWith("zh")) {
+            return when (day) {
+                DayOfWeek.MONDAY -> "一"
+                DayOfWeek.TUESDAY -> "二"
+                DayOfWeek.WEDNESDAY -> "三"
+                DayOfWeek.THURSDAY -> "四"
+                DayOfWeek.FRIDAY -> "五"
+                DayOfWeek.SATURDAY -> "六"
+                DayOfWeek.SUNDAY -> "日"
+            }
+        }
+        if (localeTag.startsWith("en")) {
+            return when (day) {
+                DayOfWeek.MONDAY -> "Mo"
+                DayOfWeek.TUESDAY -> "Tu"
+                DayOfWeek.WEDNESDAY -> "We"
+                DayOfWeek.THURSDAY -> "Th"
+                DayOfWeek.FRIDAY -> "Fr"
+                DayOfWeek.SATURDAY -> "Sa"
+                DayOfWeek.SUNDAY -> "Su"
+            }
+        }
+    }
+    val sample = LocalDate.now().with(TemporalAdjusters.nextOrSame(day))
+    return runCatching {
+        sample.format(formatterForPattern(pattern, localeTag))
+    }.getOrElse {
+        day.getDisplayName(java.time.format.TextStyle.SHORT, Locale.forLanguageTag(localeTag))
+    }
 }
 
 private fun formatSingleValue(timestamp: Long?, type: NativeDatePickerType, format: String, localeTag: String): String? {
@@ -446,17 +500,22 @@ private fun startOfWeekTimestamp(date: LocalDate, firstDay: DayOfWeek): Long {
     return timestampAtStartOfDay(date.with(TemporalAdjusters.previousOrSame(firstDay)))
 }
 
-private fun displayMonthForValue(value: Any?, type: NativeDatePickerType): YearMonth {
+private fun displayMonthForValue(value: Any?, type: NativeDatePickerType, defaultCalendarStartTime: Long? = null): YearMonth {
     val now = YearMonth.now()
     return if (isRangeType(type)) {
-        coerceRangeValue(value)?.let { YearMonth.from(toDateTime(it.first)) } ?: now
+        coerceRangeValue(value)?.let { YearMonth.from(toDateTime(it.first)) }
+            ?: defaultCalendarStartTime?.let { YearMonth.from(toDateTime(it)) }
+            ?: now
     } else {
-        coerceTimestampValue(value)?.let { YearMonth.from(toDateTime(it)) } ?: now
+        coerceTimestampValue(value)?.let { YearMonth.from(toDateTime(it)) }
+            ?: defaultCalendarStartTime?.let { YearMonth.from(toDateTime(it)) }
+            ?: now
     }
 }
 
-private fun endDisplayMonthForRangeValue(value: Any?): YearMonth {
-    return coerceRangeValue(value)?.let { YearMonth.from(toDateTime(it.second)) } ?: YearMonth.now().plusMonths(1)
+private fun endDisplayMonthForRangeValue(value: Any?, defaultCalendarEndTime: Long?): YearMonth? {
+    return coerceRangeValue(value)?.let { YearMonth.from(toDateTime(it.second)) }
+        ?: defaultCalendarEndTime?.let { YearMonth.from(toDateTime(it)) }
 }
 
 private fun normalizePickerTimestamp(
@@ -476,6 +535,22 @@ private fun normalizePickerTimestamp(
         }
         NativeDatePickerType.Week -> startOfWeekTimestamp(toDateTime(timestamp).toLocalDate(), firstDay)
         else -> timestampAtStartOfDay(toDateTime(timestamp).toLocalDate())
+    }
+}
+
+private fun nowTimestampForType(type: NativeDatePickerType, firstDay: DayOfWeek): Long {
+    val now = LocalDateTime.now()
+    return when (type) {
+        NativeDatePickerType.Datetime,
+        NativeDatePickerType.Datetimerange -> toTimestamp(now.withNano(0))
+        NativeDatePickerType.Month,
+        NativeDatePickerType.Monthrange -> timestampAtStartOfDay(LocalDate.of(now.year, now.monthValue, 1))
+        NativeDatePickerType.Year,
+        NativeDatePickerType.Yearrange -> timestampAtStartOfDay(LocalDate.of(now.year, 1, 1))
+        NativeDatePickerType.Quarter,
+        NativeDatePickerType.Quarterrange -> timestampAtStartOfDay(LocalDate.of(now.year, ((now.monthValue - 1) / 3) * 3 + 1, 1))
+        NativeDatePickerType.Week -> startOfWeekTimestamp(now.toLocalDate(), firstDay)
+        else -> timestampAtStartOfDay(now.toLocalDate())
     }
 }
 
@@ -505,6 +580,13 @@ fun NativeDatePicker(
     separator: String? = null,
     format: String? = null,
     valueFormat: String? = null,
+    dateFormat: String? = null,
+    timePickerFormat: String? = null,
+    calendarDayFormat: String? = null,
+    calendarHeaderYearFormat: String? = null,
+    calendarHeaderMonthFormat: String? = null,
+    calendarHeaderMonthBeforeYear: Boolean? = null,
+    calendarHeaderMonthYearSeparator: String = " ",
     monthFormat: String = "M",
     yearFormat: String = "y",
     quarterFormat: String = "'Q'Q",
@@ -515,9 +597,12 @@ fun NativeDatePicker(
     updateValueOnClose: Boolean = false,
     fastYearSelect: Boolean = false,
     fastMonthSelect: Boolean = false,
-    firstDayOfWeek: Int = 1,
+    firstDayOfWeek: Int? = null,
     inputReadonly: Boolean = true,
     yearRange: Pair<Int, Int> = 1901 to 2100,
+    defaultCalendarStartTime: Long? = null,
+    defaultCalendarEndTime: Long? = null,
+    bindCalendarMonths: Boolean = false,
     defaultTime: String? = null,
     rangeDefaultTime: Pair<String?, String?>? = null,
     defaultTimeResolver: ((Long, NativeDateRangePosition?, NativeDateRangeValue?) -> String?)? = null,
@@ -528,6 +613,10 @@ fun NativeDatePicker(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     dateIcon: (@Composable () -> Unit)? = null,
     separatorContent: (@Composable () -> Unit)? = null,
+    prevYearIcon: (@Composable () -> Unit)? = null,
+    prevMonthIcon: (@Composable () -> Unit)? = null,
+    nextMonthIcon: (@Composable () -> Unit)? = null,
+    nextYearIcon: (@Composable () -> Unit)? = null,
     onClear: (() -> Unit)? = null,
     onConfirm: ((Any?, Any?) -> Unit)? = null,
     onFocus: (() -> Unit)? = null,
@@ -573,10 +662,17 @@ fun NativeDatePicker(
         separator = separator,
         format = resolvedFormat,
         valueFormat = resolvedValueFormat,
+        dateFormat = dateFormat,
+        timePickerFormat = timePickerFormat,
+        calendarDayFormat = calendarDayFormat,
+        calendarHeaderYearFormat = calendarHeaderYearFormat,
+        calendarHeaderMonthFormat = calendarHeaderMonthFormat,
+        calendarHeaderMonthBeforeYear = calendarHeaderMonthBeforeYear,
+        calendarHeaderMonthYearSeparator = calendarHeaderMonthYearSeparator,
         monthFormat = monthFormat,
         yearFormat = yearFormat,
         quarterFormat = quarterFormat,
-        actions = actions ?: defaultActions(type),
+        actions = actions ?: defaultActions(type, clearable),
         shortcuts = shortcuts,
         panel = panel,
         closeOnSelect = closeOnSelect,
@@ -586,6 +682,9 @@ fun NativeDatePicker(
         firstDayOfWeek = firstDayOfWeek,
         inputReadonly = inputReadonly,
         yearRange = yearRange,
+        defaultCalendarStartTime = defaultCalendarStartTime,
+        defaultCalendarEndTime = defaultCalendarEndTime,
+        bindCalendarMonths = bindCalendarMonths,
         defaultTime = defaultTime,
         rangeDefaultTime = rangeDefaultTime,
         defaultTimeResolver = defaultTimeResolver,
@@ -596,6 +695,10 @@ fun NativeDatePicker(
         footer = footer,
         dateIcon = dateIcon,
         separatorContent = separatorContent,
+        prevYearIcon = prevYearIcon,
+        prevMonthIcon = prevMonthIcon,
+        nextMonthIcon = nextMonthIcon,
+        nextYearIcon = nextYearIcon,
         onValueCommit = { nextRaw ->
             if (value == null && formattedValue == null) uncontrolledValue = nextRaw
             val nextFormatted = formatValue(nextRaw, type, resolvedValueFormat, localeTag)
@@ -636,6 +739,13 @@ private fun NativeDatePickerImpl(
     separator: String?,
     format: String,
     valueFormat: String,
+    dateFormat: String?,
+    timePickerFormat: String?,
+    calendarDayFormat: String?,
+    calendarHeaderYearFormat: String?,
+    calendarHeaderMonthFormat: String?,
+    calendarHeaderMonthBeforeYear: Boolean?,
+    calendarHeaderMonthYearSeparator: String,
     monthFormat: String,
     yearFormat: String,
     quarterFormat: String,
@@ -646,9 +756,12 @@ private fun NativeDatePickerImpl(
     updateValueOnClose: Boolean,
     fastYearSelect: Boolean,
     fastMonthSelect: Boolean,
-    firstDayOfWeek: Int,
+    firstDayOfWeek: Int?,
     inputReadonly: Boolean,
     yearRange: Pair<Int, Int>,
+    defaultCalendarStartTime: Long?,
+    defaultCalendarEndTime: Long?,
+    bindCalendarMonths: Boolean,
     defaultTime: String?,
     rangeDefaultTime: Pair<String?, String?>?,
     defaultTimeResolver: ((Long, NativeDateRangePosition?, NativeDateRangeValue?) -> String?)?,
@@ -659,6 +772,10 @@ private fun NativeDatePickerImpl(
     footer: (@Composable ColumnScope.() -> Unit)?,
     dateIcon: (@Composable () -> Unit)?,
     separatorContent: (@Composable () -> Unit)?,
+    prevYearIcon: (@Composable () -> Unit)?,
+    prevMonthIcon: (@Composable () -> Unit)?,
+    nextMonthIcon: (@Composable () -> Unit)?,
+    nextYearIcon: (@Composable () -> Unit)?,
     onValueCommit: (Any?) -> Unit,
     onClear: (() -> Unit)?,
     onConfirm: ((Any?, Any?) -> Unit)?,
@@ -685,23 +802,24 @@ private fun NativeDatePickerImpl(
     val popupProvider = remember(placement) { NativeDatePickerPopupPositionProvider(placement, 6, 8) }
     var internalShow by remember { mutableStateOf(defaultShow) }
     val mergedShow = show ?: internalShow
-    var transitionState by remember { mutableStateOf(MutableTransitionState(false)) }
-    val shouldRenderPopup = mergedShow || transitionState.currentState || transitionState.targetState
+    var popupMounted by remember { mutableStateOf(defaultShow) }
+    val shouldRenderPopup = popupMounted || mergedShow
     var draftValue by remember(value, mergedShow) { mutableStateOf(value) }
-    var displayMonth by remember(type) { mutableStateOf(displayMonthForValue(value, type)) }
+    var displayMonth by remember(type) { mutableStateOf(displayMonthForValue(value, type, defaultCalendarStartTime)) }
     var panelMode by remember(type) { mutableStateOf(defaultPanelModeForType(type)) }
     var activeRangePosition by remember { mutableStateOf(NativeDateRangePosition.Start) }
     var quickJumpAnchor by remember { mutableStateOf(NativeDateRangePosition.Start) }
-    val firstDay = remember(firstDayOfWeek) { DayOfWeek.of(((firstDayOfWeek.coerceIn(0, 6) + 6) % 7) + 1) }
+    val resolvedFirstDayOfWeek = firstDayOfWeek ?: dateLocale.firstDayOfWeek
+    val firstDay = remember(resolvedFirstDayOfWeek) { DayOfWeek.of(resolvedFirstDayOfWeek.coerceIn(0, 6) + 1) }
     val requiresConfirm = remember(actions) { NativeDatePickerAction.Confirm in actions }
 
     fun updateShow(next: Boolean) {
         if (show == null) internalShow = next
         onUpdateShow?.invoke(next)
-        transitionState.targetState = next
+        if (next) popupMounted = true
         if (next) {
             draftValue = value
-            displayMonth = displayMonthForValue(value, type)
+            displayMonth = displayMonthForValue(value, type, defaultCalendarStartTime)
             panelMode = defaultPanelModeForType(type)
             activeRangePosition = NativeDateRangePosition.Start
             quickJumpAnchor = NativeDateRangePosition.Start
@@ -711,8 +829,9 @@ private fun NativeDatePickerImpl(
             panelMode = defaultPanelModeForType(type)
             onBlur?.invoke()
             formItemState?.requestValidation?.invoke(NativeFormTrigger.Blur)
-            if (!requiresConfirm && updateValueOnClose && draftValue != value) {
+            if (type != NativeDatePickerType.Date && updateValueOnClose && draftValue != value) {
                 onValueCommit(draftValue)
+                if (requiresConfirm) onConfirm?.invoke(draftValue, formatValue(draftValue, type, valueFormat, localeTag))
             }
         }
     }
@@ -722,8 +841,8 @@ private fun NativeDatePickerImpl(
         if (fromConfirm || (!requiresConfirm && !updateValueOnClose)) {
             onValueCommit(next)
         }
-            if (fromConfirm) onConfirm?.invoke(next, formatValue(next, type, valueFormat, localeTag))
-        }
+        if (fromConfirm) onConfirm?.invoke(next, formatValue(next, type, valueFormat, localeTag))
+    }
 
     fun clearValue() {
         draftValue = null
@@ -753,7 +872,7 @@ private fun NativeDatePickerImpl(
     }
 
     LaunchedEffect(mergedShow) {
-        transitionState.targetState = mergedShow
+        if (mergedShow) popupMounted = true
     }
 
     val borderColor by animateColorAsState(
@@ -788,7 +907,21 @@ private fun NativeDatePickerImpl(
                 yearFormat = yearFormat,
                 quarterFormat = quarterFormat,
                 yearRange = yearRange,
+                dateFormat = dateFormat,
+                timePickerFormat = timePickerFormat,
+                calendarDayFormat = calendarDayFormat,
+                calendarHeaderYearFormat = calendarHeaderYearFormat,
+                calendarHeaderMonthFormat = calendarHeaderMonthFormat,
+                calendarHeaderMonthBeforeYear = calendarHeaderMonthBeforeYear,
+                calendarHeaderMonthYearSeparator = calendarHeaderMonthYearSeparator,
+                defaultCalendarStartTime = defaultCalendarStartTime,
+                defaultCalendarEndTime = defaultCalendarEndTime,
+                bindCalendarMonths = bindCalendarMonths,
                 footer = footer,
+                prevYearIcon = prevYearIcon,
+                prevMonthIcon = prevMonthIcon,
+                nextMonthIcon = nextMonthIcon,
+                nextYearIcon = nextYearIcon,
                 fastYearSelect = fastYearSelect,
                 fastMonthSelect = fastMonthSelect,
                 activeRangePosition = activeRangePosition,
@@ -811,6 +944,7 @@ private fun NativeDatePickerImpl(
                 onNextYear = onNextYear,
                 onClear = ::clearValue,
                 onConfirm = { commit(draftValue, true) },
+                panelShadow = false,
             )
         }
         return
@@ -823,6 +957,18 @@ private fun NativeDatePickerImpl(
     }
     val triggerShape = RoundedCornerShape(metrics.radiusSmall)
     val displayValue = formatValue(if (mergedShow) draftValue else value, type, format, localeTag)
+    val popupProgress by animateFloatAsState(
+        targetValue = if (mergedShow) 1f else 0f,
+        animationSpec = tween(
+            200,
+            easing = if (mergedShow) NativeDatePickerEaseOut else NativeDatePickerEaseIn,
+        ),
+        finishedListener = { progress ->
+            if (progress == 0f && !mergedShow) popupMounted = false
+        },
+        label = "nativeDatePickerPopupProgress",
+    )
+    val popupScale = 0.9f + 0.1f * popupProgress
 
     Box(
         modifier = modifier
@@ -841,7 +987,7 @@ private fun NativeDatePickerImpl(
             placeholder = placeholder ?: defaultPlaceholder(type, dateLocale),
             startPlaceholder = startPlaceholder ?: defaultPlaceholder(type, dateLocale),
             endPlaceholder = endPlaceholder ?: defaultPlaceholder(type, dateLocale, end = true),
-            separator = separator ?: "-",
+            separator = separator,
             separatorContent = separatorContent,
             dateIcon = dateIcon,
             modifier = Modifier
@@ -856,23 +1002,23 @@ private fun NativeDatePickerImpl(
             onClear = if (clearable && !disabled && value != null) ::clearValue else null,
         )
         if (shouldRenderPopup) {
+            val popupShape = RoundedCornerShape(metrics.radiusMedium)
+            val popupTransformOrigin = nativeDatePickerTransformOrigin(placement)
             Popup(
                 popupPositionProvider = popupProvider,
                 onDismissRequest = { updateShow(false) },
                 properties = PopupProperties(focusable = true),
             ) {
-                AnimatedVisibility(
-                    visibleState = transitionState,
-                    enter = fadeIn(animationSpec = tween(motion.durationFast, easing = NativeDatePickerEaseOut)) + scaleIn(
-                        initialScale = 0.96f,
-                        animationSpec = tween(motion.durationMid, easing = NativeDatePickerEaseOut),
-                        transformOrigin = nativeDatePickerTransformOrigin(placement),
-                    ),
-                    exit = fadeOut(animationSpec = tween(motion.durationFast, easing = NativeDatePickerEaseIn)) + scaleOut(
-                        targetScale = 0.96f,
-                        animationSpec = tween(motion.durationFast, easing = NativeDatePickerEaseIn),
-                        transformOrigin = nativeDatePickerTransformOrigin(placement),
-                    ),
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        alpha = popupProgress
+                        scaleX = popupScale
+                        scaleY = popupScale
+                        transformOrigin = popupTransformOrigin
+                        shape = popupShape
+                        clip = false
+                        shadowElevation = 8.dp.toPx()
+                    },
                 ) {
                     NativeFormIsolatedContent {
                         NativeDatePickerPanel(
@@ -887,7 +1033,21 @@ private fun NativeDatePickerImpl(
                             yearFormat = yearFormat,
                             quarterFormat = quarterFormat,
                             yearRange = yearRange,
+                            dateFormat = dateFormat,
+                            timePickerFormat = timePickerFormat,
+                            calendarDayFormat = calendarDayFormat,
+                            calendarHeaderYearFormat = calendarHeaderYearFormat,
+                            calendarHeaderMonthFormat = calendarHeaderMonthFormat,
+                            calendarHeaderMonthBeforeYear = calendarHeaderMonthBeforeYear,
+                            calendarHeaderMonthYearSeparator = calendarHeaderMonthYearSeparator,
+                            defaultCalendarStartTime = defaultCalendarStartTime,
+                            defaultCalendarEndTime = defaultCalendarEndTime,
+                            bindCalendarMonths = bindCalendarMonths,
                             footer = footer,
+                            prevYearIcon = prevYearIcon,
+                            prevMonthIcon = prevMonthIcon,
+                            nextMonthIcon = nextMonthIcon,
+                            nextYearIcon = nextYearIcon,
                             fastYearSelect = fastYearSelect,
                             fastMonthSelect = fastMonthSelect,
                             activeRangePosition = activeRangePosition,
@@ -905,13 +1065,33 @@ private fun NativeDatePickerImpl(
                             onQuickJumpAnchorChange = { quickJumpAnchor = it },
                             onCommit = { next ->
                                 draftValue = next
-                                if (!requiresConfirm && !updateValueOnClose) {
+                                val completedDaterangeSelection =
+                                    type == NativeDatePickerType.Daterange &&
+                                        closeOnSelect &&
+                                        activeRangePosition == NativeDateRangePosition.End
+
+                                // 对齐 Naive UI：daterange 只有完成第二次选择后才处理 closeOnSelect。
+                                if (completedDaterangeSelection) {
+                                    if (updateValueOnClose) {
+                                        updateShow(false)
+                                    } else {
+                                        onValueCommit(next)
+                                        if (requiresConfirm) {
+                                            onConfirm?.invoke(next, formatValue(next, type, valueFormat, localeTag))
+                                        }
+                                        updateShow(false)
+                                    }
+                                    return@NativeDatePickerPanel
+                                }
+
+                                if (!requiresConfirm && (!updateValueOnClose || type == NativeDatePickerType.Date)) {
                                     onValueCommit(next)
                                 }
                                 val shouldAutoClose =
                                     !requiresConfirm && (
-                                        (type == NativeDatePickerType.Date || type == NativeDatePickerType.Year || type == NativeDatePickerType.Week) ||
-                                        (closeOnSelect && isRangeType(type))
+                                        type == NativeDatePickerType.Date ||
+                                            type == NativeDatePickerType.Year ||
+                                            type == NativeDatePickerType.Week
                                     )
                                 if (shouldAutoClose) updateShow(false)
                             },
@@ -919,11 +1099,15 @@ private fun NativeDatePickerImpl(
                             onNextMonth = onNextMonth,
                             onPrevYear = onPrevYear,
                             onNextYear = onNextYear,
-                            onClear = ::clearValue,
+                            onClear = {
+                                clearValue()
+                                updateShow(false)
+                            },
                             onConfirm = {
                                 commit(draftValue, true)
                                 updateShow(false)
                             },
+                            panelShadow = false,
                         )
                     }
                 }
@@ -944,7 +1128,7 @@ private fun NativeDatePickerTrigger(
     placeholder: String,
     startPlaceholder: String,
     endPlaceholder: String,
-    separator: String,
+    separator: String?,
     separatorContent: (@Composable () -> Unit)?,
     dateIcon: (@Composable () -> Unit)?,
     modifier: Modifier,
@@ -952,34 +1136,72 @@ private fun NativeDatePickerTrigger(
     onClear: (() -> Unit)?,
 ) {
     val palette = NativeThemeDefaults.palette
-    Row(
-        modifier = modifier.padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (isRangeType(type)) {
-            val range = value as? Pair<*, *>
-            Text(
-                text = range?.first as? String ?: startPlaceholder,
-                modifier = Modifier.weight(1f),
-                color = if (range?.first == null) palette.textDisabled else palette.text,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Box(modifier = Modifier.wrapContentWidth(), contentAlignment = Alignment.Center) {
-                if (separatorContent != null) separatorContent() else NativeDatePickerToGlyph()
+    if (isRangeType(type)) {
+        val range = value as? Pair<*, *>
+        Row(
+            modifier = modifier,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = range?.first as? String ?: startPlaceholder,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (range?.first == null) palette.textDisabled else palette.text,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
             }
-            Text(
-                text = range?.second as? String ?: endPlaceholder,
-                modifier = Modifier.weight(1f),
-                color = if (range?.second == null) palette.textDisabled else palette.text,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-            )
-        } else {
+            Box(contentAlignment = Alignment.Center) {
+                when {
+                    separatorContent != null -> separatorContent()
+                    separator != null -> Text(
+                        text = separator,
+                        color = palette.textMuted,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                    )
+                    else -> NativeDatePickerToGlyph()
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp, end = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = range?.second as? String ?: endPlaceholder,
+                    modifier = Modifier.weight(1f),
+                    color = if (range?.second == null) palette.textDisabled else palette.text,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                NativeDatePickerSuffixIcon(
+                    clearable = clearable,
+                    clearVisible = clearVisible,
+                    bordered = bordered,
+                    borderColor = borderColor,
+                    dateIcon = dateIcon,
+                    onClear = onClear,
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier.padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
                 text = value as? String ?: placeholder,
                 modifier = Modifier.weight(1f),
@@ -988,30 +1210,50 @@ private fun NativeDatePickerTrigger(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            NativeDatePickerSuffixIcon(
+                clearable = clearable,
+                clearVisible = clearVisible,
+                bordered = bordered,
+                borderColor = borderColor,
+                dateIcon = dateIcon,
+                onClear = onClear,
+            )
         }
+    }
+}
+
+@Composable
+private fun NativeDatePickerSuffixIcon(
+    clearable: Boolean,
+    clearVisible: Boolean,
+    bordered: Boolean,
+    borderColor: Color,
+    dateIcon: (@Composable () -> Unit)?,
+    onClear: (() -> Unit)?,
+) {
+    val palette = NativeThemeDefaults.palette
+    Box(
+        modifier = Modifier.width(18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Box(
-            modifier = Modifier.width(18.dp),
+            modifier = Modifier.alpha(if (onClear != null && clearable && clearVisible) 0f else 1f),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier.alpha(if (onClear != null && clearable && clearVisible) 0f else 1f),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (dateIcon != null) {
-                    dateIcon()
-                } else {
-                    NativeDatePickerCalendarGlyph(
-                        color = if (bordered) borderColor.copy(alpha = 0.9f) else palette.textMuted,
-                    )
-                }
-            }
-            if (onClear != null && clearable) {
-                NativeFieldClearButton(
-                    tokens = NativeThemeDefaults.semantic.input,
-                    visible = clearVisible,
-                    onClick = { onClear.invoke() },
+            if (dateIcon != null) {
+                dateIcon()
+            } else {
+                NativeDatePickerCalendarGlyph(
+                    color = if (bordered) borderColor.copy(alpha = 0.9f) else palette.textMuted,
                 )
             }
+        }
+        if (onClear != null && clearable) {
+            NativeFieldClearButton(
+                tokens = NativeThemeDefaults.semantic.input,
+                visible = clearVisible,
+                onClick = { onClear.invoke() },
+            )
         }
     }
 }
@@ -1098,7 +1340,21 @@ private fun NativeDatePickerPanel(
     yearFormat: String,
     quarterFormat: String,
     yearRange: Pair<Int, Int>,
+    dateFormat: String?,
+    timePickerFormat: String?,
+    calendarDayFormat: String?,
+    calendarHeaderYearFormat: String?,
+    calendarHeaderMonthFormat: String?,
+    calendarHeaderMonthBeforeYear: Boolean?,
+    calendarHeaderMonthYearSeparator: String,
+    defaultCalendarStartTime: Long?,
+    defaultCalendarEndTime: Long?,
+    bindCalendarMonths: Boolean,
     footer: (@Composable ColumnScope.() -> Unit)?,
+    prevYearIcon: (@Composable () -> Unit)?,
+    prevMonthIcon: (@Composable () -> Unit)?,
+    nextMonthIcon: (@Composable () -> Unit)?,
+    nextYearIcon: (@Composable () -> Unit)?,
     fastYearSelect: Boolean,
     fastMonthSelect: Boolean,
     activeRangePosition: NativeDateRangePosition,
@@ -1121,25 +1377,68 @@ private fun NativeDatePickerPanel(
     onNextYear: (() -> Unit)?,
     onClear: () -> Unit,
     onConfirm: () -> Unit,
+    panelShadow: Boolean = true,
 ) {
     val palette = NativeThemeDefaults.palette
     val dateLocale = NativeThemeDefaults.locale.date
     val localeTag = dateLocale.localeTag
     val metrics = NativeThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    fun tinyButtonEstimatedWidth(text: String, horizontalPadding: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
+        val measured = textMeasurer.measure(
+            text = AnnotatedString(text),
+            style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+        )
+        return maxOf(36.dp, with(density) { measured.size.width.toDp() } + horizontalPadding)
+    }
+    val actionSuffixContentWidth =
+        if (actions.isEmpty()) {
+            0.dp
+        } else {
+            val buttonsWidth = actions.fold(0.dp) { total, action ->
+                total + tinyButtonEstimatedWidth(
+                    when (action) {
+                        NativeDatePickerAction.Clear -> dateLocale.clearText
+                        NativeDatePickerAction.Now -> dateLocale.nowText
+                        NativeDatePickerAction.Confirm -> dateLocale.confirmText
+                    },
+                    horizontalPadding = 12.dp,
+                )
+            }
+            buttonsWidth + NativeDatePanelActionButtonGap * (actions.size - 1)
+        }
+    val shortcutPrefixContentWidth =
+        if (shortcuts.isNullOrEmpty()) {
+            0.dp
+        } else {
+            shortcuts.keys.fold(0.dp) { total, label ->
+                total + tinyButtonEstimatedWidth(label, horizontalPadding = 12.dp)
+            } + NativeDatePanelActionButtonGap * (shortcuts.size - 1)
+        }
+    val actionRowWidth = when {
+        !shortcuts.isNullOrEmpty() && actions.isNotEmpty() ->
+            shortcutPrefixContentWidth + NativeDatePanelActionButtonGap + actionSuffixContentWidth + NativeDatePanelActionPaddingHorizontal * 2
+        !shortcuts.isNullOrEmpty() ->
+            shortcutPrefixContentWidth + NativeDatePanelActionPaddingHorizontal * 2
+        actions.isNotEmpty() ->
+            actionSuffixContentWidth + NativeDatePanelActionPaddingHorizontal * 2
+        else -> 0.dp
+    }
     val basePanelWidth = when (type) {
         NativeDatePickerType.Daterange,
         NativeDatePickerType.Datetimerange -> 586.dp
         NativeDatePickerType.Month,
-        NativeDatePickerType.Quarter -> 196.dp
-        NativeDatePickerType.Year -> 168.dp
+        NativeDatePickerType.Quarter -> NativeDatePanelScrollItemWidth * 2 + 4.dp
+        NativeDatePickerType.Year -> NativeDatePanelScrollItemWidth + 4.dp
         NativeDatePickerType.Monthrange,
-        NativeDatePickerType.Quarterrange -> 308.dp
-        NativeDatePickerType.Yearrange -> 232.dp
-        NativeDatePickerType.Datetime -> 286.dp
-        else -> 286.dp
+        NativeDatePickerType.Quarterrange -> (NativeDatePanelScrollItemWidth * 2 + 4.dp) * 2 + 1.dp
+        NativeDatePickerType.Yearrange -> (NativeDatePanelScrollItemWidth + 4.dp) * 2 + 1.dp
+        NativeDatePickerType.Datetime -> 290.dp
+        else -> 290.dp
     }
-    val panelWidth = basePanelWidth
+    val panelWidth = maxOf(basePanelWidth, actionRowWidth + 2.dp)
     val showSharedHeader =
         !isMonthFamilyType(type) && !(
             (type == NativeDatePickerType.Daterange || type == NativeDatePickerType.Datetimerange) &&
@@ -1148,15 +1447,26 @@ private fun NativeDatePickerPanel(
     var startQuickJumpAnchorBounds by remember { mutableStateOf<IntRect?>(null) }
     var endQuickJumpAnchorBounds by remember { mutableStateOf<IntRect?>(null) }
     var rangePreviewTimestamp by remember { mutableStateOf<Long?>(null) }
+    var shortcutPreviewValue by remember { mutableStateOf<Any?>(null) }
     var startRangeDisplayMonth by remember(displayMonth, type) { mutableStateOf(displayMonth) }
-    var endRangeDisplayMonth by remember(displayMonth, type) {
+    var endRangeDisplayMonth by remember(displayMonth, type, defaultCalendarEndTime) {
         mutableStateOf(
-            if (isRangeType(type)) endDisplayMonthForRangeValue(value) else displayMonth.plusMonths(1)
+            if (isRangeType(type)) {
+                endDisplayMonthForRangeValue(value, defaultCalendarEndTime) ?: displayMonth.plusMonths(1)
+            } else {
+                displayMonth.plusMonths(1)
+            }
         )
     }
     fun adjustRangeCalendarMonths(byStartCalendar: Boolean) {
         if (!isRangeType(type)) return
-        if (!startRangeDisplayMonth.isBefore(endRangeDisplayMonth)) {
+        if (bindCalendarMonths) {
+            if (byStartCalendar) {
+                endRangeDisplayMonth = startRangeDisplayMonth.plusMonths(1)
+            } else {
+                startRangeDisplayMonth = endRangeDisplayMonth.minusMonths(1)
+            }
+        } else if (!startRangeDisplayMonth.isBefore(endRangeDisplayMonth)) {
             if (byStartCalendar) {
                 endRangeDisplayMonth = startRangeDisplayMonth.plusMonths(1)
             } else {
@@ -1192,65 +1502,112 @@ private fun NativeDatePickerPanel(
             },
         )
     }
+    fun resolveShortcutValue(shortcut: Any): Any? {
+        return if (shortcut is Function0<*>) shortcut.invoke() else shortcut
+    }
+    fun previewShortcut(shortcut: Any?) {
+        if (shortcut == null) {
+            shortcutPreviewValue = null
+            return
+        }
+        val resolved = resolveShortcutValue(shortcut)
+        shortcutPreviewValue = when {
+            isRangeType(type) -> coerceRangeValue(resolved)
+            else -> coerceTimestampValue(resolved)
+        }
+    }
+    val effectiveValue = shortcutPreviewValue ?: value
+    val previewSingleMonth = shortcutPreviewValue?.let { coerceTimestampValue(it) }?.let { displayMonthForValue(it, type, defaultCalendarStartTime) }
+    val previewRangeValue = shortcutPreviewValue?.let { coerceRangeValue(it) }
+    val effectiveDisplayMonth = previewSingleMonth ?: displayMonth
+    val effectiveStartRangeDisplayMonth = previewRangeValue?.let { displayMonthForValue(it.first, type, defaultCalendarStartTime) } ?: startRangeDisplayMonth
+    val effectiveEndRangeDisplayMonth = previewRangeValue?.let { displayMonthForValue(it.second, type, defaultCalendarEndTime) } ?: endRangeDisplayMonth
     Row(
         modifier = Modifier
             .width(panelWidth)
-            .shadow(8.dp, shape, clip = false)
-            .background(palette.card, shape)
-            .border(1.dp, palette.border, shape)
-            .padding(12.dp),
+            .graphicsLayer {
+                if (panelShadow) shadowElevation = 12.dp.toPx()
+                this.shape = shape
+                clip = false
+            }
+            .background(palette.card, shape),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.Top,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
             horizontalAlignment = if (isMonthFamilyType(type)) Alignment.Start else Alignment.CenterHorizontally,
         ) {
             if (type == NativeDatePickerType.Datetime) {
-                coerceTimestampValue(value)?.let { single ->
+                val single = coerceTimestampValue(effectiveValue)
+                val fallbackDateTime = single?.let(::toDateTime)
+                    ?: defaultCalendarStartTime?.let(::toDateTime)
+                    ?: effectiveDisplayMonth.atDay(1).atStartOfDay()
+                Column(modifier = Modifier.fillMaxWidth()) {
                     NativeDateTimeHeader(
                         timestamp = single,
-                        disabledTime = isTimeDisabled?.invoke(single),
+                        disabledTime = single?.let { isTimeDisabled?.invoke(it) },
                         locale = dateLocale,
+                        dateFormat = dateFormat ?: dateLocale.dateFormat,
+                        timePickerFormat = timePickerFormat ?: "HH:mm:ss",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         onDateChange = { nextDate ->
-                            val current = toDateTime(single)
-                            onCommit(applyTimeToDate(nextDate, current.hour, current.minute, current.second))
+                            onCommit(applyTimeToDate(nextDate, fallbackDateTime.hour, fallbackDateTime.minute, fallbackDateTime.second))
                         },
                         onTimeChange = { hour, minute, second ->
-                            onCommit(applyTimeToDate(toDateTime(single).toLocalDate(), hour, minute, second))
+                            onCommit(applyTimeToDate(fallbackDateTime.toLocalDate(), hour, minute, second))
                         },
                     )
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.border))
                 }
             } else if (type == NativeDatePickerType.Datetimerange) {
-                coerceRangeValue(value)?.let { range ->
+                val range = coerceRangeValue(effectiveValue)
+                val fallbackStart = range?.first?.let(::toDateTime)
+                    ?: defaultCalendarStartTime?.let(::toDateTime)
+                    ?: effectiveStartRangeDisplayMonth.atDay(1).atStartOfDay()
+                val fallbackEnd = range?.second?.let(::toDateTime)
+                    ?: defaultCalendarEndTime?.let(::toDateTime)
+                    ?: effectiveEndRangeDisplayMonth.atDay(1).atStartOfDay()
+                val fallbackRange = toTimestamp(fallbackStart) to toTimestamp(fallbackEnd)
+                Column(modifier = Modifier.fillMaxWidth()) {
                     NativeDateTimeRangeHeader(
                         range = range,
-                        startDisabledTime = isRangeTimeDisabled?.invoke(range.first, NativeDateRangePosition.Start, range),
-                        endDisabledTime = isRangeTimeDisabled?.invoke(range.second, NativeDateRangePosition.End, range),
+                        startDisabledTime = range?.let { isRangeTimeDisabled?.invoke(it.first, NativeDateRangePosition.Start, it) },
+                        endDisabledTime = range?.let { isRangeTimeDisabled?.invoke(it.second, NativeDateRangePosition.End, it) },
                         locale = dateLocale,
+                        dateFormat = dateFormat ?: dateLocale.dateFormat,
+                        timePickerFormat = timePickerFormat ?: "HH:mm:ss",
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                         onStartDateChange = { nextDate ->
-                            val current = toDateTime(range.first)
-                            onCommit(applyTimeToDate(nextDate, current.hour, current.minute, current.second) to range.second)
+                            onCommit(applyTimeToDate(nextDate, fallbackStart.hour, fallbackStart.minute, fallbackStart.second) to fallbackRange.second)
                         },
                         onStartTimeChange = { hour, minute, second ->
-                            onCommit(applyTimeToDate(toDateTime(range.first).toLocalDate(), hour, minute, second) to range.second)
+                            onCommit(applyTimeToDate(fallbackStart.toLocalDate(), hour, minute, second) to fallbackRange.second)
                         },
                         onEndDateChange = { nextDate ->
-                            val current = toDateTime(range.second)
-                            onCommit(range.first to applyTimeToDate(nextDate, current.hour, current.minute, current.second))
+                            onCommit(fallbackRange.first to applyTimeToDate(nextDate, fallbackEnd.hour, fallbackEnd.minute, fallbackEnd.second))
                         },
                         onEndTimeChange = { hour, minute, second ->
-                            onCommit(range.first to applyTimeToDate(toDateTime(range.second).toLocalDate(), hour, minute, second))
+                            onCommit(fallbackRange.first to applyTimeToDate(fallbackEnd.toLocalDate(), hour, minute, second))
                         },
                     )
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.border))
                 }
             }
             if (showSharedHeader) {
                 NativeDatePanelHeader(
                     type = type,
-                    displayMonth = displayMonth,
+                    displayMonth = effectiveDisplayMonth,
                     panelMode = panelMode,
+                    calendarHeaderYearFormat = calendarHeaderYearFormat,
+                    calendarHeaderMonthFormat = calendarHeaderMonthFormat,
+                    calendarHeaderMonthBeforeYear = calendarHeaderMonthBeforeYear,
+                    calendarHeaderMonthYearSeparator = calendarHeaderMonthYearSeparator,
+                    prevYearIcon = prevYearIcon,
+                    prevMonthIcon = prevMonthIcon,
+                    nextMonthIcon = nextMonthIcon,
+                    nextYearIcon = nextYearIcon,
                     onPrevYear = {
                         when (panelMode) {
                             NativeDatePanelMode.Date,
@@ -1301,6 +1658,7 @@ private fun NativeDatePickerPanel(
                         }
                     },
                     onMonthYearBoundsChange = { startQuickJumpAnchorBounds = it },
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp),
                 )
             }
             when {
@@ -1308,20 +1666,35 @@ private fun NativeDatePickerPanel(
                     (type == NativeDatePickerType.Date || type == NativeDatePickerType.Datetime || type == NativeDatePickerType.Daterange || type == NativeDatePickerType.Datetimerange || type == NativeDatePickerType.Week) -> {
                     Box {
                         if (isRangeType(type)) {
-                            val rangeCalendarWidth = 248.dp
+                            val rangeCalendarWidth = 292.dp
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.Top,
                             ) {
                                 Column(
-                                    modifier = Modifier.width(rangeCalendarWidth),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .width(rangeCalendarWidth)
+                                        .padding(
+                                            start = NativeDatePanelCalendarHorizontalPadding,
+                                            end = NativeDatePanelCalendarHorizontalPadding,
+                                            top = 6.dp,
+                                            bottom = 4.dp,
+                                        ),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp),
                                 ) {
                                     NativeDatePanelHeader(
                                         type = type,
-                                        displayMonth = startRangeDisplayMonth,
+                                        displayMonth = effectiveStartRangeDisplayMonth,
                                         panelMode = NativeDatePanelMode.Date,
+                                        calendarHeaderYearFormat = calendarHeaderYearFormat,
+                                        calendarHeaderMonthFormat = calendarHeaderMonthFormat,
+                                        calendarHeaderMonthBeforeYear = calendarHeaderMonthBeforeYear,
+                                        calendarHeaderMonthYearSeparator = calendarHeaderMonthYearSeparator,
+                                        prevYearIcon = prevYearIcon,
+                                        prevMonthIcon = prevMonthIcon,
+                                        nextMonthIcon = nextMonthIcon,
+                                        nextYearIcon = nextYearIcon,
                                         onPrevYear = { updateStartRangeDisplayMonth(startRangeDisplayMonth.minusYears(1)); onPrevYear?.invoke() },
                                         onPrevMonth = { updateStartRangeDisplayMonth(startRangeDisplayMonth.minusMonths(1)); onPrevMonth?.invoke() },
                                         onNextMonth = { updateStartRangeDisplayMonth(startRangeDisplayMonth.plusMonths(1)); onNextMonth?.invoke() },
@@ -1333,14 +1706,15 @@ private fun NativeDatePickerPanel(
                                         onMonthYearBoundsChange = { startQuickJumpAnchorBounds = it },
                                     )
                                     NativeDateCalendarGrid(
-                                        month = startRangeDisplayMonth,
+                                        month = effectiveStartRangeDisplayMonth,
                                         type = type,
-                                        value = value,
+                                        value = effectiveValue,
                                         firstDay = firstDay,
                                         rangePosition = activeRangePosition,
-                                        previewTimestamp = rangePreviewTimestamp,
+                                        previewTimestamp = if (shortcutPreviewValue == null) rangePreviewTimestamp else null,
                                         isDateDisabled = isDateDisabled,
                                         isRangeDateDisabled = isRangeDateDisabled,
+                                        calendarDayFormat = calendarDayFormat,
                                         onHoverDateChange = { rangePreviewTimestamp = it },
                                     ) { next ->
                                         rangePreviewTimestamp = null
@@ -1351,19 +1725,33 @@ private fun NativeDatePickerPanel(
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .padding(horizontal = 8.dp)
                                         .width(1.dp)
-                                        .height(248.dp)
+                                        .height(262.dp)
                                         .background(palette.border),
                                 )
                                 Column(
-                                    modifier = Modifier.width(rangeCalendarWidth),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .width(rangeCalendarWidth)
+                                        .padding(
+                                            start = NativeDatePanelCalendarHorizontalPadding,
+                                            end = NativeDatePanelCalendarHorizontalPadding,
+                                            top = 6.dp,
+                                            bottom = 4.dp,
+                                        ),
+                                    verticalArrangement = Arrangement.spacedBy(0.dp),
                                 ) {
                                     NativeDatePanelHeader(
                                         type = type,
-                                        displayMonth = endRangeDisplayMonth,
+                                        displayMonth = effectiveEndRangeDisplayMonth,
                                         panelMode = NativeDatePanelMode.Date,
+                                        calendarHeaderYearFormat = calendarHeaderYearFormat,
+                                        calendarHeaderMonthFormat = calendarHeaderMonthFormat,
+                                        calendarHeaderMonthBeforeYear = calendarHeaderMonthBeforeYear,
+                                        calendarHeaderMonthYearSeparator = calendarHeaderMonthYearSeparator,
+                                        prevYearIcon = prevYearIcon,
+                                        prevMonthIcon = prevMonthIcon,
+                                        nextMonthIcon = nextMonthIcon,
+                                        nextYearIcon = nextYearIcon,
                                         onPrevYear = { updateEndRangeDisplayMonth(endRangeDisplayMonth.minusYears(1)); onPrevYear?.invoke() },
                                         onPrevMonth = { updateEndRangeDisplayMonth(endRangeDisplayMonth.minusMonths(1)); onPrevMonth?.invoke() },
                                         onNextMonth = { updateEndRangeDisplayMonth(endRangeDisplayMonth.plusMonths(1)); onNextMonth?.invoke() },
@@ -1375,14 +1763,15 @@ private fun NativeDatePickerPanel(
                                         onMonthYearBoundsChange = { endQuickJumpAnchorBounds = it },
                                     )
                                     NativeDateCalendarGrid(
-                                        month = endRangeDisplayMonth,
+                                        month = effectiveEndRangeDisplayMonth,
                                         type = type,
-                                        value = value,
+                                        value = effectiveValue,
                                         firstDay = firstDay,
                                         rangePosition = activeRangePosition,
-                                        previewTimestamp = rangePreviewTimestamp,
+                                        previewTimestamp = if (shortcutPreviewValue == null) rangePreviewTimestamp else null,
                                         isDateDisabled = isDateDisabled,
                                         isRangeDateDisabled = isRangeDateDisabled,
+                                        calendarDayFormat = calendarDayFormat,
                                         onHoverDateChange = { rangePreviewTimestamp = it },
                                     ) { next ->
                                         rangePreviewTimestamp = null
@@ -1393,7 +1782,23 @@ private fun NativeDatePickerPanel(
                                 }
                             }
                         } else {
-                            NativeDateCalendarGrid(displayMonth, type, value, firstDay, null, null, isDateDisabled, null, onHoverDateChange = {}) { next ->
+                            NativeDateCalendarGrid(
+                                effectiveDisplayMonth,
+                                type,
+                                effectiveValue,
+                                firstDay,
+                                null,
+                                null,
+                                isDateDisabled,
+                                null,
+                                calendarDayFormat = calendarDayFormat,
+                                modifier = Modifier.padding(
+                                    start = NativeDatePanelCalendarHorizontalPadding,
+                                    end = NativeDatePanelCalendarHorizontalPadding,
+                                    bottom = 4.dp,
+                                ),
+                                onHoverDateChange = {},
+                            ) { next ->
                                 onCommit(applySinglePick(value, next, type, firstDay, defaultTime, defaultTimeResolver))
                             }
                         }
@@ -1404,8 +1809,9 @@ private fun NativeDatePickerPanel(
                     type == NativeDatePickerType.Quarter -> {
                     NativeMonthFamilyPanel(
                         type = type,
-                        displayMonth = displayMonth,
-                        value = value,
+                        panelWidth = panelWidth,
+                        displayMonth = effectiveDisplayMonth,
+                        value = effectiveValue,
                         yearRange = yearRange,
                         monthFormat = monthFormat,
                         yearFormat = yearFormat,
@@ -1417,9 +1823,9 @@ private fun NativeDatePickerPanel(
                 else -> {
                     NativeMonthFamilyRangePanel(
                         type = type,
-                        startDisplayMonth = startRangeDisplayMonth,
-                        endDisplayMonth = endRangeDisplayMonth,
-                        value = value,
+                        startDisplayMonth = effectiveStartRangeDisplayMonth,
+                        endDisplayMonth = effectiveEndRangeDisplayMonth,
+                        value = effectiveValue,
                         yearRange = yearRange,
                         monthFormat = monthFormat,
                         yearFormat = yearFormat,
@@ -1451,6 +1857,7 @@ private fun NativeDatePickerPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
                         content = footer,
                     )
                 }
@@ -1459,16 +1866,26 @@ private fun NativeDatePickerPanel(
                 type = type,
                 shortcuts = shortcuts,
                 actions = actions,
+                onShortcutPreview = ::previewShortcut,
                 onShortcutSelect = { shortcut ->
-                    val resolved = if (shortcut is Function0<*>) shortcut.invoke() else shortcut
+                    shortcutPreviewValue = null
+                    val resolved = resolveShortcutValue(shortcut)
                     onCommit(resolved)
                 },
-                onClear = onClear,
+                onClear = {
+                    shortcutPreviewValue = null
+                    onClear()
+                },
                 onNow = {
-                    val now = System.currentTimeMillis()
+                    shortcutPreviewValue = null
+                    val now = nowTimestampForType(type, firstDay)
+                    onDisplayMonthChange(displayMonthForValue(if (isRangeType(type)) now to now else now, type, defaultCalendarStartTime))
                     if (isRangeType(type)) onCommit(now to now) else onCommit(now)
                 },
-                onConfirm = onConfirm,
+                onConfirm = {
+                    shortcutPreviewValue = null
+                    onConfirm()
+                },
             )
         }
     }
@@ -1493,9 +1910,12 @@ private fun NativeDatePickerPanel(
         ) {
             Box(
                 modifier = Modifier
-                    .shadow(6.dp, RoundedCornerShape(10.dp), clip = false)
+                    .graphicsLayer {
+                        shadowElevation = 12.dp.toPx()
+                        this.shape = RoundedCornerShape(10.dp)
+                        clip = false
+                    }
                     .background(palette.card, RoundedCornerShape(10.dp))
-                    .border(1.dp, palette.border, RoundedCornerShape(10.dp))
             ) {
                 NativeDateQuickJumpPanel(
                     displayMonth = quickMonth,
@@ -1619,6 +2039,15 @@ private fun NativeDatePanelHeader(
     type: NativeDatePickerType,
     displayMonth: YearMonth,
     panelMode: NativeDatePanelMode,
+    modifier: Modifier = Modifier,
+    calendarHeaderYearFormat: String? = null,
+    calendarHeaderMonthFormat: String? = null,
+    calendarHeaderMonthBeforeYear: Boolean? = null,
+    calendarHeaderMonthYearSeparator: String = " ",
+    prevYearIcon: (@Composable () -> Unit)? = null,
+    prevMonthIcon: (@Composable () -> Unit)? = null,
+    nextMonthIcon: (@Composable () -> Unit)? = null,
+    nextYearIcon: (@Composable () -> Unit)? = null,
     onPrevYear: () -> Unit,
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
@@ -1633,17 +2062,26 @@ private fun NativeDatePanelHeader(
             type == NativeDatePickerType.Daterange ||
             type == NativeDatePickerType.Datetimerange ||
             type == NativeDatePickerType.Week
+    val dateLocale = NativeThemeDefaults.locale.date
+    val localeTag = dateLocale.localeTag
+    val yearText = LocalDate.of(displayMonth.year, 1, 1)
+        .format(formatterForPattern(calendarHeaderYearFormat ?: dateLocale.yearFormat, localeTag))
+    val monthText = displayMonth.atDay(1)
+        .format(formatterForPattern(calendarHeaderMonthFormat ?: dateLocale.monthFormat, localeTag))
+    val monthBeforeYear = calendarHeaderMonthBeforeYear ?: dateLocale.monthBeforeYear
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(28.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
             if (dateLikeMode) {
-                NativeDateHeaderNav(NativeDateNavIcon.PrevYear, onPrevYear)
-                NativeDateHeaderNav(NativeDateNavIcon.PrevMonth, onPrevMonth)
+                NativeDateHeaderNav(NativeDateNavIcon.PrevYear, prevYearIcon, onPrevYear)
+                NativeDateHeaderNav(NativeDateNavIcon.PrevMonth, prevMonthIcon, onPrevMonth)
             } else {
-                NativeDateHeaderNav(NativeDateNavIcon.PrevMonth, onPrevYear)
+                NativeDateHeaderNav(NativeDateNavIcon.PrevMonth, prevMonthIcon, onPrevYear)
             }
         }
         Row(
@@ -1666,52 +2104,59 @@ private fun NativeDatePanelHeader(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = displayMonth.year.toString(),
-                color = palette.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
             if (panelMode != NativeDatePanelMode.Year && panelMode != NativeDatePanelMode.Quarter && type != NativeDatePickerType.Year && type != NativeDatePickerType.Yearrange) {
-                Text(
-                    text = "${displayMonth.monthValue}\u6708",
-                    color = palette.text,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+                val title = if (monthBeforeYear) {
+                    "$monthText$calendarHeaderMonthYearSeparator$yearText"
+                } else {
+                    "$yearText$calendarHeaderMonthYearSeparator$monthText"
+                }
+                Text(text = title, color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            } else {
+                Text(text = yearText, color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
             if (dateLikeMode) {
-                NativeDateHeaderNav(NativeDateNavIcon.NextMonth, onNextMonth)
-                NativeDateHeaderNav(NativeDateNavIcon.NextYear, onNextYear)
+                NativeDateHeaderNav(NativeDateNavIcon.NextMonth, nextMonthIcon, onNextMonth)
+                NativeDateHeaderNav(NativeDateNavIcon.NextYear, nextYearIcon, onNextYear)
             } else {
-                NativeDateHeaderNav(NativeDateNavIcon.NextMonth, onNextYear)
+                NativeDateHeaderNav(NativeDateNavIcon.NextMonth, nextMonthIcon, onNextYear)
             }
         }
     }
 }
 
 @Composable
-private fun NativeDateHeaderNav(icon: NativeDateNavIcon, onClick: () -> Unit) {
+private fun NativeDateHeaderNav(
+    icon: NativeDateNavIcon,
+    iconContent: (@Composable () -> Unit)?,
+    onClick: () -> Unit,
+) {
     val palette = NativeThemeDefaults.palette
     Box(
-        modifier = Modifier.size(24.dp).clip(CircleShape).clickable(onClick = onClick),
+        modifier = Modifier
+            .size(28.dp)
+            .clickable(onClick = onClick)
+            .pointerHoverIcon(PointerIcon.Hand),
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            painter = painterResource(
-                when (icon) {
-                    NativeDateNavIcon.PrevYear -> Res.drawable.date_picker_fast_backward
-                    NativeDateNavIcon.PrevMonth -> Res.drawable.date_picker_backward
-                    NativeDateNavIcon.NextMonth -> Res.drawable.date_picker_forward
-                    NativeDateNavIcon.NextYear -> Res.drawable.date_picker_fast_forward
-                }
-            ),
-            contentDescription = null,
-            modifier = Modifier.size(14.dp),
-            colorFilter = ColorFilter.tint(palette.text),
-        )
+        if (iconContent != null) {
+            iconContent()
+        } else {
+            Image(
+                painter = painterResource(
+                    when (icon) {
+                        NativeDateNavIcon.PrevYear -> Res.drawable.date_picker_fast_backward
+                        NativeDateNavIcon.PrevMonth -> Res.drawable.date_picker_backward
+                        NativeDateNavIcon.NextMonth -> Res.drawable.date_picker_forward
+                        NativeDateNavIcon.NextYear -> Res.drawable.date_picker_fast_forward
+                    }
+                ),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                colorFilter = ColorFilter.tint(palette.textMuted),
+            )
+        }
     }
 }
 @OptIn(ExperimentalComposeUiApi::class)
@@ -1725,11 +2170,14 @@ private fun NativeDateCalendarGrid(
     previewTimestamp: Long?,
     isDateDisabled: ((Long) -> Boolean)?,
     isRangeDateDisabled: ((Long, NativeDateRangePosition, NativeDateRangeValue?) -> Boolean)?,
+    calendarDayFormat: String? = null,
+    modifier: Modifier = Modifier,
     onHoverDateChange: (Long?) -> Unit,
     onPick: (Long) -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
-    val localeTag = NativeThemeDefaults.locale.date.localeTag
+    val dateLocale = NativeThemeDefaults.locale.date
+    val localeTag = dateLocale.localeTag
     val selected = coerceTimestampValue(value)
     val range = coerceRangeValue(value)
     val normalizedRange = range?.let { normalizePickerTimestamp(it.first, type, firstDay) to normalizePickerTimestamp(it.second, type, firstDay) }
@@ -1747,32 +2195,54 @@ private fun NativeDateCalendarGrid(
         }
     val firstVisible = month.atDay(1).with(TemporalAdjusters.previousOrSame(firstDay))
     val days = List(42) { firstVisible.plusDays(it.toLong()) }
-    val weekdayLabels = List(7) {
-        firstDay.plus(it.toLong()).getDisplayName(java.time.format.TextStyle.SHORT, Locale.forLanguageTag(localeTag))
+    val weekdayLabels = List(7) { offset ->
+        val day = firstDay.plus(offset.toLong())
+        formatCalendarWeekday(day, calendarDayFormat ?: dateLocale.dayFormat, localeTag)
     }
     val today = LocalDate.now()
     val selectedWeekStart = if (type == NativeDatePickerType.Week) selected?.let { toDateTime(it).toLocalDate() } else null
     var hoveredWeekStart by remember(month, type) { mutableStateOf<LocalDate?>(null) }
     Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.onPointerEvent(PointerEventType.Exit) { onHoverDateChange(null) },
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+        modifier = modifier.onPointerEvent(PointerEventType.Exit) { onHoverDateChange(null) },
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier
+                .width(NativeDatePanelGridWidth)
+                .height(NativeDatePanelCellHeight),
+            horizontalArrangement = Arrangement.spacedBy(0.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             weekdayLabels.forEach { label ->
-                Text(label, modifier = Modifier.width(32.dp), textAlign = TextAlign.Center, color = palette.textMuted, fontSize = 12.sp)
+                Text(
+                    label,
+                    modifier = Modifier.width(NativeDatePanelCellWidth),
+                    textAlign = TextAlign.Center,
+                    color = palette.textMuted,
+                    fontSize = 12.sp,
+                )
             }
         }
+        Box(
+            modifier = Modifier
+                .width(NativeDatePanelGridWidth)
+                .height(1.dp)
+                .background(palette.border),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
         repeat(6) { row ->
             val rowStart = days[row * 7]
             val rowSelected = selectedWeekStart?.let { startOfWeekTimestamp(it, firstDay) == timestampAtStartOfDay(rowStart) } == true
             val rowHovered = type == NativeDatePickerType.Week && hoveredWeekStart == rowStart
             val rowBackground = when {
-                type == NativeDatePickerType.Week && rowSelected -> palette.primary.copy(alpha = 0.10f)
-                rowHovered -> palette.borderHover.copy(alpha = 0.28f)
+                type == NativeDatePickerType.Week && rowSelected -> palette.primary
+                rowHovered -> palette.primary.copy(alpha = 0.10f)
                 else -> Color.Transparent
             }
             Row(
                 modifier = Modifier
+                    .width(NativeDatePanelGridWidth)
+                    .height(NativeDatePanelCellHeight)
                     .clip(RoundedCornerShape(6.dp))
                     .background(rowBackground)
                     .onPointerEvent(PointerEventType.Enter) {
@@ -1790,8 +2260,9 @@ private fun NativeDateCalendarGrid(
                             .with(TemporalAdjusters.previousOrSame(firstDay))
                         onPick(timestampAtStartOfDay(weekPick))
                     }
-                    .padding(horizontal = if (type == NativeDatePickerType.Week) 2.dp else 0.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .pointerHoverIcon(if (type == NativeDatePickerType.Week) PointerIcon.Hand else PointerIcon.Default),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 repeat(7) { column ->
                     val date = days[row * 7 + column]
@@ -1822,6 +2293,9 @@ private fun NativeDateCalendarGrid(
                         muted = !inMonth,
                         currentMarker = date == today,
                         interactive = type != NativeDatePickerType.Week,
+                        rangeStart = rangePosition != null && isRangeEdge && displayTimestamp == (previewStart ?: actualStart),
+                        rangeEnd = rangePosition != null && isRangeEdge && displayTimestamp == (previewEnd ?: actualEnd),
+                        selectedWeek = type == NativeDatePickerType.Week && rowSelected,
                         onHover = if (type != NativeDatePickerType.Week && rangePosition != null && !disabled) ({ onHoverDateChange(timestamp) }) else null,
                         onClick = { if (!disabled) onPick(timestamp) },
                     )
@@ -1834,6 +2308,7 @@ private fun NativeDateCalendarGrid(
 @Composable
 private fun NativeMonthFamilyPanel(
     type: NativeDatePickerType,
+    panelWidth: androidx.compose.ui.unit.Dp,
     displayMonth: YearMonth,
     value: Any?,
     yearRange: Pair<Int, Int>,
@@ -1853,9 +2328,10 @@ private fun NativeMonthFamilyPanel(
         } else {
             ((displayMonth.monthValue - 1) / 3) + 1
         }
+    val yearColumnWidth = if (type == NativeDatePickerType.Year) panelWidth else NativeDatePanelScrollItemWidth + 4.dp
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.Top,
     ) {
         NativeDatePickerColumn(
@@ -1875,7 +2351,7 @@ private fun NativeMonthFamilyPanel(
                 )
             },
             initialIndex = (selectedYear - yearRange.first).coerceIn(0, (yearRange.second - yearRange.first).coerceAtLeast(0)),
-            width = if (type == NativeDatePickerType.Year) 144.dp else 76.dp,
+            width = yearColumnWidth,
         )
         when (type) {
             NativeDatePickerType.Month -> {
@@ -1892,7 +2368,7 @@ private fun NativeMonthFamilyPanel(
                         )
                     },
                     initialIndex = (selectedMonth - 1).coerceIn(0, 11),
-                    width = 76.dp,
+                    width = NativeDatePanelScrollItemWidth,
                 )
             }
             NativeDatePickerType.Quarter -> {
@@ -1909,7 +2385,7 @@ private fun NativeMonthFamilyPanel(
                         )
                     },
                     initialIndex = (selectedQuarter - 1).coerceIn(0, 3),
-                    width = 76.dp,
+                    width = NativeDatePanelScrollItemWidth,
                 )
             }
             else -> Unit
@@ -1938,7 +2414,7 @@ private fun NativeMonthFamilyRangePanel(
     val range = coerceRangeValue(value)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.Top,
     ) {
         NativeMonthFamilyRangeSide(
@@ -1959,9 +2435,8 @@ private fun NativeMonthFamilyRangePanel(
         )
         Box(
             modifier = Modifier
-                .padding(horizontal = 8.dp)
                 .width(1.dp)
-                .height(224.dp)
+                .height(NativeDatePanelScrollItemHeight * 6)
                 .background(NativeThemeDefaults.palette.border),
         )
         NativeMonthFamilyRangeSide(
@@ -2007,12 +2482,16 @@ private fun NativeMonthFamilyRangeSide(
     val normalizedSelected = selectedTimestamp?.let { normalizePickerTimestamp(it, type, firstDay) }
     val selectedDateTime = normalizedSelected?.let(::toDateTime)
     val selectedYear = if (type == NativeDatePickerType.Yearrange) selectedDateTime?.year ?: displayMonth.year else displayMonth.year
-    val sideWidth = if (type == NativeDatePickerType.Yearrange) 96.dp else 118.dp
+    val sideWidth = if (type == NativeDatePickerType.Yearrange) {
+        NativeDatePanelScrollItemWidth + 4.dp
+    } else {
+        NativeDatePanelScrollItemWidth * 2 + 4.dp
+    }
     Column(
         modifier = Modifier.width(sideWidth),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Top) {
+        Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.Top) {
             NativeDatePickerColumn(
                 items = (yearRange.first..yearRange.second).map { year ->
                     val ts = timestampAtStartOfDay(LocalDate.of(year, 1, 1))
@@ -2052,7 +2531,7 @@ private fun NativeMonthFamilyRangeSide(
                     )
                 },
                 initialIndex = (selectedYear - yearRange.first).coerceIn(0, (yearRange.second - yearRange.first).coerceAtLeast(0)),
-                width = if (type == NativeDatePickerType.Yearrange) 96.dp else 64.dp,
+                width = NativeDatePanelScrollItemWidth + 4.dp,
             )
             when (type) {
                 NativeDatePickerType.Monthrange -> {
@@ -2071,7 +2550,7 @@ private fun NativeMonthFamilyRangeSide(
                             )
                         },
                         initialIndex = ((selectedDateTime?.monthValue ?: displayMonth.monthValue) - 1).coerceIn(0, 11),
-                        width = 52.dp,
+                        width = NativeDatePanelScrollItemWidth,
                     )
                 }
                 NativeDatePickerType.Quarterrange -> {
@@ -2090,7 +2569,7 @@ private fun NativeMonthFamilyRangeSide(
                             )
                         },
                         initialIndex = ((((selectedDateTime?.monthValue ?: displayMonth.monthValue) - 1) / 3)).coerceIn(0, 3),
-                        width = 52.dp,
+                        width = NativeDatePanelScrollItemWidth,
                     )
                 }
                 else -> Unit
@@ -2126,7 +2605,7 @@ private fun NativeDatePickerColumn(
     Box(
         modifier = Modifier
             .width(width)
-            .height(216.dp)
+            .height(NativeDatePanelScrollItemHeight * 6)
             .onPointerEvent(PointerEventType.Enter) { columnHovered = true }
             .onPointerEvent(PointerEventType.Exit) { columnHovered = false },
     ) {
@@ -2135,15 +2614,12 @@ private fun NativeDatePickerColumn(
             modifier = Modifier
                 .matchParentSize()
                 .padding(end = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
             items(items.size, key = { index -> items[index].key }) { index ->
                 val item = items[index]
-                val background = when {
-                    item.disabled -> Color.Transparent
-                    item.selected -> palette.primary.copy(alpha = 0.12f)
-                    else -> Color.Transparent
-                }
+                var hovered by remember(item.key) { mutableStateOf(false) }
+                val background = if (!item.disabled && (item.selected || hovered)) palette.cardAlt else Color.Transparent
                 val textColor = when {
                     item.disabled -> palette.textDisabled
                     item.selected -> palette.primary
@@ -2153,10 +2629,14 @@ private fun NativeDatePickerColumn(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(28.dp)
+                        .height(NativeDatePanelScrollItemHeight)
+                        .padding(top = 4.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(background)
-                        .clickable(enabled = !item.disabled, onClick = item.onClick),
+                        .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                        .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                        .clickable(enabled = !item.disabled, onClick = item.onClick)
+                        .pointerHoverIcon(if (item.disabled) NativePointerIcons.Disabled else PointerIcon.Hand),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -2172,7 +2652,7 @@ private fun NativeDatePickerColumn(
             state = listState,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .height(216.dp),
+                .height(NativeDatePanelScrollItemHeight * 6),
             visible = columnHovered,
         )
     }
@@ -2264,45 +2744,87 @@ private fun NativeDateCell(
     muted: Boolean = false,
     currentMarker: Boolean = false,
     interactive: Boolean = true,
+    rangeStart: Boolean = false,
+    rangeEnd: Boolean = false,
+    selectedWeek: Boolean = false,
     onHover: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
-    val background = when {
+    var hovered by remember { mutableStateOf(false) }
+    val includedColor = palette.primary.copy(alpha = 0.10f)
+    val itemBackground = when {
         disabled -> Color.Transparent
-        primary -> palette.primary.copy(alpha = 0.18f)
-        active -> palette.primary.copy(alpha = 0.10f)
+        primary || selectedWeek -> palette.primary
+        hovered && interactive -> palette.cardAlt
         else -> Color.Transparent
     }
     val textColor = when {
         disabled -> palette.textDisabled
-        primary -> palette.primary
+        primary || selectedWeek -> palette.card
         muted -> palette.textMuted
         else -> palette.text
     }
     Box(
-        modifier = (
-            if (interactive) {
-                Modifier.clickable(enabled = !disabled, onClick = onClick)
-            } else {
-                Modifier
+        modifier = Modifier
+            .width(NativeDatePanelCellWidth)
+            .height(NativeDatePanelCellHeight)
+            .then(
+                if (interactive) {
+                    Modifier
+                        .clickable(enabled = !disabled, onClick = onClick)
+                        .pointerHoverIcon(if (disabled) NativePointerIcons.Disabled else PointerIcon.Hand)
+                } else {
+                    Modifier
+                },
+            )
+            .onPointerEvent(PointerEventType.Enter) {
+                hovered = true
+                onHover?.invoke()
             }
-        )
-            .width(32.dp)
-            .height(28.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(background)
-            .onPointerEvent(PointerEventType.Enter) { onHover?.invoke() },
+            .onPointerEvent(PointerEventType.Exit) { hovered = false },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = textColor, fontSize = 12.sp)
-        if (currentMarker) {
+        if (!disabled && active && !selectedWeek) {
+            when {
+                primary && rangeStart && rangeEnd -> Unit
+                primary && rangeStart -> Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(NativeDatePanelCellWidth / 2)
+                        .height(NativeDatePanelCellHeight)
+                        .background(includedColor),
+                )
+                primary && rangeEnd -> Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .width(NativeDatePanelCellWidth / 2)
+                        .height(NativeDatePanelCellHeight)
+                        .background(includedColor),
+                )
+                !primary -> Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(includedColor),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(NativeDatePanelItemSize)
+                .clip(RoundedCornerShape(6.dp))
+                .background(itemBackground),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, color = textColor, fontSize = 12.sp)
+        }
+        if (currentMarker && !selectedWeek) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 4.dp, end = 4.dp)
+                    .padding(top = 6.dp, end = 9.dp)
                     .size(4.dp)
-                    .background(palette.primary, CircleShape),
+                    .background(if (primary) palette.card else palette.primary, CircleShape),
             )
         }
     }
@@ -2336,20 +2858,23 @@ private fun NativeDateTimeSection(
 
 @Composable
 private fun NativeDateTimeHeader(
-    timestamp: Long,
+    timestamp: Long?,
     disabledTime: NativeDatePickerDisabledTime?,
     locale: NativeDateLocale,
+    dateFormat: String,
+    timePickerFormat: String,
+    modifier: Modifier = Modifier,
     onDateChange: (LocalDate) -> Unit,
     onTimeChange: (Int, Int, Int) -> Unit,
 ) {
     val localeTag = locale.localeTag
     val fieldWidth = 127.dp
     var dateText by remember(timestamp) {
-        mutableStateOf(formatSingleValue(timestamp, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag) ?: "")
+        mutableStateOf(timestamp?.let { formatSingleValue(it, NativeDatePickerType.Date, dateFormat, localeTag) } ?: "")
     }
-    val current = toDateTime(timestamp)
+    val current = timestamp?.let(::toDateTime)
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2357,22 +2882,21 @@ private fun NativeDateTimeHeader(
             value = dateText,
             onValueChange = { dateText = it },
             onBlur = {
-                val parsed = parseSingleFormattedValue(dateText, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag)
+                val parsed = parseSingleFormattedValue(dateText, NativeDatePickerType.Date, dateFormat, localeTag)
                 if (parsed != null) {
                     onDateChange(toDateTime(parsed).toLocalDate())
                 }
-                dateText = formatSingleValue(timestamp, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag) ?: ""
+                dateText = timestamp?.let { formatSingleValue(it, NativeDatePickerType.Date, dateFormat, localeTag) } ?: ""
             },
             placeholder = locale.datePlaceholder,
             size = NativeSize.Small,
             modifier = Modifier.width(fieldWidth),
         )
         NativeTimeDropdownRow(
-            hour = current.hour,
-            minute = current.minute,
-            second = current.second,
+            value = current?.let { NativeTimeValue(it.hour, it.minute, it.second) },
             disabledTime = disabledTime,
             onChange = onTimeChange,
+            format = timePickerFormat,
             modifier = Modifier.width(fieldWidth),
         )
     }
@@ -2380,10 +2904,13 @@ private fun NativeDateTimeHeader(
 
 @Composable
 private fun NativeDateTimeRangeHeader(
-    range: NativeDateRangeValue,
+    range: NativeDateRangeValue?,
     startDisabledTime: NativeDatePickerDisabledTime?,
     endDisabledTime: NativeDatePickerDisabledTime?,
     locale: NativeDateLocale,
+    dateFormat: String,
+    timePickerFormat: String,
+    modifier: Modifier = Modifier,
     onStartDateChange: (LocalDate) -> Unit,
     onStartTimeChange: (Int, Int, Int) -> Unit,
     onEndDateChange: (LocalDate) -> Unit,
@@ -2391,14 +2918,14 @@ private fun NativeDateTimeRangeHeader(
 ) {
     val localeTag = locale.localeTag
     val fieldWidth = 135.dp
-    var startDateText by remember(range.first) {
-        mutableStateOf(formatSingleValue(range.first, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag) ?: "")
+    var startDateText by remember(range?.first) {
+        mutableStateOf(range?.first?.let { formatSingleValue(it, NativeDatePickerType.Date, dateFormat, localeTag) } ?: "")
     }
-    var endDateText by remember(range.second) {
-        mutableStateOf(formatSingleValue(range.second, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag) ?: "")
+    var endDateText by remember(range?.second) {
+        mutableStateOf(range?.second?.let { formatSingleValue(it, NativeDatePickerType.Date, dateFormat, localeTag) } ?: "")
     }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2406,44 +2933,42 @@ private fun NativeDateTimeRangeHeader(
             value = startDateText,
             onValueChange = { startDateText = it },
             onBlur = {
-                val parsed = parseSingleFormattedValue(startDateText, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag)
+                val parsed = parseSingleFormattedValue(startDateText, NativeDatePickerType.Date, dateFormat, localeTag)
                 if (parsed != null) {
                     onStartDateChange(toDateTime(parsed).toLocalDate())
                 }
-                startDateText = formatSingleValue(range.first, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag) ?: ""
+                startDateText = range?.first?.let { formatSingleValue(it, NativeDatePickerType.Date, dateFormat, localeTag) } ?: ""
             },
             placeholder = locale.datePlaceholder,
             size = NativeSize.Small,
             modifier = Modifier.width(fieldWidth),
         )
         NativeTimeDropdownRow(
-            hour = toDateTime(range.first).hour,
-            minute = toDateTime(range.first).minute,
-            second = toDateTime(range.first).second,
+            value = range?.first?.let { toDateTime(it) }?.let { NativeTimeValue(it.hour, it.minute, it.second) },
             disabledTime = startDisabledTime,
             onChange = onStartTimeChange,
+            format = timePickerFormat,
             modifier = Modifier.width(fieldWidth),
         )
         NativeTextField(
             value = endDateText,
             onValueChange = { endDateText = it },
             onBlur = {
-                val parsed = parseSingleFormattedValue(endDateText, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag)
+                val parsed = parseSingleFormattedValue(endDateText, NativeDatePickerType.Date, dateFormat, localeTag)
                 if (parsed != null) {
                     onEndDateChange(toDateTime(parsed).toLocalDate())
                 }
-                endDateText = formatSingleValue(range.second, NativeDatePickerType.Date, "yyyy-MM-dd", localeTag) ?: ""
+                endDateText = range?.second?.let { formatSingleValue(it, NativeDatePickerType.Date, dateFormat, localeTag) } ?: ""
             },
             placeholder = locale.datePlaceholder,
             size = NativeSize.Small,
             modifier = Modifier.width(fieldWidth),
         )
         NativeTimeDropdownRow(
-            hour = toDateTime(range.second).hour,
-            minute = toDateTime(range.second).minute,
-            second = toDateTime(range.second).second,
+            value = range?.second?.let { toDateTime(it) }?.let { NativeTimeValue(it.hour, it.minute, it.second) },
             disabledTime = endDisabledTime,
             onChange = onEndTimeChange,
+            format = timePickerFormat,
             modifier = Modifier.width(fieldWidth),
         )
     }
@@ -2451,22 +2976,21 @@ private fun NativeDateTimeRangeHeader(
 
 @Composable
 private fun NativeTimeDropdownRow(
-    hour: Int,
-    minute: Int,
-    second: Int,
+    value: NativeTimeValue?,
     disabledTime: NativeDatePickerDisabledTime?,
     onChange: (Int, Int, Int) -> Unit,
+    format: String = "HH:mm:ss",
     modifier: Modifier = Modifier,
 ) {
     NativeTimeFieldCore(
-        value = NativeTimeValue(hour, minute, second),
+        value = value,
         onValueChange = { next ->
             if (next != null) onChange(next.hour, next.minute, next.second)
         },
         disabledTime = disabledTime,
         modifier = modifier,
         size = NativeSize.Small,
-        format = "HH:mm:ss",
+        format = format,
         showIcon = false,
         clearable = false,
         actions = listOf(NativeTimePickerAction.Now, NativeTimePickerAction.Confirm),
@@ -2754,72 +3278,147 @@ private fun NativeDatePickerActions(
     type: NativeDatePickerType,
     shortcuts: Map<String, Any>?,
     actions: List<NativeDatePickerAction>,
+    onShortcutPreview: (Any?) -> Unit,
     onShortcutSelect: (Any) -> Unit,
     onClear: () -> Unit,
     onNow: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     val dateLocale = NativeThemeDefaults.locale.date
+    val palette = NativeThemeDefaults.palette
     val hasShortcuts = !shortcuts.isNullOrEmpty()
-    val centerActions = isMonthFamilyType(type)
     if (!hasShortcuts) {
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(
-                2.dp,
-                if (centerActions) Alignment.CenterHorizontally else Alignment.End,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            ) {
-                actions.forEach { action ->
-                    when (action) {
-                        NativeDatePickerAction.Clear -> NativeButton(text = dateLocale.clearText, size = NativeSize.Tiny, onClick = onClear)
-                        NativeDatePickerAction.Now -> NativeButton(text = dateLocale.nowText, size = NativeSize.Tiny, onClick = onNow)
-                        NativeDatePickerAction.Confirm -> NativeButton(
-                            text = dateLocale.confirmText,
-                            size = NativeSize.Tiny,
-                            type = NativeButtonType.Primary,
-                            onClick = onConfirm,
-                        )
-                    }
-                }
-            }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.border))
             Row(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NativeDatePanelActionPaddingHorizontal, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                shortcuts.forEach { (label, shortcut) ->
-                    NativeButton(
-                        text = label,
-                        size = NativeSize.Tiny,
-                        onClick = { onShortcutSelect(shortcut) },
-                    )
-                }
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                actions.forEach { action ->
-                    when (action) {
-                        NativeDatePickerAction.Clear -> NativeButton(text = dateLocale.clearText, size = NativeSize.Tiny, onClick = onClear)
-                        NativeDatePickerAction.Now -> NativeButton(text = dateLocale.nowText, size = NativeSize.Tiny, onClick = onNow)
-                        NativeDatePickerAction.Confirm -> NativeButton(
-                            text = dateLocale.confirmText,
-                            size = NativeSize.Tiny,
-                            type = NativeButtonType.Primary,
-                            onClick = onConfirm,
-                        )
+                Spacer(modifier = Modifier.weight(1f))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NativeDatePanelActionButtonGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    actions.forEach { action ->
+                        when (action) {
+                            NativeDatePickerAction.Clear -> NativeDatePickerActionButton(text = dateLocale.clearText, onClick = onClear)
+                            NativeDatePickerAction.Now -> NativeDatePickerActionButton(text = dateLocale.nowText, onClick = onNow)
+                            NativeDatePickerAction.Confirm -> NativeDatePickerActionButton(
+                                text = dateLocale.confirmText,
+                                primary = true,
+                                onClick = onConfirm,
+                            )
+                        }
                     }
                 }
             }
         }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.border))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = NativeDatePanelActionPaddingHorizontal, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                FlowRow(
+                    modifier = Modifier.weight(1f, fill = false),
+                    horizontalArrangement = Arrangement.spacedBy(NativeDatePanelActionButtonGap),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    shortcuts.forEach { (label, shortcut) ->
+                        NativeDatePickerActionButton(
+                            text = label,
+                            onHoverStart = { onShortcutPreview(shortcut) },
+                            onHoverEnd = { onShortcutPreview(null) },
+                            onClick = { onShortcutSelect(shortcut) },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.padding(start = NativeDatePanelActionButtonGap),
+                    horizontalArrangement = Arrangement.spacedBy(NativeDatePanelActionButtonGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    actions.forEach { action ->
+                        when (action) {
+                            NativeDatePickerAction.Clear -> NativeDatePickerActionButton(text = dateLocale.clearText, onClick = onClear)
+                            NativeDatePickerAction.Now -> NativeDatePickerActionButton(text = dateLocale.nowText, onClick = onNow)
+                            NativeDatePickerAction.Confirm -> NativeDatePickerActionButton(
+                                text = dateLocale.confirmText,
+                                primary = true,
+                                onClick = onConfirm,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun NativeDatePickerActionButton(
+    text: String,
+    primary: Boolean = false,
+    onHoverStart: (() -> Unit)? = null,
+    onHoverEnd: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val palette = NativeThemeDefaults.palette
+    val shape = RoundedCornerShape(3.dp)
+    var hovered by remember { mutableStateOf(false) }
+    val background = when {
+        primary && hovered -> palette.primaryHover
+        primary -> palette.primary
+        else -> Color.Transparent
+    }
+    val borderColor = when {
+        primary && hovered -> palette.primaryHover
+        primary -> palette.primary
+        hovered -> palette.primaryHover
+        else -> palette.border
+    }
+    val textColor = when {
+        primary -> palette.card
+        hovered -> palette.primaryHover
+        else -> palette.text
+    }
+    Box(
+        modifier = Modifier
+            .height(22.dp)
+            .widthIn(min = 36.dp)
+            .clip(shape)
+            .background(background, shape)
+            .border(1.dp, borderColor, shape)
+            .onPointerEvent(PointerEventType.Enter) {
+                hovered = true
+                onHoverStart?.invoke()
+            }
+            .onPointerEvent(PointerEventType.Exit) {
+                hovered = false
+                onHoverEnd?.invoke()
+            }
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .pointerHoverIcon(PointerIcon.Hand)
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = text, color = textColor, fontSize = 12.sp, maxLines = 1)
     }
 }
 
