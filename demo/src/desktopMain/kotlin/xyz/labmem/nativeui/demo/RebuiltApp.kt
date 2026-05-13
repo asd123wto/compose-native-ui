@@ -967,7 +967,7 @@ private fun RenderDocPage(
             PAGE_CASCADER -> CascaderPageAdvanced()
             PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DATE_PICKER -> DatePickerPageAdvanced(onPushMessage = onPushMessage)
-            PAGE_TIME_PICKER -> TimePickerPageAdvanced()
+            PAGE_TIME_PICKER -> TimePickerPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DYNAMIC_TAGS -> DynamicTagsPageAdvanced()
             PAGE_MENTION -> MentionPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RATE -> RatePageAdvanced()

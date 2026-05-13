@@ -7,9 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.nativeui.components.NativeButton
@@ -34,9 +34,7 @@ import xyz.labmem.nativeui.components.NativeFormItem
 import xyz.labmem.nativeui.components.NativeFormRule
 import xyz.labmem.nativeui.components.NativeMessageItem
 import xyz.labmem.nativeui.components.NativeMessageType
-import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.core.NativeSize
-import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val colorPickerSwatches = listOf(
     "#FFFFFF",
@@ -75,6 +73,7 @@ fun ColorPickerPageAdvanced(
                     description = "用 `show-alpha` 设定是否可调节 alpha 通道。",
                     code = {
                         """
+                        // showAlpha=false 时，输出值不再包含 alpha 通道。
                         NativeColorPicker(
                             showAlpha = false,
                             actions = listOf(NativeColorPickerAction.Confirm),
@@ -124,6 +123,7 @@ fun ColorPickerPageAdvanced(
                     description = "使用 `modes` 设定可选模式。",
                     code = {
                         """
+                        // 只允许 hex 模式，输入区不会再循环到 rgb/hsl。
                         NativeColorPicker(
                             modes = listOf(NativeColorPickerMode.Hex),
                         )
@@ -147,7 +147,7 @@ fun ColorPickerPageAdvanced(
                 },
                 colorPickerCard(
                     title = "和表单一起使用",
-                    description = "它也是数据录入组件，所以可以直接放进表单校验链路里。",
+                    description = "ColorPicker 可以进入 Form 校验链路，修改为非 #18A058 会触发错误。",
                     code = {
                         """
                         var color by remember { mutableStateOf("#18A058") }
@@ -217,6 +217,7 @@ fun ColorPickerPageAdvanced(
                     description = "使用 `trigger` 插槽自定义触发器。",
                     code = {
                         """
+                        // trigger 只负责打开面板，当前值由 ColorPicker 继续维护。
                         NativeColorPicker(
                             value = color1,
                             onValueChange = { color1 = it ?: color1 },
@@ -283,7 +284,9 @@ fun ColorPickerPageAdvanced(
                                     text = value ?: "#000000",
                                     color = parseColorDemoValue(value),
                                     fontSize = 14.sp,
-                                    modifier = Modifier.clickable { onClick?.invoke() },
+                                    modifier = Modifier
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { onClick?.invoke() },
                                 )
                             },
                         )
@@ -291,7 +294,7 @@ fun ColorPickerPageAdvanced(
                 },
                 colorPickerCard(
                     title = "原生",
-                    description = "点击颜色预览块可以触发桌面环境的原生颜色选择器近似能力，适合需要系统选择体验的场景。",
+                    description = "点击颜色预览块可以触发桌面系统原生颜色选择器。",
                     code = {
                         """
                         NativeColorPicker(showPreview = true)
@@ -302,7 +305,7 @@ fun ColorPickerPageAdvanced(
                 },
                 colorPickerCard(
                     title = "Close debug",
-                    description = "用于检查弹层关闭时的边界交互。Compose Desktop 没有 DOM 的 `mousedown.stop`，这里保留同样的相邻按钮场景。",
+                    description = "",
                     code = {
                         """
                         Row(
@@ -330,6 +333,7 @@ fun ColorPickerPageAdvanced(
     DocApiSection(
         title = "NativeColorPicker API",
         rows = listOf(
+            DocApiRow("modifier", "Modifier", "Modifier", "外层修饰符。"),
             DocApiRow("value", "String?", "null", "受控颜色值。"),
             DocApiRow("defaultValue", "String?", "与首个 mode 对应的黑色", "非受控默认值。"),
             DocApiRow("show / defaultShow", "Boolean", "false", "受控或非受控的面板显示状态。"),
@@ -339,14 +343,11 @@ fun ColorPickerPageAdvanced(
             DocApiRow("showPreview", "Boolean", "false", "是否显示颜色预览块，并可触发桌面原生选色。"),
             DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem 或 ColorPicker 全局默认，最终默认 Medium。"),
             DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
-            DocApiRow("swatches", "List<String>?", "null", "底部预设色板。"),
+            DocApiRow("swatches", "List<String>?", "null", "底部预设色板；支持标准颜色格式，常见颜色名会转为当前模式，非法值按黑色处理。"),
             DocApiRow("actions", "List<NativeColorPickerAction>?", "null", "显示确认、清除动作。"),
-            DocApiRow("renderLabel / label", "Composable slot", "null", "自定义触发器内部文本内容。"),
-            DocApiRow("trigger", "Composable slot", "null", "自定义触发器；Compose Desktop 版本不提供 DOM ref 回调。"),
-            DocApiRow("action", "Composable slot", "null", "自定义底部动作区域。"),
+            DocApiRow("onUpdateValue", "((String?) -> Unit)?", "null", "非受控重载中的值更新回调；受控重载也可作为 onValueChange 的别名回调。"),
             DocApiRow("controller", "NativeColorPickerController?", "null", "Compose 扩展：focus / blur / open / close / clear。"),
             DocApiRow("internalActions", "List<NativeColorPickerInternalAction>?", "null", "Compose 扩展：撤销 / 重做。"),
-            DocApiRow("未直接照搬", "to", "-", "Teleport 目标是 DOM 能力，Compose Desktop 中不适用。"),
         ),
         eventRows = listOf(
             DocApiRow("onValueChange / onUpdateValue", "(String?) -> Unit", "null", "颜色值变化回调。"),
@@ -357,6 +358,27 @@ fun ColorPickerPageAdvanced(
         ),
     )
 
+    DocApiSection(
+        title = "NativeColorPicker Slots",
+        rows = listOf(
+            DocApiRow("label / renderLabel", "(String?) -> Unit", "null", "自定义默认触发器内部文本。"),
+            DocApiRow("trigger", "(value, onClick) -> Unit", "null", "自定义触发器；Compose 侧不暴露 DOM ref。"),
+            DocApiRow("action", "ColumnScope.() -> Unit", "null", "自定义面板底部动作区域。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "NativeColorPicker Types",
+        rows = listOf(
+            DocApiRow("NativeColorPickerMode", "enum", "Rgb / Hex / Hsl / Hsv", "颜色值显示和输出模式。"),
+            DocApiRow("NativeColorPickerAction", "enum", "Confirm / Clear", "底部动作按钮；对应 Naive UI actions。"),
+            DocApiRow("NativeColorPickerPlacement", "enum", "12 个方向", "Top/Right/Bottom/Left 与 start/end 组合。"),
+            DocApiRow("NativeColorPickerController.focus()", "method", "-", "让触发器获得焦点。"),
+            DocApiRow("NativeColorPickerController.blur()", "method", "-", "关闭面板并移出交互状态。"),
+            DocApiRow("NativeColorPickerController.open() / close()", "method", "-", "命令式打开或关闭面板。"),
+            DocApiRow("NativeColorPickerController.clear()", "method", "-", "清空当前颜色，并触发清除逻辑。"),
+        ),
+    )
 }
 
 private fun colorPickerCard(
@@ -367,28 +389,18 @@ private fun colorPickerCard(
 ): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
 
 @Composable
-private fun ColorPickerTriggerDot(value: String?) {
-    Box(
-        modifier = Modifier
-            .size(14.dp)
-            .clip(CircleShape)
-            .background(parseColorDemoValue(value))
-            .border(1.dp, NativeThemeDefaults.palette.border, CircleShape),
-    )
-}
-
-@Composable
 private fun ColorPickerRoundTrigger(
     value: String?,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .size(22.dp)
+            .requiredSize(22.dp)
             .shadow(8.dp, CircleShape, clip = false)
             .clip(CircleShape)
             .background(parseColorDemoValue(value))
             .border(2.dp, Color.White, CircleShape)
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick),
     )
 }

@@ -4,6 +4,8 @@
     "confirm": "Confirm",
     "cancel": "Cancel",
     "clear": "Clear",
+    "undo": "Undo",
+    "redo": "Redo",
     "loading": "Loading"
   },
   "empty": {

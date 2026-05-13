@@ -1,14 +1,9 @@
 package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,9 +28,6 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -52,7 +45,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -61,6 +55,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -68,6 +67,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -82,6 +82,7 @@ import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import java.awt.Color as AwtColor
 import javax.swing.JColorChooser
+import javax.swing.text.html.StyleSheet
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -90,6 +91,8 @@ import kotlin.math.roundToInt
 
 private val NativeColorPickerEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 private val NativeColorPickerEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private const val NativeColorPickerPopupDurationMillis = 200
+private val NativeColorPickerCssColorParser = StyleSheet()
 
 enum class NativeColorPickerMode {
     Rgb,
@@ -165,6 +168,7 @@ private fun CheckerboardBackground(
 @Composable
 private fun NativeColorPalette(
     hsva: NativeHsva,
+    showHandle: Boolean,
     onUpdateHsva: (NativeHsva) -> Unit,
     onCompleteHsva: (NativeHsva) -> Unit,
 ) {
@@ -227,25 +231,27 @@ private fun NativeColorPalette(
                 .matchParentSize()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black))),
         )
-        BoxWithConstraints(modifier = Modifier.matchParentSize()) {
-            val handleSize = 12.dp
-            val offsetX = ((maxWidth * (hsva.s / 100f).coerceIn(0f, 1f)) - (handleSize / 2))
-                .coerceIn(0.dp, maxWidth - handleSize)
-            val offsetY = ((maxHeight * (1f - (hsva.v / 100f).coerceIn(0f, 1f))) - (handleSize / 2))
-                .coerceIn(0.dp, maxHeight - handleSize)
-            Box(
-                modifier = Modifier
-                    .padding(start = offsetX, top = offsetY)
-                    .size(handleSize)
-                    .background(Color.White, RoundedCornerShape(6.dp))
-                    .border(1.dp, Color.Black.copy(alpha = 0.2f), RoundedCornerShape(6.dp)),
-            ) {
+        if (showHandle) {
+            BoxWithConstraints(modifier = Modifier.matchParentSize()) {
+                val handleSize = 12.dp
+                val offsetX = ((maxWidth * (hsva.s / 100f).coerceIn(0f, 1f)) - (handleSize / 2))
+                    .coerceIn(0.dp, maxWidth - handleSize)
+                val offsetY = ((maxHeight * (1f - (hsva.v / 100f).coerceIn(0f, 1f))) - (handleSize / 2))
+                    .coerceIn(0.dp, maxHeight - handleSize)
                 Box(
                     modifier = Modifier
-                        .matchParentSize()
-                        .padding(2.dp)
-                        .background(rgbaFromHsva(hsva).toComposeColor(), RoundedCornerShape(4.dp)),
-                )
+                        .padding(start = offsetX, top = offsetY)
+                        .size(handleSize)
+                        .background(Color.White, RoundedCornerShape(6.dp))
+                        .border(1.dp, Color.Black.copy(alpha = 0.2f), RoundedCornerShape(6.dp)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .padding(2.dp)
+                            .background(rgbaFromHsva(hsva).toComposeColor(), RoundedCornerShape(4.dp)),
+                    )
+                }
             }
         }
     }
@@ -539,8 +545,8 @@ private fun rgbaFromHsla(hsla: NativeHsla): NativeRgba {
 }
 
 private fun hexChannel(value: Int): String = value.coerceIn(0, 255).toString(16).padStart(2, '0').uppercase()
-private fun paddedUnit(value: Int, digits: Int = 3): String = value.coerceAtLeast(0).toString().padStart(digits, '0')
-private fun alphaPercentString(alpha: Float): String = "${(alpha * 100f).roundToInt().coerceIn(0, 100)}%"
+private fun colorUnitString(value: Int): String = value.coerceAtLeast(0).toString()
+private fun alphaPercentString(alpha: Float): String = "${(alpha * 100f).toInt().coerceIn(0, 100)}%"
 
 private fun formatColor(
     rgba: NativeRgba,
@@ -590,21 +596,29 @@ private fun deriveDefaultColor(
     )
 }
 
-private fun convertColorToMode(
+private fun parseCssNamedColor(value: String): NativeRgba? {
+    val trimmed = value.trim().lowercase()
+    if (trimmed == "transparent") return NativeRgba(0, 0, 0, 0f)
+    val awtColor = NativeColorPickerCssColorParser.stringToColor(trimmed) ?: return null
+    return NativeRgba(awtColor.red, awtColor.green, awtColor.blue, 1f)
+}
+
+private fun swatchColorRgba(color: String): NativeRgba {
+    return parseColor(color).rgba
+        ?: parseCssNamedColor(color)
+        ?: NativeRgba(0, 0, 0, 1f)
+}
+
+private fun convertSwatchColorToMode(
     color: String,
     mode: NativeColorPickerMode,
     showAlpha: Boolean,
-): String? {
+): String {
     val parsed = parseColor(color)
-    val rgba = parsed.rgba ?: return null
+    if (parsed.rgba != null && parsed.mode == mode) return color
+    val rgba = parsed.rgba ?: parseCssNamedColor(color) ?: NativeRgba(0, 0, 0, 1f)
     return formatColor(rgba, mode, showAlpha)
 }
-
-private fun checkerboardBrush(blockSize: Float): Brush {
-    return Brush.linearGradient(listOf(Color.White, Color.White))
-}
-
-private fun Color.withAlpha(alpha: Float): Color = copy(alpha = alpha)
 
 private fun NativeRgba.toComposeColor(): Color {
     return Color(r / 255f, g / 255f, b / 255f, a)
@@ -630,6 +644,7 @@ fun NativeColorPicker(
     value: String?,
     onValueChange: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    onUpdateValue: ((String?) -> Unit)? = null,
     show: Boolean? = null,
     defaultShow: Boolean = false,
     modes: List<NativeColorPickerMode> = listOf(
@@ -657,7 +672,10 @@ fun NativeColorPicker(
 ) {
     NativeColorPickerImpl(
         value = value,
-        onValueCommit = onValueChange,
+        onValueCommit = {
+            onValueChange(it)
+            onUpdateValue?.invoke(it)
+        },
         modifier = modifier,
         show = show,
         defaultShow = defaultShow,
@@ -793,24 +811,32 @@ private fun NativeColorPickerImpl(
     var internalShow by remember { mutableStateOf(defaultShow) }
     val mergedShow = show ?: internalShow
     val parsed = remember(value) { parseColor(value) }
-    val currentRgba = parsed.rgba ?: NativeRgba(0, 0, 0, if (showAlpha) 1f else 1f)
-    val currentHsva = remember(currentRgba) { rgbaToHsva(currentRgba) }
-    var displayedMode by remember(value, modes) {
+    val currentRgba = parsed.rgba
+    val fallbackRgba = currentRgba ?: NativeRgba(0, 0, 0, 1f)
+    val currentHsva = remember(currentRgba) { currentRgba?.let(::rgbaToHsva) }
+    var displayedMode by remember(modes) {
         mutableStateOf(parsed.mode?.takeIf { it in modes } ?: modes.firstOrNull() ?: NativeColorPickerMode.Rgb)
     }
-    var triggerSize by remember { mutableStateOf(IntSize.Zero) }
-    var transitionState by remember { mutableStateOf(MutableTransitionState(false)) }
-    val undoStack = remember { mutableStateListOf<String?>() }
+    var popupMounted by remember { mutableStateOf(defaultShow) }
+    val undoStack = remember { mutableStateListOf<String?>(value) }
     var undoIndex by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(parsed.mode, modes) {
+        val parsedMode = parsed.mode
+        if (parsedMode != null && parsedMode in modes) {
+            displayedMode = parsedMode
+        } else if (displayedMode !in modes) {
+            displayedMode = modes.firstOrNull() ?: NativeColorPickerMode.Rgb
+        }
+    }
 
     fun updateShow(next: Boolean) {
         if (show == null) internalShow = next
         onUpdateShow?.invoke(next)
-        transitionState.targetState = next
+        if (next) popupMounted = true
         if (next) {
-            val initial = value ?: deriveDefaultColor(modes, showAlpha)
             undoStack.clear()
-            undoStack += initial
+            undoStack += value
             undoIndex = 0
         }
     }
@@ -845,9 +871,9 @@ private fun NativeColorPickerImpl(
     }
 
     fun openNativeChooser() {
-        val awtInitial = AwtColor(currentRgba.r, currentRgba.g, currentRgba.b)
+        val awtInitial = AwtColor(fallbackRgba.r, fallbackRgba.g, fallbackRgba.b)
         val selected = JColorChooser.showDialog(null, locale.colorPickerNativeChooserTitle, awtInitial) ?: return
-        val next = NativeRgba(selected.red, selected.green, selected.blue, if (showAlpha) currentRgba.a else 1f)
+        val next = NativeRgba(selected.red, selected.green, selected.blue, if (showAlpha) fallbackRgba.a else 1f)
         completeValue(formatColor(next, displayedMode, showAlpha))
     }
 
@@ -864,10 +890,10 @@ private fun NativeColorPickerImpl(
     controller?.clearAction = { clearValue() }
 
     LaunchedEffect(mergedShow) {
-        transitionState.targetState = mergedShow
+        if (mergedShow) popupMounted = true
     }
 
-    val shouldRenderPopup = mergedShow || transitionState.currentState || transitionState.targetState
+    val shouldRenderPopup = popupMounted || mergedShow
 
     val borderColor by animateColorAsState(
         targetValue = when {
@@ -886,19 +912,30 @@ private fun NativeColorPickerImpl(
         NativeSize.Large -> metrics.heightLarge
         else -> metrics.heightMedium
     }
+    val popupProgress by animateFloatAsState(
+        targetValue = if (mergedShow) 1f else 0f,
+        animationSpec = tween(
+            NativeColorPickerPopupDurationMillis,
+            easing = if (mergedShow) NativeColorPickerEaseOut else NativeColorPickerEaseIn,
+        ),
+        finishedListener = { progress ->
+            if (progress == 0f && !mergedShow) popupMounted = false
+        },
+        label = "nativeColorPickerPopupProgress",
+    )
+    val popupScale = 0.9f + 0.1f * popupProgress
 
     val onTriggerClick = if (resolvedDisabled) null else {
         {
-            updateShow(!mergedShow)
+            updateShow(true)
         }
     }
 
     Box(
         modifier = modifier
-            .onSizeChanged { triggerSize = it }
             .focusRequester(focusRequester)
             .focusable(enabled = !resolvedDisabled, interactionSource = interactionSource)
-            .pointerHoverIcon(if (resolvedDisabled) PointerIcon.Default else PointerIcon.Hand)
+            .pointerHoverIcon(nativeClickablePointerIcon(!resolvedDisabled))
             .onPointerEvent(PointerEventType.Enter) {}
     ) {
         if (trigger != null) {
@@ -924,23 +961,23 @@ private fun NativeColorPickerImpl(
         }
 
         if (shouldRenderPopup) {
+            val popupShape = RoundedCornerShape(metrics.radiusMedium)
+            val popupOrigin = nativeColorPickerTransformOrigin(placement)
             Popup(
                 popupPositionProvider = popupProvider,
                 onDismissRequest = { updateShow(false) },
                 properties = PopupProperties(focusable = true),
             ) {
-                AnimatedVisibility(
-                    visibleState = transitionState,
-                    enter = fadeIn(animationSpec = tween(motion.durationFast, easing = NativeColorPickerEaseOut)) + scaleIn(
-                        initialScale = 0.96f,
-                        animationSpec = tween(motion.durationFast, easing = NativeColorPickerEaseOut),
-                        transformOrigin = nativeColorPickerTransformOrigin(placement),
-                    ),
-                    exit = fadeOut(animationSpec = tween(motion.durationFast, easing = NativeColorPickerEaseIn)) + scaleOut(
-                        targetScale = 0.96f,
-                        animationSpec = tween(motion.durationFast, easing = NativeColorPickerEaseIn),
-                        transformOrigin = nativeColorPickerTransformOrigin(placement),
-                    ),
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        alpha = popupProgress
+                        scaleX = popupScale
+                        scaleY = popupScale
+                        transformOrigin = popupOrigin
+                        shape = popupShape
+                        clip = false
+                        shadowElevation = 8.dp.toPx()
+                    },
                 ) {
                     NativeColorPickerPanel(
                         value = value,
@@ -958,8 +995,7 @@ private fun NativeColorPickerImpl(
                         onUpdateRgba = { next -> updateFromRgba(next, pushStack = false) },
                         onCompleteRgba = { next -> completeValue(formatColor(next, displayedMode, showAlpha)) },
                         onSelectSwatch = { swatch ->
-                            val converted = convertColorToMode(swatch, displayedMode, showAlpha)
-                            if (converted != null) completeValue(converted)
+                            completeValue(convertSwatchColorToMode(swatch, displayedMode, showAlpha))
                         },
                         onPreviewPick = ::openNativeChooser,
                         onClear = ::clearValue,
@@ -997,26 +1033,35 @@ private fun NativeColorPickerTrigger(
     label: (@Composable (String?) -> Unit)?,
 ) {
     val palette = NativeThemeDefaults.palette
+    val metrics = NativeThemeDefaults.metrics
+    val fillShape = RoundedCornerShape(metrics.radiusSmall)
     Box(modifier = modifier.background(if (disabled) palette.cardAlt else palette.card)) {
-        CheckerboardBackground(modifier = Modifier.matchParentSize(), block = 4.dp)
-        rgba?.let {
-            Box(modifier = Modifier.matchParentSize().background(it.toComposeColor()))
-        }
-        if (value != null && rgba != null) {
-            Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
-                val textColor = calculateContrastTextColor(rgba)
-                if (label != null) {
-                    Box(modifier = Modifier.padding(horizontal = 8.dp)) {
-                        CompositionLocalTextColor(textColor) { label(value) }
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(4.dp)
+                .clip(fillShape),
+        ) {
+            CheckerboardBackground(modifier = Modifier.matchParentSize(), block = 4.dp)
+            rgba?.let {
+                Box(modifier = Modifier.matchParentSize().background(it.toComposeColor()))
+            }
+            if (value != null && rgba != null) {
+                Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
+                    val textColor = calculateContrastTextColor(rgba)
+                    if (label != null) {
+                        Box(modifier = Modifier.padding(horizontal = 8.dp)) {
+                            CompositionLocalTextColor(textColor) { label(value) }
+                        }
+                    } else {
+                        Text(
+                            text = value,
+                            color = textColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                        )
                     }
-                } else {
-                    Text(
-                        text = value,
-                        color = textColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                    )
                 }
             }
         }
@@ -1037,8 +1082,8 @@ private fun CompositionLocalTextColor(
 @Composable
 private fun NativeColorPickerPanel(
     value: String?,
-    rgba: NativeRgba,
-    hsva: NativeHsva,
+    rgba: NativeRgba?,
+    hsva: NativeHsva?,
     displayedMode: NativeColorPickerMode,
     modes: List<NativeColorPickerMode>,
     showAlpha: Boolean,
@@ -1059,11 +1104,27 @@ private fun NativeColorPickerPanel(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
 ) {
-    var draftHsva by remember { mutableStateOf(hsva) }
+    var draftHsva by remember { mutableStateOf(hsva ?: NativeHsva(0f, 0f, 0f, 1f)) }
     var gestureActive by remember { mutableStateOf(false) }
-    LaunchedEffect(hsva, gestureActive) {
-        if (!gestureActive) {
-            draftHsva = hsva
+    var skipNextHsvaSync by remember { mutableStateOf(false) }
+    LaunchedEffect(skipNextHsvaSync) {
+        if (skipNextHsvaSync) {
+            withFrameNanos { }
+            skipNextHsvaSync = false
+        }
+    }
+    LaunchedEffect(hsva) {
+        when {
+            skipNextHsvaSync -> skipNextHsvaSync = false
+            !gestureActive && hsva != null -> draftHsva = hsva
+        }
+    }
+    LaunchedEffect(value) {
+        if (value == null && !gestureActive) {
+            skipNextHsvaSync = false
+            hsva?.let {
+                draftHsva = it
+            }
         }
     }
     val palette = NativeThemeDefaults.palette
@@ -1071,16 +1132,16 @@ private fun NativeColorPickerPanel(
     val shape = RoundedCornerShape(metrics.radiusMedium)
     val displayedHsva = draftHsva
     val displayedRgba = rgbaFromHsva(displayedHsva)
+    val hasValue = rgba != null || gestureActive
     Column(
         modifier = Modifier
             .width(240.dp)
-            .shadow(8.dp, shape, clip = false)
             .background(palette.card, shape)
-        .border(1.dp, palette.border, shape),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             NativeColorPalette(
                 hsva = displayedHsva,
+                showHandle = hasValue,
                 onUpdateHsva = {
                     gestureActive = true
                     draftHsva = it
@@ -1088,6 +1149,7 @@ private fun NativeColorPickerPanel(
                 },
                 onCompleteHsva = {
                     draftHsva = it
+                    skipNextHsvaSync = true
                     gestureActive = false
                     onCompleteRgba(rgbaFromHsva(it))
                 },
@@ -1098,21 +1160,27 @@ private fun NativeColorPickerPanel(
                         hue = displayedHsva.h,
                         onUpdateHue = { hue ->
                             val next = displayedHsva.copy(h = hue)
-                            gestureActive = true
                             draftHsva = next
-                            onUpdateRgba(rgbaFromHsva(next))
+                            if (hasValue) {
+                                gestureActive = true
+                                onUpdateRgba(rgbaFromHsva(next))
+                            }
                         },
                         onCompleteHue = { hue ->
                             val next = displayedHsva.copy(h = hue)
                             draftHsva = next
-                            gestureActive = false
-                            onCompleteRgba(rgbaFromHsva(next))
+                            if (hasValue) {
+                                skipNextHsvaSync = true
+                                gestureActive = false
+                                onCompleteRgba(rgbaFromHsva(next))
+                            }
                         },
                     )
                     if (showAlpha) {
                         NativeAlphaSlider(
                             rgba = displayedRgba,
                             alpha = displayedHsva.a,
+                            enabled = hasValue,
                             onUpdateAlpha = { alpha ->
                                 val next = displayedHsva.copy(a = alpha)
                                 gestureActive = true
@@ -1122,6 +1190,7 @@ private fun NativeColorPickerPanel(
                             onCompleteAlpha = { alpha ->
                                 val next = displayedHsva.copy(a = alpha)
                                 draftHsva = next
+                                skipNextHsvaSync = true
                                 gestureActive = false
                                 onCompleteRgba(rgbaFromHsva(next))
                             },
@@ -1137,7 +1206,7 @@ private fun NativeColorPickerPanel(
                 modes = modes,
                 showAlpha = showAlpha,
                 value = value,
-                rgba = displayedRgba,
+                rgba = rgba,
                 onRequestModeChange = onRequestModeChange,
                 onCommitValue = { next ->
                     val parsed = parseColor(next)
@@ -1163,7 +1232,7 @@ private fun NativeColorPickerPanel(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(0.dp, Color.Transparent)
+                    .nativeColorPickerActionDivider()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 content = action,
             )
@@ -1210,6 +1279,7 @@ private fun NativeHueSlider(
                 ),
             )
             .onSizeChanged { sliderSize = it }
+            .pointerHoverIcon(PointerIcon.Hand)
             .pointerInput(sliderSize) {
                 detectTapGestures { offset ->
                     val next = positionToHue(offset.x)
@@ -1247,6 +1317,7 @@ private fun NativeHueSlider(
 private fun NativeAlphaSlider(
     rgba: NativeRgba,
     alpha: Float,
+    enabled: Boolean,
     onUpdateAlpha: (Float) -> Unit,
     onCompleteAlpha: (Float) -> Unit,
 ) {
@@ -1261,24 +1332,29 @@ private fun NativeAlphaSlider(
             .height(12.dp)
             .clip(RoundedCornerShape(6.dp))
             .onSizeChanged { sliderSize = it }
-            .pointerInput(sliderSize) {
+            .pointerHoverIcon(nativeClickablePointerIcon(enabled))
+            .pointerInput(sliderSize, enabled) {
                 detectTapGestures { offset ->
+                    if (!enabled) return@detectTapGestures
                     val next = positionToAlpha(offset.x)
                     onUpdateAlpha(next)
                     onCompleteAlpha(next)
                 }
             }
-            .pointerInput(sliderSize) {
+            .pointerInput(sliderSize, enabled) {
                 var lastAlpha = alpha
                 detectDragGestures(
                     onDragStart = { offset ->
-                        val next = positionToAlpha(offset.x)
-                        lastAlpha = next
-                        onUpdateAlpha(next)
+                        if (enabled) {
+                            val next = positionToAlpha(offset.x)
+                            lastAlpha = next
+                            onUpdateAlpha(next)
+                        }
                     },
-                    onDragEnd = { onCompleteAlpha(lastAlpha) },
-                    onDragCancel = { onCompleteAlpha(lastAlpha) },
+                    onDragEnd = { if (enabled) onCompleteAlpha(lastAlpha) },
+                    onDragCancel = { if (enabled) onCompleteAlpha(lastAlpha) },
                 ) { change, _ ->
+                    if (!enabled) return@detectDragGestures
                     val next = positionToAlpha(change.position.x)
                     lastAlpha = next
                     onUpdateAlpha(next)
@@ -1300,10 +1376,12 @@ private fun NativeAlphaSlider(
                 ),
         )
         CheckerboardOverlayShadow()
-        ColorSliderHandle(
-            fraction = alpha.coerceIn(0f, 1f),
-            color = rgba.copy(a = alpha).toComposeColor(),
-        )
+        if (enabled) {
+            ColorSliderHandle(
+                fraction = alpha.coerceIn(0f, 1f),
+                color = rgba.copy(a = alpha).toComposeColor(),
+            )
+        }
     }
 }
 
@@ -1357,6 +1435,7 @@ private fun NativeColorPreview(
         modifier = Modifier
             .size(30.dp)
             .clip(CircleShape)
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick),
     ) {
         CheckerboardBackground(modifier = Modifier.matchParentSize())
@@ -1370,64 +1449,104 @@ private fun NativeColorInput(
     modes: List<NativeColorPickerMode>,
     showAlpha: Boolean,
     value: String?,
-    rgba: NativeRgba,
+    rgba: NativeRgba?,
     onRequestModeChange: () -> Unit,
     onCommitValue: (String) -> Unit,
 ) {
     val units = remember(mode, showAlpha, rgba, value) {
+        if (rgba == null) {
+            return@remember when (mode) {
+                NativeColorPickerMode.Hex -> listOf("HEX" to "")
+                NativeColorPickerMode.Rgb -> buildList {
+                    add("R" to "")
+                    add("G" to "")
+                    add("B" to "")
+                    if (showAlpha) add("A" to "")
+                }
+                NativeColorPickerMode.Hsl -> buildList {
+                    add("H" to "")
+                    add("S" to "")
+                    add("L" to "")
+                    if (showAlpha) add("A" to "")
+                }
+                NativeColorPickerMode.Hsv -> buildList {
+                    add("H" to "")
+                    add("S" to "")
+                    add("V" to "")
+                    if (showAlpha) add("A" to "")
+                }
+            }
+        }
         when (mode) {
             NativeColorPickerMode.Hex -> listOf("HEX" to formatColor(rgba, NativeColorPickerMode.Hex, showAlpha))
             NativeColorPickerMode.Rgb -> buildList {
-                add("R" to paddedUnit(rgba.r))
-                add("G" to paddedUnit(rgba.g))
-                add("B" to paddedUnit(rgba.b))
+                add("R" to colorUnitString(rgba.r))
+                add("G" to colorUnitString(rgba.g))
+                add("B" to colorUnitString(rgba.b))
                 if (showAlpha) add("A" to alphaPercentString(rgba.a))
             }
             NativeColorPickerMode.Hsl -> {
                 val hsla = rgbaToHsla(rgba)
                 buildList {
-                    add("H" to paddedUnit(hsla.h.roundToInt()))
-                    add("S" to paddedUnit(hsla.s.roundToInt()))
-                    add("L" to paddedUnit(hsla.l.roundToInt()))
+                    add("H" to colorUnitString(hsla.h.roundToInt()))
+                    add("S" to colorUnitString(hsla.s.roundToInt()))
+                    add("L" to colorUnitString(hsla.l.roundToInt()))
                     if (showAlpha) add("A" to alphaPercentString(hsla.a))
                 }
             }
             NativeColorPickerMode.Hsv -> {
                 val hsva = rgbaToHsva(rgba)
                 buildList {
-                    add("H" to paddedUnit(hsva.h.roundToInt()))
-                    add("S" to paddedUnit(hsva.s.roundToInt()))
-                    add("V" to paddedUnit(hsva.v.roundToInt()))
+                    add("H" to colorUnitString(hsva.h.roundToInt()))
+                    add("S" to colorUnitString(hsva.s.roundToInt()))
+                    add("V" to colorUnitString(hsva.v.roundToInt()))
                     if (showAlpha) add("A" to alphaPercentString(hsva.a))
                 }
             }
         }
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = mode.name.uppercase() + if (showAlpha) "A" else "",
             modifier = Modifier
-                .width(40.dp)
+                .width(72.dp)
+                .pointerHoverIcon(nativeClickablePointerIcon(modes.size > 1))
                 .clickable(enabled = modes.size > 1, onClick = onRequestModeChange),
             color = NativeThemeDefaults.palette.text,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
-        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(modifier = Modifier.width(144.dp), horizontalArrangement = Arrangement.spacedBy((-1).dp)) {
+            val inputWidths = nativeColorInputUnitWidths(units.map { it.first })
             units.forEach { (label, unitValue) ->
                 NativeColorInputUnit(
-                    modifier = Modifier.weight(if (label == "A") 1.25f else 1f),
+                    modifier = Modifier.width(inputWidths[label] ?: 36.dp),
                     label = label,
                     initialValue = unitValue,
                     onCommit = { text ->
-                        val formatted = buildColorFromUnitInput(mode, showAlpha, rgba, label, text) ?: return@NativeColorInputUnit
+                        val formatted = buildColorFromUnitInput(
+                            mode = mode,
+                            showAlpha = showAlpha,
+                            current = rgba ?: NativeRgba(0, 0, 0, 1f),
+                            label = label,
+                            text = text,
+                        ) ?: return@NativeColorInputUnit
                         onCommitValue(formatted)
                     },
                 )
             }
         }
     }
+}
+
+private fun nativeColorInputUnitWidths(labels: List<String>): Map<String, Dp> {
+    if (labels.size == 1 && labels.firstOrNull() == "HEX") return mapOf("HEX" to 144.dp)
+    val alphaWidth = if ("A" in labels) 48.dp else 0.dp
+    val colorCount = labels.count { it != "A" }.coerceAtLeast(1)
+    val colorWidth = ((144 - alphaWidth.value.toInt()) / colorCount).dp
+    return labels.associateWith { label -> if (label == "A") alphaWidth else colorWidth }
 }
 
 @Composable
@@ -1444,13 +1563,16 @@ private fun NativeColorInputUnit(
             onValueChange = { draft = it },
             modifier = modifier,
             placeholder = label,
-            size = NativeSize.Tiny,
+            size = NativeSize.Small,
+            textAlign = TextAlign.Center,
+            contentHorizontalPadding = 4.dp,
             onBlur = {
                 onCommit(draft)
-                draft = draft
+                draft = initialValue
             },
             onEnter = {
                 onCommit(draft)
+                draft = initialValue
             },
         )
     }
@@ -1469,46 +1591,47 @@ private fun buildColorFromUnitInput(
             parseHexColor(next)?.let { formatColor(it, NativeColorPickerMode.Hex, showAlpha) }
         }
         NativeColorPickerMode.Rgb -> {
-            val parts = mutableListOf(current.r.toString(), current.g.toString(), current.b.toString())
-            val alpha = alphaPercentString(current.a)
+            var r = current.r
+            var g = current.g
+            var b = current.b
+            var a = current.a
             when (label) {
-                "R" -> parts[0] = text
-                "G" -> parts[1] = text
-                "B" -> parts[2] = text
-                "A" -> return parseColor("rgba(${current.r}, ${current.g}, ${current.b}, ${(parsePercentInput(text) ?: return null)})").rgba?.let {
-                    formatColor(it, NativeColorPickerMode.Rgb, showAlpha)
-                }
+                "R" -> r = normalizeColorUnitInput(text, 0, 255) ?: return null
+                "G" -> g = normalizeColorUnitInput(text, 0, 255) ?: return null
+                "B" -> b = normalizeColorUnitInput(text, 0, 255) ?: return null
+                "A" -> a = normalizeAlphaUnitInput(text) ?: return null
             }
-            parseColor("rgba(${parts[0]}, ${parts[1]}, ${parts[2]}, ${parsePercentInput(alpha)})").rgba?.let {
-                formatColor(it, NativeColorPickerMode.Rgb, showAlpha)
-            }
+            formatColor(NativeRgba(r, g, b, a), NativeColorPickerMode.Rgb, showAlpha)
         }
         NativeColorPickerMode.Hsl -> {
             val hsla = rgbaToHsla(current)
-            val h = if (label == "H") text.trim().toIntOrNull() ?: return null else hsla.h.roundToInt()
-            val s = if (label == "S") text.trim().removeSuffix("%").toIntOrNull() ?: return null else hsla.s.roundToInt()
-            val l = if (label == "L") text.trim().removeSuffix("%").toIntOrNull() ?: return null else hsla.l.roundToInt()
-            val a = if (label == "A") parsePercentInput(text) ?: return null else hsla.a
+            val h = if (label == "H") normalizeColorUnitInput(text, 0, 360) ?: return null else hsla.h.roundToInt()
+            val s = if (label == "S") normalizeColorUnitInput(text, 0, 100) ?: return null else hsla.s.roundToInt()
+            val l = if (label == "L") normalizeColorUnitInput(text, 0, 100) ?: return null else hsla.l.roundToInt()
+            val a = if (label == "A") normalizeAlphaUnitInput(text) ?: return null else hsla.a
             parseColor("hsla($h, ${s}%, ${l}%, ${formatAlpha(a)})").rgba?.let { formatColor(it, NativeColorPickerMode.Hsl, showAlpha) }
         }
         NativeColorPickerMode.Hsv -> {
             val hsva = rgbaToHsva(current)
-            val h = if (label == "H") text.trim().toIntOrNull() ?: return null else hsva.h.roundToInt()
-            val s = if (label == "S") text.trim().removeSuffix("%").toIntOrNull() ?: return null else hsva.s.roundToInt()
-            val v = if (label == "V") text.trim().removeSuffix("%").toIntOrNull() ?: return null else hsva.v.roundToInt()
-            val a = if (label == "A") parsePercentInput(text) ?: return null else hsva.a
+            val h = if (label == "H") normalizeColorUnitInput(text, 0, 360) ?: return null else hsva.h.roundToInt()
+            val s = if (label == "S") normalizeColorUnitInput(text, 0, 100) ?: return null else hsva.s.roundToInt()
+            val v = if (label == "V") normalizeColorUnitInput(text, 0, 100) ?: return null else hsva.v.roundToInt()
+            val a = if (label == "A") normalizeAlphaUnitInput(text) ?: return null else hsva.a
             parseColor("hsva($h, ${s}%, ${v}%, ${formatAlpha(a)})").rgba?.let { formatColor(it, NativeColorPickerMode.Hsv, showAlpha) }
         }
     }
 }
 
-private fun parsePercentInput(text: String): Float? {
+private fun normalizeColorUnitInput(text: String, min: Int, max: Int): Int? {
     val trimmed = text.trim()
-    return if (trimmed.endsWith("%")) {
-        trimmed.removeSuffix("%").trim().toFloatOrNull()?.div(100f)?.let(::clamp01)
-    } else {
-        trimmed.toFloatOrNull()?.let(::clamp01)
-    }
+    if (!Regex("""^\d{1,3}\.?\d*$""").matches(trimmed)) return null
+    return trimmed.toFloatOrNull()?.toInt()?.coerceIn(min, max)
+}
+
+private fun normalizeAlphaUnitInput(text: String): Float? {
+    val trimmed = text.trim()
+    if (!Regex("""^\d{1,3}\.?\d*%$""").matches(trimmed)) return null
+    return trimmed.removeSuffix("%").toFloatOrNull()?.toInt()?.coerceIn(0, 100)?.div(100f)
 }
 
 @Composable
@@ -1516,27 +1639,39 @@ private fun NativeColorSwatches(
     swatches: List<String>,
     onSelect: (String) -> Unit,
 ) {
-    val rows = (swatches.size + 7) / 8
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(18.dp),
-        modifier = Modifier.height((rows * 26).dp),
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        userScrollEnabled = false,
     ) {
-        items(swatches) { swatch ->
-            val parsed = parseColor(swatch)
+        swatches.forEach { swatch ->
+            val swatchShape = RoundedCornerShape(3.dp)
+            val swatchRgba = swatchColorRgba(swatch)
+            val showCheckerboard = swatchRgba.a < 0.999f
             Box(
                 modifier = Modifier
-                    .size(18.dp)
-                    .clickable { onSelect(swatch) },
+                    .requiredSize(18.dp)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+                            onSelect(swatch)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    .focusable()
+                    .clickable { onSelect(swatch) }
+                    .clip(swatchShape),
             ) {
-                CheckerboardBackground(modifier = Modifier.matchParentSize(), block = 4.dp)
+                if (showCheckerboard) {
+                    CheckerboardBackground(modifier = Modifier.matchParentSize(), block = 4.dp)
+                }
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(3.dp))
-                        .background((parsed.rgba ?: NativeRgba(0, 0, 0, 1f)).toComposeColor()),
+                        .background(swatchRgba.toComposeColor())
+                        .border(1.dp, Color.Black.copy(alpha = 0.15f), swatchShape),
                 )
             }
         }
@@ -1554,7 +1689,7 @@ private fun NativeColorPickerActions(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(0.dp, Color.Transparent)
+            .nativeColorPickerActionDivider()
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     ) {
@@ -1575,15 +1710,32 @@ private fun NativeColorPickerInternalActions(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
 ) {
+    val locale = NativeThemeDefaults.locale
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .nativeColorPickerActionDivider()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     ) {
         if (actions.contains(NativeColorPickerInternalAction.Undo)) {
-            NativeButton(text = "Undo", size = NativeSize.Small, disabled = !undoable, onClick = onUndo)
+            NativeButton(text = locale.t("global.undo", fallback = "撤销"), size = NativeSize.Small, disabled = !undoable, onClick = onUndo)
         }
         if (actions.contains(NativeColorPickerInternalAction.Redo)) {
-            NativeButton(text = "Redo", size = NativeSize.Small, disabled = !redoable, onClick = onRedo)
+            NativeButton(text = locale.t("global.redo", fallback = "重做"), size = NativeSize.Small, disabled = !redoable, onClick = onRedo)
         }
+    }
+}
+
+@Composable
+private fun Modifier.nativeColorPickerActionDivider(): Modifier {
+    val dividerColor = NativeThemeDefaults.palette.border
+    return drawBehind {
+        drawLine(
+            color = dividerColor,
+            start = Offset(0f, 0f),
+            end = Offset(size.width, 0f),
+            strokeWidth = 1.dp.toPx(),
+        )
     }
 }

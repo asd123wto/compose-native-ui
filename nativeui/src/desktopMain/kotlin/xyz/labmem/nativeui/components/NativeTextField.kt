@@ -333,6 +333,8 @@ fun NativeTextField(
     allowInput: ((String) -> Boolean)? = null,
     countFormatter: ((Int, Int?) -> String)? = null,
     textDecoration: TextDecoration? = null,
+    textAlign: TextAlign = TextAlign.Start,
+    contentHorizontalPadding: Dp? = null,
     singleLine: Boolean = true,
     rows: Int = 3,
     autosize: Boolean = false,
@@ -496,7 +498,7 @@ fun NativeTextField(
     }
     val latestTextareaHeight by rememberUpdatedState(currentTextareaHeight)
 
-    val horizontalPadding = when (resolvedSize) {
+    val horizontalPadding = contentHorizontalPadding ?: when (resolvedSize) {
         NativeSize.Tiny -> 8.dp
         NativeSize.Small -> 10.dp
         NativeSize.Medium -> 12.dp
@@ -521,7 +523,13 @@ fun NativeTextField(
         lineHeight = lineHeight.value.sp,
         fontSize = textFontSize,
         textDecoration = textDecoration,
+        textAlign = textAlign,
     )
+    val textBoxAlignment = when (textAlign) {
+        TextAlign.Center -> Alignment.Center
+        TextAlign.End, TextAlign.Right -> Alignment.CenterEnd
+        else -> Alignment.CenterStart
+    }
 
     val prefixSlot = when {
         slots.prefix != null -> slots.prefix
@@ -1064,7 +1072,7 @@ fun NativeTextField(
 
                                 Box(
                                     modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.CenterStart,
+                                    contentAlignment = textBoxAlignment,
                                 ) {
                                     if (fieldValue.text.isEmpty() && resolvedPlaceholder.isNotEmpty()) {
                                         Text(
@@ -1072,6 +1080,8 @@ fun NativeTextField(
                                             color = palette.textDisabled,
                                             fontSize = textFontSize,
                                             lineHeight = lineHeight.value.sp,
+                                            textAlign = textAlign,
+                                            modifier = Modifier.fillMaxWidth(),
                                         )
                                     }
                                     inner()

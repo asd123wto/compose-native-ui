@@ -4,6 +4,8 @@
     "confirm": "确认",
     "cancel": "取消",
     "clear": "清除",
+    "undo": "撤销",
+    "redo": "重做",
     "loading": "加载中"
   },
   "empty": {

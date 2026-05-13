@@ -871,7 +871,6 @@ fun DatePickerPageAdvanced(
             DocApiRow("isDateDisabled / isRangeDateDisabled", "callback", "null", "单值和范围日期禁用回调。"),
             DocApiRow("isTimeDisabled / isRangeTimeDisabled", "callback", "null", "单值和范围时间禁用回调。"),
             DocApiRow("controller", "NativeDatePickerController?", "null", "focus / blur / open / close。"),
-            DocApiRow("未完全照搬", "to / timePickerProps / DOM slot ref / input editing", "-", "这些浏览器/DOM 或完整文本输入能力当前没有 1:1 实现；Compose 侧使用 placement、slot 和面板选择表达。"),
         ),
         eventRows = listOf(
             DocApiRow("onUpdateValue", "((Any?, Any?) -> Unit)?", "null", "回传原始值和格式化值。"),

@@ -19,7 +19,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.components.NativeButton
-import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.NativeFormItem
+import xyz.labmem.nativeui.components.NativeGrid
+import xyz.labmem.nativeui.components.NativeGridItem
+import xyz.labmem.nativeui.components.NativeMessageItem
+import xyz.labmem.nativeui.components.NativeMessageType
 import xyz.labmem.nativeui.components.NativeTimePicker
 import xyz.labmem.nativeui.components.NativeTimePickerAction
 import xyz.labmem.nativeui.components.NativeTimePickerUnitSpec
@@ -31,7 +35,9 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 private const val demoTimeValue = 1183135260000L
 
 @Composable
-fun TimePickerPageAdvanced() {
+fun TimePickerPageAdvanced(
+    onPushMessage: ((NativeMessageItem) -> Unit)? = null,
+) {
     DocPageHeader(
         title = "时间选择器 Time Picker",
         subtitle = "就像一块数码表。",
@@ -41,27 +47,21 @@ fun TimePickerPageAdvanced() {
     DocSection(title = "组件示例") {
         DocCardGrid {
             listOf(
-                timePickerCard("基础用法", "基础时间选择器，分别演示 defaultFormattedValue 与 defaultValue。", basicCode()) {
+                timePickerCard("基础用法", "", basicCode()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         NativeTimePicker(defaultFormattedValue = "00:12:13", modifier = Modifier.weight(1f))
                         NativeTimePicker(defaultValue = demoTimeValue, modifier = Modifier.weight(1f))
                     }
                 },
-                timePickerCard("确认", "点击面板底部“确定”时回调当前值。", confirmCode()) {
-                    var value by remember { mutableStateOf<Long?>(null) }
-                    var confirmed by remember { mutableStateOf("未确认") }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NativeTimePicker(
-                            value = value,
-                            onUpdateValue = { next, _ -> value = next },
-                            onConfirm = { next, formatted ->
-                                confirmed = formatted ?: next?.toString() ?: "null"
-                            },
-                        )
-                        Text("confirm: $confirmed", color = NativeThemeDefaults.palette.textMuted)
-                    }
+                timePickerCard("确认", "", confirmCode()) {
+                    NativeTimePicker(
+                        defaultFormattedValue = "00:12:13",
+                        onConfirm = { next, _ ->
+                            pushTimePickerMessage(onPushMessage, "确认${next ?: "null"}", NativeMessageType.Success)
+                        },
+                    )
                 },
-                timePickerCard("尺寸", "支持 small / medium / large。", sizeCode()) {
+                timePickerCard("尺寸", "可以是 `small`、`medium` 或 `large` 尺寸。", sizeCode()) {
                     var value by remember { mutableStateOf<Long?>(null) }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeTimePicker(value = value, onUpdateValue = { next, _ -> value = next }, size = NativeSize.Small)
@@ -69,7 +69,7 @@ fun TimePickerPageAdvanced() {
                         NativeTimePicker(value = value, onUpdateValue = { next, _ -> value = next }, size = NativeSize.Large)
                     }
                 },
-                timePickerCard("禁用某些时间", "按小时、分钟、秒的回调禁用不可选时间。", disabledTimeCode()) {
+                timePickerCard("禁用某些时间", "你可以禁用某些时间。", disabledTimeCode()) {
                     var value by remember { mutableStateOf<Long?>(null) }
                     NativeTimePicker(
                         value = value,
@@ -84,7 +84,7 @@ fun TimePickerPageAdvanced() {
                         },
                     )
                 },
-                timePickerCard("展示某些时间", "通过 Step / Values 指定候选时间。", stepCode()) {
+                timePickerCard("展示某些时间", "传递单独的数字来定义时间步进或用数组指定你需要显示的内容，输入超出设定范围的值将显示无效样式。", stepCode()) {
                     var value by remember { mutableStateOf<Long?>(demoTimeValue) }
                     NativeTimePicker(
                         value = value,
@@ -94,7 +94,7 @@ fun TimePickerPageAdvanced() {
                         seconds = NativeTimePickerUnitSpec.Values(listOf(0)),
                     )
                 },
-                timePickerCard("格式化", "使用 12 小时格式字符串。", formatCode()) {
+                timePickerCard("格式化", "", formatCode()) {
                     var value by remember { mutableStateOf<Long?>(null) }
                     NativeTimePicker(
                         value = value,
@@ -102,7 +102,7 @@ fun TimePickerPageAdvanced() {
                         format = "h:mm a",
                     )
                 },
-                timePickerCard("操作", "actions 支持定制底部操作区。", actionsCode()) {
+                timePickerCard("操作", "", actionsCode()) {
                     var first by remember { mutableStateOf<Long?>(null) }
                     var second by remember { mutableStateOf<Long?>(861333934000L) }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -118,13 +118,26 @@ fun TimePickerPageAdvanced() {
                         )
                     }
                 },
-                timePickerCard("12 小时", "支持 use12Hours。", hours12Code()) {
+                timePickerCard("12 小时", "", hours12Code()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         NativeTimePicker(use12Hours = true, modifier = Modifier.weight(1f))
                         NativeTimePicker(use12Hours = true, defaultValue = demoTimeValue, modifier = Modifier.weight(1f))
                     }
                 },
-                timePickerCard("使用格式化后的值", "通过 formattedValue / valueFormat 直接绑定格式化值。", formattedCode()) {
+                timePickerCard("图标", "通过 icon slot 替换输入框右侧图标。", iconCode()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NativeTimePicker(
+                            defaultFormattedValue = "00:12:13",
+                            icon = { TimePickerSvgIcon("ionicons5:AlarmOutline") },
+                        )
+                        NativeTimePicker(
+                            defaultFormattedValue = "00:12:13",
+                            clearable = true,
+                            icon = { TimePickerSvgIcon("ionicons5:TimeOutline") },
+                        )
+                    }
+                },
+                timePickerCard("使用格式化后的值", "你可以使用 formattedValue 控制格式化后的值。", formattedCode()) {
                     var formatted by remember { mutableStateOf("4~1~8") }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(formatted, color = NativeThemeDefaults.palette.textMuted)
@@ -135,7 +148,7 @@ fun TimePickerPageAdvanced() {
                         )
                     }
                 },
-                timePickerCard("手动 focus / blur", "通过 controller 主动 focus，再在 1 秒后 blur。", focusCode()) {
+                timePickerCard("手动 focus / blur", "", focusCode()) {
                     val scope = rememberCoroutineScope()
                     val controller = rememberNativeTimePickerController()
                     Row(
@@ -143,7 +156,7 @@ fun TimePickerPageAdvanced() {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         NativeButton(
-                            text = demoText("聚焦后失焦"),
+                            text = demoText("聚焦，一秒后失效"),
                             onClick = {
                                 controller.focus()
                                 scope.launch {
@@ -155,40 +168,44 @@ fun TimePickerPageAdvanced() {
                         NativeTimePicker(controller = controller, modifier = Modifier.width(180.dp))
                     }
                 },
-                timePickerCard("验证状态", "warning / error 可以脱离表单直接使用。", statusCode()) {
+                timePickerCard("验证状态", "输入的验证状态可以脱离表单使用。", statusCode()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NativeTimePicker(status = NativeStatus.Warning, placeholder = "")
                         NativeTimePicker(status = NativeStatus.Error, placeholder = "")
                     }
                 },
-                timePickerCard("时区", "同一个值在不同时区下显示不同时间。", timezoneCode()) {
+                timePickerCard("时区", "", timezoneCode()) {
                     var value by remember { mutableStateOf(System.currentTimeMillis()) }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(demoText("上海"), color = NativeThemeDefaults.palette.textMuted)
+                    NativeGrid(cols = 2, xGap = 12.dp, yGap = 12.dp) {
+                        NativeGridItem {
+                            NativeFormItem(label = demoStaticText("上海"), showFeedback = false) {
                                 NativeTimePicker(
                                     value = value,
                                     onUpdateValue = { next, _ -> if (next != null) value = next },
                                     timeZone = "Asia/Shanghai",
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(demoText("纽约"), color = NativeThemeDefaults.palette.textMuted)
+                        }
+                        NativeGridItem {
+                            NativeFormItem(label = demoStaticText("匹兹堡"), showFeedback = false) {
                                 NativeTimePicker(
                                     value = value,
                                     onUpdateValue = { next, _ -> if (next != null) value = next },
                                     timeZone = "America/New_York",
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("UTC", color = NativeThemeDefaults.palette.textMuted)
-                            NativeTimePicker(
-                                value = value,
-                                onUpdateValue = { next, _ -> if (next != null) value = next },
-                                timeZone = "UTC",
-                            )
+                        NativeGridItem {
+                            NativeFormItem(label = demoStaticText("UTC"), showFeedback = false) {
+                                NativeTimePicker(
+                                    value = value,
+                                    onUpdateValue = { next, _ -> if (next != null) value = next },
+                                    timeZone = "UTC",
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 },
@@ -205,19 +222,23 @@ fun TimePickerPageAdvanced() {
             DocApiRow("defaultFormattedValue", "String?", "null", "非受控模式下的默认格式化值"),
             DocApiRow("format", "String", "HH:mm:ss", "输入框显示格式"),
             DocApiRow("valueFormat", "String?", "null", "格式化值回调使用的格式"),
-            DocApiRow("actions", "List<NativeTimePickerAction>?", "[Now, Confirm]", "底部操作区；null 表示隐藏"),
-            DocApiRow("hours / minutes / seconds", "NativeTimePickerUnitSpec?", "null", "Step(value) 或 Values(list)"),
+            DocApiRow("actions", "List<NativeTimePickerAction>?", "[Now, Confirm]", "底部操作区；null 或 emptyList() 表示隐藏"),
+            DocApiRow("hours / minutes / seconds", "NativeTimePickerUnitSpec?", "null", "Step(value) 或 Values(list)，对齐 Naive UI 的 number / number[] 语义"),
+            DocApiRow("isHourDisabled / isMinuteDisabled / isSecondDisabled", "callback", "null", "禁用小时、分钟、秒；被禁用或不在步进内的当前值会显示删除线，并禁用确认"),
             DocApiRow("use12Hours", "Boolean", "false", "是否使用 12 小时制面板"),
             DocApiRow("timeZone", "String?", "null", "IANA 时区，如 Asia/Shanghai"),
             DocApiRow("clearable", "Boolean", "false", "是否允许清空"),
             DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false"),
+            DocApiRow("bordered", "Boolean", "true", "是否显示输入框边框"),
+            DocApiRow("placement", "NativeTimePickerPlacement", "BottomStart", "弹层位置"),
             DocApiRow("show", "Boolean?", "null", "受控面板显示状态"),
             DocApiRow("showIcon", "Boolean", "true", "是否显示时钟图标"),
+            DocApiRow("icon", "Composable slot", "null", "自定义右侧图标；clearable=true 时作为清除按钮占位图标"),
             DocApiRow("inputReadonly", "Boolean", "false", "输入框是否只读"),
-            DocApiRow("placeholder", "String?", "locale.date.timePlaceholder", "占位文本；默认读取 NativeDateLocale"),
+            DocApiRow("placeholder", "String?", "locale.timePicker.placeholder", "占位文本；默认读取 NativeLocale 的 timePicker 文案"),
             DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem，最终默认 Medium"),
             DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default"),
-            DocApiRow("controller", "NativeTimePickerController?", "null", "focus / blur / open / close"),
+            DocApiRow("controller", "NativeTimePickerController?", "null", "focus / blur 对齐 Naive UI；open / close 是 Compose 扩展"),
         ),
         eventRows = listOf(
             DocApiRow("onUpdateValue", "((Long?, String?) -> Unit)?", "null", "值变化回调，同时返回格式化值"),
@@ -254,20 +275,17 @@ private fun basicCode(): String = """
 """.trimIndent()
 
 private fun confirmCode(): String = """
-    var value by remember { mutableStateOf<Long?>(null) }
-    var confirmed by remember { mutableStateOf("未确认") }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        NativeTimePicker(
-            value = value,
-            onUpdateValue = { next, _ -> value = next },
-            // 点击面板底部“确定”时回调。
-            onConfirm = { next, formatted ->
-                confirmed = formatted ?: next?.toString() ?: "null"
-            },
-        )
-        Text("confirm: ${'$'}confirmed")
-    }
+    // demo 页面通过 onPushMessage 接入全局 Message host。
+    NativeTimePicker(
+        defaultFormattedValue = "00:12:13",
+        onConfirm = { next, _ ->
+            pushTimePickerMessage(
+                onPushMessage,
+                "确认${'$'}{next ?: "null"}",
+                NativeMessageType.Success,
+            )
+        },
+    )
 """.trimIndent()
 
 private fun sizeCode(): String = """
@@ -379,6 +397,22 @@ private fun hours12Code(): String = """
     }
 """.trimIndent()
 
+private fun iconCode(): String = """
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        NativeTimePicker(
+            defaultFormattedValue = "00:12:13",
+            // 对应 Naive UI 的 icon slot。
+            icon = { TimePickerSvgIcon("ionicons5:AlarmOutline") },
+        )
+        NativeTimePicker(
+            defaultFormattedValue = "00:12:13",
+            clearable = true,
+            // clearable=true 时，自定义图标会作为清除按钮的占位图标。
+            icon = { TimePickerSvgIcon("ionicons5:TimeOutline") },
+        )
+    }
+""".trimIndent()
+
 private fun formattedCode(): String = """
     var formatted by remember { mutableStateOf("4~1~8") }
 
@@ -400,7 +434,7 @@ private fun focusCode(): String = """
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         NativeButton(
-            text = "聚焦后失焦",
+            text = "聚焦，一秒后失效",
             onClick = {
                 controller.focus()
                 scope.launch {
@@ -429,32 +463,55 @@ private fun statusCode(): String = """
 private fun timezoneCode(): String = """
     var value by remember { mutableStateOf(System.currentTimeMillis()) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("上海")
+    NativeGrid(cols = 2, xGap = 12.dp, yGap = 12.dp) {
+        NativeGridItem {
+            NativeFormItem(label = "上海", showFeedback = false) {
                 NativeTimePicker(
                     value = value,
                     onUpdateValue = { next, _ -> if (next != null) value = next },
                     timeZone = "Asia/Shanghai",
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text("纽约")
+        }
+
+        NativeGridItem {
+            NativeFormItem(label = "匹兹堡", showFeedback = false) {
                 NativeTimePicker(
                     value = value,
                     onUpdateValue = { next, _ -> if (next != null) value = next },
                     timeZone = "America/New_York",
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        Column {
-            Text("UTC")
-            NativeTimePicker(
-                value = value,
-                onUpdateValue = { next, _ -> if (next != null) value = next },
-                timeZone = "UTC",
-            )
+
+        NativeGridItem {
+            NativeFormItem(label = "UTC", showFeedback = false) {
+                NativeTimePicker(
+                    value = value,
+                    onUpdateValue = { next, _ -> if (next != null) value = next },
+                    timeZone = "UTC",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 """.trimIndent()
+
+@Composable
+private fun TimePickerSvgIcon(key: String) {
+    DemoXIcon(
+        key = key,
+        size = 16.dp,
+        tint = NativeThemeDefaults.palette.textMuted,
+    )
+}
+
+private fun pushTimePickerMessage(
+    onPushMessage: ((NativeMessageItem) -> Unit)?,
+    content: String,
+    type: NativeMessageType = NativeMessageType.Info,
+) {
+    onPushMessage?.invoke(NativeMessageItem(0L, content, type = type))
+}

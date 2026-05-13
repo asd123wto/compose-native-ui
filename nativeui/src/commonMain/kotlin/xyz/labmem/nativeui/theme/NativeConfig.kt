@@ -313,6 +313,12 @@ data class NativeLocale(
         get() = t("colorPicker.clear", fallback = "清除")
     val colorPickerNativeChooserTitle: String
         get() = t("colorPicker.nativeChooserTitle", fallback = "选择颜色")
+    val timePickerPlaceholderText: String
+        get() = t("timePicker.placeholder", fallback = "请选择时间")
+    val timePickerClearText: String
+        get() = t("timePicker.clear", fallback = "清除")
+    val timePickerNowText: String
+        get() = t("timePicker.now", fallback = "此刻")
     val timePickerConfirmText: String
         get() = t("timePicker.confirm", fallback = "确认")
     val date: NativeDateLocale
