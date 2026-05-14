@@ -1,5 +1,6 @@
 package xyz.labmem.nativeui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -7,6 +8,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -54,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -87,6 +94,8 @@ import xyz.labmem.nativeui.core.NativeDropPosition
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeTreeEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val NativeTreeFadeInEasing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private val NativeTreeFadeOutEasing = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 
 data class NativeTreeOption(
     val key: Any,
@@ -149,6 +158,18 @@ enum class NativeTreeClickBehavior {
     Default,
     None,
 }
+
+enum class NativeTreeWatchProp {
+    DefaultCheckedKeys,
+    DefaultSelectedKeys,
+    DefaultExpandedKeys,
+}
+
+data class NativeTreeSpinProps(
+    val strokeWidth: Dp = 2.dp,
+    val color: Color? = null,
+    val scale: Float = 1f,
+)
 
 data class NativeTreeRenderState(
     val option: NativeTreeOption,
@@ -245,9 +266,11 @@ private data class NativeTreeSpec(
     val fontSize: Int = 14,
     val lineHeight: Float = 1.5f,
     val nodeHeight: Dp = 30.dp,
+    val nodeContentHeight: Dp = 24.dp,
     val wrapperPaddingVertical: Dp = 3.dp,
     val borderRadius: Dp = 4.dp,
     val switcherSize: Dp = 14.dp,
+    val indent: Dp = 24.dp,
 )
 
 private data class NativeTreeNodeRecord(
@@ -277,6 +300,28 @@ private data class NativeTreeVisibleNode(
     val node: NativeTreeNodeRecord,
     val highlight: Boolean,
 )
+
+private enum class NativeTreeMotionMode {
+    Expand,
+    Collapse,
+}
+
+private data class NativeTreeMotion(
+    val parentKey: Any,
+    val mode: NativeTreeMotionMode,
+    val items: List<NativeTreeVisibleNode>,
+    val revision: Int,
+)
+
+private data class NativeTreeMotionKey(
+    val parentKey: Any,
+    val revision: Int,
+)
+
+private sealed interface NativeTreeRenderEntry {
+    data class Node(val item: NativeTreeVisibleNode) : NativeTreeRenderEntry
+    data class Motion(val motion: NativeTreeMotion) : NativeTreeRenderEntry
+}
 
 private data class NativeTreeMatchInfo(
     val matchedKeys: Set<Any>,
@@ -435,6 +480,7 @@ private fun NativeTreeRow(
     renderPrefix: (@Composable (NativeTreeRenderState) -> Unit)?,
     renderSuffix: (@Composable (NativeTreeRenderState) -> Unit)?,
     renderSwitcherIcon: (@Composable (expanded: Boolean, selected: Boolean, option: NativeTreeOption) -> Unit)?,
+    spinProps: NativeTreeSpinProps,
     nodeProps: NativeTreeNodeProps?,
     dropTargetPosition: NativeDropPosition?,
     onToggleExpand: () -> Unit,
@@ -544,8 +590,8 @@ private fun NativeTreeRow(
             node.ancestorLastFlags.forEach { isLast ->
                 Box(
                     modifier = Modifier
-                        .width(24.dp)
-                        .height(spec.nodeHeight),
+                        .width(spec.indent)
+                        .height(spec.nodeContentHeight),
                 ) {
                     if (showLine && !isLast) {
                         Canvas(modifier = Modifier.matchParentSize()) {
@@ -562,8 +608,8 @@ private fun NativeTreeRow(
 
             Box(
                 modifier = Modifier
-                    .width(24.dp)
-                    .height(spec.nodeHeight),
+                    .width(spec.indent)
+                    .height(spec.nodeContentHeight),
                 contentAlignment = Alignment.Center,
             ) {
                 if (showLine && node.isLeaf) {
@@ -588,20 +634,22 @@ private fun NativeTreeRow(
                 if (!node.isLeaf) {
                     Box(
                         modifier = Modifier
-                            .size(spec.nodeHeight)
-                            .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+                            .width(spec.indent)
+                            .height(spec.nodeContentHeight)
+                            .pointerHoverIcon(nativeClickablePointerIcon(!disabled && !node.disabled))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                enabled = !disabled,
+                                enabled = !disabled && !node.disabled,
                                 onClick = onToggleExpand,
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (loading) {
                             NativeTreeLoadingSpinner(
-                                color = if (disabled || node.disabled) tokens.textDisabled else tokens.arrow,
-                                size = spec.switcherSize,
+                                color = spinProps.color ?: if (disabled || node.disabled) tokens.textDisabled else tokens.loading,
+                                size = spec.switcherSize * spinProps.scale.coerceAtLeast(0.1f),
+                                strokeWidth = spinProps.strokeWidth,
                             )
                         } else if (renderSwitcherIcon != null) {
                             renderSwitcherIcon(expanded, selected, node.option)
@@ -623,13 +671,13 @@ private fun NativeTreeRow(
             }
 
             if (checkable && checkboxPlacement == NativeTreeCheckboxPlacement.Left) {
-                NativeTreeCheckboxHost(checked, indeterminate, disabled || node.disabled || node.checkboxDisabled, onToggleCheck)
+                NativeTreeCheckboxHost(checked, indeterminate, disabled || node.disabled || node.checkboxDisabled, spec, onToggleCheck)
             }
 
             Row(
                 modifier = Modifier
                     .then(if (blockNode || blockLine) Modifier.weight(1f) else Modifier)
-                    .defaultMinSize(minHeight = spec.nodeHeight)
+                    .defaultMinSize(minHeight = spec.nodeContentHeight)
                     .clip(RoundedCornerShape(spec.borderRadius))
                     .background(contentBackground)
                     .then(
@@ -663,7 +711,7 @@ private fun NativeTreeRow(
                 if (prefix != null) prefix(renderState)
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .then(if (blockNode || blockLine || ellipsis) Modifier.weight(1f) else Modifier)
                         .then(
                             if (highlight) {
                                 Modifier.drawBehind {
@@ -689,8 +737,8 @@ private fun NativeTreeRow(
                             color = contentColor,
                             fontSize = spec.fontSize.sp,
                             lineHeight = (spec.fontSize * spec.lineHeight).sp,
-                            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                            maxLines = 1,
+                            fontWeight = FontWeight.Normal,
+                            maxLines = if (ellipsis) 1 else Int.MAX_VALUE,
                             overflow = if (ellipsis) TextOverflow.Ellipsis else TextOverflow.Clip,
                         )
                     }
@@ -702,7 +750,7 @@ private fun NativeTreeRow(
             }
 
             if (checkable && checkboxPlacement == NativeTreeCheckboxPlacement.Right) {
-                NativeTreeCheckboxHost(checked, indeterminate, disabled || node.disabled || node.checkboxDisabled, onToggleCheck)
+                NativeTreeCheckboxHost(checked, indeterminate, disabled || node.disabled || node.checkboxDisabled, spec, onToggleCheck)
             }
         }
         dropTargetPosition?.let {
@@ -748,9 +796,49 @@ private fun nativeTreeClickModifier(
 }
 
 @Composable
+private fun NativeTreeMotionWrapper(
+    motion: NativeTreeMotion,
+    onFinished: (Int) -> Unit,
+    content: @Composable (NativeTreeVisibleNode) -> Unit,
+) {
+    val visibleState = remember(motion.revision) {
+        MutableTransitionState(motion.mode == NativeTreeMotionMode.Collapse).apply {
+            targetState = motion.mode == NativeTreeMotionMode.Expand
+        }
+    }
+    LaunchedEffect(visibleState.isIdle, visibleState.currentState, visibleState.targetState, motion.revision) {
+        if (visibleState.isIdle && visibleState.currentState == visibleState.targetState) {
+            onFinished(motion.revision)
+        }
+    }
+    AnimatedVisibility(
+        visibleState = visibleState,
+        enter = expandVertically(
+            animationSpec = tween(200, easing = NativeTreeEasing),
+        ) + fadeIn(
+            animationSpec = tween(200, easing = NativeTreeFadeInEasing),
+        ),
+        exit = shrinkVertically(
+            animationSpec = tween(200, easing = NativeTreeEasing),
+        ) + fadeOut(
+            animationSpec = tween(200, easing = NativeTreeFadeOutEasing),
+        ),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            motion.items.forEach { item ->
+                key(item.node.key) {
+                    content(item)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun NativeTreeLoadingSpinner(
     color: Color,
     size: Dp,
+    strokeWidth: Dp,
 ) {
     val motion = NativeThemeDefaults.motion
     val transition = rememberInfiniteTransition(label = "nativeTreeLoading")
@@ -767,7 +855,7 @@ private fun NativeTreeLoadingSpinner(
                 startAngle = 24f,
                 sweepAngle = 280f,
                 useCenter = false,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round),
             )
         }
     }
@@ -778,12 +866,13 @@ private fun NativeTreeCheckboxHost(
     checked: Boolean,
     indeterminate: Boolean,
     disabled: Boolean,
+    spec: NativeTreeSpec,
     onToggleCheck: () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .width(24.dp)
-            .height(30.dp),
+            .width(spec.indent)
+            .height(spec.nodeContentHeight),
         contentAlignment = Alignment.Center,
     ) {
         NativeCheckbox(
@@ -806,6 +895,71 @@ private fun BoxScope.NativeTreeDropMark(
             NativeDropPosition.Before -> drawLine(color, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
             NativeDropPosition.After -> drawLine(color, Offset(0f, size.height), Offset(size.width, size.height), 2.dp.toPx())
         }
+    }
+}
+
+@Composable
+private fun NativeTreeEmptyState(text: String) {
+    val palette = NativeThemeDefaults.palette
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Canvas(modifier = Modifier.width(38.dp).height(30.dp)) {
+            val stroke = 2.dp.toPx()
+            val tray = Path().apply {
+                moveTo(size.width * 0.18f, size.height * 0.38f)
+                lineTo(size.width * 0.34f, size.height * 0.38f)
+                cubicTo(
+                    size.width * 0.39f,
+                    size.height * 0.38f,
+                    size.width * 0.42f,
+                    size.height * 0.5f,
+                    size.width * 0.5f,
+                    size.height * 0.5f,
+                )
+                cubicTo(
+                    size.width * 0.58f,
+                    size.height * 0.5f,
+                    size.width * 0.61f,
+                    size.height * 0.38f,
+                    size.width * 0.66f,
+                    size.height * 0.38f,
+                )
+                lineTo(size.width * 0.82f, size.height * 0.38f)
+                lineTo(size.width * 0.76f, size.height * 0.82f)
+                lineTo(size.width * 0.24f, size.height * 0.82f)
+                close()
+            }
+            drawPath(
+                path = tray,
+                color = palette.textMuted,
+                style = Stroke(width = stroke, cap = StrokeCap.Round),
+            )
+            drawCircle(
+                color = palette.textMuted,
+                radius = size.minDimension * 0.16f,
+                center = Offset(size.width * 0.78f, size.height * 0.2f),
+            )
+            drawLine(
+                color = palette.card,
+                start = Offset(size.width * 0.72f, size.height * 0.14f),
+                end = Offset(size.width * 0.84f, size.height * 0.26f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = palette.card,
+                start = Offset(size.width * 0.84f, size.height * 0.14f),
+                end = Offset(size.width * 0.72f, size.height * 0.26f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        Text(text = text, color = palette.textMuted, fontSize = 14.sp)
     }
 }
 
@@ -1071,6 +1225,46 @@ private fun nativeTreeCollectVisible(
     return result
 }
 
+private fun nativeTreeRenderEntries(
+    visibleNodes: List<NativeTreeVisibleNode>,
+    motion: NativeTreeMotion?,
+): List<NativeTreeRenderEntry> {
+    if (motion == null) return visibleNodes.map(NativeTreeRenderEntry::Node)
+    val motionKeys = if (motion.mode == NativeTreeMotionMode.Expand) {
+        motion.items.mapTo(linkedSetOf()) { it.node.key }
+    } else {
+        emptySet()
+    }
+    val result = mutableListOf<NativeTreeRenderEntry>()
+    visibleNodes.forEach { item ->
+        if (item.node.key !in motionKeys) {
+            result += NativeTreeRenderEntry.Node(item)
+        }
+        if (item.node.key == motion.parentKey) {
+            result += NativeTreeRenderEntry.Motion(motion)
+        }
+    }
+    return result
+}
+
+private fun nativeTreeFirstEnabledKey(visibleNodes: List<NativeTreeVisibleNode>): Any? {
+    return visibleNodes.firstOrNull { !it.node.disabled }?.node?.key
+}
+
+private fun nativeTreeNextEnabledKey(
+    visibleNodes: List<NativeTreeVisibleNode>,
+    startIndex: Int,
+    step: Int,
+): Any? {
+    var index = startIndex
+    while (index >= 0 && index < visibleNodes.size) {
+        val node = visibleNodes[index].node
+        if (!node.disabled) return node.key
+        index += step
+    }
+    return null
+}
+
 private fun nativeTreeDefaultAllowDrop(
     info: NativeDropInfo<NativeTreeOption>,
 ): Boolean {
@@ -1091,6 +1285,7 @@ fun NativeTree(
     blockNode: Boolean = false,
     showLine: Boolean = false,
     ellipsis: Boolean = false,
+    animated: Boolean = true,
     virtualScroll: Boolean = false,
     keyboard: Boolean = true,
     selectable: Boolean = true,
@@ -1108,6 +1303,7 @@ fun NativeTree(
     accordion: Boolean = false,
     checkboxPlacement: NativeTreeCheckboxPlacement = NativeTreeCheckboxPlacement.Left,
     checkStrategy: NativeTreeCheckStrategy = NativeTreeCheckStrategy.All,
+    indent: Dp = 24.dp,
     pattern: String = "",
     expandedKeys: List<Any>? = null,
     defaultExpandedKeys: List<Any> = emptyList(),
@@ -1126,6 +1322,7 @@ fun NativeTree(
     renderPrefix: (@Composable (NativeTreeRenderState) -> Unit)? = null,
     renderSuffix: (@Composable (NativeTreeRenderState) -> Unit)? = null,
     renderSwitcherIcon: (@Composable (expanded: Boolean, selected: Boolean, option: NativeTreeOption) -> Unit)? = null,
+    spinProps: NativeTreeSpinProps = NativeTreeSpinProps(),
     nodeProps: ((NativeTreeOption) -> NativeTreeNodeProps)? = null,
     overrideDefaultNodeClickBehavior: ((NativeTreeOption) -> NativeTreeClickBehavior)? = null,
     onUpdateExpandedKeys: ((List<Any>, List<NativeTreeOption?>, NativeTreeExpandMeta) -> Unit)? = null,
@@ -1138,8 +1335,10 @@ fun NativeTree(
     onDragOver: ((NativeTreeOption) -> Unit)? = null,
     onDragEnd: ((NativeTreeOption) -> Unit)? = null,
     onDrop: ((NativeTreeDropEvent) -> Unit)? = null,
+    watchProps: Set<NativeTreeWatchProp> = emptySet(),
+    empty: (@Composable () -> Unit)? = null,
 ) {
-    val spec = NativeTreeSpec()
+    val spec = NativeTreeSpec(indent = indent)
     val resolved = remember(data) { buildNativeTreeResolved(data) }
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -1158,15 +1357,41 @@ fun NativeTree(
         }
     }
 
-    var uncontrolledExpandedKeys by remember(defaultExpandedKeys, defaultExpandAll, resolved.roots) {
-        mutableStateOf(if (defaultExpandAll) allExpandedKeys.toList() else defaultExpandedKeys.distinct())
+    fun defaultExpandedState(): List<Any> {
+        return if (defaultExpandAll) allExpandedKeys.toList() else defaultExpandedKeys.distinct()
     }
-    var uncontrolledSelectedKeys by remember(defaultSelectedKeys) { mutableStateOf(defaultSelectedKeys.distinct()) }
-    var uncontrolledCheckedKeys by remember(defaultCheckedKeys) { mutableStateOf(defaultCheckedKeys.distinct()) }
+
+    var uncontrolledExpandedKeys by remember(resolved.roots) {
+        mutableStateOf(defaultExpandedState())
+    }
+    var uncontrolledSelectedKeys by remember(resolved.roots) { mutableStateOf(defaultSelectedKeys.distinct()) }
+    var uncontrolledCheckedKeys by remember(resolved.roots) { mutableStateOf(defaultCheckedKeys.distinct()) }
     var dropTargetKey by remember { mutableStateOf<Any?>(null) }
     var dropTargetPosition by remember { mutableStateOf<NativeDropPosition?>(null) }
-    var pendingKey by remember { mutableStateOf<Any?>(null) }
+    var dragHoverKey by remember { mutableStateOf<Any?>(null) }
+    var treeMotion by remember(resolved.roots) { mutableStateOf<NativeTreeMotion?>(null) }
+    var treeMotionActive by remember(resolved.roots) { mutableStateOf(false) }
+    var treeMotionRevision by remember(resolved.roots) { mutableStateOf(0) }
+    var pendingKey by remember(resolved.roots) { mutableStateOf((selectedKeys ?: defaultSelectedKeys).lastOrNull()) }
     var pendingScrollRequest by remember { mutableStateOf<NativeTreeScrollRequest?>(null) }
+
+    LaunchedEffect(defaultExpandedKeys, defaultExpandAll, resolved.roots, watchProps, expandedKeys) {
+        if (expandedKeys == null && NativeTreeWatchProp.DefaultExpandedKeys in watchProps) {
+            uncontrolledExpandedKeys = defaultExpandedState()
+        }
+    }
+
+    LaunchedEffect(defaultSelectedKeys, resolved.roots, watchProps, selectedKeys) {
+        if (selectedKeys == null && NativeTreeWatchProp.DefaultSelectedKeys in watchProps) {
+            uncontrolledSelectedKeys = defaultSelectedKeys.distinct()
+        }
+    }
+
+    LaunchedEffect(defaultCheckedKeys, resolved.roots, watchProps, checkedKeys) {
+        if (checkedKeys == null && NativeTreeWatchProp.DefaultCheckedKeys in watchProps) {
+            uncontrolledCheckedKeys = defaultCheckedKeys.distinct()
+        }
+    }
 
     val mergedCheckedSourceKeys = checkedKeys?.toSet() ?: uncontrolledCheckedKeys.toSet()
     val checkedStatus = remember(
@@ -1213,10 +1438,6 @@ fun NativeTree(
         visibleNodes.mapIndexed { index, item -> item.node.key to index }.toMap()
     }
 
-    if (pendingKey == null && visibleNodes.isNotEmpty()) {
-        pendingKey = visibleNodes.first().node.key
-    }
-
     fun emitExpanded(next: Set<Any>, meta: NativeTreeExpandMeta) {
         val nextList = next.toList()
         if (expandedKeys == null) uncontrolledExpandedKeys = nextList
@@ -1224,7 +1445,8 @@ fun NativeTree(
     }
 
     fun toggleExpand(node: NativeTreeNodeRecord) {
-        if (node.isLeaf) return
+        if (disabled || node.disabled || node.isLeaf) return
+        if (animated && treeMotionActive) return
         val next = mergedExpandedKeys.toMutableSet()
         val expanding = node.key !in next
         if (expanding) {
@@ -1234,6 +1456,29 @@ fun NativeTree(
             next += node.key
         } else {
             next -= node.key
+        }
+        val motionItems = if (animated) {
+            nativeTreeCollectVisible(
+                roots = node.children,
+                expandedKeys = next,
+                matchInfo = matchInfo,
+                showIrrelevantNodes = showIrrelevantNodes,
+            )
+        } else {
+            emptyList()
+        }
+        if (motionItems.isNotEmpty()) {
+            treeMotionRevision += 1
+            treeMotion = NativeTreeMotion(
+                parentKey = node.key,
+                mode = if (expanding) NativeTreeMotionMode.Expand else NativeTreeMotionMode.Collapse,
+                items = motionItems,
+                revision = treeMotionRevision,
+            )
+            treeMotionActive = true
+        } else {
+            treeMotion = null
+            treeMotionActive = false
         }
         emitExpanded(
             next = next,
@@ -1269,6 +1514,7 @@ fun NativeTree(
 
     fun toggleCheck(node: NativeTreeNodeRecord) {
         if (!checkable || disabled || node.disabled || node.checkboxDisabled) return
+        if (!cascade && checkStrategy == NativeTreeCheckStrategy.Child && !node.isLeaf) return
         val targets = nativeTreeCheckTargets(
             node = node,
             checkTargetKeysByNode = resolved.checkTargetKeysByNode,
@@ -1291,6 +1537,7 @@ fun NativeTree(
 
     fun toggleSelect(node: NativeTreeNodeRecord) {
         if (!selectable || disabled || node.disabled) return
+        pendingKey = node.key
         val current = mergedSelectedKeys
         val next = when {
             multiple && node.key in current -> current - node.key
@@ -1309,24 +1556,8 @@ fun NativeTree(
         )
     }
 
-    fun performNodeAction(node: NativeTreeNodeRecord) {
-        if (disabled || node.disabled) return
-        when (overrideDefaultNodeClickBehavior?.invoke(node.option) ?: NativeTreeClickBehavior.Default) {
-            NativeTreeClickBehavior.ToggleCheck -> toggleCheck(node)
-            NativeTreeClickBehavior.ToggleExpand -> toggleExpand(node)
-            NativeTreeClickBehavior.ToggleSelect -> toggleSelect(node)
-            NativeTreeClickBehavior.None -> Unit
-            NativeTreeClickBehavior.Default -> {
-                if (selectable) toggleSelect(node)
-                if (expandOnClick && !node.isLeaf) toggleExpand(node)
-                if ((checkOnClickByOption?.invoke(node.option) ?: checkOnClick) && checkable) {
-                    toggleCheck(node)
-                }
-            }
-        }
-    }
-
     suspend fun ensureLoaded(node: NativeTreeNodeRecord) {
+        if (disabled || node.disabled) return
         val shouldLoad = onLoad != null && node.option.children == null && node.option.isLeaf == false
         if (!shouldLoad) {
             toggleExpand(node)
@@ -1342,7 +1573,36 @@ fun NativeTree(
         }
     }
 
+    fun performNodeAction(node: NativeTreeNodeRecord) {
+        if (disabled || node.disabled) return
+        when (overrideDefaultNodeClickBehavior?.invoke(node.option) ?: NativeTreeClickBehavior.Default) {
+            NativeTreeClickBehavior.ToggleCheck -> toggleCheck(node)
+            NativeTreeClickBehavior.ToggleExpand -> scope.launch { ensureLoaded(node) }
+            NativeTreeClickBehavior.ToggleSelect -> toggleSelect(node)
+            NativeTreeClickBehavior.None -> Unit
+            NativeTreeClickBehavior.Default -> {
+                if (selectable) toggleSelect(node)
+                if (expandOnClick && !node.isLeaf) scope.launch { ensureLoaded(node) }
+                if ((checkOnClickByOption?.invoke(node.option) ?: checkOnClick) && checkable) {
+                    toggleCheck(node)
+                }
+            }
+        }
+    }
+
+    fun emitDragHover(nextKey: Any?) {
+        if (dragHoverKey == nextKey) return
+        dragHoverKey?.let { key ->
+            resolved.nodesByKey[key]?.option?.let { onDragLeave?.invoke(it) }
+        }
+        dragHoverKey = nextKey
+        nextKey?.let { key ->
+            resolved.nodesByKey[key]?.option?.let { onDragEnter?.invoke(it) }
+        }
+    }
+
     fun clearDropTarget() {
+        emitDragHover(null)
         dropTargetKey = null
         dropTargetPosition = null
     }
@@ -1378,6 +1638,7 @@ fun NativeTree(
             clearDropTarget()
             return
         }
+        emitDragHover(hovered.node.key)
         dropTargetKey = hovered.node.key
         dropTargetPosition = position
         if (expandOnDragenter && position == NativeDropPosition.Inside && hovered.node.key !in mergedExpandedKeys && !hovered.node.isLeaf) {
@@ -1412,8 +1673,9 @@ fun NativeTree(
 
     val lazyListState = rememberLazyListState()
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val estimatedItemHeightPx = with(density) { (spec.nodeHeight + spec.wrapperPaddingVertical * 2).roundToPx() }
+    val estimatedItemHeightPx = with(density) { spec.nodeHeight.roundToPx() }
     val renderTreeItem: @Composable (NativeTreeVisibleNode) -> Unit = { item ->
+        val nodeCheckable = checkable && (cascade || checkStrategy != NativeTreeCheckStrategy.Child || item.node.isLeaf)
         NativeTreeRow(
             node = item.node,
             spec = spec,
@@ -1430,11 +1692,12 @@ fun NativeTree(
             loading = loadingKeys[item.node.key] == true,
             pending = item.node.key == pendingKey,
             disabled = disabled,
-            checkable = checkable,
+            checkable = nodeCheckable,
             renderLabel = renderLabel,
             renderPrefix = renderPrefix,
             renderSuffix = renderSuffix,
             renderSwitcherIcon = renderSwitcherIcon,
+            spinProps = spinProps,
             nodeProps = nodeProps?.invoke(item.node.option),
             dropTargetPosition = if (dropTargetKey == item.node.key) dropTargetPosition else null,
             onToggleExpand = { scope.launch { ensureLoaded(item.node) } },
@@ -1451,13 +1714,22 @@ fun NativeTree(
                 val targetPosition = dropTargetPosition
                 if (draggingNode != null && targetKey != null && targetPosition != null) {
                     resolved.nodesByKey[targetKey]?.let { target ->
-                        onDrop?.invoke(
-                            NativeTreeDropEvent(
-                                option = target.option,
-                                dragOption = draggingNode.option,
+                        val allowed = (allowDrop ?: ::nativeTreeDefaultAllowDrop).invoke(
+                            NativeDropInfo(
+                                item = target.option,
                                 dropPosition = targetPosition,
+                                phase = NativeDropPhase.Drop,
                             ),
                         )
+                        if (allowed) {
+                            onDrop?.invoke(
+                                NativeTreeDropEvent(
+                                    option = target.option,
+                                    dragOption = draggingNode.option,
+                                    dropPosition = targetPosition,
+                                ),
+                            )
+                        }
                     }
                 }
                 clearDropTarget()
@@ -1465,30 +1737,77 @@ fun NativeTree(
             },
         )
     }
+    val renderEntries = remember(visibleNodes, treeMotion) {
+        nativeTreeRenderEntries(visibleNodes, treeMotion)
+    }
+    val renderEntry: @Composable (NativeTreeRenderEntry) -> Unit = { entry ->
+        when (entry) {
+            is NativeTreeRenderEntry.Node -> renderTreeItem(entry.item)
+            is NativeTreeRenderEntry.Motion -> NativeTreeMotionWrapper(
+                motion = entry.motion,
+                onFinished = { revision ->
+                    if (treeMotion?.revision == revision) {
+                        treeMotion = null
+                        treeMotionActive = false
+                    }
+                },
+                content = renderTreeItem,
+            )
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier
             .focusRequester(focusRequester)
+            .onFocusChanged { state ->
+                if (!state.hasFocus && !state.isFocused) pendingKey = null
+            }
             .focusable()
             .onPreviewKeyEvent { event ->
-                if (!keyboard || event.type != KeyEventType.KeyDown || visibleNodes.isEmpty()) return@onPreviewKeyEvent false
-                val currentIndex = pendingKey?.let { visibleIndexByKey[it] } ?: 0
+                if (!keyboard || disabled || event.type != KeyEventType.KeyDown || visibleNodes.isEmpty()) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.DirectionDown -> {
-                        pendingKey = visibleNodes.getOrNull((currentIndex + 1).coerceAtMost(visibleNodes.lastIndex))?.node?.key
+                        pendingKey = pendingKey
+                            ?.let { visibleIndexByKey[it] }
+                            ?.let { nativeTreeNextEnabledKey(visibleNodes, it + 1, 1) }
+                            ?: nativeTreeFirstEnabledKey(visibleNodes)
                         true
                     }
                     Key.DirectionUp -> {
-                        pendingKey = visibleNodes.getOrNull((currentIndex - 1).coerceAtLeast(0))?.node?.key
+                        pendingKey = pendingKey
+                            ?.let { visibleIndexByKey[it] }
+                            ?.let { nativeTreeNextEnabledKey(visibleNodes, it - 1, -1) }
+                            ?: nativeTreeFirstEnabledKey(visibleNodes)
                         true
                     }
                     Key.DirectionRight -> {
-                        pendingKey?.let { resolved.nodesByKey[it] }?.let { if (!it.isLeaf) toggleExpand(it) }
+                        val key = pendingKey
+                        if (key == null) {
+                            pendingKey = nativeTreeFirstEnabledKey(visibleNodes)
+                        } else {
+                            val node = resolved.nodesByKey[key]
+                            if (node != null && !node.disabled && !node.isLeaf) {
+                                if (node.key !in mergedExpandedKeys) {
+                                    scope.launch { ensureLoaded(node) }
+                                } else {
+                                    visibleIndexByKey[key]
+                                        ?.let { nativeTreeNextEnabledKey(visibleNodes, it + 1, 1) }
+                                        ?.let { pendingKey = it }
+                                }
+                            }
+                        }
                         true
                     }
                     Key.DirectionLeft -> {
-                        pendingKey?.let { key -> resolved.nodesByKey[key] }?.let {
-                            if (it.key in mergedExpandedKeys) toggleExpand(it) else pendingKey = it.parentKey
+                        val key = pendingKey
+                        if (key == null) {
+                            pendingKey = nativeTreeFirstEnabledKey(visibleNodes)
+                        } else {
+                            resolved.nodesByKey[key]?.let {
+                                if (!it.disabled) {
+                                    if (it.key in mergedExpandedKeys) toggleExpand(it) else pendingKey = it.parentKey
+                                }
+                            }
                         }
                         true
                     }
@@ -1501,8 +1820,9 @@ fun NativeTree(
             },
     ) {
         val boundedHeight = maxHeight != Dp.Infinity
-        LaunchedEffect(boundedHeight, pendingKey, pendingScrollRequest, visibleIndexByKey, visibleNodes, estimatedItemHeightPx) {
-            if (!boundedHeight) return@LaunchedEffect
+        val useVirtualScroll = virtualScroll && boundedHeight
+        LaunchedEffect(useVirtualScroll, pendingKey, pendingScrollRequest, visibleIndexByKey, visibleNodes, estimatedItemHeightPx) {
+            if (!useVirtualScroll) return@LaunchedEffect
             val request = pendingScrollRequest
             if (request != null) {
                 when {
@@ -1534,7 +1854,20 @@ fun NativeTree(
             val index = pendingKey?.let { visibleIndexByKey[it] } ?: return@LaunchedEffect
             lazyListState.animateScrollToItem(index)
         }
-        if (boundedHeight) {
+        if (visibleNodes.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (boundedHeight) Modifier.fillMaxHeight() else Modifier.padding(vertical = 8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (empty != null) {
+                    empty()
+                } else {
+                    NativeTreeEmptyState(NativeThemeDefaults.locale.emptyDescription)
+                }
+            }
+        } else if (useVirtualScroll) {
             var treeHovered by remember { mutableStateOf(false) }
             Box(
                 modifier = Modifier
@@ -1544,8 +1877,16 @@ fun NativeTree(
                     .onPointerEvent(PointerEventType.Exit) { treeHovered = false },
             ) {
                 LazyColumn(state = lazyListState, modifier = Modifier.fillMaxWidth()) {
-                    itemsIndexed(visibleNodes, key = { _, item -> item.node.key }) { _, item ->
-                        renderTreeItem(item)
+                    itemsIndexed(
+                        renderEntries,
+                        key = { _, entry ->
+                            when (entry) {
+                                is NativeTreeRenderEntry.Node -> entry.item.node.key
+                                is NativeTreeRenderEntry.Motion -> NativeTreeMotionKey(entry.motion.parentKey, entry.motion.revision)
+                            }
+                        },
+                    ) { _, entry ->
+                        renderEntry(entry)
                     }
                 }
             }
@@ -1559,9 +1900,14 @@ fun NativeTree(
             )
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {
-                visibleNodes.forEach { item ->
-                    key(item.node.key) {
-                        renderTreeItem(item)
+                renderEntries.forEach { entry ->
+                    key(
+                        when (entry) {
+                            is NativeTreeRenderEntry.Node -> entry.item.node.key
+                            is NativeTreeRenderEntry.Motion -> NativeTreeMotionKey(entry.motion.parentKey, entry.motion.revision)
+                        },
+                    ) {
+                        renderEntry(entry)
                     }
                 }
             }
