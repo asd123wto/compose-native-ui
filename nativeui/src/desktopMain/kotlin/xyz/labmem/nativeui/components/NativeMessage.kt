@@ -1,6 +1,5 @@
 package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
@@ -650,27 +649,15 @@ private fun NativeMessageIconSlot(
     icon: (@Composable () -> Unit)?,
     spinProps: NativeMessageSpinProps?,
 ) {
-    AnimatedContent(
+    NativeIconSwitchTransition(
         targetState = NativeMessageIconState(
             type = type,
             hasCustomIcon = icon != null,
             color = color,
         ),
-        transitionSpec = {
-            val enter = fadeIn(
-                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
-            ) + scaleIn(
-                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
-                initialScale = 0.75f,
-            )
-            val exit = fadeOut(
-                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
-            ) + scaleOut(
-                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
-                targetScale = 0.75f,
-            )
-            enter togetherWith exit
-        },
+        durationMillis = NativeMessageTransitionMillis,
+        initialScale = 0.75f,
+        targetScale = 0.75f,
         contentAlignment = Alignment.Center,
         label = "nativeMessageIconSwitch",
     ) { iconState ->

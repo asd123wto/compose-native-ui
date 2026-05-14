@@ -83,7 +83,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.Job
@@ -164,6 +163,21 @@ enum class NativeDropdownPlacement {
     LeftStart,
     Left,
     LeftEnd,
+}
+
+private fun NativeDropdownPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeDropdownPlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeDropdownPlacement.Top -> NativePopupPlacement.Top
+    NativeDropdownPlacement.TopEnd -> NativePopupPlacement.TopEnd
+    NativeDropdownPlacement.RightStart -> NativePopupPlacement.RightStart
+    NativeDropdownPlacement.Right -> NativePopupPlacement.Right
+    NativeDropdownPlacement.RightEnd -> NativePopupPlacement.RightEnd
+    NativeDropdownPlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeDropdownPlacement.Bottom -> NativePopupPlacement.Bottom
+    NativeDropdownPlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeDropdownPlacement.LeftStart -> NativePopupPlacement.LeftStart
+    NativeDropdownPlacement.Left -> NativePopupPlacement.Left
+    NativeDropdownPlacement.LeftEnd -> NativePopupPlacement.LeftEnd
 }
 
 enum class NativeDropdownSize {
@@ -495,108 +509,38 @@ private data class NativeDropdownPopupPositionProvider(
     val offsetXPx: Int,
     val offsetYPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+        offset = NativeFollowerOffset(offsetXPx, offsetYPx),
+        visualStartOffsetPx = 2,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val visualStartOffset = 2
-        val preferredX = when (placement) {
-            NativeDropdownPlacement.TopStart,
-            NativeDropdownPlacement.BottomStart -> anchorBounds.left + visualStartOffset
-            NativeDropdownPlacement.Top,
-            NativeDropdownPlacement.Bottom -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
-            NativeDropdownPlacement.TopEnd,
-            NativeDropdownPlacement.BottomEnd -> anchorBounds.right - popupContentSize.width - visualStartOffset
-            NativeDropdownPlacement.RightStart,
-            NativeDropdownPlacement.Right,
-            NativeDropdownPlacement.RightEnd -> anchorBounds.right + gapPx
-            NativeDropdownPlacement.LeftStart,
-            NativeDropdownPlacement.Left,
-            NativeDropdownPlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
-        } + offsetXPx
-
-        val preferredY = when (placement) {
-            NativeDropdownPlacement.TopStart,
-            NativeDropdownPlacement.Top,
-            NativeDropdownPlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            NativeDropdownPlacement.BottomStart,
-            NativeDropdownPlacement.Bottom,
-            NativeDropdownPlacement.BottomEnd -> anchorBounds.bottom + gapPx
-            NativeDropdownPlacement.LeftStart,
-            NativeDropdownPlacement.RightStart -> anchorBounds.top
-            NativeDropdownPlacement.Left,
-            NativeDropdownPlacement.Right -> anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2
-            NativeDropdownPlacement.LeftEnd,
-            NativeDropdownPlacement.RightEnd -> anchorBounds.bottom - popupContentSize.height
-        } + offsetYPx
-
-        val flippedY = when (placement) {
-            NativeDropdownPlacement.TopStart,
-            NativeDropdownPlacement.Top,
-            NativeDropdownPlacement.TopEnd -> anchorBounds.bottom + gapPx + offsetYPx
-            NativeDropdownPlacement.BottomStart,
-            NativeDropdownPlacement.Bottom,
-            NativeDropdownPlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx + offsetYPx
-            else -> preferredY
-        }
-        val flippedX = when (placement) {
-            NativeDropdownPlacement.LeftStart,
-            NativeDropdownPlacement.Left,
-            NativeDropdownPlacement.LeftEnd -> anchorBounds.right + gapPx + offsetXPx
-            NativeDropdownPlacement.RightStart,
-            NativeDropdownPlacement.Right,
-            NativeDropdownPlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx + offsetXPx
-            else -> preferredX
-        }
-
-        val horizontalFits = preferredX >= marginPx &&
-            preferredX + popupContentSize.width <= windowSize.width - marginPx
-        val verticalFits = preferredY >= marginPx &&
-            preferredY + popupContentSize.height <= windowSize.height - marginPx
-        val x = if (horizontalFits) preferredX else flippedX
-        val y = if (verticalFits) preferredY else flippedY
-
-        val clampedX = x.coerceIn(
-            marginPx,
-            (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx),
-        )
-        val clampedY = y.coerceIn(
-            marginPx,
-            (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx),
-        )
-        return IntOffset(clampedX, clampedY)
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 private data class NativeDropdownSubMenuPositionProvider(
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = NativePopupPlacement.RightStart,
+        gapPx = gapPx,
+        marginPx = marginPx,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val rightX = anchorBounds.right + gapPx
-        val leftX = anchorBounds.left - popupContentSize.width - gapPx
-        val preferRight = rightX + popupContentSize.width <= windowSize.width - marginPx
-        val x = when {
-            preferRight -> rightX
-            leftX >= marginPx -> leftX
-            else -> rightX.coerceIn(
-                marginPx,
-                (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx),
-            )
-        }
-        val y = anchorBounds.top.coerceIn(
-            marginPx,
-            (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx),
-        )
-        return IntOffset(x, y)
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 @Stable
@@ -623,37 +567,17 @@ private fun NativeDropdownPopupHost(
     content: @Composable (visible: Boolean) -> Unit,
 ) {
     val exitDurationMs = if (animated) NativeDropdownUnmountDelayMillis else 0
-    var mounted by remember { mutableStateOf(show) }
-    var panelVisible by remember { mutableStateOf(show && !animated) }
-
-    LaunchedEffect(show, animated, exitDurationMs) {
-        if (show) {
-            mounted = true
-            if (!animated) {
-                panelVisible = true
-            } else {
-                panelVisible = false
-                withFrameNanos { }
-                panelVisible = true
-            }
-        } else if (mounted) {
-            panelVisible = false
-            if (exitDurationMs > 0) {
-                delay(exitDurationMs.toLong())
-            }
-            mounted = false
-        }
-    }
-
-    if (!mounted) return
-
-    Popup(
+    NativePopupTransitionHost(
+        visible = show,
         popupPositionProvider = popupPositionProvider,
-        properties = properties,
+        focusable = properties.focusable,
+        dismissOnBackPress = properties.dismissOnBackPress,
+        dismissOnClickOutside = properties.dismissOnClickOutside,
+        clippingEnabled = properties.clippingEnabled,
+        exitDurationMillis = exitDurationMs,
         onDismissRequest = onDismissRequest,
-    ) {
-        content(panelVisible)
-    }
+        content = content,
+    )
 }
 
 private data class NativeDropdownManualPositionProvider(
@@ -1109,7 +1033,7 @@ private fun NativeDropdownPopupMenu(
                 }
             }
             .graphicsLayer {
-                alpha = panelAlpha
+                alpha = if (panelAlpha <= 0.001f) 0f else 1f
                 scaleX = panelScale
                 scaleY = panelScale
                 transformOrigin = panelTransformOrigin

@@ -85,9 +85,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.components.NativeLoadingSpinner
@@ -172,41 +170,34 @@ private data class NativeCascaderCompression(
     val display: List<NativeCascaderPath>,
 )
 
+private fun NativeSelectPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeSelectPlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeSelectPlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeSelectPlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeSelectPlacement.TopEnd -> NativePopupPlacement.TopEnd
+}
+
 private data class NativeCascaderPopupPositionProvider(
     val placement: NativeSelectPlacement,
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val x = when (placement) {
-            NativeSelectPlacement.BottomStart, NativeSelectPlacement.TopStart -> anchorBounds.left
-            NativeSelectPlacement.BottomEnd, NativeSelectPlacement.TopEnd -> anchorBounds.right - popupContentSize.width
-        }.coerceIn(marginPx, (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx))
-        val preferTop = placement == NativeSelectPlacement.TopStart || placement == NativeSelectPlacement.TopEnd
-        val bottomY = anchorBounds.bottom + gapPx
-        val topY = anchorBounds.top - popupContentSize.height - gapPx
-        val y = if (preferTop) {
-            if (topY >= marginPx) topY else bottomY
-        } else {
-            val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
-            if (bottomY <= maxY) bottomY else topY.coerceAtLeast(marginPx)
-        }
-        return IntOffset(x, y)
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 private fun nativeCascaderMenuTransformOrigin(placement: NativeSelectPlacement): TransformOrigin {
-    return when (placement) {
-        NativeSelectPlacement.BottomStart -> TransformOrigin(0f, 0f)
-        NativeSelectPlacement.BottomEnd -> TransformOrigin(1f, 0f)
-        NativeSelectPlacement.TopStart -> TransformOrigin(0f, 1f)
-        NativeSelectPlacement.TopEnd -> TransformOrigin(1f, 1f)
-    }
+    return nativePopupTransformOrigin(placement.toNativePopupPlacement())
 }
 
 private fun nativeCascaderFindPath(
@@ -959,14 +950,6 @@ fun NativeCascader(
     val optionHeight = metrics.heightMedium
     val optionFontSize = tokens.menuFontSizeMedium
     val cascaderMenuHeight = (optionHeight * 6.6f).coerceAtMost(menuMaxHeight)
-    val menuProgress by animateFloatAsState(
-        targetValue = if (menuAnimatingIn) 1f else 0f,
-        animationSpec = tween(
-            durationMillis = motion.durationFast,
-            easing = if (menuAnimatingIn) NativeCascaderEaseOut else NativeCascaderEaseIn,
-        ),
-        label = "nativeCascaderMenuProgress",
-    )
     val menuPositionProvider = remember(placement) {
         NativeCascaderPopupPositionProvider(placement = placement, gapPx = 6, marginPx = 8)
     }
@@ -1140,28 +1123,25 @@ fun NativeCascader(
             val popupWidth = if (effectiveFilterable && query.isNotBlank()) triggerWidth else columnMenuWidth
             val menuShape = RoundedCornerShape(metrics.radiusSmall)
             val transformOrigin = nativeCascaderMenuTransformOrigin(placement)
-            val menuScale = 0.9f + 0.1f * menuProgress
             key(placement) {
-                Popup(
+                NativePopupLayer(
+                    visible = menuAnimatingIn,
                     popupPositionProvider = menuPositionProvider,
+                    exitDurationMillis = motion.durationFast,
                     onDismissRequest = {
                         lastDismissNanos = System.nanoTime()
                         closeMenu()
                     },
-                    properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = true),
-                ) {
+                ) { popupMotion ->
                     Column(
                         modifier = Modifier
                             .width(popupWidth)
-                            .graphicsLayer {
-                                alpha = menuProgress
-                                scaleX = menuScale
-                                scaleY = menuScale
-                                this.transformOrigin = transformOrigin
-                                shape = menuShape
-                                clip = false
-                                shadowElevation = 8.dp.toPx()
-                            }
+                            .nativeOverlayScaleLayer(
+                                motion = popupMotion,
+                                transformOrigin = transformOrigin,
+                                shadowElevation = 8.dp,
+                                shape = menuShape,
+                            )
                             .background(tokens.menuBackground, menuShape)
                             .border(1.dp, tokens.menuBorder, menuShape),
                     ) {

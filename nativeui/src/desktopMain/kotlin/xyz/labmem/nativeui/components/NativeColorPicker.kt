@@ -75,9 +75,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import java.awt.Color as AwtColor
@@ -126,21 +124,23 @@ enum class NativeColorPickerPlacement {
     LeftEnd,
 }
 
+private fun NativeColorPickerPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeColorPickerPlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeColorPickerPlacement.Bottom -> NativePopupPlacement.Bottom
+    NativeColorPickerPlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeColorPickerPlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeColorPickerPlacement.Top -> NativePopupPlacement.Top
+    NativeColorPickerPlacement.TopEnd -> NativePopupPlacement.TopEnd
+    NativeColorPickerPlacement.RightStart -> NativePopupPlacement.RightStart
+    NativeColorPickerPlacement.Right -> NativePopupPlacement.Right
+    NativeColorPickerPlacement.RightEnd -> NativePopupPlacement.RightEnd
+    NativeColorPickerPlacement.LeftStart -> NativePopupPlacement.LeftStart
+    NativeColorPickerPlacement.Left -> NativePopupPlacement.Left
+    NativeColorPickerPlacement.LeftEnd -> NativePopupPlacement.LeftEnd
+}
+
 private fun nativeColorPickerTransformOrigin(placement: NativeColorPickerPlacement): TransformOrigin {
-    return when (placement) {
-        NativeColorPickerPlacement.BottomStart -> TransformOrigin(0f, 0f)
-        NativeColorPickerPlacement.Bottom -> TransformOrigin(0.5f, 0f)
-        NativeColorPickerPlacement.BottomEnd -> TransformOrigin(1f, 0f)
-        NativeColorPickerPlacement.TopStart -> TransformOrigin(0f, 1f)
-        NativeColorPickerPlacement.Top -> TransformOrigin(0.5f, 1f)
-        NativeColorPickerPlacement.TopEnd -> TransformOrigin(1f, 1f)
-        NativeColorPickerPlacement.RightStart -> TransformOrigin(0f, 0f)
-        NativeColorPickerPlacement.Right -> TransformOrigin(0f, 0.5f)
-        NativeColorPickerPlacement.RightEnd -> TransformOrigin(0f, 1f)
-        NativeColorPickerPlacement.LeftStart -> TransformOrigin(1f, 0f)
-        NativeColorPickerPlacement.Left -> TransformOrigin(1f, 0.5f)
-        NativeColorPickerPlacement.LeftEnd -> TransformOrigin(1f, 1f)
-    }
+    return nativePopupTransformOrigin(placement.toNativePopupPlacement())
 }
 
 @Composable
@@ -280,68 +280,18 @@ private data class NativeColorPickerPopupPositionProvider(
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val preferredHorizontal = when (placement) {
-            NativeColorPickerPlacement.TopStart,
-            NativeColorPickerPlacement.BottomStart -> anchorBounds.left
-            NativeColorPickerPlacement.Top,
-            NativeColorPickerPlacement.Bottom -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
-            NativeColorPickerPlacement.TopEnd,
-            NativeColorPickerPlacement.BottomEnd -> anchorBounds.right - popupContentSize.width
-            NativeColorPickerPlacement.RightStart,
-            NativeColorPickerPlacement.Right,
-            NativeColorPickerPlacement.RightEnd -> anchorBounds.right + gapPx
-            NativeColorPickerPlacement.LeftStart,
-            NativeColorPickerPlacement.Left,
-            NativeColorPickerPlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
-        }
-        val preferredVertical = when (placement) {
-            NativeColorPickerPlacement.TopStart,
-            NativeColorPickerPlacement.Top,
-            NativeColorPickerPlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            NativeColorPickerPlacement.BottomStart,
-            NativeColorPickerPlacement.Bottom,
-            NativeColorPickerPlacement.BottomEnd -> anchorBounds.bottom + gapPx
-            NativeColorPickerPlacement.LeftStart,
-            NativeColorPickerPlacement.RightStart -> anchorBounds.top
-            NativeColorPickerPlacement.Left,
-            NativeColorPickerPlacement.Right -> anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2
-            NativeColorPickerPlacement.LeftEnd,
-            NativeColorPickerPlacement.RightEnd -> anchorBounds.bottom - popupContentSize.height
-        }
-        val flippedVertical = when (placement) {
-            NativeColorPickerPlacement.TopStart,
-            NativeColorPickerPlacement.Top,
-            NativeColorPickerPlacement.TopEnd -> anchorBounds.bottom + gapPx
-            NativeColorPickerPlacement.BottomStart,
-            NativeColorPickerPlacement.Bottom,
-            NativeColorPickerPlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            else -> preferredVertical
-        }
-        val flippedHorizontal = when (placement) {
-            NativeColorPickerPlacement.LeftStart,
-            NativeColorPickerPlacement.Left,
-            NativeColorPickerPlacement.LeftEnd -> anchorBounds.right + gapPx
-            NativeColorPickerPlacement.RightStart,
-            NativeColorPickerPlacement.Right,
-            NativeColorPickerPlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx
-            else -> preferredHorizontal
-        }
-        val horizontalFits = preferredHorizontal >= marginPx &&
-            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
-        val verticalFits = preferredVertical >= marginPx &&
-            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
-        val horizontal = if (horizontalFits) preferredHorizontal else flippedHorizontal
-        val vertical = if (verticalFits) preferredVertical else flippedVertical
-        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
-        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
-        return IntOffset(horizontal.coerceIn(marginPx, maxX), vertical.coerceIn(marginPx, maxY))
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 private data class NativeRgba(

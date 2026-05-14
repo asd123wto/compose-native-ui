@@ -85,9 +85,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
@@ -128,12 +126,14 @@ enum class NativeSelectPlacement {
 }
 
 private fun selectMenuTransformOrigin(placement: NativeSelectPlacement): TransformOrigin {
-    return when (placement) {
-        NativeSelectPlacement.BottomStart -> TransformOrigin(0f, 0f)
-        NativeSelectPlacement.BottomEnd -> TransformOrigin(1f, 0f)
-        NativeSelectPlacement.TopStart -> TransformOrigin(0f, 1f)
-        NativeSelectPlacement.TopEnd -> TransformOrigin(1f, 1f)
-    }
+    return nativePopupTransformOrigin(placement.toNativePopupPlacement())
+}
+
+private fun NativeSelectPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeSelectPlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeSelectPlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeSelectPlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeSelectPlacement.TopEnd -> NativePopupPlacement.TopEnd
 }
 
 @Stable
@@ -181,33 +181,18 @@ private data class NativeSelectPopupPositionProvider(
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val xStart = anchorBounds.left
-        val xEnd = anchorBounds.right - popupContentSize.width
-        val preferredX = when (placement) {
-            NativeSelectPlacement.BottomStart, NativeSelectPlacement.TopStart -> xStart
-            NativeSelectPlacement.BottomEnd, NativeSelectPlacement.TopEnd -> xEnd
-        }
-        val x = preferredX.coerceIn(
-            marginPx,
-            (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx),
-        )
-        val bottomY = anchorBounds.bottom + gapPx
-        val topY = anchorBounds.top - popupContentSize.height - gapPx
-        val preferTop = placement == NativeSelectPlacement.TopStart || placement == NativeSelectPlacement.TopEnd
-        val y = if (preferTop) {
-            if (topY >= marginPx) topY else bottomY
-        } else {
-            val bottomMax = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
-            if (bottomY <= bottomMax) bottomY else topY.coerceAtLeast(marginPx)
-        }
-        return IntOffset(x, y)
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -1002,25 +987,16 @@ fun NativeSelect(
             val width = with(density) { max(widthPx, 1).toDp() }
             val menuShape = RoundedCornerShape(metrics.radiusSmall)
             val transformOrigin = selectMenuTransformOrigin(placement)
-            val menuProgress by animateFloatAsState(
-                targetValue = if (menuAnimatingIn) 1f else 0f,
-                animationSpec = tween(200, easing = if (menuAnimatingIn) NaiveSelectEaseOut else NaiveSelectEaseIn),
-                label = "nativeSelectMenuProgress",
-            )
-            val menuScale = 0.9f + 0.1f * menuProgress
             key(placement) {
-                Popup(
+                NativePopupLayer(
+                    visible = menuAnimatingIn,
                     popupPositionProvider = menuPositionProvider,
+                    exitDurationMillis = 200,
                     onDismissRequest = {
                         lastDismissNanos = System.nanoTime()
                         setExpanded(false)
                     },
-                    properties = PopupProperties(
-                        focusable = false,
-                        dismissOnBackPress = false,
-                        dismissOnClickOutside = true,
-                    ),
-                ) {
+                ) { popupMotion ->
                     Box(
                         modifier = Modifier
                             .then(
@@ -1032,15 +1008,12 @@ fun NativeSelect(
                                         .width(IntrinsicSize.Max)
                                 },
                             )
-                            .graphicsLayer {
-                                alpha = menuProgress
-                                scaleX = menuScale
-                                scaleY = menuScale
-                                this.transformOrigin = transformOrigin
-                                shape = menuShape
-                                clip = false
-                                shadowElevation = 8.dp.toPx()
-                            },
+                            .nativeOverlayScaleLayer(
+                                motion = popupMotion,
+                                transformOrigin = transformOrigin,
+                                shadowElevation = 8.dp,
+                                shape = menuShape,
+                            ),
                     ) {
                         Column(
                             modifier = Modifier
@@ -1501,20 +1474,11 @@ private fun SelectMenuNode(
 ) {
     when (node) {
         is NativeSelectMenuNode.Group -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = itemHeight)
-                    .padding(horizontal = NativeThemeDefaults.semantic.select.menuOptionHorizontalPadding),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                text = node.label,
-                color = NativeThemeDefaults.semantic.select.groupText,
+            NativeInternalSelectGroupHeader(
+                label = node.label,
+                itemHeight = itemHeight,
                 fontSize = itemFontSize,
-                fontWeight = FontWeight.Medium,
             )
-        }
         }
 
         is NativeSelectMenuNode.Option -> {
@@ -1561,46 +1525,23 @@ private fun SelectOptionRow(
 ) {
     val palette = NativeThemeDefaults.palette
     val tokens = NativeThemeDefaults.semantic.select
-    val interactionSource = remember { MutableInteractionSource() }
-    var hovered by remember { mutableStateOf(false) }
     val disabled = option.disabled
-    val background = when {
-        disabled -> Color.Transparent
-        pending || hovered -> tokens.optionHover
-        else -> Color.Transparent
-    }
     val textColor = when {
         disabled -> tokens.optionDisabledText
         selected -> tokens.optionSelectedText
         else -> palette.text
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = itemHeight)
-            .onPointerEvent(PointerEventType.Enter) {
-                hovered = true
-                onPending()
-            }
-            .onPointerEvent(PointerEventType.Exit) { hovered = false }
-            .padding(horizontal = tokens.menuOptionBackgroundInset)
-            .background(background, RoundedCornerShape(4.dp))
-            .alpha(if (disabled) 0.5f else 1f)
-            .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
-            .clickable(
-                enabled = !disabled,
-                indication = null,
-                interactionSource = interactionSource,
-            ) { onSelect() }
-            .padding(
-                start = tokens.menuOptionHorizontalPadding,
-                end = if (showCheckmark) {
-                    tokens.menuOptionHorizontalPadding + tokens.menuOptionCheckExtraWidth
-                } else {
-                    tokens.menuOptionHorizontalPadding
-                },
-            ),
-        verticalAlignment = Alignment.CenterVertically,
+    NativeInternalSelectOptionRow(
+        disabled = disabled,
+        pending = pending,
+        itemHeight = itemHeight,
+        contentPaddingEnd = if (showCheckmark) {
+            tokens.menuOptionHorizontalPadding + tokens.menuOptionCheckExtraWidth
+        } else {
+            tokens.menuOptionHorizontalPadding
+        },
+        onPending = onPending,
+        onClick = onSelect,
     ) {
         if (renderOption != null) {
             renderOption(option, selected, onSelect)
@@ -1671,27 +1612,12 @@ private fun SelectCreateRowFixed(
     onCreateSelect: (String) -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
-    val tokens = NativeThemeDefaults.semantic.select
-    val interactionSource = remember { MutableInteractionSource() }
-    var hovered by remember { mutableStateOf(false) }
-    val background = if (pending || hovered) tokens.optionHover else Color.Transparent
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = itemHeight)
-            .onPointerEvent(PointerEventType.Enter) {
-                hovered = true
-                onPending()
-            }
-            .onPointerEvent(PointerEventType.Exit) { hovered = false }
-            .padding(horizontal = tokens.menuOptionBackgroundInset)
-            .background(background, RoundedCornerShape(4.dp))
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(indication = null, interactionSource = interactionSource) {
-                onCreateSelect(label)
-            }
-            .padding(horizontal = tokens.menuOptionHorizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
+    NativeInternalSelectOptionRow(
+        disabled = false,
+        pending = pending,
+        itemHeight = itemHeight,
+        onPending = onPending,
+        onClick = { onCreateSelect(label) },
     ) {
         Text(
             text = NativeThemeDefaults.locale.createOptionLabel(label),

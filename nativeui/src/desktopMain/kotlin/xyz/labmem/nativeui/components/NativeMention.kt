@@ -86,9 +86,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import kotlin.math.max
@@ -148,6 +146,21 @@ enum class NativeMentionPlacement {
     LeftEnd,
 }
 
+private fun NativeMentionPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeMentionPlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeMentionPlacement.Top -> NativePopupPlacement.Top
+    NativeMentionPlacement.TopEnd -> NativePopupPlacement.TopEnd
+    NativeMentionPlacement.RightStart -> NativePopupPlacement.RightStart
+    NativeMentionPlacement.Right -> NativePopupPlacement.Right
+    NativeMentionPlacement.RightEnd -> NativePopupPlacement.RightEnd
+    NativeMentionPlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeMentionPlacement.Bottom -> NativePopupPlacement.Bottom
+    NativeMentionPlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeMentionPlacement.LeftStart -> NativePopupPlacement.LeftStart
+    NativeMentionPlacement.Left -> NativePopupPlacement.Left
+    NativeMentionPlacement.LeftEnd -> NativePopupPlacement.LeftEnd
+}
+
 @Stable
 class NativeMentionController {
     internal var focusAction: (() -> Unit)? = null
@@ -173,74 +186,19 @@ private data class NativeMentionPopupPositionProvider(
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+        anchorRect = anchorRect,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val virtualAnchor = IntRect(
-            left = anchorBounds.left + anchorRect.left,
-            top = anchorBounds.top + anchorRect.top,
-            right = anchorBounds.left + max(anchorRect.left + 1, anchorRect.right),
-            bottom = anchorBounds.top + max(anchorRect.top + 1, anchorRect.bottom),
-        )
-        val preferredHorizontal = when (placement) {
-            NativeMentionPlacement.TopStart,
-            NativeMentionPlacement.BottomStart -> virtualAnchor.left
-            NativeMentionPlacement.Top,
-            NativeMentionPlacement.Bottom -> virtualAnchor.left + (virtualAnchor.width - popupContentSize.width) / 2
-            NativeMentionPlacement.TopEnd,
-            NativeMentionPlacement.BottomEnd -> virtualAnchor.right - popupContentSize.width
-            NativeMentionPlacement.RightStart,
-            NativeMentionPlacement.Right,
-            NativeMentionPlacement.RightEnd -> virtualAnchor.right + gapPx
-            NativeMentionPlacement.LeftStart,
-            NativeMentionPlacement.Left,
-            NativeMentionPlacement.LeftEnd -> virtualAnchor.left - popupContentSize.width - gapPx
-        }
-        val preferredVertical = when (placement) {
-            NativeMentionPlacement.TopStart,
-            NativeMentionPlacement.Top,
-            NativeMentionPlacement.TopEnd -> virtualAnchor.top - popupContentSize.height - gapPx
-            NativeMentionPlacement.BottomStart,
-            NativeMentionPlacement.Bottom,
-            NativeMentionPlacement.BottomEnd -> virtualAnchor.bottom + gapPx
-            NativeMentionPlacement.LeftStart,
-            NativeMentionPlacement.RightStart -> virtualAnchor.top
-            NativeMentionPlacement.Left,
-            NativeMentionPlacement.Right -> virtualAnchor.top + (virtualAnchor.height - popupContentSize.height) / 2
-            NativeMentionPlacement.LeftEnd,
-            NativeMentionPlacement.RightEnd -> virtualAnchor.bottom - popupContentSize.height
-        }
-        val flippedVertical = when (placement) {
-            NativeMentionPlacement.TopStart,
-            NativeMentionPlacement.Top,
-            NativeMentionPlacement.TopEnd -> virtualAnchor.bottom + gapPx
-            NativeMentionPlacement.BottomStart,
-            NativeMentionPlacement.Bottom,
-            NativeMentionPlacement.BottomEnd -> virtualAnchor.top - popupContentSize.height - gapPx
-            else -> preferredVertical
-        }
-        val flippedHorizontal = when (placement) {
-            NativeMentionPlacement.LeftStart,
-            NativeMentionPlacement.Left,
-            NativeMentionPlacement.LeftEnd -> virtualAnchor.right + gapPx
-            NativeMentionPlacement.RightStart,
-            NativeMentionPlacement.Right,
-            NativeMentionPlacement.RightEnd -> virtualAnchor.left - popupContentSize.width - gapPx
-            else -> preferredHorizontal
-        }
-        val horizontalFits = preferredHorizontal >= marginPx &&
-            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
-        val verticalFits = preferredVertical >= marginPx &&
-            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
-        val horizontal = if (horizontalFits) preferredHorizontal else flippedHorizontal
-        val vertical = if (verticalFits) preferredVertical else flippedVertical
-        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
-        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
-        return IntOffset(horizontal.coerceIn(marginPx, maxX), vertical.coerceIn(marginPx, maxY))
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 @Composable
@@ -668,9 +626,9 @@ private fun NativeMentionImpl(
                 deriveMenu(mergedValue, TextRange(cursor))
             }
         } else if (mergedValue != fieldValue.text) {
-            val cursor = fieldValue.selection.end.coerceIn(0, mergedValue.length)
-            fieldValue = TextFieldValue(mergedValue, selection = TextRange(cursor))
-            deriveMenu(fieldValue.text, fieldValue.selection)
+            val nextFieldValue = nativeTextFieldValueWithPreservedSelection(fieldValue, mergedValue)
+            fieldValue = nextFieldValue
+            deriveMenu(nextFieldValue.text, nextFieldValue.selection)
         }
     }
 
@@ -959,38 +917,23 @@ private fun NativeMentionImpl(
         }
 
         if (menuMounted) {
-            val menuProgress by animateFloatAsState(
-                targetValue = if (menuAnimatingIn) 1f else 0f,
-                animationSpec = tween(
-                    durationMillis = motion.durationFast,
-                    easing = if (menuAnimatingIn) NativeMentionEaseOut else NativeMentionEaseIn,
-                ),
-                label = "nativeMentionMenuProgress",
-            )
-            val menuScale = 0.9f + 0.1f * menuProgress
             key(placement) {
-                Popup(
+                NativePopupLayer(
+                    visible = menuAnimatingIn,
                     popupPositionProvider = menuPositionProvider,
+                    exitDurationMillis = motion.durationFast,
                     onDismissRequest = { setShowMenu(false) },
-                    properties = PopupProperties(
-                        focusable = false,
-                        dismissOnBackPress = false,
-                        dismissOnClickOutside = true,
-                    ),
-                ) {
+                ) { popupMotion ->
                     Box(
                         modifier = Modifier
                             .zIndex(20f)
                             .width(menuWidth)
-                            .graphicsLayer {
-                                alpha = menuProgress
-                                scaleX = menuScale
-                                scaleY = menuScale
-                                this.transformOrigin = menuTransformOrigin
-                                this.shape = menuShape
-                                clip = false
-                                shadowElevation = 8.dp.toPx()
-                            },
+                            .nativeOverlayScaleLayer(
+                                motion = popupMotion,
+                                transformOrigin = menuTransformOrigin,
+                                shadowElevation = 8.dp,
+                                shape = menuShape,
+                            ),
                     ) {
                         Column(
                             modifier = Modifier
@@ -1022,7 +965,15 @@ private fun NativeMentionImpl(
                                                 vertical = selectTokens.loadingPaddingVertical,
                                             ),
                                     ) {
-                                        if (empty != null) empty() else NativeMentionEmptyState(locale.emptyDescription)
+                                        if (empty != null) {
+                                            empty()
+                                        } else {
+                                            NativeEmpty(
+                                                text = locale.emptyDescription,
+                                                iconColor = selectTokens.emptyText,
+                                                textColor = selectTokens.emptyText,
+                                            )
+                                        }
                                     }
                                 }
                                 else -> {
@@ -1125,14 +1076,9 @@ private fun NativeMentionMenuOption(
 ) {
     val palette = NativeThemeDefaults.palette
     val tokens = NativeThemeDefaults.semantic.select
-    var hovered by remember { mutableStateOf(false) }
     val textColor = when {
         option.disabled -> tokens.optionDisabledText
         else -> palette.text
-    }
-    val backgroundColor = when {
-        !option.disabled && (hovered || pending) -> tokens.optionHover
-        else -> Color.Transparent
     }
     val renderState = remember(option, pending, onClick) {
         NativeMentionRenderState(
@@ -1141,105 +1087,26 @@ private fun NativeMentionMenuOption(
             onSelect = onClick,
         )
     }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = itemHeight)
-            .onPointerEvent(PointerEventType.Enter) {
-                if (!option.disabled) {
-                    hovered = true
-                    onPending()
-                }
-            }
-            .onPointerEvent(PointerEventType.Exit) { hovered = false }
-            .padding(horizontal = tokens.menuOptionBackgroundInset)
-            .background(backgroundColor, RoundedCornerShape(4.dp))
-            .alpha(if (option.disabled) 0.5f else 1f)
-            .then(
-                if (option.disabled) Modifier else Modifier
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-                    .pointerHoverIcon(PointerIcon.Hand)
-            )
-            .padding(horizontal = tokens.menuOptionHorizontalPadding),
-        contentAlignment = Alignment.CenterStart,
+    NativeInternalSelectOptionRow(
+        disabled = option.disabled,
+        pending = pending,
+        itemHeight = itemHeight,
+        onPending = onPending,
+        onClick = onClick,
     ) {
-        when {
-            renderLabel != null -> renderLabel(renderState)
-            option.render != null -> option.render.invoke(renderState)
-            else -> Text(
-                option.label,
-                color = textColor,
-                fontSize = itemFontSize,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun NativeMentionEmptyState(text: String) {
-    val tokens = NativeThemeDefaults.semantic.select
-    val iconColor = tokens.emptyText
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Canvas(modifier = Modifier.width(38.dp).height(30.dp)) {
-            val stroke = 2.dp.toPx()
-            val tray = Path().apply {
-                moveTo(size.width * 0.18f, size.height * 0.38f)
-                lineTo(size.width * 0.34f, size.height * 0.38f)
-                cubicTo(
-                    size.width * 0.39f,
-                    size.height * 0.38f,
-                    size.width * 0.42f,
-                    size.height * 0.5f,
-                    size.width * 0.5f,
-                    size.height * 0.5f,
+        Box(contentAlignment = Alignment.CenterStart) {
+            when {
+                renderLabel != null -> renderLabel(renderState)
+                option.render != null -> option.render.invoke(renderState)
+                else -> Text(
+                    option.label,
+                    color = textColor,
+                    fontSize = itemFontSize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                cubicTo(
-                    size.width * 0.58f,
-                    size.height * 0.5f,
-                    size.width * 0.61f,
-                    size.height * 0.38f,
-                    size.width * 0.66f,
-                    size.height * 0.38f,
-                )
-                lineTo(size.width * 0.82f, size.height * 0.38f)
-                lineTo(size.width * 0.76f, size.height * 0.82f)
-                lineTo(size.width * 0.24f, size.height * 0.82f)
-                close()
             }
-            drawPath(
-                path = tray,
-                color = iconColor,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            drawCircle(
-                color = iconColor,
-                radius = size.minDimension * 0.16f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.2f),
-            )
-            drawLine(
-                color = tokens.menuBackground,
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.14f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.26f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = tokens.menuBackground,
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.14f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.26f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
         }
-        Text(text = text, color = tokens.emptyText, fontSize = 14.sp)
     }
 }
 
@@ -1287,20 +1154,7 @@ private fun deriveMentionContext(text: String, selectionEnd: Int, separator: Str
 }
 
 private fun mentionMenuTransformOrigin(placement: NativeMentionPlacement): TransformOrigin {
-    return when (placement) {
-        NativeMentionPlacement.BottomStart -> TransformOrigin(0f, 0f)
-        NativeMentionPlacement.Bottom -> TransformOrigin(0.5f, 0f)
-        NativeMentionPlacement.BottomEnd -> TransformOrigin(1f, 0f)
-        NativeMentionPlacement.TopStart -> TransformOrigin(0f, 1f)
-        NativeMentionPlacement.Top -> TransformOrigin(0.5f, 1f)
-        NativeMentionPlacement.TopEnd -> TransformOrigin(1f, 1f)
-        NativeMentionPlacement.RightStart -> TransformOrigin(0f, 0f)
-        NativeMentionPlacement.Right -> TransformOrigin(0f, 0.5f)
-        NativeMentionPlacement.RightEnd -> TransformOrigin(0f, 1f)
-        NativeMentionPlacement.LeftStart -> TransformOrigin(1f, 0f)
-        NativeMentionPlacement.Left -> TransformOrigin(1f, 0.5f)
-        NativeMentionPlacement.LeftEnd -> TransformOrigin(1f, 1f)
-    }
+    return nativePopupTransformOrigin(placement.toNativePopupPlacement())
 }
 
 private fun Int.floorMod(other: Int): Int = ((this % other) + other) % other

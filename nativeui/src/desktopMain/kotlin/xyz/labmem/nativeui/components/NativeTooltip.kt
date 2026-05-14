@@ -25,8 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -34,9 +32,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 enum class NativeTooltipPlacement {
@@ -44,6 +40,13 @@ enum class NativeTooltipPlacement {
     Right,
     Bottom,
     Left,
+}
+
+private fun NativeTooltipPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeTooltipPlacement.Top -> NativePopupPlacement.Top
+    NativeTooltipPlacement.Right -> NativePopupPlacement.Right
+    NativeTooltipPlacement.Bottom -> NativePopupPlacement.Bottom
+    NativeTooltipPlacement.Left -> NativePopupPlacement.Left
 }
 
 @Composable
@@ -91,7 +94,6 @@ fun NativeTooltip(
     content: @Composable () -> Unit,
 ) {
     var innerShow by remember { mutableStateOf(false) }
-    var anchorBounds by remember { mutableStateOf(IntRect.Zero) }
     val mergedShow = show ?: innerShow
 
     fun setShow(next: Boolean) {
@@ -102,25 +104,23 @@ fun NativeTooltip(
 
     Box(
         modifier = modifier
-            .onGloballyPositioned { anchorBounds = it.boundsInWindow().toIntRect() }
             .onPointerEvent(PointerEventType.Enter) { setShow(true) }
             .onPointerEvent(PointerEventType.Exit) { setShow(false) },
     ) {
         content()
-        if (!disabled && mergedShow && anchorBounds != IntRect.Zero) {
-            Popup(
-                popupPositionProvider = remember(anchorBounds, placement, arrow) {
+        if (!disabled && mergedShow) {
+            NativePopupTransitionHost(
+                visible = true,
+                popupPositionProvider = remember(placement, arrow) {
                     NativeTooltipPositionProvider(
-                        anchorBounds = anchorBounds,
                         placement = placement,
                         gap = if (arrow) 8 else 4,
                     )
                 },
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false,
-                ),
+                focusable = false,
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
+                exitDurationMillis = 0,
             ) {
                 NativeTooltipPanel(
                     placement = placement,
@@ -219,59 +219,20 @@ private fun NativeTooltipArrow(
 }
 
 private data class NativeTooltipPositionProvider(
-    val anchorBounds: IntRect,
     val placement: NativeTooltipPlacement,
     val gap: Int,
     val margin: Int = 8,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gap,
+        marginPx = margin,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val preferredX = when (placement) {
-            NativeTooltipPlacement.Top,
-            NativeTooltipPlacement.Bottom -> this.anchorBounds.left + (this.anchorBounds.width - popupContentSize.width) / 2
-            NativeTooltipPlacement.Right -> this.anchorBounds.right + gap
-            NativeTooltipPlacement.Left -> this.anchorBounds.left - popupContentSize.width - gap
-        }
-        val preferredY = when (placement) {
-            NativeTooltipPlacement.Top -> this.anchorBounds.top - popupContentSize.height - gap
-            NativeTooltipPlacement.Bottom -> this.anchorBounds.bottom + gap
-            NativeTooltipPlacement.Right,
-            NativeTooltipPlacement.Left -> this.anchorBounds.top + (this.anchorBounds.height - popupContentSize.height) / 2
-        }
-        val flippedX = when (placement) {
-            NativeTooltipPlacement.Right -> this.anchorBounds.left - popupContentSize.width - gap
-            NativeTooltipPlacement.Left -> this.anchorBounds.right + gap
-            else -> preferredX
-        }
-        val flippedY = when (placement) {
-            NativeTooltipPlacement.Top -> this.anchorBounds.bottom + gap
-            NativeTooltipPlacement.Bottom -> this.anchorBounds.top - popupContentSize.height - gap
-            else -> preferredY
-        }
-        val x = if (preferredX >= margin && preferredX + popupContentSize.width <= windowSize.width - margin) {
-            preferredX
-        } else {
-            flippedX
-        }
-        val y = if (preferredY >= margin && preferredY + popupContentSize.height <= windowSize.height - margin) {
-            preferredY
-        } else {
-            flippedY
-        }
-        return IntOffset(
-            x.coerceIn(margin, (windowSize.width - popupContentSize.width - margin).coerceAtLeast(margin)),
-            y.coerceIn(margin, (windowSize.height - popupContentSize.height - margin).coerceAtLeast(margin)),
-        )
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
-
-private fun androidx.compose.ui.geometry.Rect.toIntRect(): IntRect = IntRect(
-    left = left.toInt(),
-    top = top.toInt(),
-    right = right.toInt(),
-    bottom = bottom.toInt(),
-)

@@ -39,8 +39,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
@@ -606,10 +608,26 @@ private fun NativeNotificationSurface(
                     ) {
                         if (item.avatar != null) {
                             item.avatar.invoke()
-                        } else if (item.icon != null) {
-                            item.icon.invoke()
                         } else {
-                            NativeNotificationGlyph(item.type, color = typeTokens.icon)
+                            NativeIconSwitchTransition(
+                                targetState = NativeNotificationIconState(
+                                    type = item.type,
+                                    hasCustomIcon = item.icon != null,
+                                    color = typeTokens.icon,
+                                ),
+                                durationMillis = NativeNotificationTransitionMillis,
+                                initialScale = 0.75f,
+                                targetScale = 0.75f,
+                                label = "nativeNotificationIconSwitch",
+                            ) { iconState ->
+                                if (iconState.hasCustomIcon && item.icon != null) {
+                                    CompositionLocalProvider(LocalContentColor provides iconState.color) {
+                                        item.icon.invoke()
+                                    }
+                                } else {
+                                    NativeNotificationGlyph(iconState.type, color = iconState.color)
+                                }
+                            }
                         }
                     }
                     Box(modifier = Modifier.size(12.dp))
@@ -637,6 +655,12 @@ private fun NativeNotificationSurface(
         }
     }
 }
+
+private data class NativeNotificationIconState(
+    val type: NativeNotificationType,
+    val hasCustomIcon: Boolean,
+    val color: Color,
+)
 
 @Composable
 private fun NativeNotificationMain(

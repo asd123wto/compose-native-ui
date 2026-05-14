@@ -54,9 +54,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 import xyz.labmem.nativeui.core.NativeFieldSlots
@@ -98,20 +96,22 @@ enum class NativeAutoCompletePlacement {
 }
 
 private fun autoCompleteMenuTransformOrigin(placement: NativeAutoCompletePlacement): TransformOrigin {
-    return when (placement) {
-        NativeAutoCompletePlacement.BottomStart -> TransformOrigin(0f, 0f)
-        NativeAutoCompletePlacement.Bottom -> TransformOrigin(0.5f, 0f)
-        NativeAutoCompletePlacement.BottomEnd -> TransformOrigin(1f, 0f)
-        NativeAutoCompletePlacement.TopStart -> TransformOrigin(0f, 1f)
-        NativeAutoCompletePlacement.Top -> TransformOrigin(0.5f, 1f)
-        NativeAutoCompletePlacement.TopEnd -> TransformOrigin(1f, 1f)
-        NativeAutoCompletePlacement.RightStart -> TransformOrigin(0f, 0f)
-        NativeAutoCompletePlacement.Right -> TransformOrigin(0f, 0.5f)
-        NativeAutoCompletePlacement.RightEnd -> TransformOrigin(0f, 1f)
-        NativeAutoCompletePlacement.LeftStart -> TransformOrigin(1f, 0f)
-        NativeAutoCompletePlacement.Left -> TransformOrigin(1f, 0.5f)
-        NativeAutoCompletePlacement.LeftEnd -> TransformOrigin(1f, 1f)
-    }
+    return nativePopupTransformOrigin(placement.toNativePopupPlacement())
+}
+
+private fun NativeAutoCompletePlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeAutoCompletePlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeAutoCompletePlacement.Top -> NativePopupPlacement.Top
+    NativeAutoCompletePlacement.TopEnd -> NativePopupPlacement.TopEnd
+    NativeAutoCompletePlacement.RightStart -> NativePopupPlacement.RightStart
+    NativeAutoCompletePlacement.Right -> NativePopupPlacement.Right
+    NativeAutoCompletePlacement.RightEnd -> NativePopupPlacement.RightEnd
+    NativeAutoCompletePlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeAutoCompletePlacement.Bottom -> NativePopupPlacement.Bottom
+    NativeAutoCompletePlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeAutoCompletePlacement.LeftStart -> NativePopupPlacement.LeftStart
+    NativeAutoCompletePlacement.Left -> NativePopupPlacement.Left
+    NativeAutoCompletePlacement.LeftEnd -> NativePopupPlacement.LeftEnd
 }
 
 @Stable
@@ -159,71 +159,18 @@ private data class NativeAutoCompletePopupPositionProvider(
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val preferredHorizontal = when (placement) {
-            NativeAutoCompletePlacement.TopStart,
-            NativeAutoCompletePlacement.BottomStart -> anchorBounds.left
-            NativeAutoCompletePlacement.Top,
-            NativeAutoCompletePlacement.Bottom -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
-            NativeAutoCompletePlacement.TopEnd,
-            NativeAutoCompletePlacement.BottomEnd -> anchorBounds.right - popupContentSize.width
-            NativeAutoCompletePlacement.RightStart,
-            NativeAutoCompletePlacement.Right,
-            NativeAutoCompletePlacement.RightEnd -> anchorBounds.right + gapPx
-            NativeAutoCompletePlacement.LeftStart,
-            NativeAutoCompletePlacement.Left,
-            NativeAutoCompletePlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
-        }
-        val preferredVertical = when (placement) {
-            NativeAutoCompletePlacement.TopStart,
-            NativeAutoCompletePlacement.Top,
-            NativeAutoCompletePlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            NativeAutoCompletePlacement.BottomStart,
-            NativeAutoCompletePlacement.Bottom,
-            NativeAutoCompletePlacement.BottomEnd -> anchorBounds.bottom + gapPx
-            NativeAutoCompletePlacement.LeftStart,
-            NativeAutoCompletePlacement.RightStart -> anchorBounds.top
-            NativeAutoCompletePlacement.Left,
-            NativeAutoCompletePlacement.Right -> anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2
-            NativeAutoCompletePlacement.LeftEnd,
-            NativeAutoCompletePlacement.RightEnd -> anchorBounds.bottom - popupContentSize.height
-        }
-        val flippedVertical = when (placement) {
-            NativeAutoCompletePlacement.TopStart,
-            NativeAutoCompletePlacement.Top,
-            NativeAutoCompletePlacement.TopEnd -> anchorBounds.bottom + gapPx
-            NativeAutoCompletePlacement.BottomStart,
-            NativeAutoCompletePlacement.Bottom,
-            NativeAutoCompletePlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            else -> preferredVertical
-        }
-        val flippedHorizontal = when (placement) {
-            NativeAutoCompletePlacement.LeftStart,
-            NativeAutoCompletePlacement.Left,
-            NativeAutoCompletePlacement.LeftEnd -> anchorBounds.right + gapPx
-            NativeAutoCompletePlacement.RightStart,
-            NativeAutoCompletePlacement.Right,
-            NativeAutoCompletePlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx
-            else -> preferredHorizontal
-        }
-        val horizontalFits = preferredHorizontal >= marginPx &&
-            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
-        val verticalFits = preferredVertical >= marginPx &&
-            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
-        val horizontal = if (horizontalFits) preferredHorizontal else flippedHorizontal
-        val vertical = if (verticalFits) preferredVertical else flippedVertical
-        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
-        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
-        return IntOffset(
-            x = horizontal.coerceIn(marginPx, maxX),
-            y = vertical.coerceIn(marginPx, maxY),
-        )
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -470,35 +417,23 @@ fun NativeAutoComplete(
             val width = with(density) { max(widthPx, 1).toDp() }
             val menuShape = RoundedCornerShape(metrics.radiusSmall)
             val transformOrigin = autoCompleteMenuTransformOrigin(placement)
-            val menuProgress by animateFloatAsState(
-                targetValue = if (menuAnimatingIn) 1f else 0f,
-                animationSpec = tween(motion.durationFast, easing = if (menuAnimatingIn) NativeAutoCompleteEaseOut else NativeAutoCompleteEaseIn),
-                label = "nativeAutoCompleteMenuProgress",
-            )
-            val menuScale = 0.9f + 0.1f * menuProgress
             key(placement) {
-                Popup(
+                NativePopupLayer(
+                    visible = menuAnimatingIn,
                     popupPositionProvider = menuPositionProvider,
+                    exitDurationMillis = motion.durationFast,
                     onDismissRequest = { canBeActivated = false },
-                    properties = PopupProperties(
-                        focusable = false,
-                        dismissOnBackPress = false,
-                        dismissOnClickOutside = true,
-                    ),
-                ) {
+                ) { popupMotion ->
                     Box(
                         modifier = Modifier
                             .zIndex(zIndex)
                             .width(width)
-                            .graphicsLayer {
-                                alpha = menuProgress
-                                scaleX = menuScale
-                                scaleY = menuScale
-                                this.transformOrigin = transformOrigin
-                                shape = menuShape
-                                clip = false
-                                shadowElevation = 8.dp.toPx()
-                            },
+                            .nativeOverlayScaleLayer(
+                                motion = popupMotion,
+                                transformOrigin = transformOrigin,
+                                shadowElevation = 8.dp,
+                                shape = menuShape,
+                            ),
                     ) {
                         Column(
                             modifier = Modifier
@@ -592,22 +527,11 @@ private fun NativeAutoCompleteMenu(
             ) { node ->
                 when (node) {
                     is NativeAutoCompleteMenuNode.Group -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = itemHeight)
-                                .padding(horizontal = tokens.menuOptionHorizontalPadding),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            Text(
-                                text = node.label,
-                                color = tokens.groupText,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        NativeInternalSelectGroupHeader(
+                            label = node.label,
+                            itemHeight = itemHeight,
+                            fontSize = 12.sp,
+                        )
                     }
                     is NativeAutoCompleteMenuNode.Option -> {
                         val key = "option-${node.item.value}"
@@ -650,38 +574,17 @@ private fun NativeAutoCompleteOptionRow(
 ) {
     val palette = NativeThemeDefaults.palette
     val tokens = NativeThemeDefaults.semantic.select
-    val interactionSource = remember { MutableInteractionSource() }
-    var hovered by remember { mutableStateOf(false) }
-    val background = when {
-        option.disabled -> Color.Transparent
-        hovered || pending -> tokens.optionHover
-        else -> Color.Transparent
-    }
     val textColor = when {
         option.disabled -> tokens.optionDisabledText
         else -> palette.text
     }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = itemHeight)
-            .onPointerEvent(PointerEventType.Enter) {
-                if (!option.disabled) {
-                    hovered = true
-                    onPending()
-                }
-            }
-            .onPointerEvent(PointerEventType.Exit) { hovered = false }
-            .padding(horizontal = tokens.menuOptionBackgroundInset)
-            .background(background, RoundedCornerShape(4.dp))
-            .pointerHoverIcon(if (option.disabled) PointerIcon.Default else PointerIcon.Hand)
-            .clickable(
-                enabled = !option.disabled,
-                indication = null,
-                interactionSource = interactionSource,
-            ) { onSelect() }
-            .padding(horizontal = tokens.menuOptionHorizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
+    NativeInternalSelectOptionRow(
+        disabled = option.disabled,
+        pending = pending,
+        itemHeight = itemHeight,
+        disabledAlpha = 1f,
+        onPending = onPending,
+        onClick = onSelect,
     ) {
         when {
             renderOption != null -> Box(modifier = Modifier.weight(1f)) { renderOption(option, false, onSelect) }

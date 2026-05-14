@@ -76,9 +76,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.generated.resources.Res
 import try_compose_desktop.generated.resources.date_picker_backward
@@ -168,90 +166,42 @@ private val NativeDatePanelCalendarHorizontalPadding = 12.dp
 private val NativeDatePanelActionPaddingHorizontal = 12.dp
 private val NativeDatePanelActionButtonGap = 8.dp
 
+private fun NativeDatePickerPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeDatePickerPlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeDatePickerPlacement.Bottom -> NativePopupPlacement.Bottom
+    NativeDatePickerPlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeDatePickerPlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeDatePickerPlacement.Top -> NativePopupPlacement.Top
+    NativeDatePickerPlacement.TopEnd -> NativePopupPlacement.TopEnd
+    NativeDatePickerPlacement.RightStart -> NativePopupPlacement.RightStart
+    NativeDatePickerPlacement.Right -> NativePopupPlacement.Right
+    NativeDatePickerPlacement.RightEnd -> NativePopupPlacement.RightEnd
+    NativeDatePickerPlacement.LeftStart -> NativePopupPlacement.LeftStart
+    NativeDatePickerPlacement.Left -> NativePopupPlacement.Left
+    NativeDatePickerPlacement.LeftEnd -> NativePopupPlacement.LeftEnd
+}
+
 private data class NativeDatePickerPopupPositionProvider(
     val placement: NativeDatePickerPlacement,
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val preferredHorizontal = when (placement) {
-            NativeDatePickerPlacement.BottomStart,
-            NativeDatePickerPlacement.TopStart -> anchorBounds.left
-            NativeDatePickerPlacement.Bottom,
-            NativeDatePickerPlacement.Top -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
-            NativeDatePickerPlacement.BottomEnd,
-            NativeDatePickerPlacement.TopEnd -> anchorBounds.right - popupContentSize.width
-            NativeDatePickerPlacement.RightStart,
-            NativeDatePickerPlacement.Right,
-            NativeDatePickerPlacement.RightEnd -> anchorBounds.right + gapPx
-            NativeDatePickerPlacement.LeftStart,
-            NativeDatePickerPlacement.Left,
-            NativeDatePickerPlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
-        }
-        val preferredVertical = when (placement) {
-            NativeDatePickerPlacement.BottomStart,
-            NativeDatePickerPlacement.Bottom,
-            NativeDatePickerPlacement.BottomEnd -> anchorBounds.bottom + gapPx
-            NativeDatePickerPlacement.TopStart,
-            NativeDatePickerPlacement.Top,
-            NativeDatePickerPlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            NativeDatePickerPlacement.RightStart,
-            NativeDatePickerPlacement.LeftStart -> anchorBounds.top
-            NativeDatePickerPlacement.Right,
-            NativeDatePickerPlacement.Left -> anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2
-            NativeDatePickerPlacement.RightEnd,
-            NativeDatePickerPlacement.LeftEnd -> anchorBounds.bottom - popupContentSize.height
-        }
-        val flippedVertical = when (placement) {
-            NativeDatePickerPlacement.TopStart,
-            NativeDatePickerPlacement.Top,
-            NativeDatePickerPlacement.TopEnd -> anchorBounds.bottom + gapPx
-            NativeDatePickerPlacement.BottomStart,
-            NativeDatePickerPlacement.Bottom,
-            NativeDatePickerPlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            else -> preferredVertical
-        }
-        val flippedHorizontal = when (placement) {
-            NativeDatePickerPlacement.LeftStart,
-            NativeDatePickerPlacement.Left,
-            NativeDatePickerPlacement.LeftEnd -> anchorBounds.right + gapPx
-            NativeDatePickerPlacement.RightStart,
-            NativeDatePickerPlacement.Right,
-            NativeDatePickerPlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx
-            else -> preferredHorizontal
-        }
-        val horizontalFits = preferredHorizontal >= marginPx &&
-            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
-        val verticalFits = preferredVertical >= marginPx &&
-            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
-        val x = (if (horizontalFits) preferredHorizontal else flippedHorizontal)
-            .coerceIn(marginPx, (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx))
-        val y = (if (verticalFits) preferredVertical else flippedVertical)
-            .coerceIn(marginPx, (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx))
-        return IntOffset(x, y)
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 private fun nativeDatePickerTransformOrigin(placement: NativeDatePickerPlacement): TransformOrigin {
-    return when (placement) {
-        NativeDatePickerPlacement.BottomStart -> TransformOrigin(0f, 0f)
-        NativeDatePickerPlacement.Bottom -> TransformOrigin(0.5f, 0f)
-        NativeDatePickerPlacement.BottomEnd -> TransformOrigin(1f, 0f)
-        NativeDatePickerPlacement.TopStart -> TransformOrigin(0f, 1f)
-        NativeDatePickerPlacement.Top -> TransformOrigin(0.5f, 1f)
-        NativeDatePickerPlacement.TopEnd -> TransformOrigin(1f, 1f)
-        NativeDatePickerPlacement.RightStart -> TransformOrigin(0f, 0f)
-        NativeDatePickerPlacement.Right -> TransformOrigin(0f, 0.5f)
-        NativeDatePickerPlacement.RightEnd -> TransformOrigin(0f, 1f)
-        NativeDatePickerPlacement.LeftStart -> TransformOrigin(1f, 0f)
-        NativeDatePickerPlacement.Left -> TransformOrigin(1f, 0.5f)
-        NativeDatePickerPlacement.LeftEnd -> TransformOrigin(1f, 1f)
-    }
+    return nativePopupTransformOrigin(placement.toNativePopupPlacement())
 }
 
 private fun defaultFormat(type: NativeDatePickerType): String = when (type) {
@@ -1285,23 +1235,19 @@ private data class NativeDateAnchoredPopupPositionProvider(
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = NativePopupPlacement.Bottom,
+        gapPx = gapPx,
+        marginPx = marginPx,
+        absoluteAnchorBounds = anchorRect,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val preferredX = anchorRect.left + (anchorRect.width - popupContentSize.width) / 2
-        val fitsBelow = anchorRect.bottom + gapPx + popupContentSize.height <= windowSize.height - marginPx
-        val preferredY = if (fitsBelow) {
-            anchorRect.bottom + gapPx
-        } else {
-            anchorRect.top - popupContentSize.height - gapPx
-        }
-        val x = preferredX.coerceIn(marginPx, (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx))
-        val y = preferredY.coerceIn(marginPx, (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx))
-        return IntOffset(x, y)
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 @Composable
@@ -1878,22 +1824,25 @@ private fun NativeDatePickerPanel(
             } else {
                 displayMonth
             }
-        Popup(
+        val quickJumpShape = RoundedCornerShape(10.dp)
+        NativePopupLayer(
+            visible = true,
             popupPositionProvider = NativeDateAnchoredPopupPositionProvider(quickJumpAnchorBounds!!, 6, 8),
+            focusable = true,
             onDismissRequest = {
                 suppressQuickJumpToggle = true
                 onPanelModeChange(NativeDatePanelMode.Date)
             },
-            properties = PopupProperties(focusable = true),
-        ) {
+        ) { popupMotion ->
             Box(
                 modifier = Modifier
-                    .graphicsLayer {
-                        shadowElevation = 12.dp.toPx()
-                        this.shape = RoundedCornerShape(10.dp)
-                        clip = false
-                    }
-                    .background(NativeThemeDefaults.semantic.select.menuBackground, RoundedCornerShape(10.dp))
+                    .nativeOverlayScaleLayer(
+                        motion = popupMotion,
+                        transformOrigin = TransformOrigin(0.5f, 0f),
+                        shadowElevation = 12.dp,
+                        shape = quickJumpShape,
+                    )
+                    .background(NativeThemeDefaults.semantic.select.menuBackground, quickJumpShape)
             ) {
                 NativeDateQuickJumpPanel(
                     displayMonth = quickMonth,
@@ -2573,66 +2522,46 @@ private fun NativeDatePickerColumn(
     width: androidx.compose.ui.unit.Dp,
 ) {
     val palette = NativeThemeDefaults.palette
-    val listState = rememberLazyListState()
-    var columnHovered by remember { mutableStateOf(false) }
-    LaunchedEffect(items, initialIndex) {
-        if (items.isNotEmpty()) {
-            listState.scrollToItem((initialIndex - 2).coerceAtLeast(0))
-        }
-    }
-    Box(
-        modifier = Modifier
-            .width(width)
-            .height(NativeDatePanelScrollItemHeight * 6)
-            .onPointerEvent(PointerEventType.Enter) { columnHovered = true }
-            .onPointerEvent(PointerEventType.Exit) { columnHovered = false },
+    NativePickerColumnFrame(
+        width = width,
+        height = NativeDatePanelScrollItemHeight * 6,
+        listModifier = Modifier.padding(end = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+        scrollToKey = items,
+        scrollToIndex = if (items.isEmpty()) null else (initialIndex - 2).coerceAtLeast(0),
+        scrollbarItemSize = NativeDatePanelScrollItemHeight,
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .matchParentSize()
-                .padding(end = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-        ) {
-            items(items.size, key = { index -> items[index].key }) { index ->
-                val item = items[index]
-                var hovered by remember(item.key) { mutableStateOf(false) }
-                val background = if (!item.disabled && (item.selected || hovered)) palette.cardAlt else Color.Transparent
-                val textColor = when {
-                    item.disabled -> palette.textDisabled
-                    item.selected -> palette.primary
-                    item.current -> palette.text
-                    else -> palette.text
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(NativeDatePanelScrollItemHeight)
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(background)
-                        .onPointerEvent(PointerEventType.Enter) { hovered = true }
-                        .onPointerEvent(PointerEventType.Exit) { hovered = false }
-                        .clickable(enabled = !item.disabled, onClick = item.onClick)
-                        .pointerHoverIcon(if (item.disabled) NativePointerIcons.Disabled else PointerIcon.Hand),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = item.label,
-                        color = textColor,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                    )
-                }
+        items(items.size, key = { index -> items[index].key }) { index ->
+            val item = items[index]
+            var hovered by remember(item.key) { mutableStateOf(false) }
+            val background = if (!item.disabled && (item.selected || hovered)) palette.cardAlt else Color.Transparent
+            val textColor = when {
+                item.disabled -> palette.textDisabled
+                item.selected -> palette.primary
+                item.current -> palette.text
+                else -> palette.text
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(NativeDatePanelScrollItemHeight)
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(background)
+                    .onPointerEvent(PointerEventType.Enter) { hovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { hovered = false }
+                    .clickable(enabled = !item.disabled, onClick = item.onClick)
+                    .pointerHoverIcon(if (item.disabled) NativePointerIcons.Disabled else PointerIcon.Hand),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = item.label,
+                    color = textColor,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                )
             }
         }
-        NativeLazyVerticalScrollbar(
-            state = listState,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .height(NativeDatePanelScrollItemHeight * 6),
-            visible = columnHovered,
-        )
     }
 }
 
@@ -3091,20 +3020,27 @@ private fun NativeInlineTimePickerField(
                 },
             )
         }
-        if (expanded && anchorBounds != null) {
-            Popup(
+        if (anchorBounds != null) {
+            val popupShape = RoundedCornerShape(10.dp)
+            NativePopupLayer(
+                visible = expanded,
                 popupPositionProvider = NativeDateAnchoredPopupPositionProvider(anchorBounds!!, 6, 8),
+                focusable = true,
                 onDismissRequest = {
                     expanded = false
                     text = formatDraftText(hour, minute, second)
                 },
-                properties = PopupProperties(focusable = true),
-            ) {
+            ) { popupMotion ->
                 Column(
                     modifier = Modifier
-                        .shadow(8.dp, RoundedCornerShape(10.dp), clip = false)
-                        .background(NativeThemeDefaults.semantic.select.menuBackground, RoundedCornerShape(10.dp))
-                        .border(1.dp, palette.border, RoundedCornerShape(10.dp))
+                        .nativeOverlayScaleLayer(
+                            motion = popupMotion,
+                            transformOrigin = TransformOrigin(0.5f, 0f),
+                            shadowElevation = 8.dp,
+                            shape = popupShape,
+                        )
+                        .background(NativeThemeDefaults.semantic.select.menuBackground, popupShape)
+                        .border(1.dp, palette.border, popupShape)
                         .width(152.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {

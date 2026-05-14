@@ -1,7 +1,6 @@
 ﻿package xyz.labmem.nativeui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
@@ -1093,9 +1092,11 @@ private fun NativeButtonVisualSlot(
         exit = fadeOut(tween(durationMillis, easing = NaiveEasing)) +
             shrinkHorizontally(animationSpec = tween(durationMillis, easing = NaiveEasing), shrinkTowards = Alignment.Start),
     ) {
-        Crossfade(
+        NativeIconSwitchTransition(
             targetState = loading,
-            animationSpec = tween(durationMillis, easing = NaiveEasing),
+            durationMillis = durationMillis,
+            initialScale = 0.75f,
+            targetScale = 0.75f,
             label = "nativeButtonIconSwitch",
         ) { isLoading ->
             Box(

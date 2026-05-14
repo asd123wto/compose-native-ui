@@ -167,13 +167,6 @@ private fun String.takeCodePoints(maxCodePoints: Int): String {
     return substring(0, endIndex)
 }
 
-private fun TextRange.coerceIn(minimumValue: Int, maximumValue: Int): TextRange {
-    return TextRange(
-        start = start.coerceIn(minimumValue, maximumValue),
-        end = end.coerceIn(minimumValue, maximumValue),
-    )
-}
-
 @Stable
 class NativeInputController {
     internal var clearAction: (() -> Unit)? = null
@@ -561,11 +554,7 @@ fun NativeTextField(
                 }
             }
         } else if (fieldValue.text != displayValue) {
-            val cursor = fieldValue.selection.end.coerceIn(0, displayValue.length)
-            fieldValue = TextFieldValue(
-                text = displayValue,
-                selection = TextRange(cursor),
-            )
+            fieldValue = nativeTextFieldValueWithPreservedSelection(fieldValue, displayValue)
         }
     }
 

@@ -56,9 +56,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -153,90 +151,42 @@ private fun nativeTimePickerPanelWidth(columnCount: Int) = when {
     else -> NativeTimePickerFirstColumnWidth + NativeTimePickerColumnWidth * (columnCount - 1)
 }
 
+private fun NativeTimePickerPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeTimePickerPlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeTimePickerPlacement.Bottom -> NativePopupPlacement.Bottom
+    NativeTimePickerPlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeTimePickerPlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeTimePickerPlacement.Top -> NativePopupPlacement.Top
+    NativeTimePickerPlacement.TopEnd -> NativePopupPlacement.TopEnd
+    NativeTimePickerPlacement.RightStart -> NativePopupPlacement.RightStart
+    NativeTimePickerPlacement.Right -> NativePopupPlacement.Right
+    NativeTimePickerPlacement.RightEnd -> NativePopupPlacement.RightEnd
+    NativeTimePickerPlacement.LeftStart -> NativePopupPlacement.LeftStart
+    NativeTimePickerPlacement.Left -> NativePopupPlacement.Left
+    NativeTimePickerPlacement.LeftEnd -> NativePopupPlacement.LeftEnd
+}
+
 private data class NativeTimePickerPopupPositionProvider(
     val placement: NativeTimePickerPlacement,
     val gapPx: Int,
     val marginPx: Int,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        val preferredHorizontal = when (placement) {
-            NativeTimePickerPlacement.TopStart,
-            NativeTimePickerPlacement.BottomStart -> anchorBounds.left
-            NativeTimePickerPlacement.Top,
-            NativeTimePickerPlacement.Bottom -> anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
-            NativeTimePickerPlacement.TopEnd,
-            NativeTimePickerPlacement.BottomEnd -> anchorBounds.right - popupContentSize.width
-            NativeTimePickerPlacement.RightStart,
-            NativeTimePickerPlacement.Right,
-            NativeTimePickerPlacement.RightEnd -> anchorBounds.right + gapPx
-            NativeTimePickerPlacement.LeftStart,
-            NativeTimePickerPlacement.Left,
-            NativeTimePickerPlacement.LeftEnd -> anchorBounds.left - popupContentSize.width - gapPx
-        }
-        val preferredVertical = when (placement) {
-            NativeTimePickerPlacement.TopStart,
-            NativeTimePickerPlacement.Top,
-            NativeTimePickerPlacement.TopEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            NativeTimePickerPlacement.BottomStart,
-            NativeTimePickerPlacement.Bottom,
-            NativeTimePickerPlacement.BottomEnd -> anchorBounds.bottom + gapPx
-            NativeTimePickerPlacement.LeftStart,
-            NativeTimePickerPlacement.RightStart -> anchorBounds.top
-            NativeTimePickerPlacement.Left,
-            NativeTimePickerPlacement.Right -> anchorBounds.top + (anchorBounds.height - popupContentSize.height) / 2
-            NativeTimePickerPlacement.LeftEnd,
-            NativeTimePickerPlacement.RightEnd -> anchorBounds.bottom - popupContentSize.height
-        }
-        val flippedVertical = when (placement) {
-            NativeTimePickerPlacement.TopStart,
-            NativeTimePickerPlacement.Top,
-            NativeTimePickerPlacement.TopEnd -> anchorBounds.bottom + gapPx
-            NativeTimePickerPlacement.BottomStart,
-            NativeTimePickerPlacement.Bottom,
-            NativeTimePickerPlacement.BottomEnd -> anchorBounds.top - popupContentSize.height - gapPx
-            else -> preferredVertical
-        }
-        val flippedHorizontal = when (placement) {
-            NativeTimePickerPlacement.LeftStart,
-            NativeTimePickerPlacement.Left,
-            NativeTimePickerPlacement.LeftEnd -> anchorBounds.right + gapPx
-            NativeTimePickerPlacement.RightStart,
-            NativeTimePickerPlacement.Right,
-            NativeTimePickerPlacement.RightEnd -> anchorBounds.left - popupContentSize.width - gapPx
-            else -> preferredHorizontal
-        }
-        val horizontalFits = preferredHorizontal >= marginPx &&
-            preferredHorizontal + popupContentSize.width <= windowSize.width - marginPx
-        val verticalFits = preferredVertical >= marginPx &&
-            preferredVertical + popupContentSize.height <= windowSize.height - marginPx
-        val horizontal = if (horizontalFits) preferredHorizontal else flippedHorizontal
-        val vertical = if (verticalFits) preferredVertical else flippedVertical
-        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
-        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
-        return IntOffset(horizontal.coerceIn(marginPx, maxX), vertical.coerceIn(marginPx, maxY))
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 private fun nativeTimePickerTransformOrigin(placement: NativeTimePickerPlacement): TransformOrigin {
-    return when (placement) {
-        NativeTimePickerPlacement.BottomStart -> TransformOrigin(0f, 0f)
-        NativeTimePickerPlacement.Bottom -> TransformOrigin(0.5f, 0f)
-        NativeTimePickerPlacement.BottomEnd -> TransformOrigin(1f, 0f)
-        NativeTimePickerPlacement.TopStart -> TransformOrigin(0f, 1f)
-        NativeTimePickerPlacement.Top -> TransformOrigin(0.5f, 1f)
-        NativeTimePickerPlacement.TopEnd -> TransformOrigin(1f, 1f)
-        NativeTimePickerPlacement.RightStart -> TransformOrigin(0f, 0f)
-        NativeTimePickerPlacement.Right -> TransformOrigin(0f, 0.5f)
-        NativeTimePickerPlacement.RightEnd -> TransformOrigin(0f, 1f)
-        NativeTimePickerPlacement.LeftStart -> TransformOrigin(1f, 0f)
-        NativeTimePickerPlacement.Left -> TransformOrigin(1f, 0.5f)
-        NativeTimePickerPlacement.LeftEnd -> TransformOrigin(1f, 1f)
-    }
+    return nativePopupTransformOrigin(placement.toNativePopupPlacement())
 }
 
 private fun nativeTimeZoneId(id: String?): ZoneId {
@@ -928,83 +878,65 @@ private fun NativeTimePickerColumn(
             listState.scrollToItem(index)
         }
     }
-    Box(
-        modifier = Modifier
-            .width(width)
-            .height(NativeTimePickerPanelHeight),
+    NativePickerColumnFrame(
+        width = width,
+        height = NativeTimePickerPanelHeight,
+        listState = listState,
+        scrollToKey = selected,
+        scrollbarItemSize = NativeTimePickerItemHeight,
     ) {
-        var columnHovered by remember { mutableStateOf(false) }
-        Box(
-            modifier = Modifier
-                .onPointerEvent(PointerEventType.Enter) { columnHovered = true }
-                .onPointerEvent(PointerEventType.Exit) { columnHovered = false },
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .height(NativeTimePickerPanelHeight),
-            ) {
-                items(items, key = { item -> item.value }) { item ->
-                    val active = item.value == selected
-                    var itemHovered by remember { mutableStateOf(false) }
-                    val itemBackground by animateColorAsState(
-                        targetValue = if (!item.disabled && (active || itemHovered)) palette.cardPressed else Color.Transparent,
-                        animationSpec = tween(motion.durationMid, easing = NativeTimePickerEaseOut),
-                        label = "nativeTimePickerItemBackground",
-                    )
-                    val itemTextColor by animateColorAsState(
-                        targetValue = when {
-                            item.disabled -> palette.textDisabled
-                            active -> palette.primary
-                            else -> palette.text
-                        },
-                        animationSpec = tween(motion.durationMid, easing = NativeTimePickerEaseOut),
-                        label = "nativeTimePickerItemTextColor",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(NativeTimePickerItemHeight)
-                            .onPointerEvent(PointerEventType.Enter) { itemHovered = true }
-                            .onPointerEvent(PointerEventType.Exit) { itemHovered = false }
-                            .clickable(
-                                enabled = !item.disabled,
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                            ) { onSelect(item.value) }
-                            .pointerHoverIcon(if (item.disabled) NativePointerIcons.Disabled else PointerIcon.Hand),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(
-                                    start = if (firstColumn) 4.dp else 0.dp,
-                                    end = 4.dp,
-                                    top = 4.dp,
-                                )
-                                .clip(RoundedCornerShape(metrics.radiusSmall))
-                                .background(itemBackground),
-                        )
-                        Text(
-                            text = item.label,
-                            color = itemTextColor,
-                            fontSize = 12.sp,
-                            textDecoration = if (invalidActive && active) TextDecoration.LineThrough else null,
-                        )
-                    }
-                }
-                item("padding") {
-                    Spacer(modifier = Modifier.height(NativeTimePickerColumnPadding))
-                }
-            }
-            NativeLazyVerticalScrollbar(
-                state = listState,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .height(NativeTimePickerPanelHeight),
-                visible = columnHovered,
+        items(items, key = { item -> item.value }) { item ->
+            val active = item.value == selected
+            var itemHovered by remember { mutableStateOf(false) }
+            val itemBackground by animateColorAsState(
+                targetValue = if (!item.disabled && (active || itemHovered)) palette.cardPressed else Color.Transparent,
+                animationSpec = tween(motion.durationMid, easing = NativeTimePickerEaseOut),
+                label = "nativeTimePickerItemBackground",
             )
+            val itemTextColor by animateColorAsState(
+                targetValue = when {
+                    item.disabled -> palette.textDisabled
+                    active -> palette.primary
+                    else -> palette.text
+                },
+                animationSpec = tween(motion.durationMid, easing = NativeTimePickerEaseOut),
+                label = "nativeTimePickerItemTextColor",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(NativeTimePickerItemHeight)
+                    .onPointerEvent(PointerEventType.Enter) { itemHovered = true }
+                    .onPointerEvent(PointerEventType.Exit) { itemHovered = false }
+                    .clickable(
+                        enabled = !item.disabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { onSelect(item.value) }
+                    .pointerHoverIcon(if (item.disabled) NativePointerIcons.Disabled else PointerIcon.Hand),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = if (firstColumn) 4.dp else 0.dp,
+                            end = 4.dp,
+                            top = 4.dp,
+                        )
+                        .clip(RoundedCornerShape(metrics.radiusSmall))
+                        .background(itemBackground),
+                )
+                Text(
+                    text = item.label,
+                    color = itemTextColor,
+                    fontSize = 12.sp,
+                    textDecoration = if (invalidActive && active) TextDecoration.LineThrough else null,
+                )
+            }
+        }
+        item("padding") {
+            Spacer(modifier = Modifier.height(NativeTimePickerColumnPadding))
         }
     }
 }
