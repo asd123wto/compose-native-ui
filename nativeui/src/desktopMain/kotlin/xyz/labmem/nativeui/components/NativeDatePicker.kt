@@ -802,8 +802,6 @@ private fun NativeDatePickerImpl(
     val popupProvider = remember(placement) { NativeDatePickerPopupPositionProvider(placement, 6, 8) }
     var internalShow by remember { mutableStateOf(defaultShow) }
     val mergedShow = show ?: internalShow
-    var popupMounted by remember { mutableStateOf(defaultShow) }
-    val shouldRenderPopup = popupMounted || mergedShow
     var draftValue by remember(value, mergedShow) { mutableStateOf(value) }
     var displayMonth by remember(type) { mutableStateOf(displayMonthForValue(value, type, defaultCalendarStartTime)) }
     var panelMode by remember(type) { mutableStateOf(defaultPanelModeForType(type)) }
@@ -816,7 +814,6 @@ private fun NativeDatePickerImpl(
     fun updateShow(next: Boolean) {
         if (show == null) internalShow = next
         onUpdateShow?.invoke(next)
-        if (next) popupMounted = true
         if (next) {
             draftValue = value
             displayMonth = displayMonthForValue(value, type, defaultCalendarStartTime)
@@ -869,10 +866,6 @@ private fun NativeDatePickerImpl(
             controller?.openAction = null
             controller?.closeAction = null
         }
-    }
-
-    LaunchedEffect(mergedShow) {
-        if (mergedShow) popupMounted = true
     }
 
     val borderColor by animateColorAsState(
@@ -957,19 +950,6 @@ private fun NativeDatePickerImpl(
     }
     val triggerShape = RoundedCornerShape(metrics.radiusSmall)
     val displayValue = formatValue(if (mergedShow) draftValue else value, type, format, localeTag)
-    val popupProgress by animateFloatAsState(
-        targetValue = if (mergedShow) 1f else 0f,
-        animationSpec = tween(
-            200,
-            easing = if (mergedShow) NativeDatePickerEaseOut else NativeDatePickerEaseIn,
-        ),
-        finishedListener = { progress ->
-            if (progress == 0f && !mergedShow) popupMounted = false
-        },
-        label = "nativeDatePickerPopupProgress",
-    )
-    val popupScale = 0.9f + 0.1f * popupProgress
-
     Box(
         modifier = modifier
             .focusRequester(focusRequester)
@@ -1001,24 +981,22 @@ private fun NativeDatePickerImpl(
             borderColor = borderColor.copy(alpha = focusAlpha),
             onClear = if (clearable && !disabled && value != null) ::clearValue else null,
         )
-        if (shouldRenderPopup) {
+        NativePopupLayer(
+            visible = mergedShow,
+            popupPositionProvider = popupProvider,
+            focusable = true,
+            exitDurationMillis = 200,
+            onDismissRequest = { updateShow(false) },
+        ) { popupMotion ->
             val popupShape = RoundedCornerShape(metrics.radiusMedium)
             val popupTransformOrigin = nativeDatePickerTransformOrigin(placement)
-            Popup(
-                popupPositionProvider = popupProvider,
-                onDismissRequest = { updateShow(false) },
-                properties = PopupProperties(focusable = true),
-            ) {
                 Box(
-                    modifier = Modifier.graphicsLayer {
-                        alpha = popupProgress
-                        scaleX = popupScale
-                        scaleY = popupScale
-                        transformOrigin = popupTransformOrigin
-                        shape = popupShape
-                        clip = false
-                        shadowElevation = 8.dp.toPx()
-                    },
+                    modifier = Modifier.nativeOverlayScaleLayer(
+                        motion = popupMotion,
+                        transformOrigin = popupTransformOrigin,
+                        shadowElevation = 8.dp,
+                        shape = popupShape,
+                    ),
                 ) {
                     NativeFormIsolatedContent {
                         NativeDatePickerPanel(
@@ -1114,7 +1092,6 @@ private fun NativeDatePickerImpl(
             }
         }
     }
-}
 
 @Composable
 private fun NativeDatePickerTrigger(
@@ -1380,6 +1357,7 @@ private fun NativeDatePickerPanel(
     panelShadow: Boolean = true,
 ) {
     val palette = NativeThemeDefaults.palette
+    val panelColor = NativeThemeDefaults.semantic.select.menuBackground
     val dateLocale = NativeThemeDefaults.locale.date
     val localeTag = dateLocale.localeTag
     val metrics = NativeThemeDefaults.metrics
@@ -1530,7 +1508,7 @@ private fun NativeDatePickerPanel(
                 this.shape = shape
                 clip = false
             }
-            .background(palette.card, shape),
+            .background(panelColor, shape),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.Top,
     ) {
@@ -1915,7 +1893,7 @@ private fun NativeDatePickerPanel(
                         this.shape = RoundedCornerShape(10.dp)
                         clip = false
                     }
-                    .background(palette.card, RoundedCornerShape(10.dp))
+                    .background(NativeThemeDefaults.semantic.select.menuBackground, RoundedCornerShape(10.dp))
             ) {
                 NativeDateQuickJumpPanel(
                     displayMonth = quickMonth,
@@ -2751,6 +2729,7 @@ private fun NativeDateCell(
     onClick: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
+    val panelColor = NativeThemeDefaults.semantic.select.menuBackground
     var hovered by remember { mutableStateOf(false) }
     val includedColor = palette.primary.copy(alpha = 0.10f)
     val itemBackground = when {
@@ -2761,7 +2740,7 @@ private fun NativeDateCell(
     }
     val textColor = when {
         disabled -> palette.textDisabled
-        primary || selectedWeek -> palette.card
+        primary || selectedWeek -> panelColor
         muted -> palette.textMuted
         else -> palette.text
     }
@@ -2824,7 +2803,7 @@ private fun NativeDateCell(
                     .align(Alignment.TopEnd)
                     .padding(top = 6.dp, end = 9.dp)
                     .size(4.dp)
-                    .background(if (primary) palette.card else palette.primary, CircleShape),
+                    .background(if (primary) panelColor else palette.primary, CircleShape),
             )
         }
     }
@@ -3124,7 +3103,7 @@ private fun NativeInlineTimePickerField(
                 Column(
                     modifier = Modifier
                         .shadow(8.dp, RoundedCornerShape(10.dp), clip = false)
-                        .background(palette.card, RoundedCornerShape(10.dp))
+                        .background(NativeThemeDefaults.semantic.select.menuBackground, RoundedCornerShape(10.dp))
                         .border(1.dp, palette.border, RoundedCornerShape(10.dp))
                         .width(152.dp),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
@@ -3181,9 +3160,9 @@ private fun NativeInlineTimePickerField(
                         )
                     }
                 }
-            }
         }
     }
+}
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

@@ -134,6 +134,8 @@ fun NativeScrollbar(
 ) {
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.scrollbar
+    val resolvedVerticalSize = size.takeOrElse { tokens.width }
+    val resolvedVerticalHitSize = maxOf(resolvedVerticalSize, 12.dp)
     var hovered by remember { mutableStateOf(false) }
     var containerWidth by remember { mutableStateOf(0) }
     var containerHeight by remember { mutableStateOf(0) }
@@ -182,7 +184,9 @@ fun NativeScrollbar(
             NativeVerticalScrollbarThumb(
                 state = state.verticalScrollState,
                 containerHeight = containerHeight,
-                size = size.takeOrElse { tokens.width },
+                size = resolvedVerticalSize,
+                hitSize = resolvedVerticalHitSize,
+                yPlacement = yPlacement,
                 inverted = inverted,
             )
         }
@@ -223,7 +227,7 @@ private fun nativeScrollbarThumbSizePx(
 }
 
 @Composable
-internal fun NativeLazyVerticalScrollbar(
+fun NativeLazyVerticalScrollbar(
     state: LazyListState,
     modifier: Modifier = Modifier,
     size: Dp = Dp.Unspecified,
@@ -234,6 +238,7 @@ internal fun NativeLazyVerticalScrollbar(
 ) {
     val tokens = NativeThemeDefaults.semantic.scrollbar
     val resolvedSize = size.takeOrElse { tokens.width }
+    val hitSize = maxOf(resolvedSize, 12.dp)
     val motion = NativeThemeDefaults.motion
     AnimatedVisibility(
         visible = visible,
@@ -243,7 +248,7 @@ internal fun NativeLazyVerticalScrollbar(
     ) {
         Box(
             modifier = Modifier
-                .width(resolvedSize + NativeScrollbarRailEdgeInset)
+                .width(hitSize + NativeScrollbarRailEdgeInset)
                 .fillMaxHeight()
                 .padding(
                     start = if (yPlacement == NativeScrollbarYPlacement.Left) NativeScrollbarRailEdgeInset else 0.dp,
@@ -253,6 +258,8 @@ internal fun NativeLazyVerticalScrollbar(
             NativeLazyVerticalScrollbarThumb(
                 state = state,
                 size = resolvedSize,
+                hitSize = hitSize,
+                yPlacement = yPlacement,
                 itemSize = itemSize,
                 inverted = inverted,
             )
@@ -261,7 +268,7 @@ internal fun NativeLazyVerticalScrollbar(
 }
 
 @Composable
-internal fun NativeScrollStateVerticalScrollbar(
+fun NativeScrollStateVerticalScrollbar(
     state: ScrollState,
     modifier: Modifier = Modifier,
     size: Dp = Dp.Unspecified,
@@ -271,6 +278,7 @@ internal fun NativeScrollStateVerticalScrollbar(
 ) {
     val tokens = NativeThemeDefaults.semantic.scrollbar
     val resolvedSize = size.takeOrElse { tokens.width }
+    val hitSize = maxOf(resolvedSize, 12.dp)
     val motion = NativeThemeDefaults.motion
     var containerHeight by remember { mutableStateOf(0) }
     AnimatedVisibility(
@@ -281,7 +289,7 @@ internal fun NativeScrollStateVerticalScrollbar(
     ) {
         Box(
             modifier = Modifier
-                .width(resolvedSize + NativeScrollbarRailEdgeInset)
+                .width(hitSize + NativeScrollbarRailEdgeInset)
                 .fillMaxHeight()
                 .padding(
                     start = if (yPlacement == NativeScrollbarYPlacement.Left) NativeScrollbarRailEdgeInset else 0.dp,
@@ -292,6 +300,8 @@ internal fun NativeScrollStateVerticalScrollbar(
                 state = state,
                 containerHeight = containerHeight,
                 size = resolvedSize,
+                hitSize = hitSize,
+                yPlacement = yPlacement,
                 inverted = inverted,
             )
         }
@@ -304,6 +314,8 @@ private fun NativeVerticalScrollbarThumb(
     state: ScrollState,
     containerHeight: Int,
     size: Dp,
+    hitSize: Dp,
+    yPlacement: NativeScrollbarYPlacement,
     inverted: Boolean,
 ) {
     if (containerHeight <= 0 || state.maxValue <= 0) return
@@ -331,12 +343,13 @@ private fun NativeVerticalScrollbarThumb(
     val currentScrollByThumb by rememberUpdatedState(::scrollByThumb)
     Box(
         modifier = Modifier
-            .width(size)
+            .width(hitSize)
             .fillMaxHeight()
             .padding(vertical = NativeScrollbarRailInlineInset),
     ) {
         Box(
             modifier = Modifier
+                .align(if (yPlacement == NativeScrollbarYPlacement.Right) Alignment.TopEnd else Alignment.TopStart)
                 .offset { IntOffset(0, offsetPx) }
                 .width(size)
                 .height(with(density) { thumbHeightPx.toDp() })
@@ -361,6 +374,8 @@ private fun NativeVerticalScrollbarThumb(
 private fun NativeLazyVerticalScrollbarThumb(
     state: LazyListState,
     size: Dp,
+    hitSize: Dp,
+    yPlacement: NativeScrollbarYPlacement,
     itemSize: Dp,
     inverted: Boolean,
 ) {
@@ -432,7 +447,7 @@ private fun NativeLazyVerticalScrollbarThumb(
 
     Box(
         modifier = Modifier
-            .width(size)
+            .width(hitSize)
             .fillMaxHeight()
             .padding(vertical = NativeScrollbarRailInlineInset)
             .pointerInput(totalItemsCount) {
@@ -464,6 +479,7 @@ private fun NativeLazyVerticalScrollbarThumb(
     ) {
         Box(
             modifier = Modifier
+                .align(if (yPlacement == NativeScrollbarYPlacement.Right) Alignment.TopEnd else Alignment.TopStart)
                 .offset { IntOffset(0, offsetPx) }
                 .width(size)
                 .height(with(density) { thumbHeightPx.toDp() })

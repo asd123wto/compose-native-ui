@@ -148,16 +148,16 @@ data class NativeFormItemState(
     fun triggerFocus() = requestValidation(NativeFormTrigger.Focus)
 }
 
-internal val LocalNativeFormItemState = staticCompositionLocalOf<NativeFormItemState?> { null }
+val LocalNativeFormItemState = staticCompositionLocalOf<NativeFormItemState?> { null }
 
 @Composable
-internal fun NativeFormIsolatedContent(content: @Composable () -> Unit) {
+fun NativeFormIsolatedContent(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalNativeFormItemState provides null) {
         content()
     }
 }
 
-internal data class NativeFormFieldState(
+data class NativeFormFieldState(
     val size: NativeSize,
     val disabled: Boolean,
     val status: NativeStatus,
@@ -171,7 +171,7 @@ internal data class NativeFormFieldState(
 }
 
 @Composable
-internal fun rememberNativeFormFieldState(
+fun rememberNativeFormFieldState(
     size: NativeSize?,
     disabled: Boolean?,
     status: NativeStatus?,

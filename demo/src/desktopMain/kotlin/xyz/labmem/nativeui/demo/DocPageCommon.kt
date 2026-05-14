@@ -47,6 +47,7 @@ import xyz.labmem.nativeui.components.NativeGrid
 import xyz.labmem.nativeui.components.NativeGridItem
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSpace
+import xyz.labmem.nativeui.components.NativeSpaceAlign
 import xyz.labmem.nativeui.components.NativeTooltip
 import xyz.labmem.nativeui.core.NativeCardSize
 import xyz.labmem.nativeui.core.NativeSize
@@ -389,9 +390,10 @@ private fun DocCodeGlyph(expanded: Boolean, color: Color) {
 @Composable
 fun DocDemoRow(
     spacing: Dp = 10.dp,
+    align: NativeSpaceAlign? = NativeSpaceAlign.Center,
     content: @Composable () -> Unit,
 ) {
-    NativeSpace(horizontalSize = spacing, verticalSize = 10.dp, content = content)
+    NativeSpace(horizontalSize = spacing, verticalSize = 10.dp, align = align, content = content)
 }
 
 @Composable

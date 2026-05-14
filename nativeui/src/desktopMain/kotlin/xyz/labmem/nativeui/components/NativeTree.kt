@@ -898,71 +898,6 @@ private fun BoxScope.NativeTreeDropMark(
     }
 }
 
-@Composable
-private fun NativeTreeEmptyState(text: String) {
-    val palette = NativeThemeDefaults.palette
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Canvas(modifier = Modifier.width(38.dp).height(30.dp)) {
-            val stroke = 2.dp.toPx()
-            val tray = Path().apply {
-                moveTo(size.width * 0.18f, size.height * 0.38f)
-                lineTo(size.width * 0.34f, size.height * 0.38f)
-                cubicTo(
-                    size.width * 0.39f,
-                    size.height * 0.38f,
-                    size.width * 0.42f,
-                    size.height * 0.5f,
-                    size.width * 0.5f,
-                    size.height * 0.5f,
-                )
-                cubicTo(
-                    size.width * 0.58f,
-                    size.height * 0.5f,
-                    size.width * 0.61f,
-                    size.height * 0.38f,
-                    size.width * 0.66f,
-                    size.height * 0.38f,
-                )
-                lineTo(size.width * 0.82f, size.height * 0.38f)
-                lineTo(size.width * 0.76f, size.height * 0.82f)
-                lineTo(size.width * 0.24f, size.height * 0.82f)
-                close()
-            }
-            drawPath(
-                path = tray,
-                color = palette.textMuted,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            drawCircle(
-                color = palette.textMuted,
-                radius = size.minDimension * 0.16f,
-                center = Offset(size.width * 0.78f, size.height * 0.2f),
-            )
-            drawLine(
-                color = palette.card,
-                start = Offset(size.width * 0.72f, size.height * 0.14f),
-                end = Offset(size.width * 0.84f, size.height * 0.26f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = palette.card,
-                start = Offset(size.width * 0.84f, size.height * 0.14f),
-                end = Offset(size.width * 0.72f, size.height * 0.26f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-        Text(text = text, color = palette.textMuted, fontSize = 14.sp)
-    }
-}
-
 private fun nativeTreeNormalizeRawChecked(
     checkedKeys: List<Any>,
     resolved: NativeTreeResolved,
@@ -1864,7 +1799,11 @@ fun NativeTree(
                 if (empty != null) {
                     empty()
                 } else {
-                    NativeTreeEmptyState(NativeThemeDefaults.locale.emptyDescription)
+                    NativeEmpty(
+                        text = NativeThemeDefaults.locale.emptyDescription,
+                        iconColor = NativeThemeDefaults.palette.textMuted,
+                        textColor = NativeThemeDefaults.palette.textMuted,
+                    )
                 }
             }
         } else if (useVirtualScroll) {
@@ -1872,11 +1811,16 @@ fun NativeTree(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(end = 8.dp)
+                    .fillMaxHeight()
                     .onPointerEvent(PointerEventType.Enter) { treeHovered = true }
                     .onPointerEvent(PointerEventType.Exit) { treeHovered = false },
             ) {
-                LazyColumn(state = lazyListState, modifier = Modifier.fillMaxWidth()) {
+                LazyColumn(
+                    state = lazyListState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 8.dp),
+                ) {
                     itemsIndexed(
                         renderEntries,
                         key = { _, entry ->
@@ -1889,15 +1833,15 @@ fun NativeTree(
                         renderEntry(entry)
                     }
                 }
+                NativeLazyVerticalScrollbar(
+                    state = lazyListState,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .padding(vertical = 6.dp),
+                    visible = treeHovered,
+                )
             }
-            NativeLazyVerticalScrollbar(
-                state = lazyListState,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .padding(vertical = 6.dp),
-                visible = treeHovered,
-            )
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {
                 renderEntries.forEach { entry ->

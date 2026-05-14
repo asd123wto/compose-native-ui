@@ -3,12 +3,10 @@ package xyz.labmem.nativeui.components
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,8 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -519,7 +515,15 @@ fun NativeAutoComplete(
                                             vertical = tokens.loadingPaddingVertical,
                                         ),
                                 ) {
-                                    if (empty != null) empty() else NativeAutoCompleteEmptyState(locale.emptyDescription)
+                                    if (empty != null) {
+                                        empty()
+                                    } else {
+                                        NativeEmpty(
+                                            text = locale.emptyDescription,
+                                            iconColor = tokens.emptyText,
+                                            textColor = tokens.emptyText,
+                                        )
+                                    }
                                 }
                             } else {
                                 NativeAutoCompleteMenu(
@@ -691,72 +695,6 @@ private fun NativeAutoCompleteOptionRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-private fun NativeAutoCompleteEmptyState(text: String) {
-    val tokens = NativeThemeDefaults.semantic.select
-    val iconColor = tokens.emptyText
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Canvas(modifier = Modifier.width(38.dp).height(30.dp)) {
-            val stroke = 2.dp.toPx()
-            val tray = Path().apply {
-                moveTo(size.width * 0.18f, size.height * 0.38f)
-                lineTo(size.width * 0.34f, size.height * 0.38f)
-                cubicTo(
-                    size.width * 0.39f,
-                    size.height * 0.38f,
-                    size.width * 0.42f,
-                    size.height * 0.5f,
-                    size.width * 0.5f,
-                    size.height * 0.5f,
-                )
-                cubicTo(
-                    size.width * 0.58f,
-                    size.height * 0.5f,
-                    size.width * 0.61f,
-                    size.height * 0.38f,
-                    size.width * 0.66f,
-                    size.height * 0.38f,
-                )
-                lineTo(size.width * 0.82f, size.height * 0.38f)
-                lineTo(size.width * 0.76f, size.height * 0.82f)
-                lineTo(size.width * 0.24f, size.height * 0.82f)
-                close()
-            }
-            drawPath(
-                path = tray,
-                color = iconColor,
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            drawCircle(
-                color = iconColor,
-                radius = size.minDimension * 0.16f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.2f),
-            )
-            drawLine(
-                color = tokens.menuBackground,
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.14f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.26f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = tokens.menuBackground,
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.14f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.26f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-        Text(text = text, color = tokens.emptyText, fontSize = 14.sp)
     }
 }
 

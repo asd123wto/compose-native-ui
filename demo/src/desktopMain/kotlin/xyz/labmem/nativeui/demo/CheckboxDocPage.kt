@@ -247,6 +247,18 @@ fun CheckboxPageAdvanced(
                                 indeterminate = indeterminate,
                                 disabled = true,
                             )
+                            NativeSwitch(
+                                value = checked,
+                                onValueChange = { checked = it as Boolean },
+                                checkedContent = { Text("选中") },
+                                uncheckedContent = { Text("没选中") },
+                            )
+                            NativeSwitch(
+                                value = indeterminate,
+                                onValueChange = { indeterminate = it as Boolean },
+                                checkedContent = { Text("部分选中") },
+                                uncheckedContent = { Text("非部分选中") },
+                            )
                         }
                         """.trimIndent()
                     },
@@ -271,14 +283,12 @@ fun CheckboxPageAdvanced(
                         NativeSwitch(
                             value = indeterminateChecked,
                             onValueChange = { indeterminateChecked = it as Boolean },
-                            size = NativeSwitchSize.Small,
                             checkedContent = { Text(demoText("选中")) },
                             uncheckedContent = { Text(demoText("没选中")) },
                         )
                         NativeSwitch(
                             value = indeterminate,
                             onValueChange = { indeterminate = it as Boolean },
-                            size = NativeSwitchSize.Small,
                             checkedContent = { Text(demoText("部分选中")) },
                             uncheckedContent = { Text(demoText("非部分选中")) },
                         )

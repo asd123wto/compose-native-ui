@@ -60,12 +60,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -1170,7 +1168,16 @@ fun NativeCascader(
                             when {
                                 effectiveFilterable && query.isNotBlank() && searchPaths.isEmpty() -> {
                                     Box(modifier = Modifier.width(triggerWidth).padding(vertical = 8.dp)) {
-                                        if (notFound != null) notFound() else NativeCascaderEmptyState(locale.notFoundText)
+                                        if (notFound != null) {
+                                            notFound()
+                                        } else {
+                                            NativeEmpty(
+                                                text = locale.notFoundText,
+                                                iconColor = tokens.emptyText,
+                                                textColor = tokens.emptyText,
+                                                verticalPadding = 4.dp,
+                                            )
+                                        }
                                     }
                                 }
                                 effectiveFilterable && query.isNotBlank() -> {
@@ -1230,7 +1237,16 @@ fun NativeCascader(
                                 }
                                 columns.firstOrNull().isNullOrEmpty() -> {
                                     Box(modifier = Modifier.width(196.dp).padding(vertical = 8.dp)) {
-                                        if (empty != null) empty() else NativeCascaderEmptyState(locale.emptyDescription)
+                                        if (empty != null) {
+                                            empty()
+                                        } else {
+                                            NativeEmpty(
+                                                text = locale.emptyDescription,
+                                                iconColor = tokens.emptyText,
+                                                textColor = tokens.emptyText,
+                                                verticalPadding = 4.dp,
+                                            )
+                                        }
                                     }
                                 }
                                 else -> {
@@ -1751,70 +1767,4 @@ private fun NativeCascaderSpinner(color: Color) {
         color = color,
         strokeWidth = 1.8f,
     )
-}
-
-@Composable
-private fun NativeCascaderEmptyState(text: String) {
-    val tokens = NativeThemeDefaults.semantic.select
-    val iconColor = tokens.emptyText
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Canvas(modifier = Modifier.width(38.dp).height(30.dp)) {
-            val stroke = 2.dp.toPx()
-            val tray = Path().apply {
-                moveTo(size.width * 0.18f, size.height * 0.38f)
-                lineTo(size.width * 0.34f, size.height * 0.38f)
-                cubicTo(
-                    size.width * 0.39f,
-                    size.height * 0.38f,
-                    size.width * 0.42f,
-                    size.height * 0.5f,
-                    size.width * 0.5f,
-                    size.height * 0.5f,
-                )
-                cubicTo(
-                    size.width * 0.58f,
-                    size.height * 0.5f,
-                    size.width * 0.61f,
-                    size.height * 0.38f,
-                    size.width * 0.66f,
-                    size.height * 0.38f,
-                )
-                lineTo(size.width * 0.82f, size.height * 0.38f)
-                lineTo(size.width * 0.76f, size.height * 0.82f)
-                lineTo(size.width * 0.24f, size.height * 0.82f)
-                close()
-            }
-            drawPath(
-                path = tray,
-                color = iconColor,
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            drawCircle(
-                color = iconColor,
-                radius = size.minDimension * 0.16f,
-                center = androidx.compose.ui.geometry.Offset(size.width * 0.78f, size.height * 0.2f),
-            )
-            drawLine(
-                color = tokens.menuBackground,
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.14f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.26f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = tokens.menuBackground,
-                start = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.14f),
-                end = androidx.compose.ui.geometry.Offset(size.width * 0.72f, size.height * 0.26f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-        Text(text = text, color = tokens.emptyText, fontSize = 14.sp)
-    }
 }

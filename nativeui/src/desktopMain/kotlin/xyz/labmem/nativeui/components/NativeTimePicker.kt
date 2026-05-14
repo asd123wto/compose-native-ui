@@ -547,10 +547,8 @@ internal fun NativeTimeFieldCore(
     val showSecond = remember(format) { format.contains('s') }
     var text by remember(value, format, localeTag) { mutableStateOf(nativeFormatTimeValue(value, format, localeTag) ?: "") }
     var anchorBounds by remember { mutableStateOf<IntRect?>(null) }
-    var popupMounted by remember { mutableStateOf(false) }
     var memorizedValue by remember { mutableStateOf(value) }
     val isDisplayedInvalid = nativeIsInvalidTimeValue(value, hours, minutes, seconds, disabledTime)
-    val shouldRenderPopup = anchorBounds != null && (popupMounted || expanded)
 
     fun updateShow(next: Boolean) {
         if (!next && nativeIsInvalidTimeValue(value, hours, minutes, seconds, disabledTime)) {
@@ -559,7 +557,6 @@ internal fun NativeTimeFieldCore(
         }
         if (show == null) internalShow = next
         onUpdateShow?.invoke(next)
-        if (next) popupMounted = true
         if (next) {
             formItemState?.requestValidation?.invoke(NativeFormTrigger.Focus)
         } else {
@@ -567,26 +564,9 @@ internal fun NativeTimeFieldCore(
         }
     }
 
-    LaunchedEffect(expanded) {
-        if (expanded) popupMounted = true
-    }
-
     LaunchedEffect(value, format, expanded) {
         if (!expanded) text = nativeFormatTimeValue(value, format, localeTag) ?: ""
     }
-
-    val popupProgress by animateFloatAsState(
-        targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(
-            200,
-            easing = if (expanded) NativeTimePickerEaseOut else NativeTimePickerEaseIn,
-        ),
-        finishedListener = { progress ->
-            if (progress == 0f && !expanded) popupMounted = false
-        },
-        label = "nativeTimePickerPopupProgress",
-    )
-    val popupScale = 0.9f + 0.1f * popupProgress
 
     DisposableEffect(controller) {
         controller?.focusAction = { if (!disabled) inputController.focus() }
@@ -685,29 +665,28 @@ internal fun NativeTimeFieldCore(
             )
         }
 
-        if (shouldRenderPopup) {
+        if (anchorBounds != null) {
             val popupShape = RoundedCornerShape(NativeThemeDefaults.metrics.radiusMedium)
             val popupTransformOrigin = nativeTimePickerTransformOrigin(placement)
-            Popup(
+            NativePopupLayer(
+                visible = expanded,
                 popupPositionProvider = popupProvider,
+                focusable = true,
+                exitDurationMillis = 200,
                 onDismissRequest = {
                     if (!nativeIsInvalidTimeValue(value, hours, minutes, seconds, disabledTime)) {
                         text = nativeFormatTimeValue(value, format, localeTag) ?: ""
                     }
                     updateShow(false)
                 },
-                properties = PopupProperties(focusable = true),
-            ) {
+            ) { popupMotion ->
                 Box(
-                    modifier = Modifier.graphicsLayer {
-                        alpha = popupProgress
-                        scaleX = popupScale
-                        scaleY = popupScale
-                        transformOrigin = popupTransformOrigin
-                        shape = popupShape
-                        clip = false
-                        shadowElevation = 8.dp.toPx()
-                    },
+                    modifier = Modifier.nativeOverlayScaleLayer(
+                        motion = popupMotion,
+                        transformOrigin = popupTransformOrigin,
+                        shadowElevation = 8.dp,
+                        shape = popupShape,
+                    ),
                 ) {
                     NativeFormIsolatedContent {
                         NativeTimePanel(
@@ -757,6 +736,7 @@ private fun NativeTimePanel(
     showSecond: Boolean,
 ) {
     val palette = NativeThemeDefaults.palette
+    val panelColor = NativeThemeDefaults.semantic.select.menuBackground
     val metrics = NativeThemeDefaults.metrics
     val locale = NativeThemeDefaults.locale
     val panelShape = RoundedCornerShape(metrics.radiusSmall)
@@ -811,7 +791,7 @@ private fun NativeTimePanel(
     Column(
         modifier = Modifier
             .clip(panelShape)
-            .background(palette.card, panelShape)
+            .background(panelColor, panelShape)
             .width(panelWidth),
     ) {
         var columnIndex = 0

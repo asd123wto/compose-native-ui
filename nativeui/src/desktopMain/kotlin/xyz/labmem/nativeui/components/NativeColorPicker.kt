@@ -817,7 +817,6 @@ private fun NativeColorPickerImpl(
     var displayedMode by remember(modes) {
         mutableStateOf(parsed.mode?.takeIf { it in modes } ?: modes.firstOrNull() ?: NativeColorPickerMode.Rgb)
     }
-    var popupMounted by remember { mutableStateOf(defaultShow) }
     val undoStack = remember { mutableStateListOf<String?>(value) }
     var undoIndex by remember { mutableIntStateOf(0) }
 
@@ -833,7 +832,6 @@ private fun NativeColorPickerImpl(
     fun updateShow(next: Boolean) {
         if (show == null) internalShow = next
         onUpdateShow?.invoke(next)
-        if (next) popupMounted = true
         if (next) {
             undoStack.clear()
             undoStack += value
@@ -889,12 +887,6 @@ private fun NativeColorPickerImpl(
     controller?.closeAction = { updateShow(false) }
     controller?.clearAction = { clearValue() }
 
-    LaunchedEffect(mergedShow) {
-        if (mergedShow) popupMounted = true
-    }
-
-    val shouldRenderPopup = popupMounted || mergedShow
-
     val borderColor by animateColorAsState(
         targetValue = when {
             resolvedDisabled -> palette.border
@@ -912,19 +904,6 @@ private fun NativeColorPickerImpl(
         NativeSize.Large -> metrics.heightLarge
         else -> metrics.heightMedium
     }
-    val popupProgress by animateFloatAsState(
-        targetValue = if (mergedShow) 1f else 0f,
-        animationSpec = tween(
-            NativeColorPickerPopupDurationMillis,
-            easing = if (mergedShow) NativeColorPickerEaseOut else NativeColorPickerEaseIn,
-        ),
-        finishedListener = { progress ->
-            if (progress == 0f && !mergedShow) popupMounted = false
-        },
-        label = "nativeColorPickerPopupProgress",
-    )
-    val popupScale = 0.9f + 0.1f * popupProgress
-
     val onTriggerClick = if (resolvedDisabled) null else {
         {
             updateShow(true)
@@ -960,24 +939,22 @@ private fun NativeColorPickerImpl(
             )
         }
 
-        if (shouldRenderPopup) {
+        NativePopupLayer(
+            visible = mergedShow,
+            popupPositionProvider = popupProvider,
+            focusable = true,
+            exitDurationMillis = NativeColorPickerPopupDurationMillis,
+            onDismissRequest = { updateShow(false) },
+        ) { popupMotion ->
             val popupShape = RoundedCornerShape(metrics.radiusMedium)
             val popupOrigin = nativeColorPickerTransformOrigin(placement)
-            Popup(
-                popupPositionProvider = popupProvider,
-                onDismissRequest = { updateShow(false) },
-                properties = PopupProperties(focusable = true),
-            ) {
                 Box(
-                    modifier = Modifier.graphicsLayer {
-                        alpha = popupProgress
-                        scaleX = popupScale
-                        scaleY = popupScale
-                        transformOrigin = popupOrigin
-                        shape = popupShape
-                        clip = false
-                        shadowElevation = 8.dp.toPx()
-                    },
+                    modifier = Modifier.nativeOverlayScaleLayer(
+                        motion = popupMotion,
+                        transformOrigin = popupOrigin,
+                        shadowElevation = 8.dp,
+                        shape = popupShape,
+                    ),
                 ) {
                     NativeColorPickerPanel(
                         value = value,
@@ -1019,8 +996,7 @@ private fun NativeColorPickerImpl(
                         },
                     )
                 }
-            }
-        } 
+        }
     }
 }
 
@@ -1128,6 +1104,7 @@ private fun NativeColorPickerPanel(
         }
     }
     val palette = NativeThemeDefaults.palette
+    val panelColor = NativeThemeDefaults.semantic.select.menuBackground
     val metrics = NativeThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
     val displayedHsva = draftHsva
@@ -1136,7 +1113,7 @@ private fun NativeColorPickerPanel(
     Column(
         modifier = Modifier
             .width(240.dp)
-            .background(palette.card, shape)
+            .background(panelColor, shape)
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             NativeColorPalette(
