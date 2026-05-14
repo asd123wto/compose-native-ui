@@ -414,6 +414,25 @@ data class NativeTreeTokens(
 )
 
 @Immutable
+data class NativeTransferTokens(
+    val border: Color,
+    val divider: Color,
+    val listBackground: Color,
+    val headerText: Color,
+    val headerTextDisabled: Color,
+    val headerExtraText: Color,
+    val headerExtraTextDisabled: Color,
+    val itemText: Color,
+    val itemTextDisabled: Color,
+    val itemHover: Color,
+    val closeBackgroundHover: Color,
+    val closeBackgroundPressed: Color,
+    val closeIcon: Color,
+    val closeIconHover: Color,
+    val closeIconPressed: Color,
+)
+
+@Immutable
 data class NativeScrollbarTokens(
     val width: Dp,
     val height: Dp,
@@ -464,6 +483,7 @@ data class NativeSemanticTokens(
     val dialog: NativeDialogTokens,
     val split: NativeSplitTokens,
     val tree: NativeTreeTokens,
+    val transfer: NativeTransferTokens,
     val scrollbar: NativeScrollbarTokens,
     val card: NativeCardTokens,
     val skeleton: NativeSkeletonTokens,

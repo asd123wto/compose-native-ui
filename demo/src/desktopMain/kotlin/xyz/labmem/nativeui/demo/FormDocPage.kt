@@ -61,6 +61,8 @@ import xyz.labmem.nativeui.components.NativeSelectOption
 import xyz.labmem.nativeui.components.NativeSwitch
 import xyz.labmem.nativeui.components.NativeTextArea
 import xyz.labmem.nativeui.components.NativeTextField
+import xyz.labmem.nativeui.components.NativeTransfer
+import xyz.labmem.nativeui.components.NativeTransferOption
 import xyz.labmem.nativeui.components.rememberNativeFormController
 import xyz.labmem.nativeui.components.rememberNativeFormItemController
 import xyz.labmem.nativeui.core.NativeSize
@@ -72,6 +74,14 @@ private val generalOptions: List<NativeSelectEntry> = listOf(
     NativeSelectOption("emazing", "emazing"),
     NativeSelectOption("lidiculous", "lidiculous"),
 )
+
+private val formTransferOptions: List<NativeTransferOption> = List(20) { index ->
+    NativeTransferOption(
+        label = "Option $index",
+        value = index,
+        disabled = index % 5 == 0,
+    )
+}
 
 @Composable
 fun FormPageAdvanced(
@@ -446,6 +456,7 @@ private fun TopPlacementDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = nul
     var checkboxGroupValue by remember { mutableStateOf(listOf<String>()) }
     var radioGroupValue by remember { mutableStateOf<String?>(null) }
     var radioButtonValue by remember { mutableStateOf<String?>(null) }
+    var transferValue by remember { mutableStateOf<List<Any>>(emptyList()) }
 
     FormSizeChooser(size = size, onSizeChange = { size = it })
     NativeForm(labelPlacement = NativeFormLabelPlacement.Top, size = size, controller = controller) {
@@ -462,7 +473,24 @@ private fun TopPlacementDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = nul
             NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Input Number"), showFeedback = false) { UnavailableField("InputNumber 已独立实现，Form 对齐会在后续数据录入组件补齐后统一调整") } }
             NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Time Picker"), showFeedback = false) { UnavailableField("TimePicker 待实现") } }
             NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Slider"), showFeedback = false) { UnavailableField("Slider 待实现") } }
-            NativeGridItem(span = 24) { NativeFormItem(label = demoStaticText("Transfer"), showFeedback = false) { UnavailableField("Transfer 待实现") } }
+            NativeGridItem(span = 24) {
+                NativeFormItem(
+                    label = demoStaticText("Transfer"),
+                    value = transferValue,
+                    rule = NativeFormRule(
+                        required = true,
+                        type = "array",
+                        message = demoStaticText("请选择 Transfer"),
+                        trigger = setOf(NativeFormTrigger.Change),
+                    ),
+                ) {
+                    NativeTransfer(
+                        value = transferValue,
+                        onUpdateValue = { transferValue = it },
+                        options = formTransferOptions,
+                    )
+                }
+            }
         }
         NativeButton(
             text = demoText("验证"),
@@ -485,6 +513,7 @@ private fun LeftPlacementDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = nu
     var selectValue by remember { mutableStateOf<String?>(null) }
     var multipleSelectValue by remember { mutableStateOf(listOf<String>()) }
     var switchValue by remember { mutableStateOf(false) }
+    var transferValue by remember { mutableStateOf<List<Any>>(emptyList()) }
 
     FormSizeChooser(size = size, onSizeChange = { size = it })
     NativeForm(
@@ -504,6 +533,22 @@ private fun LeftPlacementDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = nu
         NativeFormItem(label = demoStaticText("Checkbox Group"), showFeedback = false) { UnavailableField("Checkbox / Radio 之外的更多表单组待补齐") }
         NativeFormItem(label = demoStaticText("Input Number"), showFeedback = false) { UnavailableField("InputNumber 已独立实现，Form 对齐会在后续数据录入组件补齐后统一调整") }
         NativeFormItem(label = demoStaticText("Time Picker"), showFeedback = false) { UnavailableField("TimePicker 待实现") }
+        NativeFormItem(
+            label = demoStaticText("Transfer"),
+            value = transferValue,
+            rule = NativeFormRule(
+                required = true,
+                type = "array",
+                message = demoStaticText("请选择 Transfer"),
+                trigger = setOf(NativeFormTrigger.Change),
+            ),
+        ) {
+            NativeTransfer(
+                value = transferValue,
+                onUpdateValue = { transferValue = it },
+                options = formTransferOptions,
+            )
+        }
         NativeButton(
             text = demoText("验证"),
             onClick = {

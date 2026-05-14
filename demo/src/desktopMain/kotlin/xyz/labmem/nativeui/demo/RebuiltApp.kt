@@ -101,6 +101,7 @@ private const val PAGE_MENTION = "mention"
 private const val PAGE_RATE = "rate"
 private const val PAGE_FORM = "form"
 private const val PAGE_SELECT = "select"
+private const val PAGE_TRANSFER = "transfer"
 private const val PAGE_SWITCH = "switch"
 private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_RADIO = "radio"
@@ -166,7 +167,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_SLIDER, "滑动选择 Slider"),
             sidebarMenuItem(PAGE_SWITCH, "开关 Switch"),
             sidebarMenuItem(PAGE_TIME_PICKER, "时间选择器 Time Picker"),
-            sidebarMenuItem("transfer", "穿梭框 Transfer", available = false),
+            sidebarMenuItem(PAGE_TRANSFER, "穿梭框 Transfer"),
             sidebarMenuItem("tree-select", "树型选择 Tree Select", available = false),
             sidebarMenuItem("upload", "上传 Upload", available = false),
         ),
@@ -934,7 +935,8 @@ private fun isLazyDocPage(pageKey: String): Boolean {
         pageKey == PAGE_COLLAPSE_TRANSITION ||
         pageKey == PAGE_DISCRETE ||
         pageKey == PAGE_SCROLLBAR ||
-        pageKey == PAGE_VIRTUAL_LIST
+        pageKey == PAGE_VIRTUAL_LIST ||
+        pageKey == PAGE_TRANSFER
 }
 
 @Composable
@@ -973,6 +975,7 @@ private fun RenderDocPage(
             PAGE_RATE -> RatePageAdvanced()
             PAGE_FORM -> FormPageAdvanced(onPushMessage = onPushMessage)
             PAGE_SELECT -> SelectPageAdvanced()
+            PAGE_TRANSFER -> TransferPageAdvanced()
             PAGE_SWITCH -> SwitchPageAdvanced()
             PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RADIO -> RadioPageAdvanced()

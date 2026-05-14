@@ -71,6 +71,7 @@ data class NativeComponentThemeOverrides(
     val dialog: ((NativeDialogTokens) -> NativeDialogTokens)? = null,
     val split: ((NativeSplitTokens) -> NativeSplitTokens)? = null,
     val tree: ((NativeTreeTokens) -> NativeTreeTokens)? = null,
+    val transfer: ((NativeTransferTokens) -> NativeTransferTokens)? = null,
     val scrollbar: ((NativeScrollbarTokens) -> NativeScrollbarTokens)? = null,
     val card: ((NativeCardTokens) -> NativeCardTokens)? = null,
     val skeleton: ((NativeSkeletonTokens) -> NativeSkeletonTokens)? = null,
@@ -146,6 +147,11 @@ data class NativeMenuDefaults(
 )
 
 @Immutable
+data class NativeTransferDefaults(
+    val size: NativeSize? = null,
+)
+
+@Immutable
 data class NativeDropdownDefaults(
     val inverted: Boolean? = null,
 )
@@ -189,6 +195,7 @@ data class NativeComponentDefaults(
     val message: NativeMessageDefaults? = null,
     val notification: NativeNotificationDefaults? = null,
     val menu: NativeMenuDefaults? = null,
+    val transfer: NativeTransferDefaults? = null,
     val dropdown: NativeDropdownDefaults? = null,
     val form: NativeFormDefaults? = null,
     val checkbox: NativeSizeComponentDefaults? = null,
@@ -321,6 +328,12 @@ data class NativeLocale(
         get() = t("timePicker.now", fallback = "此刻")
     val timePickerConfirmText: String
         get() = t("timePicker.confirm", fallback = "确认")
+    val transferSelectAllText: String
+        get() = t("transfer.selectAll", fallback = "全选")
+    val transferUnselectAllText: String
+        get() = t("transfer.unselectAll", fallback = "取消全选")
+    val transferClearAllText: String
+        get() = t("transfer.clearAll", fallback = "清除")
     val date: NativeDateLocale
         get() = NativeDateLocale(bundle)
 
@@ -334,6 +347,14 @@ data class NativeLocale(
 
     fun createOptionLabel(value: String): String {
         return t("select.createOption", args = mapOf("value" to value), fallback = "创建选项：$value")
+    }
+
+    fun transferTotalText(count: Int): String {
+        return t("transfer.total", args = mapOf("count" to count), fallback = "共 $count 项")
+    }
+
+    fun transferSelectedText(count: Int): String {
+        return t("transfer.selected", args = mapOf("count" to count), fallback = "已选 $count 项")
     }
 
     companion object {
@@ -450,6 +471,7 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         dialog = chainOverrides(dialog, other.dialog),
         split = chainOverrides(split, other.split),
         tree = chainOverrides(tree, other.tree),
+        transfer = chainOverrides(transfer, other.transfer),
         scrollbar = chainOverrides(scrollbar, other.scrollbar),
         card = chainOverrides(card, other.card),
         skeleton = chainOverrides(skeleton, other.skeleton),
@@ -525,6 +547,7 @@ internal fun NativeComponentDefaults.merge(other: NativeComponentDefaults?): Nat
         message = message.merge(other.message),
         notification = notification.merge(other.notification),
         menu = menu.merge(other.menu),
+        transfer = transfer.merge(other.transfer),
         dropdown = dropdown.merge(other.dropdown),
         form = form.merge(other.form),
         checkbox = checkbox.merge(other.checkbox),
@@ -625,6 +648,12 @@ private fun NativeMenuDefaults?.merge(other: NativeMenuDefaults?): NativeMenuDef
     return copy(inverted = other.inverted ?: inverted)
 }
 
+private fun NativeTransferDefaults?.merge(other: NativeTransferDefaults?): NativeTransferDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(size = other.size ?: size)
+}
+
 private fun NativeDropdownDefaults?.merge(other: NativeDropdownDefaults?): NativeDropdownDefaults? {
     if (this == null) return other
     if (other == null) return this
@@ -689,6 +718,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         dialog = overrides.dialog?.invoke(dialog) ?: dialog,
         split = overrides.split?.invoke(split) ?: split,
         tree = overrides.tree?.invoke(tree) ?: tree,
+        transfer = overrides.transfer?.invoke(transfer) ?: transfer,
         scrollbar = overrides.scrollbar?.invoke(scrollbar) ?: scrollbar,
         card = overrides.card?.invoke(card) ?: card,
         skeleton = overrides.skeleton?.invoke(skeleton) ?: skeleton,

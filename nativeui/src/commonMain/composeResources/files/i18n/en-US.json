@@ -68,5 +68,12 @@
     "clear": "Clear",
     "now": "Now",
     "confirm": "OK"
+  },
+  "transfer": {
+    "selectAll": "Select all",
+    "unselectAll": "Unselect all",
+    "clearAll": "Clear",
+    "total": "Total {count} items",
+    "selected": "{count} items selected"
   }
 }

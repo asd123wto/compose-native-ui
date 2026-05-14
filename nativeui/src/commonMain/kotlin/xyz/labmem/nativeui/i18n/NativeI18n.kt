@@ -261,6 +261,11 @@ private object NativeI18nFallback {
             "timePicker.clear" to "清除",
             "timePicker.now" to "此刻",
             "timePicker.confirm" to "确认",
+            "transfer.selectAll" to "全选",
+            "transfer.unselectAll" to "取消全选",
+            "transfer.clearAll" to "清除",
+            "transfer.total" to "共 {count} 项",
+            "transfer.selected" to "已选 {count} 项",
         ),
     )
 
@@ -317,6 +322,11 @@ private object NativeI18nFallback {
             "timePicker.clear" to "Clear",
             "timePicker.now" to "Now",
             "timePicker.confirm" to "OK",
+            "transfer.selectAll" to "Select all",
+            "transfer.unselectAll" to "Unselect all",
+            "transfer.clearAll" to "Clear",
+            "transfer.total" to "Total {count} items",
+            "transfer.selected" to "{count} items selected",
         ),
     )
 

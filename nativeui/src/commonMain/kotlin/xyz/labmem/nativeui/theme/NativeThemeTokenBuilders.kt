@@ -699,6 +699,28 @@ internal fun buildTreeTokens(palette: NativePalette): NativeTreeTokens {
     )
 }
 
+internal fun buildTransferTokens(palette: NativePalette): NativeTransferTokens {
+    val closeIcon = if (palette.isDark) Color.White.copy(alpha = 0.52f) else Color(0xFF595959)
+    val closeIconHover = if (palette.isDark) Color.White.copy(alpha = 0.72f) else Color(0xFF262626)
+    return NativeTransferTokens(
+        border = if (palette.isDark) Color.Transparent else palette.border,
+        divider = palette.border,
+        listBackground = if (palette.isDark) Color(0x1AFFFFFF) else palette.card,
+        headerText = palette.text,
+        headerTextDisabled = palette.textDisabled,
+        headerExtraText = palette.textMuted,
+        headerExtraTextDisabled = palette.textDisabled,
+        itemText = palette.text,
+        itemTextDisabled = palette.textDisabled,
+        itemHover = if (palette.isDark) Color(0x17FFFFFF) else palette.cardPressed,
+        closeBackgroundHover = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.09f),
+        closeBackgroundPressed = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.13f),
+        closeIcon = closeIcon,
+        closeIconHover = closeIconHover,
+        closeIconPressed = closeIcon,
+    )
+}
+
 internal fun buildScrollbarTokens(palette: NativePalette): NativeScrollbarTokens {
     return NativeScrollbarTokens(
         width = 5.dp,
@@ -753,6 +775,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         dialog = buildDialogTokens(palette),
         split = buildSplitTokens(palette),
         tree = buildTreeTokens(palette),
+        transfer = buildTransferTokens(palette),
         scrollbar = buildScrollbarTokens(palette),
         card = buildCardTokens(palette),
         skeleton = buildSkeletonTokens(palette),

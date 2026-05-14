@@ -68,5 +68,12 @@
     "clear": "清除",
     "now": "此刻",
     "confirm": "确认"
+  },
+  "transfer": {
+    "selectAll": "全选",
+    "unselectAll": "取消全选",
+    "clearAll": "清除",
+    "total": "共 {count} 项",
+    "selected": "已选 {count} 项"
   }
 }
