@@ -58,6 +58,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate as modifierRotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -324,6 +325,7 @@ private sealed interface NativeTreeRenderEntry {
 }
 
 private data class NativeTreeMatchInfo(
+    val active: Boolean,
     val matchedKeys: Set<Any>,
     val relevantKeys: Set<Any>,
     val autoExpandedKeys: Set<Any>,
@@ -652,18 +654,18 @@ private fun NativeTreeRow(
                                 strokeWidth = spinProps.strokeWidth,
                             )
                         } else if (renderSwitcherIcon != null) {
-                            renderSwitcherIcon(expanded, selected, node.option)
+                            Box(modifier = Modifier.modifierRotate(switcherRotation)) {
+                                renderSwitcherIcon(expanded, selected, node.option)
+                            }
                         } else {
-                            Canvas(modifier = Modifier.size(spec.switcherSize)) {
-                                rotate(switcherRotation) {
-                                    val path = Path().apply {
-                                        moveTo(size.width * 0.28f, size.height * 0.18f)
-                                        lineTo(size.width * 0.28f, size.height * 0.82f)
-                                        lineTo(size.width * 0.78f, size.height * 0.5f)
-                                        close()
-                                    }
-                                    drawPath(path = path, color = tokens.arrow)
+                            Canvas(modifier = Modifier.size(spec.switcherSize).modifierRotate(switcherRotation)) {
+                                val path = Path().apply {
+                                    moveTo(size.width * 0.28f, size.height * 0.18f)
+                                    lineTo(size.width * 0.28f, size.height * 0.82f)
+                                    lineTo(size.width * 0.78f, size.height * 0.5f)
+                                    close()
                                 }
+                                drawPath(path = path, color = tokens.arrow)
                             }
                         }
                     }
@@ -1098,6 +1100,7 @@ private fun nativeTreeBuildMatchInfo(
 ): NativeTreeMatchInfo {
     if (pattern.isBlank()) {
         return NativeTreeMatchInfo(
+            active = false,
             matchedKeys = emptySet(),
             relevantKeys = emptySet(),
             autoExpandedKeys = emptySet(),
@@ -1110,12 +1113,23 @@ private fun nativeTreeBuildMatchInfo(
     val relevant = linkedSetOf<Any>()
     val autoExpanded = linkedSetOf<Any>()
 
+    fun collectDescendantKeys(node: NativeTreeNodeRecord) {
+        node.children.forEach { child ->
+            relevant += child.key
+            collectDescendantKeys(child)
+        }
+    }
+
     fun visit(node: NativeTreeNodeRecord): Boolean {
         val selfMatched = matcher(pattern, node.option)
-        val childMatched = node.children.any { visit(it) }
+        var childMatched = false
+        node.children.forEach { child ->
+            if (visit(child)) childMatched = true
+        }
         if (selfMatched) matched += node.key
         if (selfMatched || childMatched) {
             relevant += node.key
+            if (selfMatched && !childMatched) collectDescendantKeys(node)
             val ancestors = nativeTreeAncestors(node.key, parentByKey)
             relevant.addAll(ancestors)
             autoExpanded.addAll(ancestors)
@@ -1126,6 +1140,7 @@ private fun nativeTreeBuildMatchInfo(
 
     roots.forEach(::visit)
     return NativeTreeMatchInfo(
+        active = true,
         matchedKeys = matched,
         relevantKeys = relevant,
         autoExpandedKeys = autoExpanded,
@@ -1138,7 +1153,7 @@ private fun nativeTreeCollectVisible(
     matchInfo: NativeTreeMatchInfo,
     showIrrelevantNodes: Boolean,
 ): List<NativeTreeVisibleNode> {
-    val hasPattern = matchInfo.relevantKeys.isNotEmpty() || matchInfo.matchedKeys.isNotEmpty()
+    val hasPattern = matchInfo.active
     val result = mutableListOf<NativeTreeVisibleNode>()
 
     fun append(node: NativeTreeNodeRecord) {
@@ -1296,11 +1311,11 @@ fun NativeTree(
         return if (defaultExpandAll) allExpandedKeys.toList() else defaultExpandedKeys.distinct()
     }
 
-    var uncontrolledExpandedKeys by remember(resolved.roots) {
+    var uncontrolledExpandedKeys by remember {
         mutableStateOf(defaultExpandedState())
     }
-    var uncontrolledSelectedKeys by remember(resolved.roots) { mutableStateOf(defaultSelectedKeys.distinct()) }
-    var uncontrolledCheckedKeys by remember(resolved.roots) { mutableStateOf(defaultCheckedKeys.distinct()) }
+    var uncontrolledSelectedKeys by remember { mutableStateOf(defaultSelectedKeys.distinct()) }
+    var uncontrolledCheckedKeys by remember { mutableStateOf(defaultCheckedKeys.distinct()) }
     var dropTargetKey by remember { mutableStateOf<Any?>(null) }
     var dropTargetPosition by remember { mutableStateOf<NativeDropPosition?>(null) }
     var dragHoverKey by remember { mutableStateOf<Any?>(null) }
@@ -1310,19 +1325,19 @@ fun NativeTree(
     var pendingKey by remember(resolved.roots) { mutableStateOf((selectedKeys ?: defaultSelectedKeys).lastOrNull()) }
     var pendingScrollRequest by remember { mutableStateOf<NativeTreeScrollRequest?>(null) }
 
-    LaunchedEffect(defaultExpandedKeys, defaultExpandAll, resolved.roots, watchProps, expandedKeys) {
-        if (expandedKeys == null && NativeTreeWatchProp.DefaultExpandedKeys in watchProps) {
+    LaunchedEffect(defaultExpandedKeys, defaultExpandAll, allExpandedKeys, watchProps, expandedKeys) {
+        if (expandedKeys == null && (defaultExpandAll || NativeTreeWatchProp.DefaultExpandedKeys in watchProps)) {
             uncontrolledExpandedKeys = defaultExpandedState()
         }
     }
 
-    LaunchedEffect(defaultSelectedKeys, resolved.roots, watchProps, selectedKeys) {
+    LaunchedEffect(defaultSelectedKeys, watchProps, selectedKeys) {
         if (selectedKeys == null && NativeTreeWatchProp.DefaultSelectedKeys in watchProps) {
             uncontrolledSelectedKeys = defaultSelectedKeys.distinct()
         }
     }
 
-    LaunchedEffect(defaultCheckedKeys, resolved.roots, watchProps, checkedKeys) {
+    LaunchedEffect(defaultCheckedKeys, watchProps, checkedKeys) {
         if (checkedKeys == null && NativeTreeWatchProp.DefaultCheckedKeys in watchProps) {
             uncontrolledCheckedKeys = defaultCheckedKeys.distinct()
         }
@@ -1442,7 +1457,7 @@ fun NativeTree(
             cascade = cascade,
             allowCheckingNotLoaded = allowCheckingNotLoaded,
         )
-        val indeterminateList = (indeterminateKeys?.toSet() ?: nextStatus.indeterminateKeys).toList()
+        val indeterminateList = nextStatus.indeterminateKeys.toList()
         onUpdateCheckedKeys?.invoke(checkedList, checkedList.map { resolved.nodesByKey[it]?.option }, meta)
         onUpdateIndeterminateKeys?.invoke(indeterminateList, indeterminateList.map { resolved.nodesByKey[it]?.option })
     }

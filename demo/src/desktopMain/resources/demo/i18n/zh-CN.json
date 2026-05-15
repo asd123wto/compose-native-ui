@@ -356,6 +356,10 @@
         "title": "树 Tree",
         "subtitle": "老实说我生物不好，认不出几种树来。\n\n以及，不光是生物不好，平衡树也是看了就忘。"
       },
+      "tree-select": {
+        "title": "树型选择 Tree Select",
+        "subtitle": "据说 99% 的人分不清它和 Cascader 的区别。"
+      },
       "config-provider": {
         "title": "全局化配置 Config Provider",
         "subtitle": "全局化配置设置内部组件的主题、语言和组件卸载于其他位置的 DOM 的类名。"
@@ -3508,7 +3512,39 @@
       "d1e11a1e": "在虚拟滚动模式中滚动到指定节点、索引、距离或顶部/底部。",
       "16843386": "获取当前勾选 key 与对应节点。",
       "0180b34a": "获取当前半选 key 与对应节点。",
-      "e288d1bc": "控制器返回的 key 列表和对应节点快照。"
+      "e288d1bc": "控制器返回的 key 列表和对应节点快照。",
+      "afdd538f": "Tree Select Option / Controller API",
+      "3f0050b6": "Compose 外层布局修饰。",
+      "8c2c0f92": "把自定义字段名的数据转换为 NativeTreeSelectOption，对应 Naive UI 的 key-field、label-field、children-field、disabled-field、checkboxDisabledField 和 isLeafField。",
+      "b1b01f4d": "级联勾选时是否允许勾选未加载完成的异步节点。",
+      "42ecb2a1": "自定义过滤逻辑；未传时按节点 label 包含关系过滤。",
+      "c0f5617c": "是否显示触发框边框。",
+      "0592bdd3": "是否显示触发框加载状态。",
+      "d0abffde": "占位文本；未传时读取当前语言包的 Select 占位。",
+      "48b978b8": "非受控默认展开与受控展开状态。",
+      "dd922070": "弹出菜单位置。",
+      "a1a68f32": "多选时最多直接显示多少个标签；Compose 侧当前支持数字上限。",
+      "8a58656b": "showPath 开启时的路径分隔符。",
+      "0a0481fb": "树的每一级缩进宽度。",
+      "a79294a6": "受控半选节点；未传时由 TreeSelect 根据勾选状态推导。",
+      "7129f995": "监听 defaultExpandedKeys 变化并同步非受控展开状态；沿用 NativeTree 的 watchProps 枚举。",
+      "0c4669c1": "自定义节点事件和修饰符，对应 Naive UI node-props 的 Compose 表达。",
+      "bb09c043": "覆盖默认节点点击行为，可用于文件选择器这类只允许选择叶子节点的场景。",
+      "42705302": "Web DOM 容器、HTML 属性和 Popover props 不直接搬到 Compose；使用 Modifier、placement、maxTagCount 与公共浮层底座表达。",
+      "7e6cc9df": "节点显示文本。",
+      "bbda665c": "禁用当前选项。",
+      "af307aaf": "只禁用当前选项的 checkbox。",
+      "07e3edcc": "显式声明是否叶子节点；异步加载时常用 false。",
+      "e48ba7c6": "节点级前缀和后缀插槽，未传 renderPrefix / renderSuffix 时可直接使用。",
+      "b3f8b85b": "onUpdateValue 与 onUpdateValues 的动作元信息。",
+      "122fccdf": "值变化动作类型。",
+      "70a710d6": "控制器返回的 key 列表与对应节点快照。",
+      "1ba81eb3": "需要同步的非受控默认值字段；TreeSelect 当前主要使用 DefaultExpandedKeys。",
+      "8583c90b": "节点修饰符与点击、双击、右键事件。",
+      "2246e2a2": "清空当前选择。",
+      "d268155b": "聚焦或失焦 TreeSelect 触发框。",
+      "31e6cbff": "可过滤模式下聚焦或失焦输入框。",
+      "047bcd8b": "命令式打开或关闭下拉菜单。"
     }
   }
 }
