@@ -23,9 +23,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -284,15 +284,17 @@ private fun rememberProgressiveCardCount(
     chunkSize: Int,
     frameDelay: Int = 0,
 ): Int {
-    var revealCount by remember(total, initial, chunkSize) {
-        mutableIntStateOf(min(total, initial))
+    var revealCount by rememberSaveable(total, initial, chunkSize) {
+        mutableStateOf(min(total, initial))
     }
 
     LaunchedEffect(total, initial, chunkSize, frameDelay) {
-        revealCount = min(total, initial)
-        repeat(frameDelay.coerceAtLeast(0)) {
-            withFrameNanos { }
+        val initialCount = min(total, initial)
+        if (revealCount < initialCount) {
+            revealCount = initialCount
         }
+        if (revealCount >= total) return@LaunchedEffect
+        repeat(frameDelay.coerceAtLeast(0)) { withFrameNanos { } }
         while (revealCount < total) {
             withFrameNanos { }
             revealCount = min(total, revealCount + chunkSize)
@@ -401,14 +403,10 @@ private fun DocDeferredMount(
     frameDelay: Int,
     content: @Composable () -> Unit,
 ) {
-    var mounted by remember(frameDelay) { mutableStateOf(frameDelay <= 0) }
+    var mounted by rememberSaveable(frameDelay) { mutableStateOf(frameDelay <= 0) }
 
     LaunchedEffect(frameDelay) {
-        if (frameDelay <= 0) {
-            mounted = true
-            return@LaunchedEffect
-        }
-        mounted = false
+        if (mounted) return@LaunchedEffect
         repeat(frameDelay) {
             withFrameNanos { }
         }
