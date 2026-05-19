@@ -364,6 +364,7 @@ fun MessagePageAdvanced(
             DocApiRow("placement", "NativeMessagePlacement", "Top", "Top / TopLeft / TopRight / Bottom / BottomLeft / BottomRight。"),
             DocApiRow("edgePadding", "Dp", "12.dp", "左上、右上、左下、右下位置到边缘的距离。"),
             DocApiRow("defaultDurationMillis", "Long", "3000L", "未指定 durationMillis 时使用的默认持续时间。"),
+            DocApiRow("popupLayer", "Boolean", "false", "是否使用独立 Popup 层渲染消息；需要盖过图片预览、对话框等浮层时可开启。"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰。"),
         ),
     )

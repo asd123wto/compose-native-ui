@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -33,10 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -139,6 +143,7 @@ fun NativeScrollbar(
     var hovered by remember { mutableStateOf(false) }
     var containerWidth by remember { mutableStateOf(0) }
     var containerHeight by remember { mutableStateOf(0) }
+    var viewportBounds by remember { mutableStateOf<Rect?>(null) }
     val showTracks = trigger == NativeScrollbarTrigger.None || hovered
 
     LaunchedEffect(state.verticalScrollState.value, state.horizontalScrollState.value) {
@@ -147,6 +152,7 @@ fun NativeScrollbar(
 
     Box(
         modifier = modifier
+            .onGloballyPositioned { viewportBounds = it.boundsInWindow() }
             .onSizeChanged {
                 containerWidth = it.width
                 containerHeight = it.height
@@ -165,10 +171,12 @@ fun NativeScrollbar(
                 .verticalScroll(state.verticalScrollState)
         }
 
-        Box(
-            modifier = scrollModifier.padding(contentPadding),
-            content = content,
-        )
+        CompositionLocalProvider(LocalNativeLazyViewportBounds provides viewportBounds) {
+            Box(
+                modifier = scrollModifier.padding(contentPadding),
+                content = content,
+            )
+        }
 
         AnimatedVisibility(
             visible = showTracks && state.verticalScrollState.maxValue > 0,

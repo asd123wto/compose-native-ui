@@ -58,10 +58,18 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -718,9 +726,11 @@ fun NativeMessageViewport(
     placement: NativeMessagePlacement = NativeMessagePlacement.Top,
     edgePadding: Dp = 12.dp,
     defaultDurationMillis: Long = NativeMessageDefaultDurationMillis,
+    popupLayer: Boolean = false,
 ) {
     var nodes by remember { mutableStateOf(listOf<NativeMessageNode>()) }
     val messageDefaults = NativeThemeDefaults.componentDefaults.message
+    val density = LocalDensity.current
     val resolvedMax = when {
         maxVisible > 0 -> maxVisible
         messageDefaults?.max != null -> messageDefaults.max
@@ -766,94 +776,154 @@ fun NativeMessageViewport(
         nodes = merged
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    if (popupLayer) {
         NativeMessagePlacementRenderOrder.forEach { groupPlacement ->
             val placementNodes = nodes.filter { (it.item.placement ?: placement) == groupPlacement }
             if (placementNodes.isEmpty()) return@forEach
-            val fromBottom = groupPlacement.isBottomPlacement()
-
-            Column(
-                modifier = Modifier
-                    .align(groupPlacement.viewportAlignment())
-                    .padding(groupPlacement.viewportPadding(edgePadding))
-                    .width(width + NativeMessageShadowHorizontalInset * 2),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-                horizontalAlignment = groupPlacement.messageAlignment(),
+            val edgePaddingPx = with(density) { edgePadding.roundToPx() }
+            val topPaddingPx = with(density) { 12.dp.roundToPx() }
+            val bottomPaddingPx = with(density) { 4.dp.roundToPx() }
+            Popup(
+                popupPositionProvider = remember(groupPlacement, edgePaddingPx, topPaddingPx, bottomPaddingPx) {
+                    NativeMessagePopupPositionProvider(
+                        placement = groupPlacement,
+                        edgePaddingPx = edgePaddingPx,
+                        topPaddingPx = topPaddingPx,
+                        bottomPaddingPx = bottomPaddingPx,
+                    )
+                },
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false,
+                    clippingEnabled = false,
+                ),
             ) {
-                placementNodes.forEach { node ->
-                    key(node.item.id) {
-                        val isVisible = node.phase == NativeMessagePhase.Visible
-                        val itemTransitionState = remember { MutableTransitionState(false) }
+                NativeMessagePlacementColumn(
+                    nodes = placementNodes,
+                    groupPlacement = groupPlacement,
+                    width = width,
+                    durationMillis = messageDefaults?.durationMillis,
+                    defaultDurationMillis = defaultDurationMillis,
+                    exitCleanupMillis = exitCleanupMillis,
+                    onDismiss = onDismiss,
+                    onExited = { id -> nodes = nodes.filterNot { it.item.id == id } },
+                )
+            }
+        }
+    } else {
+        Box(modifier = modifier.fillMaxSize()) {
+            NativeMessagePlacementRenderOrder.forEach { groupPlacement ->
+                val placementNodes = nodes.filter { (it.item.placement ?: placement) == groupPlacement }
+                if (placementNodes.isEmpty()) return@forEach
+                NativeMessagePlacementColumn(
+                    nodes = placementNodes,
+                    groupPlacement = groupPlacement,
+                    width = width,
+                    durationMillis = messageDefaults?.durationMillis,
+                    defaultDurationMillis = defaultDurationMillis,
+                    exitCleanupMillis = exitCleanupMillis,
+                    onDismiss = onDismiss,
+                    onExited = { id -> nodes = nodes.filterNot { it.item.id == id } },
+                    modifier = Modifier
+                        .align(groupPlacement.viewportAlignment())
+                        .padding(groupPlacement.viewportPadding(edgePadding)),
+                )
+            }
+        }
+    }
+}
 
-                        LaunchedEffect(isVisible) {
-                            itemTransitionState.targetState = isVisible
-                        }
+@Composable
+private fun NativeMessagePlacementColumn(
+    nodes: List<NativeMessageNode>,
+    groupPlacement: NativeMessagePlacement,
+    width: Dp,
+    durationMillis: Long?,
+    defaultDurationMillis: Long,
+    exitCleanupMillis: Long,
+    onDismiss: (Long) -> Unit,
+    onExited: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val fromBottom = groupPlacement.isBottomPlacement()
 
-                        LaunchedEffect(node.phase, node.item.id) {
-                            if (node.phase == NativeMessagePhase.Exiting) {
-                                node.item.onLeave?.invoke()
-                                delay(exitCleanupMillis)
-                                node.item.onAfterLeave?.invoke()
-                                nodes = nodes.filterNot { it.item.id == node.item.id }
-                            }
-                        }
+    Column(
+        modifier = modifier.width(width + NativeMessageShadowHorizontalInset * 2),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
+        horizontalAlignment = groupPlacement.messageAlignment(),
+    ) {
+        nodes.forEach { node ->
+            key(node.item.id) {
+                val isVisible = node.phase == NativeMessagePhase.Visible
+                val itemTransitionState = remember { MutableTransitionState(false) }
 
-                        AnimatedVisibility(
-                            visibleState = itemTransitionState,
-                            enter = expandVertically(
-                                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
-                                expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                                clip = false,
-                            ) + fadeIn(tween(NativeMessageTransitionMillis, easing = MessageEaseIn)) +
-                                scaleIn(
-                                    animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
-                                    initialScale = 0.85f,
-                                    transformOrigin = NativeMessageTransformOrigin,
-                                ),
-                            exit = shrinkVertically(
-                                animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
-                                shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
-                                clip = false,
-                            ) + fadeOut(tween(NativeMessageTransitionMillis, easing = MessageEaseOut)) +
-                                scaleOut(
-                                    animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
-                                    targetScale = 0.85f,
-                                    transformOrigin = NativeMessageTransformOrigin,
-                                ),
-                            modifier = Modifier,
-                        ) {
-                            NativeMessage(
-                                modifier = Modifier,
-                                content = node.item.content,
-                                title = node.item.title,
-                                type = node.item.type,
-                                closable = node.item.closable,
-                                durationMillis = if (isVisible) {
-                                    node.item.durationMillis ?: messageDefaults?.durationMillis ?: defaultDurationMillis
-                                } else {
-                                    0L
-                                },
-                                visible = true,
-                                showIcon = node.item.showIcon,
-                                keepAliveOnHover = node.item.keepAliveOnHover,
-                                timestampText = node.item.timestampText,
-                                multiline = node.item.multiline,
-                                maxLines = node.item.maxLines,
-                                icon = node.item.icon,
-                                spinProps = node.item.spinProps,
-                                renderContent = node.item.renderContent,
-                                renderMessage = node.item.renderMessage,
-                                placement = groupPlacement,
-                                animateVisibility = false,
-                                onClose = node.item.onClose,
-                                onRequestClose = {
-                                    if (node.phase == NativeMessagePhase.Visible) {
-                                        onDismiss(node.item.id)
-                                    }
-                                },
-                            )
-                        }
+                LaunchedEffect(isVisible) {
+                    itemTransitionState.targetState = isVisible
+                }
+
+                LaunchedEffect(node.phase, node.item.id) {
+                    if (node.phase == NativeMessagePhase.Exiting) {
+                        node.item.onLeave?.invoke()
+                        delay(exitCleanupMillis)
+                        node.item.onAfterLeave?.invoke()
+                        onExited(node.item.id)
                     }
+                }
+
+                AnimatedVisibility(
+                    visibleState = itemTransitionState,
+                    enter = expandVertically(
+                        animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                        expandFrom = if (fromBottom) Alignment.Bottom else Alignment.Top,
+                        clip = false,
+                    ) + fadeIn(tween(NativeMessageTransitionMillis, easing = MessageEaseIn)) +
+                        scaleIn(
+                            animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                            initialScale = 0.85f,
+                            transformOrigin = NativeMessageTransformOrigin,
+                        ),
+                    exit = shrinkVertically(
+                        animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                        shrinkTowards = if (fromBottom) Alignment.Bottom else Alignment.Top,
+                        clip = false,
+                    ) + fadeOut(tween(NativeMessageTransitionMillis, easing = MessageEaseOut)) +
+                        scaleOut(
+                            animationSpec = tween(NativeMessageTransitionMillis, easing = MessageEaseInOut),
+                            targetScale = 0.85f,
+                            transformOrigin = NativeMessageTransformOrigin,
+                        ),
+                ) {
+                    NativeMessage(
+                        modifier = Modifier,
+                        content = node.item.content,
+                        title = node.item.title,
+                        type = node.item.type,
+                        closable = node.item.closable,
+                        durationMillis = if (isVisible) {
+                            node.item.durationMillis ?: durationMillis ?: defaultDurationMillis
+                        } else {
+                            0L
+                        },
+                        visible = true,
+                        showIcon = node.item.showIcon,
+                        keepAliveOnHover = node.item.keepAliveOnHover,
+                        timestampText = node.item.timestampText,
+                        multiline = node.item.multiline,
+                        maxLines = node.item.maxLines,
+                        icon = node.item.icon,
+                        spinProps = node.item.spinProps,
+                        renderContent = node.item.renderContent,
+                        renderMessage = node.item.renderMessage,
+                        placement = groupPlacement,
+                        animateVisibility = false,
+                        onClose = node.item.onClose,
+                        onRequestClose = {
+                            if (node.phase == NativeMessagePhase.Visible) {
+                                onDismiss(node.item.id)
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -864,6 +934,38 @@ private fun NativeMessagePlacement.isBottomPlacement(): Boolean {
     return this == NativeMessagePlacement.Bottom ||
         this == NativeMessagePlacement.BottomLeft ||
         this == NativeMessagePlacement.BottomRight
+}
+
+private class NativeMessagePopupPositionProvider(
+    private val placement: NativeMessagePlacement,
+    private val edgePaddingPx: Int,
+    private val topPaddingPx: Int,
+    private val bottomPaddingPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val preferredX = when (placement) {
+            NativeMessagePlacement.TopLeft,
+            NativeMessagePlacement.BottomLeft -> edgePaddingPx
+            NativeMessagePlacement.TopRight,
+            NativeMessagePlacement.BottomRight -> windowSize.width - popupContentSize.width - edgePaddingPx
+            NativeMessagePlacement.Top,
+            NativeMessagePlacement.Bottom -> (windowSize.width - popupContentSize.width) / 2
+        }
+        val preferredY = if (placement.isBottomPlacement()) {
+            windowSize.height - popupContentSize.height - bottomPaddingPx
+        } else {
+            topPaddingPx
+        }
+        return IntOffset(
+            x = preferredX.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            y = preferredY.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0)),
+        )
+    }
 }
 
 private fun NativeMessagePlacement.viewportAlignment(): Alignment {

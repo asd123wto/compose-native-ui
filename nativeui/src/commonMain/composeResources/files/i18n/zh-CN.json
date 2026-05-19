@@ -75,5 +75,30 @@
     "clearAll": "清除",
     "total": "共 {count} 项",
     "selected": "已选 {count} 项"
+  },
+  "upload": {
+    "buttonText": "上传文件",
+    "fileDialogTitle": "选择文件",
+    "dragText": "点击或者拖动文件到该区域来上传",
+    "dragHint": "请不要上传敏感数据",
+    "canceled": "已取消",
+    "rejectAccept": "文件类型不匹配",
+    "rejectMaxSize": "文件过大",
+    "rejectMaxCount": "文件数量超过限制",
+    "rejectDuplicate": "文件已存在",
+    "rejectBeforeUpload": "上传前校验未通过",
+    "requestMissing": "未配置上传请求"
+  },
+  "image": {
+    "tipPrevious": "上一张（←）",
+    "tipNext": "下一张（→）",
+    "tipCounterclockwise": "向左旋转",
+    "tipClockwise": "向右旋转",
+    "tipOriginalSize": "缩放到原始尺寸",
+    "tipZoomOut": "缩小",
+    "tipZoomIn": "放大",
+    "tipDownload": "下载",
+    "tipClose": "关闭",
+    "loadError": "图片加载失败"
   }
 }

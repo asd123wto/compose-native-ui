@@ -334,6 +334,10 @@ data class NativeLocale(
         get() = t("transfer.unselectAll", fallback = "取消全选")
     val transferClearAllText: String
         get() = t("transfer.clearAll", fallback = "清除")
+    val uploadButtonText: String
+        get() = t("upload.buttonText", fallback = "上传文件")
+    val uploadFileDialogTitle: String
+        get() = t("upload.fileDialogTitle", fallback = "选择文件")
     val date: NativeDateLocale
         get() = NativeDateLocale(bundle)
 

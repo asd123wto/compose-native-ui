@@ -433,6 +433,21 @@ data class NativeTransferTokens(
 )
 
 @Immutable
+data class NativeUploadTokens(
+    val draggerBackground: Color,
+    val draggerBorder: Color,
+    val draggerBorderHover: Color,
+    val itemHover: Color,
+    val itemHoverError: Color,
+    val itemText: Color,
+    val itemTextError: Color,
+    val itemTextSuccess: Color,
+    val itemIcon: Color,
+    val imageCardBorder: Color,
+    val imageCardBorderError: Color,
+)
+
+@Immutable
 data class NativeScrollbarTokens(
     val width: Dp,
     val height: Dp,
@@ -484,6 +499,7 @@ data class NativeSemanticTokens(
     val split: NativeSplitTokens,
     val tree: NativeTreeTokens,
     val transfer: NativeTransferTokens,
+    val upload: NativeUploadTokens,
     val scrollbar: NativeScrollbarTokens,
     val card: NativeCardTokens,
     val skeleton: NativeSkeletonTokens,

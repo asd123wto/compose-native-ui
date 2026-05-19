@@ -75,5 +75,30 @@
     "clearAll": "Clear",
     "total": "Total {count} items",
     "selected": "{count} items selected"
+  },
+  "upload": {
+    "buttonText": "Upload File",
+    "fileDialogTitle": "Choose File",
+    "dragText": "Click or drag file to this area to upload",
+    "dragHint": "Do not upload sensitive data",
+    "canceled": "Canceled",
+    "rejectAccept": "File type does not match",
+    "rejectMaxSize": "File is too large",
+    "rejectMaxCount": "File count exceeds the limit",
+    "rejectDuplicate": "File already exists",
+    "rejectBeforeUpload": "beforeUpload rejected the file",
+    "requestMissing": "No upload request configured"
+  },
+  "image": {
+    "tipPrevious": "Previous picture (←)",
+    "tipNext": "Next picture (→)",
+    "tipCounterclockwise": "Rotate counterclockwise",
+    "tipClockwise": "Rotate clockwise",
+    "tipOriginalSize": "Zoom to original size",
+    "tipZoomOut": "Zoom out",
+    "tipZoomIn": "Zoom in",
+    "tipDownload": "Download",
+    "tipClose": "Close",
+    "loadError": "Failed to load image"
   }
 }

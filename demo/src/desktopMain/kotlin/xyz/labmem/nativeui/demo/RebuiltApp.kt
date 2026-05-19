@@ -103,6 +103,8 @@ private const val PAGE_FORM = "form"
 private const val PAGE_SELECT = "select"
 private const val PAGE_TRANSFER = "transfer"
 private const val PAGE_TREE_SELECT = "tree-select"
+private const val PAGE_UPLOAD = "upload"
+private const val PAGE_IMAGE = "image"
 private const val PAGE_SWITCH = "switch"
 private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_RADIO = "radio"
@@ -170,7 +172,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_TIME_PICKER, "时间选择器 Time Picker"),
             sidebarMenuItem(PAGE_TRANSFER, "穿梭框 Transfer"),
             sidebarMenuItem(PAGE_TREE_SELECT, "树型选择 Tree Select"),
-            sidebarMenuItem("upload", "上传 Upload", available = false),
+            sidebarMenuItem(PAGE_UPLOAD, "上传 Upload"),
         ),
     ),
     NativeMenuGroupOption(
@@ -184,7 +186,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("descriptions", "描述 Descriptions", available = false),
             sidebarMenuItem("empty", "空状态 Empty", available = false),
             sidebarMenuItem("equation", "公式 Equation", available = false),
-            sidebarMenuItem("image", "图像 Image", available = false),
+            sidebarMenuItem(PAGE_IMAGE, "图像 Image"),
             sidebarMenuItem("list", "列表 List", available = false),
             sidebarMenuItem("log", "日志 Log", available = false),
             sidebarMenuItem("number-animation", "数字动画 Number Animation", available = false),
@@ -497,6 +499,7 @@ fun RebuiltApp(
                 modifier = Modifier.fillMaxSize(),
                 width = 720.dp,
                 edgePadding = 12.dp,
+                popupLayer = true,
             )
 
             if (notificationHostState != null) {
@@ -937,8 +940,10 @@ private fun isLazyDocPage(pageKey: String): Boolean {
         pageKey == PAGE_DISCRETE ||
         pageKey == PAGE_SCROLLBAR ||
         pageKey == PAGE_VIRTUAL_LIST ||
+        pageKey == PAGE_IMAGE ||
         pageKey == PAGE_TRANSFER ||
-        pageKey == PAGE_TREE_SELECT
+        pageKey == PAGE_TREE_SELECT ||
+        pageKey == PAGE_UPLOAD
 }
 
 @Composable
@@ -979,6 +984,11 @@ private fun RenderDocPage(
             PAGE_SELECT -> SelectPageAdvanced()
             PAGE_TRANSFER -> TransferPageAdvanced()
             PAGE_TREE_SELECT -> TreeSelectPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_UPLOAD -> UploadPageAdvanced(
+                onPushMessage = onPushMessage,
+                notificationHostState = notificationHostState,
+            )
+            PAGE_IMAGE -> ImagePageAdvanced(onPushMessage = onPushMessage)
             PAGE_SWITCH -> SwitchPageAdvanced()
             PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RADIO -> RadioPageAdvanced()

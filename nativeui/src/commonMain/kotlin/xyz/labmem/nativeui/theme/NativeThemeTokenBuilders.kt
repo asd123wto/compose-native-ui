@@ -721,6 +721,22 @@ internal fun buildTransferTokens(palette: NativePalette): NativeTransferTokens {
     )
 }
 
+internal fun buildUploadTokens(palette: NativePalette): NativeUploadTokens {
+    return NativeUploadTokens(
+        draggerBackground = palette.cardAlt,
+        draggerBorder = palette.border,
+        draggerBorderHover = palette.primary,
+        itemHover = palette.cardPressed,
+        itemHoverError = palette.error.copy(alpha = if (palette.isDark) 0.12f else 0.06f),
+        itemText = palette.textMuted,
+        itemTextError = palette.error,
+        itemTextSuccess = palette.success,
+        itemIcon = palette.textMuted,
+        imageCardBorder = palette.border,
+        imageCardBorderError = palette.error,
+    )
+}
+
 internal fun buildScrollbarTokens(palette: NativePalette): NativeScrollbarTokens {
     return NativeScrollbarTokens(
         width = 5.dp,
@@ -776,6 +792,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         split = buildSplitTokens(palette),
         tree = buildTreeTokens(palette),
         transfer = buildTransferTokens(palette),
+        upload = buildUploadTokens(palette),
         scrollbar = buildScrollbarTokens(palette),
         card = buildCardTokens(palette),
         skeleton = buildSkeletonTokens(palette),

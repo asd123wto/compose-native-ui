@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -950,25 +951,30 @@ fun NativeButton(
             ) {
             if (effectiveCircle) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    when {
-                        loading -> NativeButtonSpinner(size = iconSize, color = foreground, spinProps = spinProps)
-                        content != null -> Row(
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically,
-                            content = content,
-                        )
-                        icon != null -> icon()
-                        leading != null -> leading()
-                        text.isNotEmpty() -> Text(
-                        text = text,
-                        color = foreground,
-                        fontWeight = labelFontWeight,
-                        fontSize = labelFontSize,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                        trailing != null -> trailing()
+                    CompositionLocalProvider(
+                        LocalNativeButtonContentColor provides foreground,
+                        LocalContentColor provides foreground,
+                    ) {
+                        when {
+                            loading -> NativeButtonSpinner(size = iconSize, color = foreground, spinProps = spinProps)
+                            content != null -> Row(
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                                content = content,
+                            )
+                            icon != null -> icon()
+                            leading != null -> leading()
+                            text.isNotEmpty() -> Text(
+                                text = text,
+                                color = foreground,
+                                fontWeight = labelFontWeight,
+                                fontSize = labelFontSize,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            trailing != null -> trailing()
+                        }
                     }
                 }
             } else {
@@ -1106,7 +1112,10 @@ private fun NativeButtonVisualSlot(
                 if (isLoading) {
                     NativeButtonSpinner(size = iconSize, color = foreground, spinProps = spinProps)
                 } else {
-                    CompositionLocalProvider(LocalNativeButtonContentColor provides foreground) {
+                    CompositionLocalProvider(
+                        LocalNativeButtonContentColor provides foreground,
+                        LocalContentColor provides foreground,
+                    ) {
                         content?.invoke()
                     }
                 }
