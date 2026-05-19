@@ -89,6 +89,7 @@ private const val PAGE_BUTTON = "button"
 private const val PAGE_CARD = "card"
 private const val PAGE_TAG = "tag"
 private const val PAGE_INPUT = "input"
+private const val PAGE_INPUT_OTP = "input-otp"
 private const val PAGE_INPUT_NUMBER = "input-number"
 private const val PAGE_SLIDER = "slider"
 private const val PAGE_AUTO_COMPLETE = "auto-complete"
@@ -163,7 +164,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_FORM, "表单 Form"),
             sidebarMenuItem(PAGE_INPUT, "文本输入 Input"),
             sidebarMenuItem(PAGE_INPUT_NUMBER, "数字输入 Input Number"),
-            sidebarMenuItem("input-otp", "验证码 Input OTP", available = false),
+            sidebarMenuItem(PAGE_INPUT_OTP, "验证码 Input OTP"),
             sidebarMenuItem(PAGE_MENTION, "提及 Mention"),
             sidebarMenuItem(PAGE_RADIO, "单选框 Radio"),
             sidebarMenuItem(PAGE_RATE, "评分 Rate"),
@@ -945,7 +946,8 @@ private fun isLazyDocPage(pageKey: String): Boolean {
         pageKey == PAGE_TRANSFER ||
         pageKey == PAGE_TREE_SELECT ||
         pageKey == PAGE_UPLOAD ||
-        pageKey == PAGE_DYNAMIC_INPUT
+        pageKey == PAGE_DYNAMIC_INPUT ||
+        pageKey == PAGE_INPUT_OTP
 }
 
 @Composable
@@ -973,6 +975,7 @@ private fun RenderDocPage(
             PAGE_TAG -> TagPageAdvanced(onPushMessage = onPushMessage)
             PAGE_INPUT -> InputPageAdvanced(onPushMessage = onPushMessage)
             PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_INPUT_OTP -> InputOtpPageAdvanced(onPushMessage = onPushMessage)
             PAGE_SLIDER -> SliderPageAdvanced()
             PAGE_AUTO_COMPLETE -> AutoCompletePageAdvanced()
             PAGE_CASCADER -> CascaderPageAdvanced()
