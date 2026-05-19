@@ -24,9 +24,9 @@
 ## 技术栈
 
 - Kotlin `2.2.20`
-- Compose Plugin `1.10.3`
+- Compose Plugin `1.11.0`
 - Compose Multiplatform Desktop
-- Coroutines `1.10.1`
+- Coroutines `1.11.0`
 
 ## 本地运行
 

@@ -96,6 +96,7 @@ private const val PAGE_CASCADER = "cascader"
 private const val PAGE_COLOR_PICKER = "color-picker"
 private const val PAGE_DATE_PICKER = "date-picker"
 private const val PAGE_TIME_PICKER = "time-picker"
+private const val PAGE_DYNAMIC_INPUT = "dynamic-input"
 private const val PAGE_DYNAMIC_TAGS = "dynamic-tags"
 private const val PAGE_MENTION = "mention"
 private const val PAGE_RATE = "rate"
@@ -157,7 +158,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_COLOR_PICKER, "颜色选择器 Color Picker"),
             sidebarMenuItem(PAGE_CHECKBOX, "复选框 Checkbox"),
             sidebarMenuItem(PAGE_DATE_PICKER, "日期选择器 Date Picker"),
-            sidebarMenuItem("dynamic-input", "动态输入 Dynamic Input", available = false),
+            sidebarMenuItem(PAGE_DYNAMIC_INPUT, "动态录入 Dynamic Input"),
             sidebarMenuItem(PAGE_DYNAMIC_TAGS, "动态标签 Dynamic Tags"),
             sidebarMenuItem(PAGE_FORM, "表单 Form"),
             sidebarMenuItem(PAGE_INPUT, "文本输入 Input"),
@@ -943,7 +944,8 @@ private fun isLazyDocPage(pageKey: String): Boolean {
         pageKey == PAGE_IMAGE ||
         pageKey == PAGE_TRANSFER ||
         pageKey == PAGE_TREE_SELECT ||
-        pageKey == PAGE_UPLOAD
+        pageKey == PAGE_UPLOAD ||
+        pageKey == PAGE_DYNAMIC_INPUT
 }
 
 @Composable
@@ -977,6 +979,7 @@ private fun RenderDocPage(
             PAGE_COLOR_PICKER -> ColorPickerPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DATE_PICKER -> DatePickerPageAdvanced(onPushMessage = onPushMessage)
             PAGE_TIME_PICKER -> TimePickerPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_DYNAMIC_INPUT -> DynamicInputPageAdvanced()
             PAGE_DYNAMIC_TAGS -> DynamicTagsPageAdvanced()
             PAGE_MENTION -> MentionPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RATE -> RatePageAdvanced()

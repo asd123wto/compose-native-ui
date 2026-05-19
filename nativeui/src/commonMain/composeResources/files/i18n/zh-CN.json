@@ -76,6 +76,9 @@
     "total": "共 {count} 项",
     "selected": "已选 {count} 项"
   },
+  "dynamicInput": {
+    "create": "添加"
+  },
   "upload": {
     "buttonText": "上传文件",
     "fileDialogTitle": "选择文件",

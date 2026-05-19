@@ -185,6 +185,11 @@ data class NativeSizeComponentDefaults(
 )
 
 @Immutable
+data class NativeDynamicInputDefaults(
+    val buttonSize: NativeSize? = null,
+)
+
+@Immutable
 data class NativeComponentDefaults(
     val button: NativeButtonDefaults? = null,
     val input: NativeInputDefaults? = null,
@@ -202,6 +207,7 @@ data class NativeComponentDefaults(
     val radio: NativeSizeComponentDefaults? = null,
     val switch: NativeSizeComponentDefaults? = null,
     val slider: NativeSizeComponentDefaults? = null,
+    val dynamicInput: NativeDynamicInputDefaults? = null,
     val dynamicTags: NativeSizeComponentDefaults? = null,
     val colorPicker: NativeSizeComponentDefaults? = null,
     val rate: NativeSizeComponentDefaults? = null,
@@ -338,6 +344,8 @@ data class NativeLocale(
         get() = t("upload.buttonText", fallback = "上传文件")
     val uploadFileDialogTitle: String
         get() = t("upload.fileDialogTitle", fallback = "选择文件")
+    val dynamicInputCreateText: String
+        get() = t("dynamicInput.create", fallback = "添加")
     val date: NativeDateLocale
         get() = NativeDateLocale(bundle)
 
@@ -558,6 +566,7 @@ internal fun NativeComponentDefaults.merge(other: NativeComponentDefaults?): Nat
         radio = radio.merge(other.radio),
         switch = switch.merge(other.switch),
         slider = slider.merge(other.slider),
+        dynamicInput = dynamicInput.merge(other.dynamicInput),
         dynamicTags = dynamicTags.merge(other.dynamicTags),
         colorPicker = colorPicker.merge(other.colorPicker),
         rate = rate.merge(other.rate),
@@ -574,6 +583,12 @@ private fun NativeButtonDefaults?.merge(other: NativeButtonDefaults?): NativeBut
         bordered = other.bordered ?: bordered,
         strong = other.strong ?: strong,
     )
+}
+
+private fun NativeDynamicInputDefaults?.merge(other: NativeDynamicInputDefaults?): NativeDynamicInputDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(buttonSize = other.buttonSize ?: buttonSize)
 }
 
 private fun NativeInputDefaults?.merge(other: NativeInputDefaults?): NativeInputDefaults? {

@@ -637,7 +637,6 @@ fun NativeButton(
     val showHoverTagPopover = !tag.isNullOrBlank() && tagOnHover && (hoveredActual || pressedActual)
     val showInlineTag = !tag.isNullOrBlank() && !tagOnHover && !effectiveCircle
     val shouldDashedBorder = dashed &&
-        resolvedLevel != NativeButtonLevel.Ghost &&
         resolvedLevel != NativeButtonLevel.Quaternary &&
         resolvedLevel != NativeButtonLevel.Text &&
         borderColor.alpha > 0f
@@ -1040,7 +1039,12 @@ fun NativeButton(
                     }
 
                     if (content != null) {
-                        content()
+                        CompositionLocalProvider(
+                            LocalNativeButtonContentColor provides foreground,
+                            LocalContentColor provides foreground,
+                        ) {
+                            content()
+                        }
                     } else if (text.isNotEmpty()) {
                         Text(
                             text = text,

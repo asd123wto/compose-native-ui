@@ -76,6 +76,9 @@
     "total": "Total {count} items",
     "selected": "{count} items selected"
   },
+  "dynamicInput": {
+    "create": "Add"
+  },
   "upload": {
     "buttonText": "Upload File",
     "fileDialogTitle": "Choose File",
