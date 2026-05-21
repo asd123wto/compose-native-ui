@@ -88,6 +88,9 @@ private const val PAGE_SPLIT = "split"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_CARD = "card"
 private const val PAGE_TAG = "tag"
+private const val PAGE_EMPTY = "empty"
+private const val PAGE_ELLIPSIS = "ellipsis"
+private const val PAGE_TOOLTIP = "tooltip"
 private const val PAGE_INPUT = "input"
 private const val PAGE_INPUT_OTP = "input-otp"
 private const val PAGE_INPUT_NUMBER = "input-number"
@@ -140,7 +143,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("collapse", "折叠面板 Collapse", available = false),
             sidebarMenuItem("divider", "分割线 Divider", available = false),
             sidebarMenuItem(PAGE_DROPDOWN, "下拉菜单 Dropdown"),
-            sidebarMenuItem("ellipsis", "文本省略 Ellipsis", available = false),
+            sidebarMenuItem(PAGE_ELLIPSIS, "文本省略 Ellipsis"),
             sidebarMenuItem("gradient-text", "渐变文字 Gradient Text", available = false),
             sidebarMenuItem(PAGE_ICON, "图标 Icon"),
             sidebarMenuItem("page-header", "页头 PageHeader", available = false),
@@ -186,7 +189,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("code", "代码 Code", available = false),
             sidebarMenuItem("data-table", "数据表格 Data Table", available = false),
             sidebarMenuItem("descriptions", "描述 Descriptions", available = false),
-            sidebarMenuItem("empty", "空状态 Empty", available = false),
+            sidebarMenuItem(PAGE_EMPTY, "空状态 Empty"),
             sidebarMenuItem("equation", "公式 Equation", available = false),
             sidebarMenuItem(PAGE_IMAGE, "图像 Image"),
             sidebarMenuItem("list", "列表 List", available = false),
@@ -238,7 +241,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("result", "结果页 Result", available = false),
             sidebarMenuItem(PAGE_SKELETON, "骨架屏 Skeleton"),
             sidebarMenuItem(PAGE_SPIN, "加载 Spin"),
-            sidebarMenuItem("tooltip", "文字提示 Tooltip", available = false),
+            sidebarMenuItem(PAGE_TOOLTIP, "文字提示 Tooltip"),
         ),
     ),
     NativeMenuGroupOption(
@@ -973,6 +976,9 @@ private fun RenderDocPage(
             PAGE_BUTTON -> ButtonPageAdvanced()
             PAGE_CARD -> CardPageAdvanced()
             PAGE_TAG -> TagPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_EMPTY -> EmptyPageAdvanced()
+            PAGE_ELLIPSIS -> EllipsisPageAdvanced()
+            PAGE_TOOLTIP -> TooltipPageAdvanced(onPushMessage = onPushMessage)
             PAGE_INPUT -> InputPageAdvanced(onPushMessage = onPushMessage)
             PAGE_INPUT_NUMBER -> InputNumberPageAdvanced(onPushMessage = onPushMessage)
             PAGE_INPUT_OTP -> InputOtpPageAdvanced(onPushMessage = onPushMessage)

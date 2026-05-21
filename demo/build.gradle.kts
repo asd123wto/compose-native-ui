@@ -35,6 +35,16 @@ kotlin {
                 implementation(project(":nativeXIcons"))
             }
         }
+        val commonTest by getting {
+            dependencies {
+                implementation(libs.kotlin.test)
+            }
+        }
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.kotlin.test.junit)
+            }
+        }
     }
 }
 

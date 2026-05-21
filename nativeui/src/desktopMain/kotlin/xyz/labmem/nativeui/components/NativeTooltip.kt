@@ -36,17 +36,61 @@ import androidx.compose.ui.window.PopupPositionProvider
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 enum class NativeTooltipPlacement {
+    TopStart,
+    Top,
+    TopEnd,
+    RightStart,
+    Right,
+    RightEnd,
+    BottomStart,
+    Bottom,
+    BottomEnd,
+    LeftStart,
+    Left,
+    LeftEnd,
+}
+
+enum class NativeTooltipTrigger {
+    Hover,
+    Click,
+    Manual,
+}
+
+private fun NativeTooltipPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
+    NativeTooltipPlacement.TopStart -> NativePopupPlacement.TopStart
+    NativeTooltipPlacement.Top -> NativePopupPlacement.Top
+    NativeTooltipPlacement.TopEnd -> NativePopupPlacement.TopEnd
+    NativeTooltipPlacement.RightStart -> NativePopupPlacement.RightStart
+    NativeTooltipPlacement.Right -> NativePopupPlacement.Right
+    NativeTooltipPlacement.RightEnd -> NativePopupPlacement.RightEnd
+    NativeTooltipPlacement.BottomStart -> NativePopupPlacement.BottomStart
+    NativeTooltipPlacement.Bottom -> NativePopupPlacement.Bottom
+    NativeTooltipPlacement.BottomEnd -> NativePopupPlacement.BottomEnd
+    NativeTooltipPlacement.LeftStart -> NativePopupPlacement.LeftStart
+    NativeTooltipPlacement.Left -> NativePopupPlacement.Left
+    NativeTooltipPlacement.LeftEnd -> NativePopupPlacement.LeftEnd
+}
+
+private fun NativeTooltipPlacement.side(): NativeTooltipSide = when (this) {
+    NativeTooltipPlacement.TopStart,
+    NativeTooltipPlacement.Top,
+    NativeTooltipPlacement.TopEnd -> NativeTooltipSide.Top
+    NativeTooltipPlacement.RightStart,
+    NativeTooltipPlacement.Right,
+    NativeTooltipPlacement.RightEnd -> NativeTooltipSide.Right
+    NativeTooltipPlacement.BottomStart,
+    NativeTooltipPlacement.Bottom,
+    NativeTooltipPlacement.BottomEnd -> NativeTooltipSide.Bottom
+    NativeTooltipPlacement.LeftStart,
+    NativeTooltipPlacement.Left,
+    NativeTooltipPlacement.LeftEnd -> NativeTooltipSide.Left
+}
+
+private enum class NativeTooltipSide {
     Top,
     Right,
     Bottom,
     Left,
-}
-
-private fun NativeTooltipPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
-    NativeTooltipPlacement.Top -> NativePopupPlacement.Top
-    NativeTooltipPlacement.Right -> NativePopupPlacement.Right
-    NativeTooltipPlacement.Bottom -> NativePopupPlacement.Bottom
-    NativeTooltipPlacement.Left -> NativePopupPlacement.Left
 }
 
 @Composable
@@ -55,9 +99,10 @@ fun NativeTooltip(
     modifier: Modifier = Modifier,
     disabled: Boolean = false,
     show: Boolean? = null,
+    trigger: NativeTooltipTrigger = NativeTooltipTrigger.Hover,
     placement: NativeTooltipPlacement = NativeTooltipPlacement.Top,
     arrow: Boolean = true,
-    maxWidth: Dp = 320.dp,
+    maxWidth: Dp = 480.dp,
     onShowChange: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -65,6 +110,7 @@ fun NativeTooltip(
         modifier = modifier,
         disabled = disabled,
         show = show,
+        trigger = trigger,
         placement = placement,
         arrow = arrow,
         maxWidth = maxWidth,
@@ -86,9 +132,10 @@ fun NativeTooltip(
     modifier: Modifier = Modifier,
     disabled: Boolean = false,
     show: Boolean? = null,
+    trigger: NativeTooltipTrigger = NativeTooltipTrigger.Hover,
     placement: NativeTooltipPlacement = NativeTooltipPlacement.Top,
     arrow: Boolean = true,
-    maxWidth: Dp = 320.dp,
+    maxWidth: Dp = 480.dp,
     onShowChange: ((Boolean) -> Unit)? = null,
     tooltip: @Composable () -> Unit,
     content: @Composable () -> Unit,
@@ -102,10 +149,17 @@ fun NativeTooltip(
         onShowChange?.invoke(next)
     }
 
-    Box(
-        modifier = modifier
+    val triggerModifier = when (trigger) {
+        NativeTooltipTrigger.Hover -> modifier
             .onPointerEvent(PointerEventType.Enter) { setShow(true) }
-            .onPointerEvent(PointerEventType.Exit) { setShow(false) },
+            .onPointerEvent(PointerEventType.Exit) { setShow(false) }
+        NativeTooltipTrigger.Click -> modifier
+            .onPointerEvent(PointerEventType.Press) { setShow(!mergedShow) }
+        NativeTooltipTrigger.Manual -> modifier
+    }
+
+    Box(
+        modifier = triggerModifier,
     ) {
         content()
         if (!disabled && mergedShow) {
@@ -117,9 +171,10 @@ fun NativeTooltip(
                         gap = if (arrow) 8 else 4,
                     )
                 },
-                focusable = false,
+                focusable = trigger == NativeTooltipTrigger.Click,
                 dismissOnBackPress = false,
-                dismissOnClickOutside = false,
+                dismissOnClickOutside = trigger == NativeTooltipTrigger.Click,
+                onDismissRequest = { setShow(false) },
                 exitDurationMillis = 0,
             ) {
                 NativeTooltipPanel(
@@ -142,6 +197,7 @@ private fun NativeTooltipPanel(
 ) {
     val panelColor = Color(0xFF1F2225)
     val shape = RoundedCornerShape(NativeThemeDefaults.metrics.radiusSmall)
+    val side = placement.side()
     val body: @Composable () -> Unit = {
         Box(
             modifier = Modifier
@@ -157,20 +213,20 @@ private fun NativeTooltipPanel(
         if (arrow) NativeTooltipArrow(placement = placement, color = panelColor)
     }
 
-    when (placement) {
-        NativeTooltipPlacement.Top -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    when (side) {
+        NativeTooltipSide.Top -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             body()
             arrowView()
         }
-        NativeTooltipPlacement.Bottom -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        NativeTooltipSide.Bottom -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             arrowView()
             body()
         }
-        NativeTooltipPlacement.Left -> Row(verticalAlignment = Alignment.CenterVertically) {
+        NativeTooltipSide.Left -> Row(verticalAlignment = Alignment.CenterVertically) {
             body()
             arrowView()
         }
-        NativeTooltipPlacement.Right -> Row(verticalAlignment = Alignment.CenterVertically) {
+        NativeTooltipSide.Right -> Row(verticalAlignment = Alignment.CenterVertically) {
             arrowView()
             body()
         }
@@ -182,31 +238,32 @@ private fun NativeTooltipArrow(
     placement: NativeTooltipPlacement,
     color: Color,
 ) {
-    val modifier = when (placement) {
-        NativeTooltipPlacement.Top,
-        NativeTooltipPlacement.Bottom -> Modifier.size(10.dp, 5.dp)
-        NativeTooltipPlacement.Left,
-        NativeTooltipPlacement.Right -> Modifier.size(5.dp, 10.dp)
+    val side = placement.side()
+    val modifier = when (side) {
+        NativeTooltipSide.Top,
+        NativeTooltipSide.Bottom -> Modifier.size(10.dp, 5.dp)
+        NativeTooltipSide.Left,
+        NativeTooltipSide.Right -> Modifier.size(5.dp, 10.dp)
     }
     Canvas(modifier = modifier) {
         val path = Path().apply {
-            when (placement) {
-                NativeTooltipPlacement.Top -> {
+            when (side) {
+                NativeTooltipSide.Top -> {
                     moveTo(0f, 0f)
                     lineTo(size.width / 2f, size.height)
                     lineTo(size.width, 0f)
                 }
-                NativeTooltipPlacement.Bottom -> {
+                NativeTooltipSide.Bottom -> {
                     moveTo(0f, size.height)
                     lineTo(size.width / 2f, 0f)
                     lineTo(size.width, size.height)
                 }
-                NativeTooltipPlacement.Left -> {
+                NativeTooltipSide.Left -> {
                     moveTo(0f, 0f)
                     lineTo(size.width, size.height / 2f)
                     lineTo(0f, size.height)
                 }
-                NativeTooltipPlacement.Right -> {
+                NativeTooltipSide.Right -> {
                     moveTo(size.width, 0f)
                     lineTo(0f, size.height / 2f)
                     lineTo(size.width, size.height)
