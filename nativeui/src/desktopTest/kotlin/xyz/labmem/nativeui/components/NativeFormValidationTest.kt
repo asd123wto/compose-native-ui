@@ -40,6 +40,33 @@ class NativeFormValidationTest {
     }
 
     @Test
+    fun shouldRuleBeAppliedRunsAfterTriggerFiltering() = runBlocking {
+        val visitedKeys = mutableListOf<String?>()
+        val rules = listOf(
+            NativeFormRule(key = "manual", required = true, message = "manual"),
+            NativeFormRule(key = "blur", required = true, trigger = setOf(NativeFormTrigger.Blur), message = "blur"),
+            NativeFormRule(key = "input", required = true, trigger = setOf(NativeFormTrigger.Input), message = "input"),
+        )
+
+        val result = validateNativeFormRules(
+            value = "",
+            path = "name",
+            label = "Name",
+            rules = rules,
+            validateMessages = NativeFormValidateMessages(),
+            trigger = NativeFormTrigger.Input,
+            first = false,
+            shouldRuleBeApplied = { rule ->
+                visitedKeys += rule.key
+                true
+            },
+        )
+
+        assertEquals(listOf<String?>("input"), visitedKeys)
+        assertEquals(listOf("input"), result.errors.map { it.message })
+    }
+
+    @Test
     fun rulesSupportNativeUiConstraintSet() = runBlocking {
         val rules = listOf(
             NativeFormRule(len = 4, message = "len"),
@@ -78,6 +105,84 @@ class NativeFormValidationTest {
     }
 
     @Test
+    fun transformIsAppliedBeforeBuiltInAndCustomValidators() = runBlocking {
+        val builtInResult = validateNativeFormRules(
+            value = " ab ",
+            path = "code",
+            label = "Code",
+            rules = listOf(
+                NativeFormRule(
+                    transform = { it?.toString()?.trim() },
+                    len = 2,
+                    message = "len",
+                ),
+            ),
+            validateMessages = NativeFormValidateMessages(),
+            trigger = null,
+            first = false,
+            shouldRuleBeApplied = null,
+        )
+        val customResult = validateNativeFormRules(
+            value = " ok ",
+            path = "code",
+            label = "Code",
+            rules = listOf(
+                NativeFormRule(
+                    transform = { it?.toString()?.trim() },
+                    message = "custom",
+                    validator = { _, value -> value == "ok" },
+                ),
+            ),
+            validateMessages = NativeFormValidateMessages(),
+            trigger = null,
+            first = false,
+            shouldRuleBeApplied = null,
+        )
+
+        assertTrue(builtInResult.valid)
+        assertTrue(customResult.valid)
+    }
+
+    @Test
+    fun firstStopsAfterFirstValidationIssue() = runBlocking {
+        val result = validateNativeFormRules(
+            value = "",
+            path = "name",
+            label = "Name",
+            rules = listOf(
+                NativeFormRule(required = true, message = "required"),
+                NativeFormRule(required = true, message = "second"),
+            ),
+            validateMessages = NativeFormValidateMessages(),
+            trigger = null,
+            first = true,
+            shouldRuleBeApplied = null,
+        )
+
+        assertEquals(listOf("required"), result.errors.map { it.message })
+    }
+
+    @Test
+    fun errorRulesTakePrecedenceOverEarlierWarningsWhenFirstEnabled() = runBlocking {
+        val result = validateNativeFormRules(
+            value = "",
+            path = "name",
+            label = "Name",
+            rules = listOf(
+                NativeFormRule(required = true, level = NativeFormRuleLevel.Warning, message = "warning"),
+                NativeFormRule(required = true, message = "error"),
+            ),
+            validateMessages = NativeFormValidateMessages(),
+            trigger = null,
+            first = true,
+            shouldRuleBeApplied = null,
+        )
+
+        assertEquals(listOf("error"), result.errors.map { it.message })
+        assertTrue(result.warnings.isEmpty())
+    }
+
+    @Test
     fun warningRulesAreSuppressedWhenAnErrorExists() = runBlocking {
         val result = validateNativeFormRules(
             value = "",
@@ -95,5 +200,28 @@ class NativeFormValidationTest {
 
         assertEquals(listOf("required"), result.errors.map { it.message })
         assertTrue(result.warnings.isEmpty())
+    }
+
+    @Test
+    fun warningRulesAreReturnedWhenNoErrorsExist() = runBlocking {
+        val result = validateNativeFormRules(
+            value = "18",
+            path = "age",
+            label = "Age",
+            rules = listOf(
+                NativeFormRule(
+                    level = NativeFormRuleLevel.Warning,
+                    message = "young",
+                    validator = { _, value -> (value as String).toInt() >= 20 },
+                ),
+            ),
+            validateMessages = NativeFormValidateMessages(),
+            trigger = null,
+            first = false,
+            shouldRuleBeApplied = null,
+        )
+
+        assertTrue(result.errors.isEmpty())
+        assertEquals(listOf("young"), result.warnings.map { it.message })
     }
 }

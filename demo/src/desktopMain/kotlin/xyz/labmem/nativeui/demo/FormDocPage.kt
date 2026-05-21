@@ -1,4 +1,4 @@
-﻿package xyz.labmem.nativeui.demo
+package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,17 +25,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import xyz.labmem.nativeui.components.NativeAutoComplete
+import xyz.labmem.nativeui.components.NativeAutoCompleteOption
 import xyz.labmem.nativeui.components.NativeButton
-import xyz.labmem.nativeui.components.NativeButtonLevel
+import xyz.labmem.nativeui.components.NativeButtonType
+import xyz.labmem.nativeui.components.NativeCascader
+import xyz.labmem.nativeui.components.NativeCascaderCheckStrategy
+import xyz.labmem.nativeui.components.NativeCascaderOption
 import xyz.labmem.nativeui.components.NativeCheckbox
 import xyz.labmem.nativeui.components.NativeCheckboxGroup
+import xyz.labmem.nativeui.components.NativeColorPicker
+import xyz.labmem.nativeui.components.NativeDatePicker
+import xyz.labmem.nativeui.components.NativeDatePickerType
+import xyz.labmem.nativeui.components.NativeDynamicTags
 import xyz.labmem.nativeui.components.NativeForm
 import xyz.labmem.nativeui.components.NativeFormItem
+import xyz.labmem.nativeui.components.NativeFormItemGi
 import xyz.labmem.nativeui.components.NativeFormItemState
 import xyz.labmem.nativeui.components.NativeFormLabelPlacement
 import xyz.labmem.nativeui.components.NativeFormLabelWidth
@@ -54,34 +66,52 @@ import xyz.labmem.nativeui.components.NativeMessageType
 import xyz.labmem.nativeui.components.NativeRadio
 import xyz.labmem.nativeui.components.NativeRadioButton
 import xyz.labmem.nativeui.components.NativeRadioGroup
-import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSelect
 import xyz.labmem.nativeui.components.NativeSelectEntry
 import xyz.labmem.nativeui.components.NativeSelectOption
+import xyz.labmem.nativeui.components.NativeSlider
+import xyz.labmem.nativeui.components.NativeSliderSingleValue
+import xyz.labmem.nativeui.components.NativeSliderStep
 import xyz.labmem.nativeui.components.NativeSwitch
 import xyz.labmem.nativeui.components.NativeTextArea
 import xyz.labmem.nativeui.components.NativeTextField
+import xyz.labmem.nativeui.components.NativeTimePicker
 import xyz.labmem.nativeui.components.NativeTransfer
 import xyz.labmem.nativeui.components.NativeTransferOption
+import xyz.labmem.nativeui.components.NativeTreeOption
+import xyz.labmem.nativeui.components.NativeTreeSelect
+import xyz.labmem.nativeui.components.NativeUpload
 import xyz.labmem.nativeui.components.rememberNativeFormController
 import xyz.labmem.nativeui.components.rememberNativeFormItemController
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
-private val generalOptions: List<NativeSelectEntry> = listOf(
-    NativeSelectOption("groode", "groode"),
-    NativeSelectOption("veli good", "veli good"),
-    NativeSelectOption("emazing", "emazing"),
-    NativeSelectOption("lidiculous", "lidiculous"),
+private val generalOptions: List<NativeSelectEntry> = listOf("groode", "veli good", "emazing", "lidiculous")
+    .map { NativeSelectOption(label = it, value = it) }
+
+private val formTransferOptions: List<NativeTransferOption> = listOf("groode", "veli good", "emazing", "lidiculous")
+    .map { NativeTransferOption(label = it, value = it) }
+
+private val formInputNumberWidth = 252.dp
+
+private val formCascaderOptions = listOf(
+    NativeCascaderOption(
+        label = "groode",
+        value = "groode",
+        children = listOf(NativeCascaderOption(label = "veli good", value = "veli good")),
+    ),
 )
 
-private val formTransferOptions: List<NativeTransferOption> = List(20) { index ->
-    NativeTransferOption(
-        label = "Option $index",
-        value = index,
-        disabled = index % 5 == 0,
-    )
-}
+private val formTreeSelectOptions = listOf(
+    NativeTreeOption(
+        label = "Rubber Soul",
+        key = "Rubber Soul",
+        children = listOf(
+            NativeTreeOption(label = "Drive My Car", key = "Drive My Car"),
+            NativeTreeOption(label = "Michelle", key = "Michelle"),
+        ),
+    ),
+)
 
 @Composable
 fun FormPageAdvanced(
@@ -92,27 +122,26 @@ fun FormPageAdvanced(
         subtitle = "收集、验证信息。",
     )
 
+    FormNumberRuleNotice()
 
     DocSection(title = "组件示例") {
         DocCardColumn {
             listOf(
                 card("行内表单", "一个行内表单的例子。", inlineCode()) { InlineFormDemo(onPushMessage) },
-                card("自定义规则", "有时内置的 trigger 无法满足验证需求，可以设定自定义 trigger 然后手动触发它。", customRuleCode()) { CustomRuleDemo(onPushMessage) },
-                card("异常值警告", "对可能异常的值显示警告，但不希望 validate 方法抛出异常时，可以使用 warning 级规则。", abnormalWarningCode()) { AbnormalWarningDemo(onPushMessage) },
-                card("自定义验证", "需要自定义验证时机和效果时，可以使用 validationStatus 和 feedback 控制表单项状态。", customValidationCode()) { CustomValidationDemo() },
-                card("国际化", "表单规则支持 renderMessage，你可以利用它来完成验证信息的国际化。", i18nCode()) { I18nDemo() },
-                card("标签上置", "使用 grid 和 form-item-gi 可以更轻松地编写复杂表单。", topCode()) { TopPlacementDemo(onPushMessage) },
-                card("标签左置", "传统的左侧标签布局，适合信息密度更高的表单。", leftCode()) { LeftPlacementDemo(onPushMessage) },
+                card("自定义规则", "有时候内置的 trigger 无法满足验证的需要。你可以通过设定自定义的 trigger 然后手动触发它来控制验证。", customRuleCode()) { CustomRuleDemo(onPushMessage) },
+                card("异常值警告", "你可能需要对可能异常的值向用户显示警告，但是不希望 validate 方法抛出异常。", abnormalWarningCode()) { AbnormalWarningDemo(onPushMessage) },
+                card("自定义验证", "你可能需要自定义验证的时机和效果，使用 validationStatus 和 feedback 来控制表项的验证效果。", customValidationCode()) { CustomValidationDemo() },
+                card("国际化", "表单的规则支持 renderMessage，你可以利用它来完成验证信息的国际化。", i18nCode()) { I18nDemo() },
+                card("标签上置", "使用 grid 和 form-item-gi（grid item）轻松写表单。", topCode()) { TopPlacementDemo(onPushMessage) },
+                card("标签左置", "", leftCode()) { LeftPlacementDemo(onPushMessage) },
                 card("只使用 FormItem", "你可以单独使用 FormItem，而不把它包在 Form 里。", itemOnlyCode()) { ItemOnlyDemo() },
-                card("异步验证", "规则可以返回 Promise，用来处理服务端或异步校验。", asyncCode()) { AsyncValidationDemo(onPushMessage) },
-                card("表单禁用", "整张表单禁用后，内部录入组件都应该进入禁用态。", disabledCode()) { DisabledDemo() },
-                card("显示标签", "如果 FormItem 没有显式设置 showLabel，则会继承 Form 的 showLabel。", showLabelCode()) { ShowLabelDemo() },
-                card("部分规则", "在验证过程中，你可以只应用一部分规则，而不是每次都验证整张表单。", partialRulesCode()) { PartialRulesDemo(onPushMessage) },
-                card("自定义验证消息", "你可以自定义 async-validator 的默认验证消息。", customMessagesCode()) { CustomMessagesDemo(onPushMessage) },
-                card("动态表单", "动态增加和删除表单项。", dynamicCode()) { DynamicFormDemo(onPushMessage) },
-                card("反馈样式", "使用 feedbackStyle 可以自定义反馈信息的显示样式。", feedbackStyleCode()) { FeedbackStyleDemo() },
-                card("自定义反馈", "通过 renderFeedback 自定义 FormItem 的反馈渲染方式。", renderFeedbackCode()) { RenderFeedbackDemo() },
-                card("Compose 扩展", "补充一个不在 Naive UI 原始 demo 中的 Compose 扩展示例。", composeCode()) { ComposeExtensionDemo(onPushMessage) },
+                card("异步验证", "", asyncCode()) { AsyncValidationDemo(onPushMessage) },
+                card("表单禁用", "", disabledCode()) { DisabledDemo() },
+                card("显示/隐藏标签", "若 showLabel 在 FormItem 上未被设定，则会继承 Form 的 showLabel，默认为 true。", showLabelCode()) { ShowLabelDemo() },
+                card("只执行部分规则", "在验证的过程中，你可能并不总想验证全部的表单项，你可以使用 form.validate 的第二个参数控制应用的规则。", partialRulesCode()) { PartialRulesDemo(onPushMessage) },
+                card("自定义默认验证信息", "你可以自定义 async-validator 的默认验证信息；Compose 侧用 validateMessages 提供等价能力。", customMessagesCode()) { CustomMessagesDemo(onPushMessage) },
+                card("动态表单", "动态增加、删除表单项。", dynamicCode()) { DynamicFormDemo(onPushMessage) },
+                card("自定义反馈样式", "使用 feedbackModifier 和 feedbackTextAlign 可以自定义反馈信息的样式。", feedbackStyleCode()) { FeedbackStyleDemo() },
             )
         }
     }
@@ -120,107 +149,80 @@ fun FormPageAdvanced(
     DocApiSection(
         title = "Form API",
         rows = listOf(
-            DocApiRow("inline", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 false。"),
-            DocApiRow("labelWidth", "NativeFormLabelWidth?", "null", "支持 Fixed(80.dp) 这类固定宽度与 Auto。"),
-            DocApiRow("labelPlacement", "NativeFormLabelPlacement", "Top", "标签位置：左侧或上方。"),
-            DocApiRow("model", "Any?", "null", "path 对应的数据源，推荐 Map / List。"),
-            DocApiRow("rules", "NativeFormRules", "emptyMap()", "支持 path 平铺或嵌套 Map。"),
-            DocApiRow("validateMessages", "NativeFormValidateMessages", "默认值", "自定义默认校验文案。"),
-            DocApiRow("showFeedback", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 true。"),
-            DocApiRow("showLabel", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 true。"),
-            DocApiRow("showRequireMark", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认；null 时按规则 required 推导。"),
-            DocApiRow("requireMarkPlacement", "NativeFormRequireMarkPlacement", "Right", "必填星号位置。"),
-            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 false。"),
-            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 Medium。"),
+            DocApiRow("inline", "Boolean?", "null", "是否展示为行内表单；null 时读取全局默认，最终默认 false。"),
+            DocApiRow("labelWidth", "NativeFormLabelWidth?", "null", "标签宽度；Fixed 对应 number/string，Auto 对应 label-width=\"auto\"。"),
+            DocApiRow("labelAlign", "NativeFormLabelAlign?", "null", "标签文本对齐；未设置时跟随 Naive UI 默认：左置标签右对齐，上置标签左对齐。"),
+            DocApiRow("labelPlacement", "NativeFormLabelPlacement", "Top", "标签显示位置：Left / Top。"),
+            DocApiRow("model", "Any?", "null", "表单数据源，推荐 Map / List；path 会从 model 中读取值。"),
+            DocApiRow("rules", "NativeFormRules", "emptyMap()", "验证规则，支持平铺 path 或嵌套 Map / List。"),
+            DocApiRow("disabled", "Boolean?", "null", "是否禁用；null 时读取全局默认，最终默认 false。"),
+            DocApiRow("size", "NativeSize?", "null", "组件尺寸；null 时读取全局默认，最终默认 Medium。"),
+            DocApiRow("showRequireMark", "Boolean?", "null", "是否展示必填星号；null 时按 FormItem.required 或规则 required 推导。"),
+            DocApiRow("requireMarkPlacement", "NativeFormRequireMarkPlacement", "Right", "必填星号位置：Left / Right / RightHanging。"),
+            DocApiRow("showFeedback", "Boolean?", "null", "是否展示校验反馈；null 时读取全局默认，最终默认 true。"),
+            DocApiRow("showLabel", "Boolean?", "null", "是否展示标签；null 时读取全局默认，最终默认 true。"),
+            DocApiRow("validateMessages", "NativeFormValidateMessages", "默认值", "覆盖默认校验文案，对应 async-validator messages。"),
+            DocApiRow("controller", "NativeFormController?", "null", "暴露 validate / restoreValidation / invalidateLabelWidth。"),
         ),
     )
 
     DocApiSection(
         title = "FormItem API",
         rows = listOf(
-            DocApiRow("label", "String?", "null", "表单项标签。"),
-            DocApiRow("path", "String?", "null", "从 model 读取值并映射 rules。"),
-            DocApiRow("rule", "NativeFormRule / List<NativeFormRule>", "emptyList()", "表单项自身规则。"),
+            DocApiRow("label", "String?", "null", "标签文本。"),
+            DocApiRow("labelContent", "Composable slot", "null", "标签插槽，对应 Naive UI FormItem label slot。"),
+            DocApiRow("path", "String?", "null", "从外层 Form.model 中读取值，并用同一路径匹配规则。"),
+            DocApiRow("rulePath", "String?", "null", "从外层 Form.rules 读取规则的路径；未设置时使用 path。"),
+            DocApiRow("rule", "NativeFormRule / List<NativeFormRule>", "emptyList()", "表项自身规则，会和外层 Form.rules 合并。"),
+            DocApiRow("required", "Boolean", "false", "兼容 Naive UI 的 deprecated required 推导能力。"),
             DocApiRow("feedback", "String?", "null", "手动覆盖反馈文案。"),
-            DocApiRow("validationStatus", "NativeFormValidationStatus?", "null", "手动覆盖状态。"),
-            DocApiRow("size / disabled", "NativeSize? / Boolean?", "null", "size 覆盖 Form；disabled=true 会禁用该项，Form disabled=true 仍会统一禁用子项。"),
-            DocApiRow("first", "Boolean", "false", "只保留首条命中的反馈。"),
+            DocApiRow("renderFeedback", "Composable slot", "null", "反馈插槽，对应 Naive UI feedback slot。"),
+            DocApiRow("validationStatus", "NativeFormValidationStatus?", "null", "手动覆盖验证状态：Error / Warning / Success。"),
+            DocApiRow("feedbackTextAlign", "TextAlign", "Start", "Compose 映射：常用于 feedback-style=\"text-align: ...\"。"),
+            DocApiRow("labelModifier / contentModifier / feedbackModifier", "Modifier", "Modifier", "Compose 映射：对应 label-style / content-style / feedback-style。"),
+            DocApiRow("first", "Boolean", "false", "是否只展示首条命中的反馈。"),
             DocApiRow("ignorePathChange", "Boolean", "false", "path 变化时是否保留反馈。"),
-            DocApiRow("showFeedback", "Boolean?", "null", "覆盖 form 的反馈显示。"),
-            DocApiRow("showLabel", "Boolean?", "null", "覆盖 form 的标签显示。"),
-            DocApiRow("controller", "NativeFormItemController?", "null", "单项 validate / restoreValidation。"),
-            DocApiRow("content state", "NativeFormItemState", "-", "Compose 扩展：暴露 inputStatus / validationStatus / feedback / disabled / size / requestValidation / clearValidation。"),
-        ),
-    )
-}
-
-@Composable
-fun LegacyFormPageAdvanced(
-    onPushMessage: ((NativeMessageItem) -> Unit)? = null,
-) {
-    DocPageHeader(
-        title = "表单 Form",
-        subtitle = "收集、验证信息。",
-    )
-
-
-    DocSection(title = "组件示例") {
-        DocCardColumn {
-            listOf(
-                card("行内表单", "将多个表单项横向排列，适合紧凑筛选与工具栏输入场景。", inlineCode()) { InlineFormDemo(onPushMessage) },
-                card("自定义规则", "在单个 FormItem 上直接编写自定义规则，处理跨字段或特殊校验逻辑。", customRuleCode()) { CustomRuleDemo(onPushMessage) },
-                card("异常值警告", "使用 warning 状态提示可疑输入，允许用户继续提交。", abnormalWarningCode()) { AbnormalWarningDemo(onPushMessage) },
-                card("自定义验证", "通过 validationStatus 与 feedback 直接控制校验结果展示。", customValidationCode()) { CustomValidationDemo() },
-                card("国际化", "根据当前语言动态生成校验文案。", i18nCode()) { I18nDemo() },
-                card("标签上置", "将标签放到输入控件上方，适合窄宽度布局。", topCode()) { TopPlacementDemo(onPushMessage) },
-                card("标签左置", "将标签放到输入控件左侧，并自动计算标签宽度。", leftCode()) { LeftPlacementDemo(onPushMessage) },
-                card("只使用 FormItem", "不包裹 Form 时，也可以单独使用 FormItem 展示校验反馈。", itemOnlyCode()) { ItemOnlyDemo() },
-                card("异步验证", "通过 asyncValidator 模拟远程接口或延迟校验。", asyncCode()) { AsyncValidationDemo(onPushMessage) },
-                card("表单禁用", "统一禁用整个表单，内部组件状态同步切换。", disabledCode()) { DisabledDemo() },
-                card("显示标签", "分别控制表单级与表单项级标签显隐。", showLabelCode()) { ShowLabelDemo() },
-                card("部分规则", "仅对满足条件的规则执行 validate，适合分步提交。", partialRulesCode()) { PartialRulesDemo(onPushMessage) },
-                card("自定义验证消息", "覆盖默认 required 等验证消息，统一调整提示文案。", customMessagesCode()) { CustomMessagesDemo(onPushMessage) },
-                card("动态表单", "动态增删表单项，并按路径维护每一项的校验状态。", dynamicCode()) { DynamicFormDemo(onPushMessage) },
-                card("反馈样式", "自定义反馈文本对齐与展示样式。", feedbackStyleCode()) { FeedbackStyleDemo() },
-                card("自定义反馈", "通过 renderFeedback 完全接管反馈区渲染。", renderFeedbackCode()) { RenderFeedbackDemo() },
-                card("Compose 扩展", "演示手动请求校验与清空反馈等 Compose 扩展能力。", composeCode()) { ComposeExtensionDemo(onPushMessage) },
-            )
-        }
-    }
-
-    DocApiSection(
-        title = "Form API",
-        rows = listOf(
-            DocApiRow("inline", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 false。"),
-            DocApiRow("labelWidth", "NativeFormLabelWidth?", "null", "支持 Fixed(80.dp) 这类固定宽度与 Auto。"),
-            DocApiRow("labelPlacement", "NativeFormLabelPlacement", "Top", "标签位置：左侧或上方。"),
-            DocApiRow("model", "Any?", "null", "path 对应的数据源，推荐 Map / List。"),
-            DocApiRow("rules", "NativeFormRules", "emptyMap()", "支持 path 平铺或嵌套 Map。"),
-            DocApiRow("validateMessages", "NativeFormValidateMessages", "默认值", "自定义默认校验文案。"),
-            DocApiRow("showFeedback", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 true。"),
-            DocApiRow("showLabel", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 true。"),
-            DocApiRow("showRequireMark", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认；null 时按规则 required 推导。"),
-            DocApiRow("requireMarkPlacement", "NativeFormRequireMarkPlacement", "Right", "必填星号位置。"),
-            DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 false。"),
-            DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时读取 Form 全局默认，最终默认 Medium。"),
+            DocApiRow("showFeedback / showLabel / showRequireMark", "Boolean?", "null", "显式值优先；未设置时继承 Form。"),
+            DocApiRow("controller", "NativeFormItemController?", "null", "暴露单项 validate / restoreValidation。"),
+            DocApiRow("content state", "NativeFormItemState", "-", "子组件读取 size、disabled、status，并触发 input/change/focus/blur 校验。"),
         ),
     )
 
     DocApiSection(
-        title = "FormItem API",
+        title = "FormItemRule API",
         rows = listOf(
-            DocApiRow("label", "String?", "null", "表单项标签。"),
-            DocApiRow("path", "String?", "null", "从 model 读取值并映射 rules。"),
-            DocApiRow("rule", "NativeFormRule / List<NativeFormRule>", "emptyList()", "表单项自身规则。"),
-            DocApiRow("feedback", "String?", "null", "手动覆盖反馈文案。"),
-            DocApiRow("validationStatus", "NativeFormValidationStatus?", "null", "手动覆盖状态。"),
-            DocApiRow("size / disabled", "NativeSize? / Boolean?", "null", "size 覆盖 Form；disabled=true 会禁用该项，Form disabled=true 仍会统一禁用子项。"),
-            DocApiRow("first", "Boolean", "false", "只保留首条命中的反馈。"),
-            DocApiRow("ignorePathChange", "Boolean", "false", "path 变化时是否保留反馈。"),
-            DocApiRow("showFeedback", "Boolean?", "null", "覆盖 form 的反馈显示。"),
-            DocApiRow("showLabel", "Boolean?", "null", "覆盖 form 的标签显示。"),
-            DocApiRow("controller", "NativeFormItemController?", "null", "单项 validate / restoreValidation。"),
-            DocApiRow("content state", "NativeFormItemState", "-", "Compose 扩展：暴露 inputStatus / validationStatus / feedback / disabled / size / requestValidation / clearValidation。"),
+            DocApiRow("required", "Boolean", "false", "是否必填。"),
+            DocApiRow("type", "String?", "null", "支持 string / number / array / boolean 的常用校验。"),
+            DocApiRow("min / max / len", "Int?", "null", "长度或数值约束。"),
+            DocApiRow("pattern", "Regex?", "null", "正则校验。"),
+            DocApiRow("allowedValues", "Collection<Any?>?", "null", "枚举值校验。"),
+            DocApiRow("whitespace", "Boolean", "false", "非空字符串是否允许全空白。"),
+            DocApiRow("transform", "(Any?) -> Any?", "null", "校验前转换值。"),
+            DocApiRow("level", "NativeFormRuleLevel", "Error", "Error / Warning；存在 error 时会跳过 warning 规则。"),
+            DocApiRow("message / renderMessage", "String? / (() -> String)?", "null", "校验反馈文案或动态文案。"),
+            DocApiRow("trigger", "Collection<String>", "emptySet()", "自动触发校验时按 trigger 过滤；手动 validate 不按 trigger 过滤。"),
+            DocApiRow("validator", "(rule, value) -> Any?", "null", "同步校验；返回 true/null/Unit 表示通过，String/Throwable/false 表示失败。"),
+            DocApiRow("asyncValidator", "suspend (rule, value) -> Any?", "null", "异步校验。"),
+            DocApiRow("key", "String?", "null", "规则唯一 key，可用于 validate 的 shouldRuleBeApplied 过滤。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "Form Methods",
+        rows = listOf(
+            DocApiRow("NativeFormController.validate", "suspend (...) -> NativeFormValidationResult", "-", "校验所有带 path 的表项；Compose 返回结果对象，不使用 Promise reject。"),
+            DocApiRow("restoreValidation", "() -> Unit", "-", "还原到未校验状态。"),
+            DocApiRow("invalidateLabelWidth", "() -> Unit", "-", "使用 labelWidth = Auto 且标签内容变化时重新计算标签宽度。"),
+            DocApiRow("NativeFormItemController.validate", "suspend (trigger?, filter?) -> NativeFormValidationResult", "-", "校验单个表项；trigger 非空时先按 rule.trigger 过滤，再应用 filter。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "FormItemGi API",
+        rows = listOf(
+            DocApiRow("span / offset / suffix", "Int / Int / Boolean", "1 / 0 / false", "GridItem 参数。"),
+            DocApiRow("spanResponsive / offsetResponsive", "NativeResponsiveInt?", "null", "响应式 GridItem 参数。"),
+            DocApiRow("FormItem props", "同 NativeFormItem", "-", "接受 FormItem 与 GridItem 的组合参数。"),
         ),
     )
 }
@@ -233,6 +235,26 @@ private fun card(
 ): DocDemoCardSpec = DocDemoCardSpec(title = title, description = description, code = code, content = content)
 
 @Composable
+private fun FormNumberRuleNotice() {
+    val palette = NativeThemeDefaults.palette
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.warning.copy(alpha = 0.08f), shape)
+            .border(1.dp, palette.warning.copy(alpha = 0.22f), shape)
+            .padding(12.dp),
+    ) {
+        Text(
+            text = demoText("如果你需要为一个值为 number 类型的表项设定 required，你需要在 rule 对象中设定 type = \"number\"。"),
+            color = palette.text,
+            fontSize = 13.sp,
+            lineHeight = 20.sp,
+        )
+    }
+}
+
+@Composable
 private fun InlineFormDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
     val scope = rememberCoroutineScope()
     val controller = rememberNativeFormController()
@@ -240,24 +262,41 @@ private fun InlineFormDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = null)
     var name by remember { mutableStateOf("") }
     var age by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
-
-    val model = remember(name, age, phone) { mapOf("user" to mapOf("name" to name, "age" to age), "phone" to phone) }
-    val nameRule = remember { NativeFormRule(required = true, message = demoStaticText("请输入姓名"), trigger = setOf(NativeFormTrigger.Blur)) }
-    val ageRule = remember { NativeFormRule(required = true, message = demoStaticText("请输入年龄"), trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)) }
-    val phoneRule = remember { NativeFormRule(required = true, message = demoStaticText("请输入电话号码"), trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)) }
+    val model = remember(name, age, phone) {
+        mapOf(
+            "user" to mapOf("name" to name, "age" to age),
+            "phone" to phone,
+        )
+    }
+    val rules = remember {
+        mapOf(
+            "user" to mapOf(
+                "name" to NativeFormRule(required = true, message = "请输入姓名", trigger = setOf(NativeFormTrigger.Blur)),
+                "age" to NativeFormRule(required = true, message = "请输入年龄", trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)),
+            ),
+            "phone" to NativeFormRule(required = true, message = "请输入电话号码", trigger = setOf(NativeFormTrigger.Input)),
+        )
+    }
 
     FormSizeChooser(size = size, onSizeChange = { size = it })
-    NativeForm(inline = true, labelWidth = NativeFormLabelWidth.Fixed(80.dp), model = model, size = size, controller = controller) {
-        NativeFormItem(modifier = Modifier.width(220.dp), label = demoStaticText("姓名"), path = "user.name", rule = nameRule) { state ->
-            DemoTextField(value = name, onValueChange = { name = it }, state = state, size = size, placeholder = demoText("输入姓名"), onBlurValidate = true)
+    NativeForm(
+        inline = true,
+        labelWidth = NativeFormLabelWidth.Fixed(80.dp),
+        model = model,
+        rules = rules,
+        size = size,
+        controller = controller,
+    ) {
+        NativeFormItem(modifier = Modifier.width(220.dp), label = "姓名", path = "user.name") { state ->
+            DemoTextField(name, { name = it }, state, size, "输入姓名")
         }
-        NativeFormItem(modifier = Modifier.width(220.dp), label = demoStaticText("年龄"), path = "user.age", rule = ageRule) { state ->
-            DemoTextField(value = age, onValueChange = { age = it.filter(Char::isDigit) }, state = state, size = size, placeholder = demoText("输入年龄"), onBlurValidate = true)
+        NativeFormItem(modifier = Modifier.width(220.dp), label = "年龄", path = "user.age") { state ->
+            DemoTextField(age, { age = it }, state, size, "输入年龄")
         }
-        NativeFormItem(modifier = Modifier.width(220.dp), label = demoStaticText("电话号码"), path = "phone", rule = phoneRule) { state ->
-            DemoTextField(value = phone, onValueChange = { phone = it.filter(Char::isDigit) }, state = state, size = size, placeholder = demoText("电话号码"), onBlurValidate = true)
+        NativeFormItem(modifier = Modifier.width(220.dp), label = "电话号码", path = "phone") { state ->
+            DemoTextField(phone, { phone = it }, state, size, "电话号码")
         }
-        NativeFormItem(showLabel = false, showFeedback = false) {
+        NativeFormItem {
             NativeButton(
                 text = demoText("验证"),
                 onClick = {
@@ -276,74 +315,96 @@ private fun CustomRuleDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = null)
     val scope = rememberCoroutineScope()
     val controller = rememberNativeFormController()
     val repeatedController = rememberNativeFormItemController()
-    var age by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var repeatedPassword by remember { mutableStateOf("") }
-
-    NativeForm(controller = controller) {
-        NativeFormItem(
-            label = demoStaticText("年龄"),
-            path = "age",
-            value = age,
-            rule = NativeFormRule(
-                required = true,
-                trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur),
-                validator = { _, value ->
-                    val text = value?.toString().orEmpty()
-                    when {
-                        text.isBlank() -> "需要年龄"
-                        !text.all(Char::isDigit) -> "年龄应该为整数"
-                        text.toInt() < 18 -> "年龄应该超过十八岁"
-                        else -> true
-                    }
-                },
+    var age by remember { mutableStateOf<String?>(null) }
+    var password by remember { mutableStateOf<String?>(null) }
+    var repeatedPassword by remember { mutableStateOf<String?>(null) }
+    val model = remember(age, password, repeatedPassword) {
+        mapOf("age" to age, "password" to password, "reenteredPassword" to repeatedPassword)
+    }
+    val rules = remember(password) {
+        mapOf(
+            "age" to listOf(
+                NativeFormRule(
+                    required = true,
+                    trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur),
+                    validator = { _, value ->
+                        val text = value?.toString().orEmpty()
+                        when {
+                            text.isBlank() -> "需要年龄"
+                            !Regex("^\\d*$").matches(text) -> "年龄应该为整数"
+                            text.toInt() < 18 -> "年龄应该超过十八岁"
+                            else -> true
+                        }
+                    },
+                ),
             ),
-        ) { state ->
-            DemoTextField(value = age, onValueChange = { age = it }, state = state, placeholder = demoText("输入年龄"), onBlurValidate = true)
-        }
+            "password" to listOf(NativeFormRule(required = true, message = "请输入密码")),
+            "reenteredPassword" to listOf(
+                NativeFormRule(required = true, message = "请再次输入密码", trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)),
+                NativeFormRule(
+                    message = "两次密码输入不一致",
+                    trigger = setOf(NativeFormTrigger.Input),
+                    validator = { _, value ->
+                        val source = password.orEmpty()
+                        val next = value?.toString().orEmpty()
+                        source.isNotEmpty() && source.startsWith(next) && source.length >= next.length
+                    },
+                ),
+                NativeFormRule(
+                    message = "两次密码输入不一致",
+                    trigger = setOf(NativeFormTrigger.Blur, "password-input"),
+                    validator = { _, value -> value?.toString() == password },
+                ),
+            ),
+        )
+    }
 
-        NativeFormItem(label = demoStaticText("密码"), path = "password", value = password, rule = NativeFormRule(required = true, message = demoStaticText("请输入密码"))) { state ->
+    NativeForm(model = model, rules = rules, controller = controller) {
+        NativeFormItem(path = "age", label = "年龄") { state ->
+            DemoTextField(age.orEmpty(), { age = it.ifEmpty { null } }, state)
+        }
+        NativeFormItem(path = "password", label = "密码") { state ->
             DemoTextField(
-                value = password,
+                value = password.orEmpty(),
                 onValueChange = {
-                    password = it
-                    if (repeatedPassword.isNotBlank()) scope.launch { repeatedController.validate(trigger = "password-input") }
+                    password = it.ifEmpty { null }
+                    if (!repeatedPassword.isNullOrEmpty()) {
+                        scope.launch { repeatedController.validate(trigger = "password-input") }
+                    }
                 },
                 state = state,
                 type = NativeInputType.Password,
-                placeholder = demoText("输入密码"),
             )
         }
-
         NativeFormItem(
-            label = demoStaticText("重复密码"),
             path = "reenteredPassword",
-            value = repeatedPassword,
+            label = "重复密码",
             first = true,
             controller = repeatedController,
-            rule = listOf(
-                NativeFormRule(required = true, message = demoStaticText("请再次输入密码"), trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)),
-                NativeFormRule(message = demoStaticText("两次密码输入不一致"), trigger = setOf(NativeFormTrigger.Input), validator = { _, value ->
-                    val text = value?.toString().orEmpty()
-                    password.startsWith(text) && password.length >= text.length
-                }),
-                NativeFormRule(message = demoStaticText("两次密码输入不一致"), trigger = setOf(NativeFormTrigger.Blur, "password-input"), validator = { _, value -> value?.toString() == password }),
-            ),
         ) { state ->
-            DemoTextField(value = repeatedPassword, onValueChange = { repeatedPassword = it }, state = state, type = NativeInputType.Password, placeholder = demoText("再次输入密码"), onBlurValidate = true)
+            DemoTextField(
+                value = repeatedPassword.orEmpty(),
+                onValueChange = { repeatedPassword = it.ifEmpty { null } },
+                state = state,
+                type = NativeInputType.Password,
+                extraDisabled = password.isNullOrEmpty(),
+            )
         }
-
-        NativeButton(
-            text = demoText("验证"),
-            round = true,
-            onClick = {
-                scope.launch {
-                    emitValidationMessage(onPushMessage, controller.validate(), successMessage = "验证成功", errorMessage = "验证失败")
-                }
-            },
-        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            NativeButton(
+                text = demoText("验证"),
+                round = true,
+                type = NativeButtonType.Primary,
+                disabled = age == null,
+                onClick = {
+                    scope.launch {
+                        emitValidationMessage(onPushMessage, controller.validate(), successMessage = "验证成功", errorMessage = "验证失败")
+                    }
+                },
+            )
+        }
     }
-    FormCodePreview(prettyPrintValue(mapOf("age" to age, "password" to password, "reenteredPassword" to repeatedPassword)))
+    FormCodePreview(prettyPrintValue(model))
 }
 
 @Composable
@@ -351,22 +412,25 @@ private fun AbnormalWarningDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = 
     val scope = rememberCoroutineScope()
     val controller = rememberNativeFormController()
     var count by remember { mutableStateOf<Int?>(null) }
-
-    NativeForm(inline = true, controller = controller) {
-        NativeFormItem(
-            label = demoStaticText("茴香豆的茴有几种写法？"),
-            path = "count",
-            value = count,
-            rule = listOf(
-                NativeFormRule(required = true, type = "number", message = demoStaticText("请作答"), trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)),
-                NativeFormRule(level = NativeFormRuleLevel.Warning, trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur), validator = { _, value ->
-                    if ((value as? Number)?.toInt() != 4) "你确定吗？" else true
-                }),
+    val model = remember(count) { mapOf("count" to count) }
+    val rules = remember {
+        mapOf(
+            "count" to listOf(
+                NativeFormRule(required = true, type = "number", message = "请作答", trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)),
+                NativeFormRule(
+                    level = NativeFormRuleLevel.Warning,
+                    trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur),
+                    validator = { _, value -> if ((value as? Number)?.toInt() != 4) "你确定吗？" else true },
+                ),
             ),
-        ) { state ->
-            NativeInputNumber(value = count, onValueChange = { count = it }, placeholder = "4", status = state.inputStatus, disabled = state.disabled)
+        )
+    }
+
+    NativeForm(inline = true, model = model, rules = rules, controller = controller) {
+        NativeFormItem(label = "茴香豆的回有几种写法？", path = "count") { state ->
+            NativeInputNumber(modifier = Modifier.width(formInputNumberWidth), value = count, onValueChange = { count = it }, status = state.inputStatus, disabled = state.disabled)
         }
-        NativeFormItem(showLabel = false, showFeedback = false) {
+        NativeFormItem {
             NativeButton(
                 text = demoText("作答"),
                 onClick = {
@@ -390,20 +454,32 @@ private fun CustomValidationDemo() {
     var inputValue by remember { mutableStateOf("10:29") }
     var numberValue by remember { mutableStateOf(1029) }
     var selectValue by remember { mutableStateOf("10:29") }
-    val options = remember { listOf(NativeSelectOption("10:28", "10:28"), NativeSelectOption("10:29", "10:29"), NativeSelectOption("10:30", "10:30")) }
+    val options = remember {
+        listOf(
+            NativeSelectOption("10:28", "10:28"),
+            NativeSelectOption("10:29", "10:29"),
+            NativeSelectOption("10:30", "10:30"),
+        )
+    }
 
     NativeForm {
-        NativeFormItem(label = demoStaticText("飞机场的"), validationStatus = createClockStatus(inputValue), feedback = createClockFeedback(inputValue)) { state ->
-            DemoTextField(value = inputValue, onValueChange = { inputValue = it }, state = state, placeholder = demoText("请输入时间"), clearable = true)
+        NativeFormItem(label = "飞机场的", validationStatus = createClockStatus(inputValue), feedback = createClockFeedback(inputValue)) { state ->
+            DemoTextField(value = inputValue, onValueChange = { inputValue = it }, state = state, placeholder = "", clearable = true)
         }
         NativeFormItem(
-            label = demoStaticText("飞机场的"),
+            label = "飞机场的",
             validationStatus = createClockStatus(formatClockNumber(numberValue)),
-            renderFeedback = { _, status -> CustomFeedbackBox(text = createClockFeedback(formatClockNumber(numberValue)), status = status) },
+            renderFeedback = { _, status ->
+                Text(
+                    text = createClockFeedback(formatClockNumber(numberValue)),
+                    color = formFeedbackColor(status),
+                    fontSize = 14.sp,
+                )
+            },
         ) { state ->
-            NativeInputNumber(value = numberValue, onValueChange = { numberValue = it ?: 0 }, status = state.inputStatus, disabled = state.disabled)
+            NativeInputNumber(modifier = Modifier.width(formInputNumberWidth), value = numberValue, onValueChange = { numberValue = it ?: 0 }, status = state.inputStatus, disabled = state.disabled)
         }
-        NativeFormItem(label = demoStaticText("飞机场的"), validationStatus = createClockStatus(selectValue), feedback = createClockFeedback(selectValue)) { state ->
+        NativeFormItem(label = "飞机场的", validationStatus = createClockStatus(selectValue), feedback = createClockFeedback(selectValue)) { state ->
             DemoSelect(value = selectValue, onValueChange = { selectValue = it.orEmpty() }, state = state, options = options, clearable = true)
         }
     }
@@ -412,8 +488,24 @@ private fun CustomValidationDemo() {
 @Composable
 private fun I18nDemo() {
     val controller = rememberNativeFormItemController()
-    var locale by remember { mutableStateOf("语言 1") }
+    var locale by remember { mutableStateOf("语言1") }
     var input by remember { mutableStateOf("") }
+    val model = remember(input) { mapOf("input" to input) }
+    val rules = remember(locale) {
+        mapOf(
+            "input" to NativeFormRule(
+                required = true,
+                trigger = setOf(NativeFormTrigger.Focus, NativeFormTrigger.Input),
+                renderMessage = {
+                    if (locale == "语言1") {
+                        "抽离透传归因分析作为抓手为产品赋能"
+                    } else {
+                        "方法论是组合拳达到平台化标准"
+                    }
+                },
+            ),
+        )
+    }
 
     LaunchedEffect(locale) {
         if (input.isBlank()) controller.validate()
@@ -422,22 +514,13 @@ private fun I18nDemo() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NativeRadioGroup(value = locale, onUpdateValue = { locale = it.toString() }) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NativeRadio(value = "语言 1", label = demoStaticText("语言 1"))
-                NativeRadio(value = "语言 2", label = demoStaticText("语言 2"))
+                NativeRadio(value = "语言1", label = demoStaticText("语言1"))
+                NativeRadio(value = "语言2", label = demoStaticText("语言2"))
             }
         }
-        NativeForm {
-            NativeFormItem(
-                controller = controller,
-                label = demoStaticText("输入点什么去接 error"),
-                value = input,
-                rule = NativeFormRule(
-                    required = true,
-                    trigger = setOf(NativeFormTrigger.Focus, NativeFormTrigger.Input),
-                    renderMessage = { if (locale == "语言 1") "抽离透传归因分析作为抓手为产品赋能" else "方法论是组合拳落到平台化标准" },
-                ),
-            ) { state ->
-                DemoTextField(value = input, onValueChange = { input = it }, state = state, placeholder = demoText("请输入内容"), onFocusValidate = true)
+        NativeForm(model = model, rules = rules) {
+            NativeFormItem(controller = controller, label = "输入点什么去掉 error", path = "input") { state ->
+                DemoTextField(value = input, onValueChange = { input = it }, state = state)
             }
         }
     }
@@ -445,132 +528,147 @@ private fun I18nDemo() {
 
 @Composable
 private fun TopPlacementDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
-    val scope = rememberCoroutineScope()
-    val controller = rememberNativeFormController()
-    var size by remember { mutableStateOf(NativeSize.Medium) }
-    var inputValue by remember { mutableStateOf("") }
-    var textareaValue by remember { mutableStateOf("") }
-    var selectValue by remember { mutableStateOf<String?>(null) }
-    var multipleSelectValue by remember { mutableStateOf(listOf<String>()) }
-    var switchValue by remember { mutableStateOf(false) }
-    var checkboxGroupValue by remember { mutableStateOf(listOf<String>()) }
-    var radioGroupValue by remember { mutableStateOf<String?>(null) }
-    var radioButtonValue by remember { mutableStateOf<String?>(null) }
-    var transferValue by remember { mutableStateOf<List<Any>>(emptyList()) }
-
-    FormSizeChooser(size = size, onSizeChange = { size = it })
-    NativeForm(labelPlacement = NativeFormLabelPlacement.Top, size = size, controller = controller) {
-        NativeGrid(cols = 24, xGap = 24.dp, yGap = 14.dp) {
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Input"), value = inputValue, rule = requiredInputRule("请输入 Input")) { state -> DemoTextField(inputValue, { inputValue = it }, state, size, "Input", onBlurValidate = true) } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Textarea"), value = textareaValue, rule = requiredInputRule("请输入 Textarea")) { state -> DemoTextArea(textareaValue, { textareaValue = it }, state, size, "Textarea") } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Select"), value = selectValue, rule = requiredSelectRule("请选择 Select")) { state -> DemoSelect(selectValue, { selectValue = it }, state, generalOptions, size, "Select") } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Multiple Select"), value = multipleSelectValue, rule = NativeFormRule(required = true, type = "array", message = demoStaticText("请选择 Multiple Select"), trigger = setOf(NativeFormTrigger.Change))) { state -> DemoMultiSelect(multipleSelectValue, { multipleSelectValue = it }, state, size) } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Switch"), showFeedback = false) { state -> NativeSwitch(value = switchValue, onValueChange = { switchValue = it as Boolean }, disabled = state.disabled) } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Checkbox Group"), value = checkboxGroupValue, rule = NativeFormRule(required = true, type = "array", message = demoStaticText("请选择 Checkbox Group"), trigger = setOf(NativeFormTrigger.Change))) { DemoCheckboxGroup(checkboxGroupValue) { checkboxGroupValue = it } } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Radio Group"), value = radioGroupValue, rule = requiredChangeRule("请选择 Radio Group")) { DemoRadioGroup(radioGroupValue) { radioGroupValue = it } } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Radio Button Group"), value = radioButtonValue, rule = requiredChangeRule("请选择 Radio Button Group")) { DemoRadioButtonGroup(radioButtonValue) { radioButtonValue = it } } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Datetime"), showFeedback = false) { UnavailableField("DatePicker / Datetime 待实现") } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Input Number"), showFeedback = false) { UnavailableField("InputNumber 已独立实现，Form 对齐会在后续数据录入组件补齐后统一调整") } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Time Picker"), showFeedback = false) { UnavailableField("TimePicker 待实现") } }
-            NativeGridItem(span = 12) { NativeFormItem(label = demoStaticText("Slider"), showFeedback = false) { UnavailableField("Slider 待实现") } }
-            NativeGridItem(span = 24) {
-                NativeFormItem(
-                    label = demoStaticText("Transfer"),
-                    value = transferValue,
-                    rule = NativeFormRule(
-                        required = true,
-                        type = "array",
-                        message = demoStaticText("请选择 Transfer"),
-                        trigger = setOf(NativeFormTrigger.Change),
-                    ),
-                ) {
-                    NativeTransfer(
-                        value = transferValue,
-                        onUpdateValue = { transferValue = it },
-                        options = formTransferOptions,
-                    )
-                }
-            }
-        }
-        NativeButton(
-            text = demoText("验证"),
-            onClick = {
-                scope.launch {
-                    emitValidationMessage(onPushMessage, controller.validate(), successMessage = "验证成功", errorMessage = "验证失败")
-                }
-            },
-        )
-    }
+    ComplexPlacementDemo(labelPlacement = NativeFormLabelPlacement.Top, onPushMessage = onPushMessage)
 }
 
 @Composable
 private fun LeftPlacementDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
+    ComplexPlacementDemo(labelPlacement = NativeFormLabelPlacement.Left, onPushMessage = onPushMessage)
+}
+
+@Composable
+private fun ComplexPlacementDemo(
+    labelPlacement: NativeFormLabelPlacement,
+    onPushMessage: ((NativeMessageItem) -> Unit)? = null,
+) {
     val scope = rememberCoroutineScope()
     val controller = rememberNativeFormController()
     var size by remember { mutableStateOf(NativeSize.Medium) }
     var inputValue by remember { mutableStateOf("") }
     var textareaValue by remember { mutableStateOf("") }
     var selectValue by remember { mutableStateOf<String?>(null) }
-    var multipleSelectValue by remember { mutableStateOf(listOf<String>()) }
+    var multipleSelectValue by remember { mutableStateOf(emptyList<String>()) }
+    var datetimeValue by remember { mutableStateOf<Any?>(null) }
+    var nestedPath1 by remember { mutableStateOf<Any?>(null) }
+    var nestedPath2 by remember { mutableStateOf<String?>(null) }
     var switchValue by remember { mutableStateOf(false) }
+    var checkboxGroupValue by remember { mutableStateOf(emptyList<String>()) }
+    var radioGroupValue by remember { mutableStateOf<String?>(null) }
+    var radioButtonGroupValue by remember { mutableStateOf<String?>(null) }
+    var inputNumberValue by remember { mutableStateOf<Int?>(null) }
+    var timePickerValue by remember { mutableStateOf<Long?>(null) }
+    var sliderValue by remember { mutableStateOf(0f) }
     var transferValue by remember { mutableStateOf<List<Any>>(emptyList()) }
+    val model = complexFormModel(
+        inputValue = inputValue,
+        textareaValue = textareaValue,
+        selectValue = selectValue,
+        multipleSelectValue = multipleSelectValue,
+        datetimeValue = datetimeValue,
+        nestedPath1 = nestedPath1,
+        nestedPath2 = nestedPath2,
+        switchValue = switchValue,
+        checkboxGroupValue = checkboxGroupValue,
+        radioGroupValue = radioGroupValue,
+        radioButtonGroupValue = radioButtonGroupValue,
+        inputNumberValue = inputNumberValue,
+        timePickerValue = timePickerValue,
+        sliderValue = sliderValue,
+        transferValue = transferValue,
+    )
+    val rules = remember { complexFormRules() }
+    val isTop = labelPlacement == NativeFormLabelPlacement.Top
 
     FormSizeChooser(size = size, onSizeChange = { size = it })
     NativeForm(
-        modifier = Modifier.widthIn(max = 640.dp),
-        labelPlacement = NativeFormLabelPlacement.Left,
-        labelWidth = NativeFormLabelWidth.Auto,
-        requireMarkPlacement = NativeFormRequireMarkPlacement.RightHanging,
+        modifier = if (isTop) Modifier.fillMaxWidth() else Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+        model = model,
+        rules = rules,
+        labelPlacement = labelPlacement,
+        labelWidth = if (isTop) null else NativeFormLabelWidth.Auto,
+        requireMarkPlacement = if (isTop) NativeFormRequireMarkPlacement.Right else NativeFormRequireMarkPlacement.RightHanging,
         size = size,
         controller = controller,
     ) {
-        NativeFormItem(label = demoStaticText("Input"), value = inputValue, rule = requiredInputRule("请输入 Input")) { state -> DemoTextField(inputValue, { inputValue = it }, state, size, "Input", onBlurValidate = true) }
-        NativeFormItem(label = demoStaticText("Textarea"), value = textareaValue, rule = requiredInputRule("请输入 Textarea")) { state -> DemoTextArea(textareaValue, { textareaValue = it }, state, size, "Textarea") }
-        NativeFormItem(label = demoStaticText("Select"), value = selectValue, rule = requiredSelectRule("请选择 Select")) { state -> DemoSelect(selectValue, { selectValue = it }, state, generalOptions, size, "Select") }
-        NativeFormItem(label = demoStaticText("Multiple Select"), value = multipleSelectValue, rule = NativeFormRule(required = true, type = "array", message = demoStaticText("请选择 Multiple Select"), trigger = setOf(NativeFormTrigger.Change))) { state -> DemoMultiSelect(multipleSelectValue, { multipleSelectValue = it }, state, size) }
-        NativeFormItem(label = demoStaticText("Datetime"), showFeedback = false) { UnavailableField("DatePicker / Datetime 待实现") }
-        NativeFormItem(label = demoStaticText("Switch"), showFeedback = false) { state -> NativeSwitch(value = switchValue, onValueChange = { switchValue = it as Boolean }, disabled = state.disabled) }
-        NativeFormItem(label = demoStaticText("Checkbox Group"), showFeedback = false) { UnavailableField("Checkbox / Radio 之外的更多表单组待补齐") }
-        NativeFormItem(label = demoStaticText("Input Number"), showFeedback = false) { UnavailableField("InputNumber 已独立实现，Form 对齐会在后续数据录入组件补齐后统一调整") }
-        NativeFormItem(label = demoStaticText("Time Picker"), showFeedback = false) { UnavailableField("TimePicker 待实现") }
-        NativeFormItem(
-            label = demoStaticText("Transfer"),
-            value = transferValue,
-            rule = NativeFormRule(
-                required = true,
-                type = "array",
-                message = demoStaticText("请选择 Transfer"),
-                trigger = setOf(NativeFormTrigger.Change),
-            ),
-        ) {
-            NativeTransfer(
-                value = transferValue,
-                onUpdateValue = { transferValue = it },
-                options = formTransferOptions,
-            )
-        }
-        NativeButton(
-            text = demoText("验证"),
-            onClick = {
-                scope.launch {
-                    emitValidationMessage(onPushMessage, controller.validate(), successMessage = "验证成功", errorMessage = "验证失败")
+        if (isTop) {
+            NativeGrid(cols = 24, xGap = 24.dp) {
+                NativeFormItemGi(span = 12, label = "Input", path = "inputValue") { state -> DemoTextField(inputValue, { inputValue = it }, state, size, "Input") }
+                NativeFormItemGi(span = 12, label = "Textarea", path = "textareaValue") { state -> DemoTextArea(textareaValue, { textareaValue = it }, state, size, "Textarea") }
+                NativeFormItemGi(span = 12, label = "Select", path = "selectValue") { state -> DemoSelect(selectValue, { selectValue = it }, state, generalOptions, size, "Select") }
+                NativeFormItemGi(span = 12, label = "Multiple Select", path = "multipleSelectValue") { state -> DemoMultiSelect(multipleSelectValue, { multipleSelectValue = it }, state, size) }
+                NativeFormItemGi(span = 12, label = "Datetime", path = "datetimeValue") { state -> DemoDatePicker(datetimeValue, { datetimeValue = it }, state, size) }
+                NativeFormItemGi(span = 12, label = "Switch", path = "switchValue") { state -> NativeSwitch(value = switchValue, onValueChange = { switchValue = it as Boolean }, disabled = state.disabled) }
+                NativeFormItemGi(span = 12, label = "Checkbox Group", path = "checkboxGroupValue") { DemoCheckboxGroup(checkboxGroupValue) { checkboxGroupValue = it } }
+                NativeFormItemGi(span = 12, label = "Radio Group", path = "radioGroupValue") { DemoRadioGroup(radioGroupValue) { radioGroupValue = it } }
+                NativeFormItemGi(span = 12, label = "Radio Button Group", path = "radioButtonGroupValue") { DemoRadioButtonGroup(radioButtonGroupValue) { radioButtonGroupValue = it } }
+                NativeFormItemGi(span = 12, label = "Input Number", path = "inputNumberValue") { state -> NativeInputNumber(modifier = Modifier.width(formInputNumberWidth), value = inputNumberValue, onValueChange = { inputNumberValue = it }, size = size, status = state.inputStatus, disabled = state.disabled) }
+                NativeFormItemGi(span = 12, label = "Time Picker", path = "timePickerValue") { state -> NativeTimePicker(modifier = Modifier.fillMaxWidth(), value = timePickerValue, onUpdateValue = { next, _ -> timePickerValue = next }, size = size, status = state.inputStatus, disabled = state.disabled) }
+                NativeFormItemGi(span = 12, label = "Slider", path = "sliderValue") {
+                    NativeSlider(value = NativeSliderSingleValue(sliderValue), onUpdateValue = { next -> sliderValue = (next as NativeSliderSingleValue).value }, step = NativeSliderStep.Fixed(5f), size = size)
                 }
-            },
-        )
+                NativeFormItemGi(span = 14, label = "Transfer", path = "transferValue") {
+                    NativeTransfer(modifier = Modifier.fillMaxWidth(), value = transferValue, onUpdateValue = { transferValue = it }, options = formTransferOptions, size = size)
+                }
+                NativeFormItemGi(span = 5, label = "Nested Path", path = "nestedValue.path1") { state ->
+                    NativeCascader(modifier = Modifier.fillMaxWidth(), options = formCascaderOptions, value = nestedPath1, onValueChange = { nestedPath1 = it }, placeholder = "Nested Path 1", size = size, status = state.inputStatus, disabled = state.disabled)
+                }
+                NativeFormItemGi(span = 5, path = "nestedValue.path2") { state ->
+                    DemoSelect(nestedPath2, { nestedPath2 = it }, state, generalOptions, size, "Nested Path 2")
+                }
+                NativeGridItem(span = 24) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        ValidatePrimaryButton(controller, onPushMessage, scope)
+                    }
+                }
+            }
+        } else {
+            NativeFormItem(label = "Input", path = "inputValue") { state -> DemoTextField(inputValue, { inputValue = it }, state, size, "Input") }
+            NativeFormItem(label = "Textarea", path = "textareaValue") { state -> DemoTextArea(textareaValue, { textareaValue = it }, state, size, "Textarea") }
+            NativeFormItem(label = "Select", path = "selectValue") { state -> DemoSelect(selectValue, { selectValue = it }, state, generalOptions, size, "Select") }
+            NativeFormItem(label = "Multiple Select", path = "multipleSelectValue") { state -> DemoMultiSelect(multipleSelectValue, { multipleSelectValue = it }, state, size) }
+            NativeFormItem(label = "Datetime", path = "datetimeValue") { state -> DemoDatePicker(datetimeValue, { datetimeValue = it }, state, size) }
+            NativeFormItem(label = "Switch", path = "switchValue") { state -> NativeSwitch(value = switchValue, onValueChange = { switchValue = it as Boolean }, disabled = state.disabled) }
+            NativeFormItem(label = "Checkbox Group", path = "checkboxGroupValue") { DemoCheckboxGroup(checkboxGroupValue) { checkboxGroupValue = it } }
+            NativeFormItem(label = "Radio Group", path = "radioGroupValue") { DemoRadioGroup(radioGroupValue) { radioGroupValue = it } }
+            NativeFormItem(label = "Radio Button Group", path = "radioButtonGroupValue") { DemoRadioButtonGroup(radioButtonGroupValue) { radioButtonGroupValue = it } }
+            NativeFormItem(label = "Input Number", path = "inputNumberValue") { state -> NativeInputNumber(modifier = Modifier.width(formInputNumberWidth), value = inputNumberValue, onValueChange = { inputNumberValue = it }, size = size, status = state.inputStatus, disabled = state.disabled) }
+            NativeFormItem(label = "Time Picker", path = "timePickerValue") { state -> NativeTimePicker(modifier = Modifier.fillMaxWidth(), value = timePickerValue, onUpdateValue = { next, _ -> timePickerValue = next }, size = size, status = state.inputStatus, disabled = state.disabled) }
+            NativeFormItem(label = "Slider", path = "sliderValue") {
+                NativeSlider(value = NativeSliderSingleValue(sliderValue), onUpdateValue = { next -> sliderValue = (next as NativeSliderSingleValue).value }, step = NativeSliderStep.Fixed(5f), size = size)
+            }
+            NativeFormItem(label = "Transfer", path = "transferValue") {
+                NativeTransfer(modifier = Modifier.fillMaxWidth(), value = transferValue, onUpdateValue = { transferValue = it }, options = formTransferOptions, size = size)
+            }
+            NativeFormItem(label = "Nested Path", showFeedback = false) {
+                NativeGrid(cols = 2, xGap = 24.dp) {
+                    NativeFormItemGi(path = "nestedValue.path1") { state ->
+                        DemoTextField(nestedPath1?.toString().orEmpty(), { nestedPath1 = it.ifEmpty { null } }, state, size, "Nested Path 1")
+                    }
+                    NativeFormItemGi(path = "nestedValue.path2") { state ->
+                        DemoSelect(nestedPath2, { nestedPath2 = it }, state, generalOptions, size, "Nested Path 2")
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                ValidatePrimaryButton(controller, onPushMessage, scope)
+            }
+        }
     }
+    FormCodePreview(prettyPrintValue(model))
 }
 
 @Composable
 private fun ItemOnlyDemo() {
     var value by remember { mutableStateOf("它不在 Form 里面") }
     NativeFormItem(
-        label = demoStaticText("这是一个 FormItem"),
+        label = "这是一个 FormItem",
         value = value,
-        rule = NativeFormRule(trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur), validator = { _, current ->
-            if (current?.toString() != "它不在 Form 里面") "它不在 Form 里面" else true
-        }),
+        rule = NativeFormRule(
+            trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur),
+            validator = { _, current -> if (current?.toString() != "它不在 Form 里面") "它不在 Form 里面" else true },
+        ),
     ) { state ->
-        DemoTextField(value = value, onValueChange = { value = it }, state = state, placeholder = demoText("尝试改掉这句话"), onBlurValidate = true)
+        DemoTextField(value = value, onValueChange = { value = it }, state = state, placeholder = "尝试改掉这句话", clearable = true)
     }
 }
 
@@ -580,48 +678,131 @@ private fun AsyncValidationDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = 
     val controller = rememberNativeFormController()
     var name by remember { mutableStateOf("name") }
     var age by remember { mutableStateOf("15") }
+    var address by remember { mutableStateOf("0") }
     var phone by remember { mutableStateOf("1251550092") }
+    val model = remember(name, age, address, phone) {
+        mapOf("user" to mapOf("name" to name, "age" to age, "address" to address), "phone" to phone)
+    }
+    val rules = remember {
+        mapOf(
+            "user" to mapOf(
+                "name" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur), asyncValidator = { _, value ->
+                    if (value?.toString() != "testName") "非正确名字" else true
+                }),
+                "age" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Input), asyncValidator = { _, value ->
+                    delay(3000)
+                    val number = value?.toString()?.toIntOrNull()
+                    if (number == null || number <= 16) "非正确年龄" else true
+                }),
+            ),
+            "phone" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Input), validator = { _, value ->
+                Regex("^[1]+[3,8]+\\d{9}$").matches(value?.toString().orEmpty())
+            }),
+        )
+    }
 
-    NativeForm(inline = true, labelWidth = NativeFormLabelWidth.Fixed(80.dp), controller = controller) {
-        NativeFormItem(modifier = Modifier.width(220.dp), label = demoStaticText("Name"), value = name, rule = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur), asyncValidator = { _, value -> delay(200); if (value?.toString() != "testName") "非法姓名" else true })) { state ->
-            DemoTextField(name, { name = it }, state, placeholder = demoStaticText("Input Name"))
+    NativeForm(inline = true, labelWidth = NativeFormLabelWidth.Fixed(80.dp), model = model, rules = rules, controller = controller) {
+        NativeFormItem(modifier = Modifier.width(220.dp), label = "Name", path = "user.name") { state ->
+            DemoTextField(name, { name = it }, state, placeholder = "Input Name")
         }
-        NativeFormItem(modifier = Modifier.width(220.dp), label = "Age", value = age, rule = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Input), asyncValidator = { _, value -> delay(500); val number = value?.toString()?.toIntOrNull(); if (number == null || number <= 16) "非法年龄" else true })) { state ->
-            DemoTextField(age, { age = it }, state, placeholder = demoStaticText("Input Age"))
+        NativeFormItem(modifier = Modifier.width(220.dp), label = "Age", path = "user.age") { state ->
+            DemoTextField(age, { age = it }, state, placeholder = "Input Age")
         }
-        NativeFormItem(modifier = Modifier.width(220.dp), label = demoStaticText("Phone"), value = phone, rule = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Input), validator = { _, value -> Regex("^1[38]\\d{9}$").matches(value?.toString().orEmpty()) }, message = demoStaticText("手机号格式不正确"))) { state ->
-            DemoTextField(phone, { phone = it }, state, placeholder = demoStaticText("Phone Number"))
+        NativeFormItem(modifier = Modifier.width(220.dp), label = "Adress", path = "user.address") { state ->
+            DemoTextField(address, { address = it }, state, placeholder = "Input Address")
         }
-        NativeFormItem(showLabel = false, showFeedback = false) {
+        NativeFormItem(modifier = Modifier.width(220.dp), label = "Phone", path = "phone") { state ->
+            DemoTextField(phone, { phone = it }, state, placeholder = "Phone Number")
+        }
+        NativeFormItem {
             NativeButton(
                 text = demoStaticText("Validate"),
                 onClick = {
                     scope.launch {
-                        emitMessage(onPushMessage, "Verifying", NativeMessageType.Loading, durationMillis = 700L)
+                        emitMessage(onPushMessage, "Verifying", NativeMessageType.Loading, durationMillis = 3200L)
                         emitValidationMessage(onPushMessage, controller.validate(), successMessage = "Valid", errorMessage = "Invalid")
                     }
                 },
             )
         }
     }
+    FormCodePreview(prettyPrintValue(model))
 }
 
 @Composable
 private fun DisabledDemo() {
     var disabled by remember { mutableStateOf(false) }
-    var inputValue by remember { mutableStateOf("") }
+    var inputValue by remember { mutableStateOf<String?>(null) }
     var selectValue by remember { mutableStateOf<String?>(null) }
+    var autoCompleteValue by remember { mutableStateOf("") }
+    var dynamicTagsValue by remember { mutableStateOf<List<Any>>(listOf("teacher", "frontend")) }
+    var cascaderValue by remember { mutableStateOf<Any?>(null) }
+    var datetimeValue by remember { mutableStateOf<Any?>(null) }
     var switchValue by remember { mutableStateOf(false) }
-
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(demoText("整体禁用"), color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
-        NativeSwitch(value = disabled, onValueChange = { disabled = it as Boolean })
+    var checkboxValue by remember { mutableStateOf(false) }
+    var checkboxGroupValue by remember { mutableStateOf(emptyList<String>()) }
+    var radioValue by remember { mutableStateOf("Definitely Maybe") }
+    var radioGroupValue by remember { mutableStateOf<String?>(null) }
+    var radioButtonGroupValue by remember { mutableStateOf<String?>(null) }
+    var inputNumberValue by remember { mutableStateOf<Int?>(null) }
+    var timePickerValue by remember { mutableStateOf<Long?>(null) }
+    var colorValue by remember { mutableStateOf<String?>(null) }
+    var sliderValue by remember { mutableStateOf(0f) }
+    var transferValue by remember { mutableStateOf<List<Any>>(emptyList()) }
+    var treeSelectValue by remember { mutableStateOf<Any?>("Drive My Car") }
+    val autoCompleteOptions = remember(autoCompleteValue) {
+        val prefix = autoCompleteValue.substringBefore("@")
+        listOf("@gmail.com", "@163.com", "@qq.com").map { NativeAutoCompleteOption(label = prefix + it, value = prefix + it) }
     }
 
-    NativeForm(disabled = disabled, labelPlacement = NativeFormLabelPlacement.Left, labelWidth = NativeFormLabelWidth.Fixed(160.dp)) {
-        NativeFormItem(label = demoStaticText("Input")) { state -> DemoTextField(inputValue, { inputValue = it }, state, placeholder = demoStaticText("Input")) }
-        NativeFormItem(label = demoStaticText("Select")) { state -> DemoSelect(selectValue, { selectValue = it }, state, generalOptions, placeholder = demoStaticText("Select")) }
-        NativeFormItem(label = demoStaticText("Switch"), showFeedback = false) { state -> NativeSwitch(value = switchValue, onValueChange = { switchValue = it as Boolean }, disabled = state.disabled) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NativeSwitch(value = disabled, onValueChange = { disabled = it as Boolean })
+        NativeForm(
+            modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+            disabled = disabled,
+            labelPlacement = NativeFormLabelPlacement.Left,
+            labelWidth = NativeFormLabelWidth.Fixed(160.dp),
+        ) {
+            NativeFormItem(label = "Input", path = "inputValue") { state -> DemoTextField(inputValue.orEmpty(), { inputValue = it.ifEmpty { null } }, state, placeholder = "Input") }
+            NativeFormItem(label = "Select", path = "selectValue") { state -> DemoSelect(selectValue, { selectValue = it }, state, generalOptions, placeholder = "Select") }
+            NativeFormItem(label = "Upload", path = "uploadValue") {
+                NativeUpload(trigger = { open -> NativeButton(text = demoStaticText("Upload file"), onClick = open) })
+            }
+            NativeFormItem(label = "Auto Complete", path = "autoCompleteValue") { state ->
+                NativeAutoComplete(value = autoCompleteValue, onValueChange = { autoCompleteValue = it.orEmpty() }, options = autoCompleteOptions, placeholder = "Email", status = state.inputStatus, disabled = state.disabled)
+            }
+            NativeFormItem(label = "Dynamic Tags", path = "dynamicTagsValue") {
+                NativeDynamicTags(value = dynamicTagsValue, onUpdateValue = { dynamicTagsValue = it })
+            }
+            NativeFormItem(label = "Tree Select", path = "treeSelectValue") { state ->
+                NativeTreeSelect(modifier = Modifier.fillMaxWidth(), options = formTreeSelectOptions, value = treeSelectValue, onValueChange = { treeSelectValue = it }, status = state.inputStatus, disabled = state.disabled)
+            }
+            NativeFormItem(label = "Cascader", path = "cascaderValue") { state ->
+                NativeCascader(modifier = Modifier.fillMaxWidth(), options = disabledCascaderOptions(), value = cascaderValue, onValueChange = { cascaderValue = it }, placeholder = "Cascader", checkStrategy = NativeCascaderCheckStrategy.Child, size = NativeSize.Medium, status = state.inputStatus, disabled = state.disabled)
+            }
+            NativeFormItem(label = "Datetime", path = "datetimeValue") { state -> DemoDatePicker(datetimeValue, { datetimeValue = it }, state) }
+            NativeFormItem(label = "Switch", path = "switchValue") { state -> NativeSwitch(value = switchValue, onValueChange = { switchValue = it as Boolean }, disabled = state.disabled) }
+            NativeFormItem(label = "Checkbox", path = "checkboxValue") {
+                NativeCheckbox(checked = checkboxValue, label = "Checkbox", onCheckedChange = { checkboxValue = it })
+            }
+            NativeFormItem(label = "Checkbox Group", path = "checkboxGroupValue") { DemoCheckboxGroup(checkboxGroupValue) { checkboxGroupValue = it } }
+            NativeFormItem(label = "Radio", path = "radioValue") {
+                NativeRadio(checked = radioValue == "Definitely Maybe", value = "Definitely Maybe", label = "Definitely Maybe", onUpdateChecked = { if (it) radioValue = "Definitely Maybe" })
+            }
+            NativeFormItem(label = "Radio Group", path = "radioGroupValue") { DemoRadioGroup(radioGroupValue) { radioGroupValue = it } }
+            NativeFormItem(label = "Radio Button Group", path = "radioButtonGroupValue") { DemoRadioButtonGroup(radioButtonGroupValue) { radioButtonGroupValue = it } }
+            NativeFormItem(label = "Input Number", path = "inputNumberValue") { state -> NativeInputNumber(modifier = Modifier.width(formInputNumberWidth), value = inputNumberValue, onValueChange = { inputNumberValue = it }, status = state.inputStatus, disabled = state.disabled) }
+            NativeFormItem(label = "Time Picker", path = "timePickerValue") { state -> NativeTimePicker(modifier = Modifier.fillMaxWidth(), value = timePickerValue, onUpdateValue = { next, _ -> timePickerValue = next }, status = state.inputStatus, disabled = state.disabled) }
+            NativeFormItem(label = "Color Picker", path = "colorValue") {
+                NativeColorPicker(modifier = Modifier.fillMaxWidth(), value = colorValue, onValueChange = { colorValue = it })
+            }
+            NativeFormItem(label = "Slider", path = "sliderValue") {
+                NativeSlider(value = NativeSliderSingleValue(sliderValue), onUpdateValue = { next -> sliderValue = (next as NativeSliderSingleValue).value }, step = NativeSliderStep.Fixed(5f))
+            }
+            NativeFormItem(label = "Transfer", path = "transferValue") {
+                NativeTransfer(modifier = Modifier.fillMaxWidth(), value = transferValue, onUpdateValue = { transferValue = it }, options = formTransferOptions)
+            }
+        }
     }
 }
 
@@ -632,15 +813,18 @@ private fun ShowLabelDemo() {
     var name by remember { mutableStateOf("") }
     var age by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
+    val model = remember(name, age, phone) { mapOf("user" to mapOf("name" to name, "age" to age), "phone" to phone) }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        ToggleLabel("Form", formShowLabel) { formShowLabel = it }
-        ToggleLabel("Form Item", itemShowLabel) { itemShowLabel = it }
-    }
-    NativeForm(showLabel = formShowLabel) {
-        NativeFormItem(label = demoStaticText("姓名"), showLabel = itemShowLabel) { state -> DemoTextField(name, { name = it }, state, placeholder = demoText("输入姓名")) }
-        NativeFormItem(label = demoStaticText("年龄")) { state -> DemoTextField(age, { age = it }, state, placeholder = demoText("输入年龄")) }
-        NativeFormItem(label = demoStaticText("电话号码")) { state -> DemoTextField(phone, { phone = it }, state, placeholder = demoText("电话号码")) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            ToggleLabel("Form:", formShowLabel) { formShowLabel = it }
+            ToggleLabel("Form Item:", itemShowLabel) { itemShowLabel = it }
+        }
+        NativeForm(model = model, showLabel = formShowLabel) {
+            NativeFormItem(label = "姓名", path = "user.name", showLabel = itemShowLabel) { state -> DemoTextField(name, { name = it }, state, placeholder = "输入姓名") }
+            NativeFormItem(label = "年龄", path = "user.age") { state -> DemoTextField(age, { age = it }, state, placeholder = "输入年龄") }
+            NativeFormItem(label = "电话号码", path = "phone") { state -> DemoTextField(phone, { phone = it }, state, placeholder = "电话号码") }
+        }
     }
 }
 
@@ -650,33 +834,30 @@ private fun PartialRulesDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = nul
     val controller = rememberNativeFormController()
     var fieldA by remember { mutableStateOf("") }
     var fieldB by remember { mutableStateOf("") }
-
-    NativeForm(controller = controller) {
-        NativeFormItem(label = demoStaticText("最短长度为 3"), value = fieldA, rule = NativeFormRule(key = "a", required = true, min = 3, message = demoStaticText("最短长度为 3"))) { state ->
-            DemoTextField(fieldA, { fieldA = it }, state)
-        }
-        NativeFormItem(label = demoStaticText("最短长度为 2"), value = fieldB, rule = NativeFormRule(required = true, min = 2, message = demoStaticText("最短长度为 2"))) { state ->
-            DemoTextField(fieldB, { fieldB = it }, state)
-        }
+    val model = remember(fieldA, fieldB) { mapOf("fieldA" to fieldA, "fieldB" to fieldB) }
+    val rules = remember {
+        mapOf(
+            "fieldA" to NativeFormRule(key = "a", required = true, min = 3, message = "最短长度为 3"),
+            "fieldB" to NativeFormRule(required = true, min = 2, message = "最短长度为 2"),
+        )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        NativeButton(
-            text = demoText("检查第一个字段"),
-            onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate { rule -> rule.key == "a" }) } },
-        )
-        NativeButton(
-            text = demoText("执行全部规则"),
-            level = NativeButtonLevel.Secondary,
-            onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate()) } },
-        )
-        NativeButton(
-            text = demoText("清空验证"),
-            level = NativeButtonLevel.Secondary,
-            onClick = {
-                controller.restoreValidation()
-                emitMessage(onPushMessage, "验证已清空", NativeMessageType.Success)
-            },
-        )
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NativeButton(text = demoText("检查第一个字段"), onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate { rule -> rule.key == "a" }) } })
+            NativeButton(text = demoText("执行全部规则"), onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate()) } })
+            NativeButton(
+                text = demoText("清空验证"),
+                onClick = {
+                    controller.restoreValidation()
+                    emitMessage(onPushMessage, "验证已清空", NativeMessageType.Success)
+                },
+            )
+        }
+        NativeForm(model = model, rules = rules, controller = controller) {
+            NativeFormItem(label = "最短长度为 3", path = "fieldA") { state -> DemoTextField(fieldA, { fieldA = it }, state) }
+            NativeFormItem(label = "最短长度为 2", path = "fieldB") { state -> DemoTextField(fieldB, { fieldB = it }, state) }
+        }
     }
 }
 
@@ -685,13 +866,25 @@ private fun CustomMessagesDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = n
     val scope = rememberCoroutineScope()
     val controller = rememberNativeFormController()
     var name by remember { mutableStateOf("") }
-
-    NativeForm(validateMessages = NativeFormValidateMessages(required = "我们非常需要 %s"), controller = controller) {
-        NativeFormItem(label = demoStaticText("Name"), value = name, rule = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur))) { state ->
-            DemoTextField(name, { name = it }, state, placeholder = demoStaticText("Input Name"), onBlurValidate = true)
-        }
-        NativeButton(text = demoText("验证"), onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate(), successMessage = "好", errorMessage = "不好") } })
+    val model = remember(name) { mapOf("user" to mapOf("name" to name)) }
+    val rules = remember {
+        mapOf("user" to mapOf("name" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur))))
     }
+
+    NativeForm(
+        model = model,
+        rules = rules,
+        validateMessages = NativeFormValidateMessages(required = "我们非常需要 %s"),
+        controller = controller,
+    ) {
+        NativeFormItem(label = "Name", path = "user.name") { state ->
+            DemoTextField(name, { name = it }, state, placeholder = "Input Name")
+        }
+        NativeFormItem {
+            NativeButton(text = demoText("验证"), onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate(), successMessage = "好", errorMessage = "不好") } })
+        }
+    }
+    FormCodePreview(prettyPrintValue(model))
 }
 
 @Composable
@@ -700,99 +893,80 @@ private fun DynamicFormDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = null
     val controller = rememberNativeFormController()
     var name by remember { mutableStateOf("") }
     val hobbies = remember { mutableStateListOf("") }
+    val model = remember(name, hobbies.toList()) {
+        mapOf(
+            "name" to name,
+            "hobbies" to hobbies.map { mapOf("hobby" to it) },
+        )
+    }
 
-    NativeForm(controller = controller) {
-        NativeFormItem(label = demoStaticText("姓名"), value = name, rule = NativeFormRule(required = true, message = demoStaticText("请输入姓名"), trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur))) { state ->
-            DemoTextField(name, { name = it }, state, placeholder = demoText("输入姓名"))
+    NativeForm(modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth(), model = model, controller = controller) {
+        NativeFormItem(
+            label = "姓名",
+            path = "name",
+            rule = NativeFormRule(required = true, message = "请输入姓名", trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)),
+        ) { state ->
+            DemoTextField(name, { name = it }, state, clearable = true)
         }
         hobbies.forEachIndexed { index, hobby ->
             NativeFormItem(
-                label = demoText("爱好 {index}", mapOf("index" to index + 1)),
-                value = hobby,
+                label = "爱好${index + 1}",
                 path = "hobbies[$index].hobby",
                 rule = NativeFormRule(
                     required = true,
-                    message = demoText("请输入爱好 {index}", mapOf("index" to index + 1)),
+                    message = "请输入爱好${index + 1}",
                     trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur),
                 ),
             ) { state ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.width(260.dp)) {
-                        DemoTextField(hobby, { hobbies[index] = it }, state, placeholder = demoText("输入爱好"))
+                        DemoTextField(hobby, { hobbies[index] = it }, state, clearable = true)
                     }
-                    NativeButton(text = demoText("删除"), level = NativeButtonLevel.Secondary, onClick = { if (hobbies.size > 1) hobbies.removeAt(index) })
+                    NativeButton(text = demoText("删除"), onClick = { hobbies.removeAt(index) })
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NativeButton(text = demoText("验证"), onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate()) } })
-            NativeButton(text = demoText("增加"), level = NativeButtonLevel.Secondary, onClick = { hobbies.add("") })
+        NativeFormItem {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                NativeButton(text = demoText("验证"), onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate()) } })
+                NativeButton(text = demoText("增加"), onClick = { hobbies.add("") })
+            }
         }
     }
 }
 
 @Composable
 private fun FeedbackStyleDemo() {
-    var value by remember { mutableStateOf("") }
-    NativeForm {
-        NativeFormItem(label = demoStaticText("Feedback 居中"), value = value, feedbackTextAlign = TextAlign.Center, rule = NativeFormRule(required = true, type = "string", message = demoStaticText("居中的 feedback"), trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur))) { state ->
-            DemoTextField(value, { value = it }, state)
-        }
-    }
-}
-
-@Composable
-private fun RenderFeedbackDemo() {
-    var value by remember { mutableStateOf("它不在 Form 里面") }
-    NativeFormItem(
-        label = demoStaticText("这是一个 FormItem"),
-        value = value,
-        rule = NativeFormRule(trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur), validator = { _, current ->
-            if (current?.toString() != "它不在 Form 里面") "它不在 Form 里面" else true
-        }),
-        renderFeedback = { raw, _ -> CustomFeedbackBox(text = raw.orEmpty() + "，而且是绿色的", status = NativeFormValidationStatus.Success) },
-    ) { state ->
-        DemoTextField(value, { value = it }, state, onBlurValidate = true)
-    }
-}
-
-@Composable
-private fun ComposeExtensionDemo(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
-    val scope = rememberCoroutineScope()
-    val controller = rememberNativeFormItemController()
-    var value by remember { mutableStateOf("") }
-    var helperText by remember { mutableStateOf("用按钮手动触发或清空校验") }
-
-    NativeForm(showFeedback = false) {
+    var input by remember { mutableStateOf<String?>(null) }
+    val model = remember(input) { mapOf("input" to input) }
+    NativeForm(model = model) {
         NativeFormItem(
-            label = demoStaticText("即时校验输入"),
-            value = value,
-            controller = controller,
-            rule = NativeFormRule(required = true, min = 4, message = demoStaticText("至少输入 4 个字符"), trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)),
+            label = "Feedback 居中",
+            path = "input",
+            rule = NativeFormRule(required = true, type = "string", message = "居中的 feedback", trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur)),
+            feedbackTextAlign = TextAlign.Center,
         ) { state ->
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                DemoTextField(value, { value = it; helperText = "当前长度：${it.length}" }, state, placeholder = demoText("输入至少 4 个字符"))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    NativeButton(
-                        text = demoText("手动校验"),
-                        size = NativeSize.Small,
-                        onClick = { scope.launch { emitValidationMessage(onPushMessage, controller.validate(NativeFormTrigger.Input)) } },
-                    )
-                    NativeButton(
-                        text = demoText("清空反馈"),
-                        size = NativeSize.Small,
-                        level = NativeButtonLevel.Secondary,
-                        onClick = {
-                            state.clearValidation()
-                            helperText = "反馈已清空"
-                            emitMessage(onPushMessage, "反馈已清空", NativeMessageType.Success)
-                        },
-                    )
-                }
-                CustomFeedbackBox(text = state.feedback ?: helperText, status = state.validationStatus)
-            }
+            DemoTextField(input.orEmpty(), { input = it.ifEmpty { null } }, state)
         }
     }
+}
+
+@Composable
+private fun ValidatePrimaryButton(
+    controller: xyz.labmem.nativeui.components.NativeFormController,
+    onPushMessage: ((NativeMessageItem) -> Unit)?,
+    scope: kotlinx.coroutines.CoroutineScope,
+) {
+    NativeButton(
+        text = demoText("验证"),
+        type = NativeButtonType.Primary,
+        round = true,
+        onClick = {
+            scope.launch {
+                emitValidationMessage(onPushMessage, controller.validate(), successMessage = "验证成功", errorMessage = "验证失败")
+            }
+        },
+    )
 }
 
 @Composable
@@ -804,8 +978,7 @@ private fun DemoTextField(
     placeholder: String = "",
     type: NativeInputType = NativeInputType.Text,
     clearable: Boolean = false,
-    onBlurValidate: Boolean = false,
-    onFocusValidate: Boolean = false,
+    extraDisabled: Boolean = false,
 ) {
     NativeTextField(
         value = value,
@@ -814,10 +987,8 @@ private fun DemoTextField(
         type = type,
         size = size,
         status = state.inputStatus,
-        disabled = state.disabled,
+        disabled = state.disabled || extraDisabled,
         clearable = clearable,
-        onBlur = if (onBlurValidate) ({ state.requestValidation(NativeFormTrigger.Blur) }) else null,
-        onFocus = if (onFocusValidate) ({ state.requestValidation(NativeFormTrigger.Focus) }) else null,
     )
 }
 
@@ -853,12 +1024,10 @@ private fun DemoSelect(
     clearable: Boolean = false,
 ) {
     NativeSelect(
+        modifier = Modifier.fillMaxWidth(),
         options = options,
         value = value,
-        onValueChange = {
-            onValueChange(it)
-            state.requestValidation(NativeFormTrigger.Change)
-        },
+        onValueChange = onValueChange,
         size = size,
         status = state.inputStatus,
         disabled = state.disabled,
@@ -875,19 +1044,35 @@ private fun DemoMultiSelect(
     size: NativeSize = NativeSize.Medium,
 ) {
     NativeSelect(
+        modifier = Modifier.fillMaxWidth(),
         options = generalOptions,
         value = null,
         onValueChange = {},
         values = values,
-        onValuesChange = {
-            onValuesChange(it)
-            state.requestValidation(NativeFormTrigger.Change)
-        },
+        onValuesChange = onValuesChange,
         multiple = true,
         size = size,
         status = state.inputStatus,
         disabled = state.disabled,
-        placeholder = demoText("请选择"),
+        placeholder = "Select",
+    )
+}
+
+@Composable
+private fun DemoDatePicker(
+    value: Any?,
+    onUpdateValue: (Any?) -> Unit,
+    state: NativeFormItemState,
+    size: NativeSize = NativeSize.Medium,
+) {
+    NativeDatePicker(
+        modifier = Modifier.fillMaxWidth(),
+        value = value,
+        onUpdateValue = { next, _ -> onUpdateValue(next) },
+        type = NativeDatePickerType.Datetime,
+        size = size,
+        status = state.inputStatus,
+        disabled = state.disabled,
     )
 }
 
@@ -895,9 +1080,9 @@ private fun DemoMultiSelect(
 private fun DemoCheckboxGroup(value: List<String>, onValueChange: (List<String>) -> Unit) {
     NativeCheckboxGroup(value = value, onUpdateValue = { values, _ -> onValueChange(values.map(Any::toString)) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NativeCheckbox(value = "Option 1", label = demoStaticText("Option 1"))
-            NativeCheckbox(value = "Option 2", label = demoStaticText("Option 2"))
-            NativeCheckbox(value = "Option 3", label = demoStaticText("Option 3"))
+            NativeCheckbox(value = "Option 1", label = "Option 1")
+            NativeCheckbox(value = "Option 2", label = "Option 2")
+            NativeCheckbox(value = "Option 3", label = "Option 3")
         }
     }
 }
@@ -906,9 +1091,9 @@ private fun DemoCheckboxGroup(value: List<String>, onValueChange: (List<String>)
 private fun DemoRadioGroup(value: String?, onValueChange: (String?) -> Unit) {
     NativeRadioGroup(value = value, onUpdateValue = { onValueChange(it.toString()) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NativeRadio(value = "Radio 1", label = demoStaticText("Radio 1"))
-            NativeRadio(value = "Radio 2", label = demoStaticText("Radio 2"))
-            NativeRadio(value = "Radio 3", label = demoStaticText("Radio 3"))
+            NativeRadio(value = "Radio 1", label = "Radio 1")
+            NativeRadio(value = "Radio 2", label = "Radio 2")
+            NativeRadio(value = "Radio 3", label = "Radio 3")
         }
     }
 }
@@ -916,26 +1101,11 @@ private fun DemoRadioGroup(value: String?, onValueChange: (String?) -> Unit) {
 @Composable
 private fun DemoRadioButtonGroup(value: String?, onValueChange: (String?) -> Unit) {
     NativeRadioGroup(value = value, onUpdateValue = { onValueChange(it.toString()) }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NativeRadioButton(value = "Radio 1", label = demoStaticText("Radio 1"))
-            NativeRadioButton(value = "Radio 2", label = demoStaticText("Radio 2"))
-            NativeRadioButton(value = "Radio 3", label = demoStaticText("Radio 3"))
+        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+            NativeRadioButton(value = "Radio 1", label = "Radio 1")
+            NativeRadioButton(value = "Radio 2", label = "Radio 2")
+            NativeRadioButton(value = "Radio 3", label = "Radio 3")
         }
-    }
-}
-
-@Composable
-private fun UnavailableField(text: String) {
-    val palette = NativeThemeDefaults.palette
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(palette.cardAlt, shape)
-            .border(1.dp, palette.border, shape)
-            .padding(12.dp),
-    ) {
-        Text(text = text, color = palette.textMuted, fontSize = 12.sp)
     }
 }
 
@@ -950,10 +1120,10 @@ private fun FormSizeChooser(size: NativeSize, onSizeChange: (NativeSize) -> Unit
             },
         )
     }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NativeRadioButton(value = NativeSize.Small.name, label = demoStaticText("小"))
-            NativeRadioButton(value = NativeSize.Medium.name, label = demoStaticText("中"))
-            NativeRadioButton(value = NativeSize.Large.name, label = demoStaticText("大"))
+        Row(horizontalArrangement = Arrangement.spacedBy(0.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+            NativeRadioButton(value = NativeSize.Small.name, label = "小")
+            NativeRadioButton(value = NativeSize.Medium.name, label = "中")
+            NativeRadioButton(value = NativeSize.Large.name, label = "大")
         }
     }
 }
@@ -961,7 +1131,7 @@ private fun FormSizeChooser(size: NativeSize, onSizeChange: (NativeSize) -> Unit
 @Composable
 private fun ToggleLabel(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text = text, color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+        Text(text = text, color = NativeThemeDefaults.palette.text, fontSize = 14.sp)
         NativeSwitch(value = checked, onValueChange = { onChange(it as Boolean) })
     }
 }
@@ -969,36 +1139,29 @@ private fun ToggleLabel(text: String, checked: Boolean, onChange: (Boolean) -> U
 @Composable
 private fun FormCodePreview(text: String) {
     val palette = NativeThemeDefaults.palette
-    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(palette.cardAlt, shape)
-            .border(1.dp, palette.border, shape)
-            .padding(12.dp),
+            .padding(top = 2.dp),
     ) {
-        Text(text = text, color = palette.text, fontSize = 12.sp, lineHeight = 18.sp)
+        SelectionContainer {
+            Text(
+                text = text,
+                color = palette.text,
+                fontSize = 13.sp,
+                lineHeight = 20.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
     }
 }
 
 @Composable
-private fun CustomFeedbackBox(text: String, status: NativeFormValidationStatus?) {
-    val palette = NativeThemeDefaults.palette
-    val color = when (status) {
-        NativeFormValidationStatus.Error -> palette.error
-        NativeFormValidationStatus.Warning -> palette.warning
-        NativeFormValidationStatus.Success -> palette.success
-        null -> palette.textMuted
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(color.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
-            .border(1.dp, color.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
-            .padding(12.dp),
-    ) {
-        Text(text = text, color = color, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-    }
+private fun formFeedbackColor(status: NativeFormValidationStatus?) = when (status) {
+    NativeFormValidationStatus.Error -> NativeThemeDefaults.palette.error
+    NativeFormValidationStatus.Warning -> NativeThemeDefaults.palette.warning
+    NativeFormValidationStatus.Success -> NativeThemeDefaults.palette.success
+    null -> NativeThemeDefaults.palette.textMuted
 }
 
 private fun emitMessage(
@@ -1024,10 +1187,6 @@ private fun emitValidationMessage(
     }
 }
 
-private fun requiredInputRule(message: String) = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Input), message = message)
-private fun requiredSelectRule(message: String) = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change), message = message)
-private fun requiredChangeRule(message: String) = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Change), message = message)
-
 private fun createClockStatus(value: String): NativeFormValidationStatus? = when (value) {
     "10:30" -> null
     "10:29" -> NativeFormValidationStatus.Warning
@@ -1042,157 +1201,246 @@ private fun createClockFeedback(value: String): String = when (value) {
 
 private fun formatClockNumber(value: Int): String = "%d:%02d".format(value / 100, value % 100)
 
+private fun complexFormModel(
+    inputValue: String,
+    textareaValue: String,
+    selectValue: String?,
+    multipleSelectValue: List<String>,
+    datetimeValue: Any?,
+    nestedPath1: Any?,
+    nestedPath2: String?,
+    switchValue: Boolean,
+    checkboxGroupValue: List<String>,
+    radioGroupValue: String?,
+    radioButtonGroupValue: String?,
+    inputNumberValue: Int?,
+    timePickerValue: Long?,
+    sliderValue: Float,
+    transferValue: List<Any>,
+): Map<String, Any?> = mapOf(
+    "inputValue" to inputValue,
+    "textareaValue" to textareaValue,
+    "selectValue" to selectValue,
+    "multipleSelectValue" to multipleSelectValue,
+    "datetimeValue" to datetimeValue,
+    "nestedValue" to mapOf("path1" to nestedPath1, "path2" to nestedPath2),
+    "switchValue" to switchValue,
+    "checkboxGroupValue" to checkboxGroupValue,
+    "radioGroupValue" to radioGroupValue,
+    "radioButtonGroupValue" to radioButtonGroupValue,
+    "inputNumberValue" to inputNumberValue,
+    "timePickerValue" to timePickerValue,
+    "sliderValue" to sliderValue,
+    "transferValue" to transferValue,
+)
+
+private fun complexFormRules(): Map<String, Any?> = mapOf(
+    "inputValue" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Input), message = "请输入 inputValue"),
+    "textareaValue" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Input), message = "请输入 textareaValue"),
+    "selectValue" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change), message = "请选择 selectValue"),
+    "multipleSelectValue" to NativeFormRule(type = "array", required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change), message = "请选择 multipleSelectValue"),
+    "datetimeValue" to NativeFormRule(type = "number", required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change), message = "请输入 datetimeValue"),
+    "nestedValue" to mapOf(
+        "path1" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Input), message = "请输入 nestedValue.path1"),
+        "path2" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change), message = "请输入 nestedValue.path2"),
+    ),
+    "checkboxGroupValue" to NativeFormRule(type = "array", required = true, trigger = setOf(NativeFormTrigger.Change), message = "请选择 checkboxGroupValue"),
+    "radioGroupValue" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Change), message = "请选择 radioGroupValue"),
+    "radioButtonGroupValue" to NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Change), message = "请选择 radioButtonGroupValue"),
+    "inputNumberValue" to NativeFormRule(type = "number", required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change), message = "请输入 inputNumberValue"),
+    "timePickerValue" to NativeFormRule(type = "number", required = true, trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change), message = "请输入 timePickerValue"),
+    "sliderValue" to NativeFormRule(trigger = setOf(NativeFormTrigger.Blur, NativeFormTrigger.Change), message = "sliderValue 需要大于 50", validator = { _, value -> (value as? Number)?.toFloat()?.let { it > 50f } == true }),
+    "transferValue" to NativeFormRule(type = "array", required = true, trigger = setOf(NativeFormTrigger.Change), message = "请输入 transferValue"),
+)
+
+private fun disabledCascaderOptions(): List<NativeCascaderOption> {
+    fun gen(depth: Int = 2, iterator: Int = 1, prefix: String = ""): List<NativeCascaderOption> {
+        return (1..12).map { index ->
+            val value = if (iterator == 1) "$index" else "$prefix-$index"
+            NativeCascaderOption(
+                value = value,
+                label = value,
+                disabled = index % 5 == 0,
+                children = if (iterator < depth) gen(depth, iterator + 1, value) else null,
+            )
+        }
+    }
+    return gen()
+}
+
 private fun prettyPrintValue(value: Any?, indent: String = ""): String {
     return when (value) {
-        is Map<*, *> -> value.entries.joinToString(prefix = "{\n", postfix = "\n$indent}") { (key, child) ->
-            "$indent  \"$key\": ${prettyPrintValue(child, "$indent  ")}"
+        is Map<*, *> -> {
+            if (value.isEmpty()) {
+                "{}"
+            } else {
+                value.entries.joinToString(separator = ",\n", prefix = "{\n", postfix = "\n$indent}") { (key, child) ->
+                    "$indent  \"${escapeJsonString(key.toString())}\": ${prettyPrintValue(child, "$indent  ")}"
+                }
+            }
         }
-        is List<*> -> value.joinToString(prefix = "[\n", postfix = "\n$indent]") { child -> "$indent  ${prettyPrintValue(child, "$indent  ")}" }
-        is String -> "\"$value\""
+        is List<*> -> {
+            if (value.isEmpty()) {
+                "[]"
+            } else {
+                value.joinToString(separator = ",\n", prefix = "[\n", postfix = "\n$indent]") { child ->
+                    "$indent  ${prettyPrintValue(child, "$indent  ")}"
+                }
+            }
+        }
+        is String -> "\"${escapeJsonString(value)}\""
         null -> "null"
         else -> value.toString()
     }
 }
 
-private fun inlineCode(): String = """
-    NativeForm(inline = true, labelWidth = NativeFormLabelWidth.Fixed(80.dp), model = model, controller = controller) {
-        NativeFormItem(label = "姓名", path = "user.name", rule = nameRule) { state ->
-            DemoTextField(value = name, onValueChange = { name = it }, state = state, placeholder = "输入姓名")
+private fun escapeJsonString(value: String): String {
+    return buildString {
+        value.forEach { char ->
+            when (char) {
+                '\\' -> append("\\\\")
+                '"' -> append("\\\"")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> append(char)
+            }
         }
-        NativeFormItem(label = "年龄", path = "user.age", rule = ageRule) { state ->
-            DemoTextField(value = age, onValueChange = { age = it }, state = state, placeholder = "输入年龄")
+    }
+}
+
+private fun inlineCode(): String = """
+    NativeForm(inline = true, labelWidth = NativeFormLabelWidth.Fixed(80.dp), model = model, rules = rules) {
+        NativeFormItem(label = "姓名", path = "user.name") { state ->
+            NativeTextField(value = name, onValueChange = { name = it }, status = state.inputStatus)
+        }
+        NativeFormItem(label = "年龄", path = "user.age") { state ->
+            NativeTextField(value = age, onValueChange = { age = it }, status = state.inputStatus)
         }
     }
 """.trimIndent()
+
 private fun customRuleCode(): String = """
     NativeFormItem(
-        label = "重复密码",
         path = "reenteredPassword",
         first = true,
         controller = repeatedController,
-        rule = listOf(
-            NativeFormRule(required = true, message = "请再次输入密码"),
-            NativeFormRule(validator = { _, value -> value == password }, message = "两次输入不一致"),
-        ),
     ) { state ->
-        DemoTextField(value = repeatedPassword, onValueChange = { repeatedPassword = it }, state = state)
+        NativeTextField(value = repeatedPassword.orEmpty(), onValueChange = { repeatedPassword = it }, type = NativeInputType.Password)
     }
 """.trimIndent()
+
 private fun abnormalWarningCode(): String = """
-    NativeFormItem(
-        label = "茴香豆的茴有几种写法？",
-        value = count,
-        rule = listOf(
-            NativeFormRule(required = true, type = "number", message = "请作答"),
-            NativeFormRule(level = NativeFormRuleLevel.Warning, validator = { _, value -> (value as? Int) == 4 }, message = "建议重新检查答案"),
-        ),
-    ) { state ->
-        NativeInputNumber(value = count, onValueChange = { count = it ?: 0 }, status = state.inputStatus)
-    }
+    NativeFormRule(
+        level = NativeFormRuleLevel.Warning,
+        validator = { _, value -> if ((value as? Number)?.toInt() != 4) "你确定吗？" else true },
+    )
 """.trimIndent()
+
 private fun customValidationCode(): String = """
-    NativeFormItem(label = "飞机场的", validationStatus = createClockStatus(inputValue), feedback = createClockFeedback(inputValue)) { state ->
-        DemoTextField(value = inputValue, onValueChange = { inputValue = it }, state = state, placeholder = "请输入时间")
+    NativeFormItem(
+        label = "飞机场的",
+        validationStatus = createClockStatus(inputValue),
+        feedback = createClockFeedback(inputValue),
+    ) { state ->
+        NativeTextField(value = inputValue, onValueChange = { inputValue = it }, status = state.inputStatus)
     }
 """.trimIndent()
+
 private fun i18nCode(): String = """
-    // 根据当前语言动态返回校验提示。
-    val rule = NativeFormRule(
+    NativeFormRule(
         required = true,
         renderMessage = {
-            if (locale == "语言 1") "请输入用户名" else "Please input username"
+            if (locale == "语言1") "抽离透传归因分析作为抓手为产品赋能"
+            else "方法论是组合拳达到平台化标准"
         },
     )
 """.trimIndent()
+
 private fun topCode(): String = """
-    NativeForm(labelPlacement = NativeFormLabelPlacement.Top, size = size, controller = controller) {
-        NativeGrid(cols = 24, xGap = 24.dp, yGap = 14.dp) {
-            NativeGridItem(span = 12) {
-                NativeFormItem(label = "Input", value = inputValue, rule = requiredInputRule("请输入 Input")) { state ->
-                    DemoTextField(inputValue, { inputValue = it }, state, size, "Input")
-                }
+    NativeForm(model = model, rules = rules, labelPlacement = NativeFormLabelPlacement.Top) {
+        NativeGrid(cols = 24, xGap = 24.dp) {
+            NativeFormItemGi(span = 12, label = "Input", path = "inputValue") { state ->
+                NativeTextField(value = inputValue, onValueChange = { inputValue = it }, status = state.inputStatus)
+            }
+            NativeFormItemGi(span = 14, label = "Transfer", path = "transferValue") {
+                NativeTransfer(value = transferValue, onUpdateValue = { transferValue = it }, options = options)
             }
         }
     }
 """.trimIndent()
+
 private fun leftCode(): String = """
-    NativeForm(labelPlacement = NativeFormLabelPlacement.Left, labelWidth = NativeFormLabelWidth.Auto, size = size, controller = controller) {
-        NativeFormItem(label = "Input", value = inputValue, rule = requiredInputRule("请输入 Input")) { state ->
-            DemoTextField(inputValue, { inputValue = it }, state, size, "Input")
+    NativeForm(
+        labelPlacement = NativeFormLabelPlacement.Left,
+        labelWidth = NativeFormLabelWidth.Auto,
+        requireMarkPlacement = NativeFormRequireMarkPlacement.RightHanging,
+    ) {
+        NativeFormItem(label = "Input", path = "inputValue") { state ->
+            NativeTextField(value = inputValue, onValueChange = { inputValue = it }, status = state.inputStatus)
         }
     }
 """.trimIndent()
+
 private fun itemOnlyCode(): String = """
-    NativeFormItem(
-        label = "年龄",
-        path = "age",
-        value = age,
-        rule = NativeFormRule(required = true, trigger = setOf(NativeFormTrigger.Input, NativeFormTrigger.Blur), message = "请输入年龄"),
-    ) { state ->
-        DemoTextField(value = age, onValueChange = { age = it }, state = state)
+    NativeFormItem(label = "这是一个 FormItem", value = value, rule = rule) { state ->
+        NativeTextField(value = value, onValueChange = { value = it }, status = state.inputStatus)
     }
 """.trimIndent()
+
 private fun asyncCode(): String = """
     NativeFormRule(
         required = true,
-        asyncValidator = { _, value -> delay(500); (value as? String)?.length ?: 0 >= 4 },
-        message = "至少输入 4 个字符",
+        asyncValidator = { _, value ->
+            delay(3000)
+            if (value?.toString() == "testName") true else "非正确名字"
+        },
     )
 """.trimIndent()
+
 private fun disabledCode(): String = """
-    NativeForm(disabled = disabled) {
-        NativeFormItem(label = "Input", value = inputValue) { state ->
-            DemoTextField(inputValue, { inputValue = it }, state, placeholder = "Input")
+    NativeForm(disabled = disabled, labelPlacement = NativeFormLabelPlacement.Left, labelWidth = NativeFormLabelWidth.Fixed(160.dp)) {
+        NativeFormItem(label = "Input") { state ->
+            NativeTextField(value = inputValue, onValueChange = { inputValue = it }, disabled = state.disabled)
         }
     }
 """.trimIndent()
+
 private fun showLabelCode(): String = """
     NativeForm(showLabel = formShowLabel) {
-        NativeFormItem(label = "Input", value = inputValue, showLabel = itemShowLabel) { state ->
-            DemoTextField(inputValue, { inputValue = it }, state, placeholder = "Input")
+        NativeFormItem(label = "姓名", showLabel = formItemShowLabel) { state ->
+            NativeTextField(value = name, onValueChange = { name = it }, status = state.inputStatus)
         }
     }
 """.trimIndent()
+
 private fun partialRulesCode(): String = """
     controller.validate { rule -> rule.key == "a" }
 """.trimIndent()
+
 private fun customMessagesCode(): String = """
-    // 统一覆盖默认 required 提示文案。
     NativeForm(
         validateMessages = NativeFormValidateMessages(required = "我们非常需要 %s"),
-    ) {
-        NativeFormItem(label = "Input", value = inputValue) { state ->
-            DemoTextField(inputValue, { inputValue = it }, state, placeholder = "Input")
-        }
-    }
+        model = model,
+        rules = rules,
+    ) { ... }
 """.trimIndent()
+
 private fun dynamicCode(): String = """
     hobbies.forEachIndexed { index, hobby ->
         NativeFormItem(
-            label = "爱好 ${'$'}{index + 1}",
+            label = "爱好${'$'}{index + 1}",
             path = "hobbies[${'$'}index].hobby",
-            value = hobby.hobby,
-            rule = NativeFormRule(required = true, message = "请输入爱好"),
+            rule = NativeFormRule(required = true, message = "请输入爱好${'$'}{index + 1}"),
         ) { state ->
-            DemoTextField(hobby.hobby, { next -> hobbies = hobbies.update(index, hobby.copy(hobby = next)) }, state)
+            NativeTextField(value = hobby, onValueChange = { hobbies[index] = it }, status = state.inputStatus)
         }
     }
 """.trimIndent()
+
 private fun feedbackStyleCode(): String = """
     NativeFormItem(
-        label = "飞机场的",
         feedbackTextAlign = TextAlign.Center,
-        rule = NativeFormRule(required = true, message = "请输入时间"),
-    ) { state ->
-        DemoTextField(value = inputValue, onValueChange = { inputValue = it }, state = state)
-    }
-""".trimIndent()
-private fun renderFeedbackCode(): String = """
-    NativeFormItem(renderFeedback = { raw, status -> CustomFeedbackBox(text = raw.orEmpty(), status = status) }) { state ->
-        DemoTextField(value = inputValue, onValueChange = { inputValue = it }, state = state)
-    }
-""".trimIndent()
-private fun composeCode(): String = """
-    state.requestValidation("input")
-    state.clearValidation()
+        feedbackModifier = Modifier.fillMaxWidth(),
+    ) { state -> ... }
 """.trimIndent()
