@@ -4072,7 +4072,15 @@
       "a2eb8bc9": "Has arrow by default",
       "9fb5635e": "Wow, Awesome!",
       "df47ee85": "Top start",
-      "4e296374": "Only the tooltip body remains when the arrow is hidden"
+      "4e296374": "Only the tooltip body remains when the arrow is hidden",
+      "9c687fd7": "Compose-side lightweight ellipsis entry; parameters match NativeEllipsis; it does not include Web delayed-mount optimization.",
+      "496b4477": "Supports Hover, Click, Focus and Manual; the example shows common hover, click and manual control.",
+      "6ff11d92": "onShowChange fires when an internal trigger changes the display state; Manual is controlled by external state.",
+      "f5660e3a": "Trigger mode; supports Hover, Click, Focus and Manual.",
+      "47a256bf": "Delay before hover-triggered display, in milliseconds.",
+      "bfc4f73f": "Delay before closing after hover leaves, in milliseconds.",
+      "3b425f11": "When triggered by Hover, keep the tooltip visible while the pointer is inside the tooltip panel.",
+      "a44f6b9f": "Fires when an internal trigger changes the display state; Manual is controlled by external show."
     },
     "app": {
       "title": "NativeUI Docs",

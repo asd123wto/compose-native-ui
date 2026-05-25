@@ -277,7 +277,7 @@ fun EllipsisPageAdvanced() {
             DocApiRow("lineHeight", "TextUnit", "Unspecified", "行高。"),
             DocApiRow("style", "TextStyle", "TextStyle.Default", "完整 TextStyle。"),
             DocApiRow("modifier", "Modifier", "Modifier", "外层修饰符，通常用于指定宽度。"),
-            DocApiRow("NativePerformantEllipsis", "Composable", "-", "轻量省略文本入口，参数与 NativeEllipsis 保持一致。"),
+            DocApiRow("NativePerformantEllipsis", "Composable", "-", "Compose 侧轻量省略文本入口，参数与 NativeEllipsis 保持一致；不包含 Web 延迟挂载优化。"),
         ),
     )
 }
@@ -320,7 +320,7 @@ fun TooltipPageAdvanced(
                 },
                 DocDemoCardSpec(
                     title = "触发方式",
-                    description = "支持 hover、click 和 manual 三类触发方式。",
+                    description = "支持 Hover、Click、Focus 和 Manual；示例展示常用的悬浮、点击与手动控制。",
                     code = {
                         """
                         NativeTooltip(tooltip = "I wish they all could be California girls") {
@@ -371,7 +371,7 @@ fun TooltipPageAdvanced(
                 },
                 DocDemoCardSpec(
                     title = "事件",
-                    description = "onShowChange 会在 hover 或 click 改变显示状态时触发；manual 由外部状态控制。",
+                    description = "onShowChange 会在内部触发器改变显示状态时触发；Manual 由外部状态控制。",
                     code = {
                         """
                         NativeTooltip(
@@ -507,16 +507,19 @@ fun TooltipPageAdvanced(
             DocApiRow("tooltip", "String / @Composable", "-", "提示内容；字符串重载会使用默认文本样式。"),
             DocApiRow("disabled", "Boolean", "false", "是否禁用提示。"),
             DocApiRow("show", "Boolean?", "null", "受控显示状态；null 时组件内部维护悬浮状态。"),
-            DocApiRow("trigger", "NativeTooltipTrigger", "Hover", "触发方式；支持 Hover、Click、Manual。"),
+            DocApiRow("trigger", "NativeTooltipTrigger", "Hover", "触发方式；支持 Hover、Click、Focus、Manual。"),
             DocApiRow("placement", "NativeTooltipPlacement", "Top", "提示位置，覆盖 Top/Right/Bottom/Left 及 Start/End 变体。"),
             DocApiRow("arrow", "Boolean", "true", "是否显示箭头。"),
             DocApiRow("maxWidth", "Dp", "480.dp", "提示面板最大宽度。"),
+            DocApiRow("delayMillis", "Int", "100", "悬浮触发显示前的延迟，单位毫秒。"),
+            DocApiRow("durationMillis", "Int", "100", "悬浮离开后关闭前的延迟，单位毫秒。"),
+            DocApiRow("keepAliveOnHover", "Boolean", "true", "Hover 触发时，鼠标移入提示面板后是否保持显示。"),
             DocApiRow("onShowChange", "((Boolean) -> Unit)?", "null", "显示状态变化回调。"),
             DocApiRow("content", "@Composable () -> Unit", "-", "触发器内容。"),
             DocApiRow("modifier", "Modifier", "Modifier", "外层修饰符。"),
         ),
         eventRows = listOf(
-            DocApiRow("onShowChange", "Boolean", "-", "当 hover/click 内部触发器改变显示状态时触发；Manual 由外部 show 控制。"),
+            DocApiRow("onShowChange", "Boolean", "-", "当内部触发器改变显示状态时触发；Manual 由外部 show 控制。"),
         ),
     )
 }

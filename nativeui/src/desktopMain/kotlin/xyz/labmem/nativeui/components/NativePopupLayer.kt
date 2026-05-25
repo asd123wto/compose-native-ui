@@ -76,6 +76,30 @@ private fun nativePopupPlacementIsRight(placement: NativePopupPlacement): Boolea
         placement == NativePopupPlacement.RightEnd
 }
 
+private fun nativePopupPlacementFlippedHorizontally(placement: NativePopupPlacement): NativePopupPlacement {
+    return when (placement) {
+        NativePopupPlacement.LeftStart -> NativePopupPlacement.RightStart
+        NativePopupPlacement.Left -> NativePopupPlacement.Right
+        NativePopupPlacement.LeftEnd -> NativePopupPlacement.RightEnd
+        NativePopupPlacement.RightStart -> NativePopupPlacement.LeftStart
+        NativePopupPlacement.Right -> NativePopupPlacement.Left
+        NativePopupPlacement.RightEnd -> NativePopupPlacement.LeftEnd
+        else -> placement
+    }
+}
+
+private fun nativePopupPlacementFlippedVertically(placement: NativePopupPlacement): NativePopupPlacement {
+    return when (placement) {
+        NativePopupPlacement.TopStart -> NativePopupPlacement.BottomStart
+        NativePopupPlacement.Top -> NativePopupPlacement.Bottom
+        NativePopupPlacement.TopEnd -> NativePopupPlacement.BottomEnd
+        NativePopupPlacement.BottomStart -> NativePopupPlacement.TopStart
+        NativePopupPlacement.Bottom -> NativePopupPlacement.Top
+        NativePopupPlacement.BottomEnd -> NativePopupPlacement.TopEnd
+        else -> placement
+    }
+}
+
 internal data class NativeFollowerOffset(
     val xPx: Int = 0,
     val yPx: Int = 0,
@@ -89,6 +113,7 @@ internal class NativeFollowerPositionProvider(
     private val anchorRect: IntRect? = null,
     private val absoluteAnchorBounds: IntRect? = null,
     private val visualStartOffsetPx: Int = 0,
+    private val onResolvedPlacement: ((NativePopupPlacement) -> Unit)? = null,
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -152,6 +177,15 @@ internal class NativeFollowerPositionProvider(
             preferredY + popupContentSize.height <= windowSize.height - marginPx
         val x = if (horizontalFits) preferredX else flippedX
         val y = if (verticalFits) preferredY else flippedY
+        val resolvedPlacement = when {
+            (nativePopupPlacementIsLeft(placement) || nativePopupPlacementIsRight(placement)) && !horizontalFits ->
+                nativePopupPlacementFlippedHorizontally(placement)
+            (nativePopupPlacementIsTop(placement) || nativePopupPlacementIsBottom(placement)) && !verticalFits ->
+                nativePopupPlacementFlippedVertically(placement)
+            else -> placement
+        }
+        // PopupPositionProvider only returns an offset; this callback keeps arrow direction and transform-origin in sync after flip.
+        onResolvedPlacement?.invoke(resolvedPlacement)
 
         return IntOffset(
             x = x.coerceIn(
@@ -197,6 +231,7 @@ internal fun NativePopupLayer(
     dismissOnClickOutside: Boolean = true,
     clippingEnabled: Boolean = true,
     exitDurationMillis: Int? = null,
+    hiddenScale: Float = 0.9f,
     onDismissRequest: (() -> Unit)? = null,
     content: @Composable (NativeOverlayScaleMotion) -> Unit,
 ) {
@@ -215,6 +250,7 @@ internal fun NativePopupLayer(
     ) { targetVisible ->
         val overlayMotion = rememberNativeOverlayScaleMotion(
             visible = targetVisible,
+            hiddenScale = hiddenScale,
             durationMillis = resolvedExitDuration,
             label = "nativePopupLayerMotion",
         )

@@ -5,6 +5,7 @@ package xyz.labmem.nativeui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,10 +15,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +38,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 enum class NativeTooltipPlacement {
@@ -53,8 +61,14 @@ enum class NativeTooltipPlacement {
 enum class NativeTooltipTrigger {
     Hover,
     Click,
+    Focus,
     Manual,
 }
+
+private const val NativeTooltipDefaultDelayMillis = 100
+private const val NativeTooltipDefaultDurationMillis = 100
+private const val NativeTooltipTransitionMillis = 150
+private const val NativeTooltipHiddenScale = 0.85f
 
 private fun NativeTooltipPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
     NativeTooltipPlacement.TopStart -> NativePopupPlacement.TopStart
@@ -69,6 +83,21 @@ private fun NativeTooltipPlacement.toNativePopupPlacement(): NativePopupPlacemen
     NativeTooltipPlacement.LeftStart -> NativePopupPlacement.LeftStart
     NativeTooltipPlacement.Left -> NativePopupPlacement.Left
     NativeTooltipPlacement.LeftEnd -> NativePopupPlacement.LeftEnd
+}
+
+private fun NativePopupPlacement.toNativeTooltipPlacement(): NativeTooltipPlacement = when (this) {
+    NativePopupPlacement.TopStart -> NativeTooltipPlacement.TopStart
+    NativePopupPlacement.Top -> NativeTooltipPlacement.Top
+    NativePopupPlacement.TopEnd -> NativeTooltipPlacement.TopEnd
+    NativePopupPlacement.RightStart -> NativeTooltipPlacement.RightStart
+    NativePopupPlacement.Right -> NativeTooltipPlacement.Right
+    NativePopupPlacement.RightEnd -> NativeTooltipPlacement.RightEnd
+    NativePopupPlacement.BottomStart -> NativeTooltipPlacement.BottomStart
+    NativePopupPlacement.Bottom -> NativeTooltipPlacement.Bottom
+    NativePopupPlacement.BottomEnd -> NativeTooltipPlacement.BottomEnd
+    NativePopupPlacement.LeftStart -> NativeTooltipPlacement.LeftStart
+    NativePopupPlacement.Left -> NativeTooltipPlacement.Left
+    NativePopupPlacement.LeftEnd -> NativeTooltipPlacement.LeftEnd
 }
 
 private fun NativeTooltipPlacement.side(): NativeTooltipSide = when (this) {
@@ -103,9 +132,13 @@ fun NativeTooltip(
     placement: NativeTooltipPlacement = NativeTooltipPlacement.Top,
     arrow: Boolean = true,
     maxWidth: Dp = 480.dp,
+    delayMillis: Int = NativeTooltipDefaultDelayMillis,
+    durationMillis: Int = NativeTooltipDefaultDurationMillis,
+    keepAliveOnHover: Boolean = true,
     onShowChange: ((Boolean) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val tokens = NativeThemeDefaults.semantic.slider
     NativeTooltip(
         modifier = modifier,
         disabled = disabled,
@@ -114,11 +147,14 @@ fun NativeTooltip(
         placement = placement,
         arrow = arrow,
         maxWidth = maxWidth,
+        delayMillis = delayMillis,
+        durationMillis = durationMillis,
+        keepAliveOnHover = keepAliveOnHover,
         onShowChange = onShowChange,
         tooltip = {
             Text(
                 text = tooltip,
-                color = Color.White,
+                color = tokens.tooltipText,
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
             )
@@ -136,11 +172,21 @@ fun NativeTooltip(
     placement: NativeTooltipPlacement = NativeTooltipPlacement.Top,
     arrow: Boolean = true,
     maxWidth: Dp = 480.dp,
+    delayMillis: Int = NativeTooltipDefaultDelayMillis,
+    durationMillis: Int = NativeTooltipDefaultDurationMillis,
+    keepAliveOnHover: Boolean = true,
     onShowChange: ((Boolean) -> Unit)? = null,
     tooltip: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     var innerShow by remember { mutableStateOf(false) }
+    var triggerHovered by remember { mutableStateOf(false) }
+    var panelHovered by remember { mutableStateOf(false) }
+    var showJob by remember { mutableStateOf<Job?>(null) }
+    var hideJob by remember { mutableStateOf<Job?>(null) }
+    val requestedPopupPlacement = placement.toNativePopupPlacement()
+    var resolvedPopupPlacement by remember(requestedPopupPlacement) { mutableStateOf(requestedPopupPlacement) }
     val mergedShow = show ?: innerShow
 
     fun setShow(next: Boolean) {
@@ -149,41 +195,133 @@ fun NativeTooltip(
         onShowChange?.invoke(next)
     }
 
+    fun clearPendingJobs() {
+        showJob?.cancel()
+        showJob = null
+        hideJob?.cancel()
+        hideJob = null
+    }
+
+    fun requestHoverShow() {
+        if (disabled) return
+        hideJob?.cancel()
+        hideJob = null
+        showJob?.cancel()
+        val resolvedDelay = delayMillis.coerceAtLeast(0)
+        if (resolvedDelay == 0) {
+            setShow(true)
+        } else {
+            showJob = scope.launch {
+                delay(resolvedDelay.toLong())
+                setShow(true)
+            }
+        }
+    }
+
+    fun requestHoverHide() {
+        showJob?.cancel()
+        showJob = null
+        hideJob?.cancel()
+        val resolvedDuration = durationMillis.coerceAtLeast(0)
+        fun hideIfAllowed() {
+            if (!keepAliveOnHover || (!triggerHovered && !panelHovered)) {
+                setShow(false)
+            }
+        }
+        if (resolvedDuration == 0) {
+            hideIfAllowed()
+        } else {
+            hideJob = scope.launch {
+                delay(resolvedDuration.toLong())
+                hideIfAllowed()
+            }
+        }
+    }
+
+    LaunchedEffect(disabled) {
+        if (disabled) {
+            clearPendingJobs()
+            if (show == null) innerShow = false
+            if (mergedShow) onShowChange?.invoke(false)
+        }
+    }
+
+    LaunchedEffect(trigger) {
+        triggerHovered = false
+        panelHovered = false
+        clearPendingJobs()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { clearPendingJobs() }
+    }
+
     val triggerModifier = when (trigger) {
         NativeTooltipTrigger.Hover -> modifier
-            .onPointerEvent(PointerEventType.Enter) { setShow(true) }
-            .onPointerEvent(PointerEventType.Exit) { setShow(false) }
+            .onPointerEvent(PointerEventType.Enter) {
+                triggerHovered = true
+                requestHoverShow()
+            }
+            .onPointerEvent(PointerEventType.Exit) {
+                triggerHovered = false
+                requestHoverHide()
+            }
         NativeTooltipTrigger.Click -> modifier
-            .onPointerEvent(PointerEventType.Press) { setShow(!mergedShow) }
+            .onPointerEvent(PointerEventType.Release) { setShow(!mergedShow) }
+        NativeTooltipTrigger.Focus -> modifier
+            .onFocusChanged { focusState ->
+                setShow(focusState.isFocused || focusState.hasFocus)
+            }
+            .focusable()
         NativeTooltipTrigger.Manual -> modifier
+    }
+    val panelHoverModifier = if (trigger == NativeTooltipTrigger.Hover && keepAliveOnHover) {
+        Modifier
+            .onPointerEvent(PointerEventType.Enter) {
+                panelHovered = true
+                hideJob?.cancel()
+                hideJob = null
+            }
+            .onPointerEvent(PointerEventType.Exit) {
+                panelHovered = false
+                if (!triggerHovered) requestHoverHide()
+            }
+    } else {
+        Modifier
+    }
+    val popupPositionProvider = remember(requestedPopupPlacement, arrow) {
+        NativeTooltipPositionProvider(
+            placement = placement,
+            gap = if (arrow) 8 else 4,
+            onResolvedPlacement = { resolvedPopupPlacement = it },
+        )
     }
 
     Box(
         modifier = triggerModifier,
     ) {
         content()
-        if (!disabled && mergedShow) {
-            NativePopupTransitionHost(
-                visible = true,
-                popupPositionProvider = remember(placement, arrow) {
-                    NativeTooltipPositionProvider(
-                        placement = placement,
-                        gap = if (arrow) 8 else 4,
-                    )
-                },
-                focusable = trigger == NativeTooltipTrigger.Click,
-                dismissOnBackPress = false,
-                dismissOnClickOutside = trigger == NativeTooltipTrigger.Click,
-                onDismissRequest = { setShow(false) },
-                exitDurationMillis = 0,
-            ) {
-                NativeTooltipPanel(
-                    placement = placement,
-                    arrow = arrow,
-                    maxWidth = maxWidth,
-                    content = tooltip,
-                )
-            }
+        NativePopupLayer(
+            visible = !disabled && mergedShow,
+            popupPositionProvider = popupPositionProvider,
+            focusable = trigger == NativeTooltipTrigger.Click,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = trigger == NativeTooltipTrigger.Click,
+            onDismissRequest = { setShow(false) },
+            exitDurationMillis = NativeTooltipTransitionMillis,
+            hiddenScale = NativeTooltipHiddenScale,
+        ) { motion ->
+            NativeTooltipPanel(
+                placement = resolvedPopupPlacement.toNativeTooltipPlacement(),
+                arrow = arrow,
+                maxWidth = maxWidth,
+                modifier = panelHoverModifier.nativeOverlayScaleLayer(
+                    motion = motion,
+                    transformOrigin = nativePopupTransformOrigin(resolvedPopupPlacement),
+                    fadeSurface = true,
+                ),
+                content = tooltip,
+            )
         }
     }
 }
@@ -193,9 +331,11 @@ private fun NativeTooltipPanel(
     placement: NativeTooltipPlacement,
     arrow: Boolean,
     maxWidth: Dp,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val panelColor = Color(0xFF1F2225)
+    val tokens = NativeThemeDefaults.semantic.slider
+    val panelColor = tokens.tooltipBackground
     val shape = RoundedCornerShape(NativeThemeDefaults.metrics.radiusSmall)
     val side = placement.side()
     val body: @Composable () -> Unit = {
@@ -203,7 +343,7 @@ private fun NativeTooltipPanel(
             modifier = Modifier
                 .widthIn(max = maxWidth)
                 .background(panelColor, shape)
-                .border(1.dp, Color(0x1A000000), shape)
+                .border(1.dp, tokens.tooltipBorder, shape)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             content()
@@ -213,22 +353,24 @@ private fun NativeTooltipPanel(
         if (arrow) NativeTooltipArrow(placement = placement, color = panelColor)
     }
 
-    when (side) {
-        NativeTooltipSide.Top -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            body()
-            arrowView()
-        }
-        NativeTooltipSide.Bottom -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            arrowView()
-            body()
-        }
-        NativeTooltipSide.Left -> Row(verticalAlignment = Alignment.CenterVertically) {
-            body()
-            arrowView()
-        }
-        NativeTooltipSide.Right -> Row(verticalAlignment = Alignment.CenterVertically) {
-            arrowView()
-            body()
+    Box(modifier = modifier) {
+        when (side) {
+            NativeTooltipSide.Top -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                body()
+                arrowView()
+            }
+            NativeTooltipSide.Bottom -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                arrowView()
+                body()
+            }
+            NativeTooltipSide.Left -> Row(verticalAlignment = Alignment.CenterVertically) {
+                body()
+                arrowView()
+            }
+            NativeTooltipSide.Right -> Row(verticalAlignment = Alignment.CenterVertically) {
+                arrowView()
+                body()
+            }
         }
     }
 }
@@ -279,11 +421,13 @@ private data class NativeTooltipPositionProvider(
     val placement: NativeTooltipPlacement,
     val gap: Int,
     val margin: Int = 8,
+    val onResolvedPlacement: (NativePopupPlacement) -> Unit,
 ) : PopupPositionProvider {
     private val delegate = NativeFollowerPositionProvider(
         placement = placement.toNativePopupPlacement(),
         gapPx = gap,
         marginPx = margin,
+        onResolvedPlacement = onResolvedPlacement,
     )
 
     override fun calculatePosition(
