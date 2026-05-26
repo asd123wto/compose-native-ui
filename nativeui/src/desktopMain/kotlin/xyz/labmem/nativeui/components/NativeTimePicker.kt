@@ -866,8 +866,11 @@ private fun NativeTimePickerColumn(
     onSelect: (Int) -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
+    val selectTokens = NativeThemeDefaults.semantic.select
     val metrics = NativeThemeDefaults.metrics
     val motion = NativeThemeDefaults.motion
+    val itemHoverBackground = selectTokens.optionHover
+    val itemRestBackground = itemHoverBackground.copy(alpha = 0f)
     val initialIndex = remember(items, selected) {
         items.indexOfFirst { it.value == selected }.coerceAtLeast(0)
     }
@@ -889,7 +892,11 @@ private fun NativeTimePickerColumn(
             val active = item.value == selected
             var itemHovered by remember { mutableStateOf(false) }
             val itemBackground by animateColorAsState(
-                targetValue = if (!item.disabled && (active || itemHovered)) palette.cardPressed else Color.Transparent,
+                targetValue = if (!item.disabled && (active || itemHovered)) {
+                    itemHoverBackground
+                } else {
+                    itemRestBackground
+                },
                 animationSpec = tween(motion.durationMid, easing = NativeTimePickerEaseOut),
                 label = "nativeTimePickerItemBackground",
             )
@@ -926,13 +933,15 @@ private fun NativeTimePickerColumn(
                         )
                         .clip(RoundedCornerShape(metrics.radiusSmall))
                         .background(itemBackground),
-                )
-                Text(
-                    text = item.label,
-                    color = itemTextColor,
-                    fontSize = 12.sp,
-                    textDecoration = if (invalidActive && active) TextDecoration.LineThrough else null,
-                )
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = item.label,
+                        color = itemTextColor,
+                        fontSize = 12.sp,
+                        textDecoration = if (invalidActive && active) TextDecoration.LineThrough else null,
+                    )
+                }
             }
         }
         item("padding") {

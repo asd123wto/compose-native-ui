@@ -2522,6 +2522,7 @@ private fun NativeDatePickerColumn(
     width: androidx.compose.ui.unit.Dp,
 ) {
     val palette = NativeThemeDefaults.palette
+    val itemHoverBackground = NativeThemeDefaults.semantic.select.optionHover
     NativePickerColumnFrame(
         width = width,
         height = NativeDatePanelScrollItemHeight * 6,
@@ -2534,7 +2535,7 @@ private fun NativeDatePickerColumn(
         items(items.size, key = { index -> items[index].key }) { index ->
             val item = items[index]
             var hovered by remember(item.key) { mutableStateOf(false) }
-            val background = if (!item.disabled && (item.selected || hovered)) palette.cardAlt else Color.Transparent
+            val background = if (!item.disabled && (item.selected || hovered)) itemHoverBackground else Color.Transparent
             val textColor = when {
                 item.disabled -> palette.textDisabled
                 item.selected -> palette.primary
@@ -2659,12 +2660,13 @@ private fun NativeDateCell(
 ) {
     val palette = NativeThemeDefaults.palette
     val panelColor = NativeThemeDefaults.semantic.select.menuBackground
+    val itemHoverBackground = NativeThemeDefaults.semantic.select.optionHover
     var hovered by remember { mutableStateOf(false) }
     val includedColor = palette.primary.copy(alpha = 0.10f)
     val itemBackground = when {
         disabled -> Color.Transparent
         primary || selectedWeek -> palette.primary
-        hovered && interactive -> palette.cardAlt
+        hovered && interactive -> itemHoverBackground
         else -> Color.Transparent
     }
     val textColor = when {
