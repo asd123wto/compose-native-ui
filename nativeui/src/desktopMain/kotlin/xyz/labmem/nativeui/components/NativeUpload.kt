@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -56,9 +57,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -622,12 +625,18 @@ fun NativeUpload(
     }
 
     val maxReached = max != null && mergedFileList.size >= max
+    val triggerDisabled = resolvedDisabled || maxReached
     val open = { openFileDialog() }
     val triggerContent: @Composable () -> Unit = {
         when {
-            trigger != null -> trigger(open)
+            trigger != null -> NativeUploadTriggerContent(
+                disabled = triggerDisabled,
+                formState = formState,
+            ) {
+                trigger(open)
+            }
             dragger -> NativeUploadDragger(
-                disabled = resolvedDisabled || maxReached,
+                disabled = triggerDisabled,
                 onClick = open,
                 onFilesDropped = { addFiles(it, fromDrop = true) },
             ) {
@@ -638,13 +647,13 @@ fun NativeUpload(
                 }
             }
             listType == NativeUploadListType.ImageCard -> NativeUploadImageCardTrigger(
-                disabled = resolvedDisabled || maxReached,
+                disabled = triggerDisabled,
                 onClick = open,
                 content = draggerContent,
             )
             else -> NativeButton(
                 text = triggerText ?: locale.uploadButtonText,
-                disabled = resolvedDisabled || maxReached,
+                disabled = triggerDisabled,
                 size = formState.size,
                 onClick = open,
             )
@@ -776,6 +785,50 @@ fun NativeUpload(
             previewImageCurrent = next
         },
     )
+}
+
+@Composable
+private fun NativeUploadTriggerContent(
+    disabled: Boolean,
+    formState: NativeFormFieldState,
+    content: @Composable () -> Unit,
+) {
+    val triggerFormItemState = formState.formItemState?.copy(
+        disabled = disabled,
+        size = formState.size,
+        inputStatus = formState.status,
+    ) ?: NativeFormItemState(
+        path = null,
+        inputStatus = formState.status,
+        validationStatus = null,
+        feedback = null,
+        disabled = disabled,
+        requestValidation = {},
+        clearValidation = {},
+        size = formState.size,
+    )
+    CompositionLocalProvider(LocalNativeFormItemState provides triggerFormItemState) {
+        Box(
+            modifier = Modifier
+                .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+                .then(
+                    if (disabled) {
+                        Modifier.pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            content()
+        }
+    }
 }
 
 @Composable

@@ -224,4 +224,40 @@ class NativeFormValidationTest {
         assertTrue(result.errors.isEmpty())
         assertEquals(listOf("young"), result.warnings.map { it.message })
     }
+
+    @Test
+    fun requiredArrayRulesRejectEmptyTransferValue() = runBlocking {
+        val rules = listOf(
+            NativeFormRule(
+                type = "array",
+                required = true,
+                trigger = setOf(NativeFormTrigger.Change),
+                message = "请输入 transferValue",
+            ),
+        )
+
+        val emptyResult = validateNativeFormRules(
+            value = emptyList<Any>(),
+            path = "transferValue",
+            label = "Transfer",
+            rules = rules,
+            validateMessages = NativeFormValidateMessages(),
+            trigger = NativeFormTrigger.Change,
+            first = false,
+            shouldRuleBeApplied = null,
+        )
+        val filledResult = validateNativeFormRules(
+            value = listOf("groode"),
+            path = "transferValue",
+            label = "Transfer",
+            rules = rules,
+            validateMessages = NativeFormValidateMessages(),
+            trigger = NativeFormTrigger.Change,
+            first = false,
+            shouldRuleBeApplied = null,
+        )
+
+        assertEquals(listOf("请输入 transferValue"), emptyResult.errors.map { it.message })
+        assertTrue(filledResult.valid)
+    }
 }

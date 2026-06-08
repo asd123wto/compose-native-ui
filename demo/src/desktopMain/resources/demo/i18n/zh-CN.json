@@ -99,6 +99,177 @@
         "enUS": "English"
       }
     },
+    "form": {
+      "demos": {
+        "inline": {
+          "title": "行内表单",
+          "description": "一个行内表单的例子。"
+        },
+        "customRule": {
+          "title": "自定义规则",
+          "description": "有时候内置的 trigger 无法满足验证的需要。你可以通过设定自定义的 trigger 然后手动触发它来控制验证。"
+        },
+        "abnormalWarning": {
+          "title": "异常值警告",
+          "description": "你可能需要对可能异常的值向用户显示警告，但是不希望 validate 方法抛出异常。"
+        },
+        "customValidation": {
+          "title": "自定义验证",
+          "description": "你可能需要自定义验证的时机和效果，使用 validationStatus 和 feedback 来控制表项的验证效果。"
+        },
+        "i18n": {
+          "title": "国际化",
+          "description": "表单的规则支持 renderMessage，你可以利用它来完成验证信息的国际化。"
+        },
+        "top": {
+          "title": "标签上置",
+          "description": "使用 grid 和 form-item-gi（grid item）轻松写表单。"
+        },
+        "left": {
+          "title": "标签左置",
+          "description": "标签左置时表单宽度按 Naive UI 官方示例限制为 640px，标签宽度自动取最长标签。"
+        },
+        "itemOnly": {
+          "title": "只使用 FormItem",
+          "description": "你可以单独使用 FormItem，而不把它包在 Form 里。"
+        },
+        "async": {
+          "title": "异步验证",
+          "description": "FormItemRule 支持 suspend asyncValidator，提交校验时可以等待异步结果。"
+        },
+        "disabled": {
+          "title": "表单禁用",
+          "description": "Form disabled 会通过 FormItem 上下文传给内部录入组件和自定义 Upload 触发器。"
+        },
+        "showLabel": {
+          "title": "显示/隐藏标签",
+          "description": "若 showLabel 在 FormItem 上未被设定，则会继承 Form 的 showLabel，默认为 true。"
+        },
+        "partialRules": {
+          "title": "只执行部分规则",
+          "description": "在验证的过程中，你可能并不总想验证全部的表单项，你可以使用 form.validate 的第二个参数控制应用的规则。"
+        },
+        "customMessages": {
+          "title": "自定义默认验证信息",
+          "description": "你可以自定义 async-validator 的默认验证信息；Compose 侧用 validateMessages 提供等价能力。"
+        },
+        "dynamic": {
+          "title": "动态表单",
+          "description": "动态增加、删除表单项。"
+        },
+        "feedbackStyle": {
+          "title": "自定义反馈样式",
+          "description": "使用 feedbackModifier 和 feedbackTextAlign 可以自定义反馈信息的样式。"
+        }
+      },
+      "apiSections": {
+        "form": "Form API",
+        "item": "FormItem API",
+        "rule": "FormItemRule API",
+        "messages": "Validate Messages API",
+        "methods": "命令式 API",
+        "slots": "Slots",
+        "itemGi": "FormItemGi API",
+        "integration": "录入组件协作 API",
+        "diff": "Compose 差异"
+      },
+      "api": {
+        "form": {
+          "inline": "是否展示为行内表单；null 时读取全局默认，最终默认 false。",
+          "labelWidth": "标签宽度；Fixed 对应 number/string，Auto 对应 label-width=\"auto\"。",
+          "labelAlign": "标签文本对齐；未设置时跟随 Naive UI 默认：左置标签右对齐，上置标签左对齐。",
+          "labelPlacement": "标签显示位置：Left / Top。",
+          "model": "表单数据源，推荐 Map / List；path 会从 model 中读取值。",
+          "rules": "验证规则，支持平铺 path 或嵌套 Map / List。",
+          "disabled": "是否禁用；null 时读取全局默认，最终默认 false。",
+          "size": "组件尺寸；null 时读取全局默认，最终默认 Medium。",
+          "showRequireMark": "是否展示必填星号；null 时按 FormItem.required 或规则 required 推导。",
+          "requireMarkPlacement": "必填星号位置：Left / Right / RightHanging。",
+          "showFeedback": "是否展示校验反馈；null 时读取全局默认，最终默认 true。",
+          "showLabel": "是否展示标签；null 时读取全局默认，最终默认 true。",
+          "validateMessages": "覆盖默认校验文案，对应 async-validator messages。",
+          "controller": "暴露 validate / restoreValidation / invalidateLabelWidth。",
+          "modifier": "外层布局修饰符；Compose 侧不渲染 DOM form，也不提供 onSubmit。"
+        },
+        "item": {
+          "label": "标签文本。",
+          "labelContent": "标签插槽，对应 Naive UI FormItem label slot。",
+          "path": "从外层 Form.model 中读取值，并用同一路径匹配规则。",
+          "rulePath": "从外层 Form.rules 读取规则的路径；未设置时使用 path。",
+          "rule": "表项自身规则，会和外层 Form.rules 合并。",
+          "required": "只显示必填星号，不生成校验规则；实际校验仍由 rule / rules 决定。",
+          "value": "未包在 NativeForm 中，或需要用非 null 值显式覆盖 model path 时使用。",
+          "feedback": "手动覆盖反馈文案。",
+          "renderFeedback": "反馈插槽，对应 Naive UI feedback slot。",
+          "validationStatus": "手动覆盖验证状态：Error / Warning / Success。",
+          "feedbackTextAlign": "Compose 映射：常用于 feedback-style=\"text-align: ...\"。",
+          "modifiers": "Compose 映射：对应 label-style / content-style / feedback-style。",
+          "first": "是否只展示首条命中的反馈。",
+          "ignorePathChange": "path 变化时是否保留反馈。",
+          "labelWidth": "覆盖外层 Form 的标签宽度；Auto 仅在左置标签场景有实际意义。",
+          "labelPlacementAlign": "覆盖外层标签位置与对齐方式。",
+          "sizeDisabled": "显式覆盖外层 Form 的尺寸与禁用状态。",
+          "showToggles": "显式值优先；未设置时继承 Form。",
+          "requireMarkPlacement": "必填星号位置；未设置时继承 Form，最终默认 Right。",
+          "controller": "暴露单项 validate / restoreValidation / invalidateLabelWidth。",
+          "contentState": "子组件读取 size、disabled、status，并触发 input/change/focus/blur 校验。"
+        },
+        "rule": {
+          "required": "是否必填。",
+          "type": "支持 string / number / array / boolean 的常用校验。",
+          "range": "长度或数值约束。",
+          "pattern": "正则校验。",
+          "allowedValues": "枚举值校验。",
+          "whitespace": "非空字符串是否允许全空白。",
+          "transform": "校验前转换值。",
+          "level": "Error / Warning；存在 error 时会跳过 warning 规则。",
+          "message": "校验反馈文案或动态文案。",
+          "trigger": "自动触发校验时按 trigger 过滤；手动 validate 不按 trigger 过滤。",
+          "validator": "同步校验；返回 true/null/Unit 表示通过，String/Throwable/false 表示失败。",
+          "asyncValidator": "异步校验。",
+          "key": "规则唯一 key，可用于 validate 的 shouldRuleBeApplied 过滤。"
+        },
+        "messages": {
+          "required": "required 规则的默认文案，%s 会替换为 label 或 path。",
+          "type": "type 校验失败时的默认文案。",
+          "range": "长度或数值边界校验的默认文案，%d 会替换为阈值。",
+          "pattern": "正则、枚举和空白字符串校验的默认文案。",
+          "validationFailed": "自定义 validator 返回 false 时的兜底文案。"
+        },
+        "methods": {
+          "formValidate": "校验所有带 path 的表项；Compose 返回结果对象，不使用 Promise reject。",
+          "formRestore": "还原到未校验状态。",
+          "formInvalidateLabelWidth": "使用 labelWidth = Auto 且标签内容变化时重新计算标签宽度。",
+          "itemValidate": "校验单个表项；trigger 非空时先按 rule.trigger 过滤，再应用 filter。",
+          "itemRestore": "还原单个表项到未校验状态。",
+          "itemInvalidateLabelWidth": "重新上报该表项的标签宽度。"
+        },
+        "slots": {
+          "formContent": "默认内容插槽，对应 Naive UI Form default slot。",
+          "itemContent": "表项内容插槽；state 提供 size、disabled、status 和校验触发方法。",
+          "labelContent": "标签插槽，对应 Naive UI FormItem label slot。",
+          "renderFeedback": "反馈插槽，对应 Naive UI FormItem feedback slot。"
+        },
+        "itemGi": {
+          "grid": "GridItem 参数。",
+          "responsive": "响应式 GridItem 参数。",
+          "formItemProps": "接受 FormItem 与 GridItem 的组合参数。"
+        },
+        "integration": {
+          "fieldState": "录入组件合并显式参数与 FormItem 上下文的统一入口。",
+          "inputChange": "输入值变化和提交值变化时触发表单规则；内部录入组件应在相应事件调用。",
+          "focusBlur": "聚焦和失焦时触发表单规则。",
+          "isolatedContent": "弹层、菜单、预览等非表单主体内容可隔离 FormItem 上下文，避免误继承 disabled/status。"
+        },
+        "diff": {
+          "onSubmit": "Naive UI 渲染 HTML form 并拦截 submit；Compose Desktop 没有 DOM submit 事件，推荐通过按钮调用 controller.validate。",
+          "style": "CSS class、style 与 HTML label props 映射为 Modifier、labelContent、renderFeedback 等 Compose 能力。",
+          "validateResult": "Naive UI 用 Promise resolve/reject；Compose 侧返回 errors / warnings / valid，便于协程调用。",
+          "requiredProp": "对齐 Naive UI：required 只影响必填标记，不影响校验；请使用 NativeFormRule(required = true)。",
+          "labelAlignCenter": "Naive UI 只提供 left / right；Compose 侧额外保留 Center 以适配桌面布局。"
+        }
+      }
+    },
     "app": {
       "title": "NativeUI 文档",
       "subtitle": "Compose Desktop 组件库"
@@ -2655,6 +2826,7 @@
       "c4bf74b7": "内容缩进",
       "c4c7237d": "显式值优先；null 时读取 Button 全局默认，最终默认 true",
       "c4cda3b6": "非受控模式下的默认值。",
+      "c4d95200": "标签左置时表单宽度按 Naive UI 官方示例限制为 640px，标签宽度自动取最长标签。",
       "c524254b": "手动更新指示条版本号",
       "c53d8c4b": "语言 1",
       "c569ed45": "只使用面板。",

@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -261,6 +262,7 @@ fun rememberNativeFormController(): NativeFormController = remember { NativeForm
 class NativeFormItemController {
     internal var validateAction: (suspend (String?, ((NativeFormRule) -> Boolean)?) -> NativeFormValidationResult)? = null
     internal var restoreValidationAction: (() -> Unit)? = null
+    internal var invalidateLabelWidthAction: (() -> Unit)? = null
 
     /**
      * 校验单个 FormItem。
@@ -277,6 +279,9 @@ class NativeFormItemController {
 
     /** 清空该 FormItem 的运行时校验反馈。 */
     fun restoreValidation() = restoreValidationAction?.invoke()
+
+    /** 重新上报该 FormItem 的标签宽度。 */
+    fun invalidateLabelWidth() = invalidateLabelWidthAction?.invoke()
 }
 
 @Composable
@@ -349,6 +354,7 @@ private class NativeRegisteredFormItem {
     var path: String? = null
     var validateAction: suspend (((NativeFormRule) -> Boolean)?) -> NativeFormValidationResult = { NativeFormValidationResult() }
     var restoreAction: () -> Unit = {}
+    var invalidateLabelWidthAction: () -> Unit = {}
 }
 
 private data class NativeFormContext(
@@ -469,6 +475,7 @@ fun NativeForm(
     }
     controller?.invalidateLabelWidthAction = {
         labelWidths.clear()
+        registeredItems.toList().forEach { item -> item.invalidateLabelWidthAction() }
     }
 
     DisposableEffect(controller) {
@@ -590,8 +597,9 @@ fun NativeFormItem(
         NativeFormLabelPlacement.Top -> NativeFormLabelAlign.Left
     }
     val itemLabelWidth = labelWidth ?: formContext?.labelWidth
-    val labelText = label ?: path?.substringAfterLast('.')?.substringAfterLast(']') ?: rulePath
-    val itemPath = path ?: rulePath
+    val labelText = label
+    // Naive UI keeps path as the only model/registration path; rulePath only reads rules.
+    val itemPath = path
     val validateMessages = formContext?.validateMessages ?: NativeFormValidateMessages()
     val resolvedValue = if (value != null || itemPath == null) value else resolvePathValue(formContext?.model, itemPath)
     val formRules = remember(formContext?.rules, path, rulePath) {
@@ -603,6 +611,7 @@ fun NativeFormItem(
 
     var runtimeStatus by remember { mutableStateOf<NativeFormValidationStatus?>(null) }
     var runtimeFeedback by remember { mutableStateOf<String?>(null) }
+    var measuredLabelWidthPx by remember { mutableIntStateOf(0) }
     var previousPath by remember { mutableStateOf(itemPath) }
     var initialized by remember { mutableStateOf(false) }
     val latestResolvedValue = rememberUpdatedState(resolvedValue)
@@ -615,6 +624,12 @@ fun NativeFormItem(
     fun clearValidation() {
         runtimeStatus = null
         runtimeFeedback = null
+    }
+
+    fun reportMeasuredLabelWidth(widthPx: Int = measuredLabelWidthPx) {
+        if (itemLabelWidth == NativeFormLabelWidth.Auto && widthPx > 0) {
+            formContext?.reportLabelWidth?.invoke(labelMeasureKey, widthPx)
+        }
     }
 
     suspend fun validateNow(
@@ -664,16 +679,19 @@ fun NativeFormItem(
         validateNow(shouldRuleBeApplied = shouldRuleBeApplied)
     }
     registeredItem.restoreAction = ::clearValidation
+    registeredItem.invalidateLabelWidthAction = ::reportMeasuredLabelWidth
 
     controller?.validateAction = { trigger, shouldRuleBeApplied ->
         validateNow(trigger = trigger, shouldRuleBeApplied = shouldRuleBeApplied)
     }
     controller?.restoreValidationAction = ::clearValidation
+    controller?.invalidateLabelWidthAction = ::reportMeasuredLabelWidth
 
     DisposableEffect(controller) {
         onDispose {
             controller?.validateAction = null
             controller?.restoreValidationAction = null
+            controller?.invalidateLabelWidthAction = null
         }
     }
 
@@ -747,9 +765,8 @@ fun NativeFormItem(
                         requireMarkPlacement = itemRequireMarkPlacement,
                         fillWidth = false,
                         modifier = labelModifier.onSizeChanged { sizePx ->
-                            if (itemLabelWidth == NativeFormLabelWidth.Auto) {
-                                formContext?.reportLabelWidth?.invoke(labelMeasureKey, sizePx.width)
-                            }
+                            measuredLabelWidthPx = sizePx.width
+                            reportMeasuredLabelWidth(sizePx.width)
                         },
                     )
                 }
@@ -801,9 +818,8 @@ fun NativeFormItem(
                         modifier = labelModifier
                             .then(if (isInlineItem) Modifier else Modifier.fillMaxWidth())
                             .onSizeChanged { sizePx ->
-                                if (itemLabelWidth == NativeFormLabelWidth.Auto) {
-                                    formContext?.reportLabelWidth?.invoke(labelMeasureKey, sizePx.width)
-                                }
+                                measuredLabelWidthPx = sizePx.width
+                                reportMeasuredLabelWidth(sizePx.width)
                             },
                     )
                 }
@@ -836,6 +852,79 @@ fun NativeFormItem(
 /**
  * GridItem 与 FormItem 的组合，对齐 Naive UI `n-form-item-gi` / `n-form-item-grid-item`。
  */
+@Composable
+fun NativeFormItemGi(
+    modifier: Modifier = Modifier,
+    span: Int = 1,
+    offset: Int = 0,
+    suffix: Boolean = false,
+    spanResponsive: NativeResponsiveInt? = null,
+    offsetResponsive: NativeResponsiveInt? = null,
+    label: String? = null,
+    path: String? = null,
+    value: Any? = null,
+    rule: NativeFormRule,
+    rulePath: String? = null,
+    required: Boolean = false,
+    feedback: String? = null,
+    first: Boolean = false,
+    ignorePathChange: Boolean = false,
+    labelWidth: NativeFormLabelWidth? = null,
+    labelPlacement: NativeFormLabelPlacement? = null,
+    labelAlign: NativeFormLabelAlign? = null,
+    size: NativeSize? = null,
+    disabled: Boolean? = null,
+    showFeedback: Boolean? = null,
+    showLabel: Boolean? = null,
+    showRequireMark: Boolean? = null,
+    requireMarkPlacement: NativeFormRequireMarkPlacement? = null,
+    validationStatus: NativeFormValidationStatus? = null,
+    feedbackTextAlign: TextAlign = TextAlign.Start,
+    labelContent: (@Composable () -> Unit)? = null,
+    renderFeedback: (@Composable (String?, NativeFormValidationStatus?) -> Unit)? = null,
+    labelModifier: Modifier = Modifier,
+    contentModifier: Modifier = Modifier,
+    feedbackModifier: Modifier = Modifier,
+    controller: NativeFormItemController? = null,
+    content: @Composable (NativeFormItemState) -> Unit,
+) {
+    NativeFormItemGi(
+        modifier = modifier,
+        span = span,
+        offset = offset,
+        suffix = suffix,
+        spanResponsive = spanResponsive,
+        offsetResponsive = offsetResponsive,
+        label = label,
+        path = path,
+        value = value,
+        rule = listOf(rule),
+        rulePath = rulePath,
+        required = required,
+        feedback = feedback,
+        first = first,
+        ignorePathChange = ignorePathChange,
+        labelWidth = labelWidth,
+        labelPlacement = labelPlacement,
+        labelAlign = labelAlign,
+        size = size,
+        disabled = disabled,
+        showFeedback = showFeedback,
+        showLabel = showLabel,
+        showRequireMark = showRequireMark,
+        requireMarkPlacement = requireMarkPlacement,
+        validationStatus = validationStatus,
+        feedbackTextAlign = feedbackTextAlign,
+        labelContent = labelContent,
+        renderFeedback = renderFeedback,
+        labelModifier = labelModifier,
+        contentModifier = contentModifier,
+        feedbackModifier = feedbackModifier,
+        controller = controller,
+        content = content,
+    )
+}
+
 @Composable
 fun NativeFormItemGi(
     modifier: Modifier = Modifier,
@@ -946,6 +1035,7 @@ private fun FormItemLabel(
         .padding(start = paddingStart, end = paddingEnd, bottom = paddingBottom)
 
     val asteriskStyle = SpanStyle(color = palette.error, fontWeight = FontWeight.Medium)
+    val labelLineHeight = (fontSize.value * 1.25f).sp
     val inlineLabelText = buildAnnotatedString {
         if (required && requireMarkPlacement == NativeFormRequireMarkPlacement.Left) {
             withStyle(asteriskStyle) { append("*\u00A0") }
@@ -955,8 +1045,6 @@ private fun FormItemLabel(
             withStyle(asteriskStyle) { append("\u00A0*") }
         }
     }
-    val markText = if (required) "*" else "\u00A0*"
-
     Box(
         modifier = labelModifier.heightIn(min = minHeight),
         contentAlignment = contentAlignment,
@@ -969,6 +1057,7 @@ private fun FormItemLabel(
                         text = inlineLabelText,
                         color = palette.text,
                         fontSize = fontSize,
+                        lineHeight = labelLineHeight,
                         textAlign = textAlign,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -989,7 +1078,7 @@ private fun FormItemLabel(
                         }
                         labelContent()
                         if (required && requireMarkPlacement == NativeFormRequireMarkPlacement.Right) {
-                            Text(text = "\u00A0*", color = palette.error, fontSize = fontSize, fontWeight = FontWeight.Medium)
+                            Text(text = "\u00A0*", color = palette.error, fontSize = fontSize, lineHeight = labelLineHeight, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -1000,15 +1089,18 @@ private fun FormItemLabel(
                     modifier = innerModifier,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(modifier = Modifier.weight(1f), contentAlignment = contentAlignment) {
+                    val textBoxModifier = if (fillWidth || width > 0.dp) Modifier.weight(1f) else Modifier
+                    Box(modifier = textBoxModifier, contentAlignment = contentAlignment) {
                         if (labelContent == null) {
                             Text(
                                 text = text.orEmpty(),
                                 color = palette.text,
                                 fontSize = fontSize,
+                                lineHeight = labelLineHeight,
                                 textAlign = textAlign,
-                                maxLines = 2,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                softWrap = false,
                                 modifier = contentWidthModifier,
                             )
                         } else {
@@ -1016,20 +1108,14 @@ private fun FormItemLabel(
                         }
                     }
                     Text(
-                        text = "\u00A0$markText",
-                        color = palette.error,
+                        text = "\u00A0*",
+                        color = palette.error.copy(alpha = if (required) 1f else 0f),
                         fontSize = fontSize,
+                        lineHeight = labelLineHeight,
                         fontWeight = FontWeight.Medium,
-                        modifier = if (required) Modifier else Modifier.width(0.dp),
+                        maxLines = 1,
+                        softWrap = false,
                     )
-                    if (!required) {
-                        Text(
-                            text = "\u00A0*",
-                            color = palette.error.copy(alpha = 0f),
-                            fontSize = fontSize,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
                 }
             }
         }

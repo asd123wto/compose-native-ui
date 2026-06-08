@@ -156,6 +156,211 @@ class NativeSelectController {
 @Composable
 fun rememberNativeSelectController(): NativeSelectController = remember { NativeSelectController() }
 
+sealed interface NativeTypedSelectEntry<out T : Any>
+
+data class NativeTypedSelectOption<T : Any>(
+    val label: String,
+    val value: T,
+    val disabled: Boolean = false,
+    val icon: (@Composable () -> Unit)? = null,
+    val tagColor: Color? = null,
+) : NativeTypedSelectEntry<T>
+
+data class NativeTypedSelectGroupOption<T : Any>(
+    val key: String,
+    val label: String,
+    val children: List<NativeTypedSelectOption<T>>,
+) : NativeTypedSelectEntry<T>
+
+internal fun nativeTypedSelectKey(value: Any): String {
+    require(value is String || value is Number) {
+        "NativeTypedSelect value must be String or Number to match Naive UI Select semantics."
+    }
+    return when (value) {
+        is String -> "s:${value.length}:$value"
+        is Number -> "n:${value}"
+        else -> error("unreachable")
+    }
+}
+
+private fun <T : Any> NativeTypedSelectOption<T>.toNativeSelectOption(): NativeSelectOption {
+    return NativeSelectOption(
+        label = label,
+        value = nativeTypedSelectKey(value),
+        disabled = disabled,
+        icon = icon,
+        tagColor = tagColor,
+    )
+}
+
+private fun <T : Any> NativeTypedSelectEntry<T>.toNativeSelectEntry(): NativeSelectEntry {
+    return when (this) {
+        is NativeTypedSelectOption<T> -> toNativeSelectOption()
+        is NativeTypedSelectGroupOption<T> -> NativeSelectGroupOption(
+            key = key,
+            label = label,
+            children = children.map { it.toNativeSelectOption() },
+        )
+    }
+}
+
+private fun <T : Any> typedSelectOptionMap(options: List<NativeTypedSelectEntry<T>>): Map<String, NativeTypedSelectOption<T>> {
+    return buildMap {
+        options.forEach { entry ->
+            when (entry) {
+                is NativeTypedSelectOption<T> -> put(nativeTypedSelectKey(entry.value), entry)
+                is NativeTypedSelectGroupOption<T> -> entry.children.forEach { option ->
+                    put(nativeTypedSelectKey(option.value), option)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun <T : Any> NativeTypedSelect(
+    options: List<NativeTypedSelectEntry<T>>,
+    value: T?,
+    onValueChange: (T?) -> Unit,
+    modifier: Modifier = Modifier,
+    values: List<T> = emptyList(),
+    onValuesChange: ((List<T>) -> Unit)? = null,
+    multiple: Boolean = false,
+    placeholder: String? = null,
+    disabled: Boolean? = null,
+    clearable: Boolean? = null,
+    filterable: Boolean = false,
+    remote: Boolean = false,
+    loading: Boolean = false,
+    size: NativeSize? = null,
+    menuSize: NativeSize? = null,
+    status: NativeStatus? = null,
+    bordered: Boolean? = null,
+    showArrow: Boolean = true,
+    showCheckmark: Boolean = true,
+    keyboard: Boolean = true,
+    consistentMenuWidth: Boolean? = null,
+    menuMaxHeight: Dp = 320.dp,
+    virtualScroll: Boolean = true,
+    maxTagCount: Int? = null,
+    clearFilterAfterSelect: Boolean = true,
+    clearCreatedOptionsOnClear: Boolean = true,
+    showOnFocus: Boolean = false,
+    show: Boolean? = null,
+    placement: NativeSelectPlacement = NativeSelectPlacement.BottomStart,
+    fallbackOption: ((T) -> NativeTypedSelectOption<T>)? = { raw -> NativeTypedSelectOption(raw.toString(), raw) },
+    filter: ((String, NativeTypedSelectOption<T>) -> Boolean)? = null,
+    onSearch: ((String) -> Unit)? = null,
+    onScroll: ((Float) -> Unit)? = null,
+    onClear: (() -> Unit)? = null,
+    onFocus: (() -> Unit)? = null,
+    onBlur: (() -> Unit)? = null,
+    onShowChange: ((Boolean) -> Unit)? = null,
+    onValueChangeWithOption: ((T?, NativeTypedSelectOption<T>?) -> Unit)? = null,
+    onValuesChangeWithOptions: ((List<T>, List<NativeTypedSelectOption<T>>) -> Unit)? = null,
+    renderLabel: (@Composable (NativeTypedSelectOption<T>, Boolean) -> Unit)? = null,
+    renderOption: (@Composable (NativeTypedSelectOption<T>, Boolean, () -> Unit) -> Unit)? = null,
+    renderTag: (@Composable (NativeTypedSelectOption<T>, () -> Unit) -> Unit)? = null,
+    header: (@Composable () -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null,
+    empty: (@Composable () -> Unit)? = null,
+    arrow: (@Composable (Boolean) -> Unit)? = null,
+    controller: NativeSelectController? = null,
+) {
+    val explicitOptionMap = remember(options) { typedSelectOptionMap(options) }
+    val fallbackOptions = remember(value, values, explicitOptionMap, fallbackOption) {
+        buildList {
+            value?.let { raw ->
+                val key = nativeTypedSelectKey(raw)
+                if (explicitOptionMap[key] == null) fallbackOption?.invoke(raw)?.let(::add)
+            }
+            values.forEach { raw ->
+                val key = nativeTypedSelectKey(raw)
+                if (explicitOptionMap[key] == null && none { nativeTypedSelectKey(it.value) == key }) {
+                    fallbackOption?.invoke(raw)?.let(::add)
+                }
+            }
+        }
+    }
+    val typedOptions = remember(options, fallbackOptions) {
+        if (fallbackOptions.isEmpty()) options else options + fallbackOptions
+    }
+    val typedOptionMap = remember(typedOptions) { typedSelectOptionMap(typedOptions) }
+    val stringOptions = remember(typedOptions) { typedOptions.map { it.toNativeSelectEntry() } }
+    val selectedKey = value?.let(::nativeTypedSelectKey)
+    val selectedKeys = remember(values) { values.map(::nativeTypedSelectKey) }
+
+    NativeSelect(
+        options = stringOptions,
+        value = selectedKey,
+        onValueChange = { next -> onValueChange(next?.let { typedOptionMap[it]?.value }) },
+        modifier = modifier,
+        values = selectedKeys,
+        onValuesChange = { next ->
+            onValuesChange?.invoke(next.mapNotNull { typedOptionMap[it]?.value })
+        },
+        multiple = multiple,
+        placeholder = placeholder,
+        disabled = disabled,
+        clearable = clearable,
+        filterable = filterable,
+        remote = remote,
+        tag = false,
+        loading = loading,
+        size = size,
+        menuSize = menuSize,
+        status = status,
+        bordered = bordered,
+        showArrow = showArrow,
+        showCheckmark = showCheckmark,
+        keyboard = keyboard,
+        consistentMenuWidth = consistentMenuWidth,
+        menuMaxHeight = menuMaxHeight,
+        virtualScroll = virtualScroll,
+        maxTagCount = maxTagCount,
+        clearFilterAfterSelect = clearFilterAfterSelect,
+        clearCreatedOptionsOnClear = clearCreatedOptionsOnClear,
+        showOnFocus = showOnFocus,
+        show = show,
+        placement = placement,
+        fallbackOption = null,
+        filter = filter?.let { typedFilter ->
+            { pattern, option -> typedOptionMap[option.value]?.let { typedFilter(pattern, it) } ?: false }
+        },
+        onSearch = onSearch,
+        onScroll = onScroll,
+        onClear = onClear,
+        onFocus = onFocus,
+        onBlur = onBlur,
+        onShowChange = onShowChange,
+        onValueChangeWithOption = { next, option ->
+            val typedOption = option?.let { typedOptionMap[it.value] }
+            onValueChangeWithOption?.invoke(next?.let { typedOptionMap[it]?.value }, typedOption)
+        },
+        onValuesChangeWithOptions = { next, optionList ->
+            onValuesChangeWithOptions?.invoke(
+                next.mapNotNull { typedOptionMap[it]?.value },
+                optionList.mapNotNull { typedOptionMap[it.value] },
+            )
+        },
+        renderLabel = renderLabel?.let { typedRender ->
+            { option, selected -> typedOptionMap[option.value]?.let { typedRender(it, selected) } }
+        },
+        renderOption = renderOption?.let { typedRender ->
+            { option, selected, onClick -> typedOptionMap[option.value]?.let { typedRender(it, selected, onClick) } }
+        },
+        renderTag = renderTag?.let { typedRender ->
+            { option, onClose -> typedOptionMap[option.value]?.let { typedRender(it, onClose) } }
+        },
+        header = header,
+        action = action,
+        empty = empty,
+        arrow = arrow,
+        controller = controller,
+    )
+}
+
 private sealed interface NativeSelectMenuNode {
     data class Group(val key: String, val label: String) : NativeSelectMenuNode
     data class Option(val item: NativeSelectOption) : NativeSelectMenuNode
@@ -218,6 +423,7 @@ fun NativeSelect(
     bordered: Boolean? = null,
     showArrow: Boolean = true,
     showCheckmark: Boolean = true,
+    keyboard: Boolean = true,
     consistentMenuWidth: Boolean? = null,
     menuMaxHeight: Dp = 320.dp,
     virtualScroll: Boolean = true,
@@ -697,7 +903,7 @@ fun NativeSelect(
     }
 
     fun handleTriggerKeyEvent(event: KeyEvent, fromInput: Boolean = false): Boolean {
-        if (resolvedDisabled || event.type != KeyEventType.KeyDown) return false
+        if (!keyboard || resolvedDisabled || event.type != KeyEventType.KeyDown) return false
         return when (event.key) {
             Key.DirectionDown -> movePending(1)
             Key.DirectionUp -> movePending(-1)
@@ -768,7 +974,7 @@ fun NativeSelect(
                 .then(if (resolvedBordered) Modifier.border(1.dp, borderColor, RoundedCornerShape(metrics.radiusSmall)) else Modifier)
                 .defaultMinSize(minHeight = minHeight)
                 .focusRequester(triggerFocusRequester)
-                .focusable(enabled = !resolvedDisabled && !filterable)
+                .focusable(enabled = !resolvedDisabled && !filterable && keyboard)
                 .onFocusChanged {
                     triggerFocused = it.hasFocus || it.isFocused
                     if (showOnFocus && triggerFocused && !resolvedDisabled) {
@@ -1710,5 +1916,3 @@ private fun SelectLoadingGlyph(
         strokeWidth = 1.8f,
     )
 }
-
-

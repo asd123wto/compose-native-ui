@@ -1,6 +1,6 @@
 # NativeUI Compose Desktop
 
-一个基于 **Compose Multiplatform Desktop** 的 UI 组件项目，设计思路对齐 [Naive UI](https://www.naiveui.com/)。
+一个基于 **Compose Multiplatform Desktop** 的 UI 组件项目，设计样式模仿 [Naive UI](https://www.naiveui.com/)。
 
 ## 项目定位
 

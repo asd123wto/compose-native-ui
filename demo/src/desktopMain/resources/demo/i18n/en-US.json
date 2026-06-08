@@ -99,6 +99,177 @@
         "enUS": "English"
       }
     },
+    "form": {
+      "demos": {
+        "inline": {
+          "title": "Inline",
+          "description": "An example of an inline form."
+        },
+        "customRule": {
+          "title": "Custom Rule",
+          "description": "Sometimes built-in triggers are not enough. Set a custom trigger and invoke validation manually when you need finer control."
+        },
+        "abnormalWarning": {
+          "title": "Abnormal Warning",
+          "description": "Show warnings for abnormal values without treating the whole validate call as failed."
+        },
+        "customValidation": {
+          "title": "Custom Validation",
+          "description": "Use validationStatus and feedback to control a form item's validation effect yourself."
+        },
+        "i18n": {
+          "title": "Internationalization",
+          "description": "Rules support renderMessage, so validation messages can be localized."
+        },
+        "top": {
+          "title": "Top Label",
+          "description": "Use grid and form-item-gi (grid item) to build forms easily."
+        },
+        "left": {
+          "title": "Left Label",
+          "description": "When labels are placed on the left, the form follows Naive UI's official 640px max width and auto label width uses the longest label."
+        },
+        "itemOnly": {
+          "title": "FormItem Only",
+          "description": "You can use FormItem by itself without wrapping it in Form."
+        },
+        "async": {
+          "title": "Async Validation",
+          "description": "FormItemRule supports suspend asyncValidator, and submit validation waits for asynchronous results."
+        },
+        "disabled": {
+          "title": "Disabled Form",
+          "description": "Form disabled is passed through FormItem context to input components and custom Upload triggers."
+        },
+        "showLabel": {
+          "title": "Show / Hide Label",
+          "description": "If showLabel is not set on FormItem, it inherits Form showLabel, which defaults to true."
+        },
+        "partialRules": {
+          "title": "Partial Rules",
+          "description": "During validation, you may not always want to apply every rule. Use the second parameter of form.validate to filter rules."
+        },
+        "customMessages": {
+          "title": "Custom Messages",
+          "description": "You can customize async-validator default messages; in Compose, validateMessages provides the equivalent ability."
+        },
+        "dynamic": {
+          "title": "Dynamic Form",
+          "description": "Add and remove form items dynamically."
+        },
+        "feedbackStyle": {
+          "title": "Custom Feedback Style",
+          "description": "Use feedbackModifier and feedbackTextAlign to customize feedback message styling."
+        }
+      },
+      "apiSections": {
+        "form": "Form API",
+        "item": "FormItem API",
+        "rule": "FormItemRule API",
+        "messages": "Validate Messages API",
+        "methods": "Imperative API",
+        "slots": "Slots",
+        "itemGi": "FormItemGi API",
+        "integration": "Input Integration API",
+        "diff": "Compose Differences"
+      },
+      "api": {
+        "form": {
+          "inline": "Whether to display an inline form. When null, reads global defaults and finally defaults to false.",
+          "labelWidth": "Label width. Fixed maps to number / string, and Auto maps to label-width=\"auto\".",
+          "labelAlign": "Label text alignment. When unset, follows Naive UI defaults: right for left labels and left for top labels.",
+          "labelPlacement": "Label placement: Left / Top.",
+          "model": "Form data source. Map / List is recommended; path reads values from model.",
+          "rules": "Validation rules. Supports flat paths or nested Map / List structures.",
+          "disabled": "Whether the form is disabled. When null, reads global defaults and finally defaults to false.",
+          "size": "Component size. When null, reads global defaults and finally defaults to Medium.",
+          "showRequireMark": "Whether to show required marks. When null, inferred from FormItem.required or required rules.",
+          "requireMarkPlacement": "Required mark placement: Left / Right / RightHanging.",
+          "showFeedback": "Whether to show validation feedback. When null, reads global defaults and finally defaults to true.",
+          "showLabel": "Whether to show labels. When null, reads global defaults and finally defaults to true.",
+          "validateMessages": "Overrides default validation messages, corresponding to async-validator messages.",
+          "controller": "Exposes validate / restoreValidation / invalidateLabelWidth.",
+          "modifier": "Outer layout modifier. Compose does not render a DOM form and does not provide onSubmit."
+        },
+        "item": {
+          "label": "Label text.",
+          "labelContent": "Label slot, corresponding to Naive UI FormItem label slot.",
+          "path": "Reads a value from parent Form.model and matches rules with the same path.",
+          "rulePath": "Path used to read rules from parent Form.rules. When unset, uses path.",
+          "rule": "Rules owned by this item. They are merged with rules read from parent Form.rules.",
+          "required": "Only shows the required mark and does not create validation rules. Validation still depends on rule / rules.",
+          "value": "Use when the item is outside NativeForm or needs to override the model path with a non-null value.",
+          "feedback": "Manually overrides feedback text.",
+          "renderFeedback": "Feedback slot, corresponding to Naive UI feedback slot.",
+          "validationStatus": "Manually overrides validation status: Error / Warning / Success.",
+          "feedbackTextAlign": "Compose mapping, commonly used for feedback-style=\"text-align: ...\".",
+          "modifiers": "Compose mapping for label-style / content-style / feedback-style.",
+          "first": "Whether to show only the first matched feedback message.",
+          "ignorePathChange": "Whether to keep feedback when path changes.",
+          "labelWidth": "Overrides the parent Form label width. Auto is meaningful mainly with left label placement.",
+          "labelPlacementAlign": "Overrides the parent label placement and alignment.",
+          "sizeDisabled": "Explicitly overrides the parent Form size and disabled state.",
+          "showToggles": "Explicit values take priority; unset values inherit Form.",
+          "requireMarkPlacement": "Required mark placement. Inherits Form when unset and finally defaults to Right.",
+          "controller": "Exposes single-item validate / restoreValidation / invalidateLabelWidth.",
+          "contentState": "Child components read size, disabled and status from it, and trigger input/change/focus/blur validation."
+        },
+        "rule": {
+          "required": "Whether the field is required.",
+          "type": "Common type validation for string / number / array / boolean.",
+          "range": "Length or numeric constraints.",
+          "pattern": "Regex validation.",
+          "allowedValues": "Enum value validation.",
+          "whitespace": "Whether a non-empty string may be all whitespace.",
+          "transform": "Transforms the value before validation.",
+          "level": "Error / Warning. Warning rules are skipped when an error exists.",
+          "message": "Validation feedback text or dynamic message.",
+          "trigger": "Automatic validation filters by trigger; manual validate does not filter by trigger.",
+          "validator": "Synchronous validation. true/null/Unit passes; String/Throwable/false fails.",
+          "asyncValidator": "Asynchronous validation.",
+          "key": "Unique rule key, useful for validate shouldRuleBeApplied filtering."
+        },
+        "messages": {
+          "required": "Default message for required rules. %s is replaced by label or path.",
+          "type": "Default message when type validation fails.",
+          "range": "Default message for length or numeric boundary validation. %d is replaced by the threshold.",
+          "pattern": "Default message for pattern, enum and whitespace validation.",
+          "validationFailed": "Fallback message when a custom validator returns false."
+        },
+        "methods": {
+          "formValidate": "Validates all items with path. Compose returns a result object instead of Promise rejection.",
+          "formRestore": "Restores all items to the unvalidated state.",
+          "formInvalidateLabelWidth": "Recalculates label width when using labelWidth = Auto and label content changes.",
+          "itemValidate": "Validates a single item. When trigger is set, rules are filtered by rule.trigger before applying the filter.",
+          "itemRestore": "Restores a single item to the unvalidated state.",
+          "itemInvalidateLabelWidth": "Reports this item's label width again."
+        },
+        "slots": {
+          "formContent": "Default content slot, corresponding to Naive UI Form default slot.",
+          "itemContent": "Form item content slot. state provides size, disabled, status and validation triggers.",
+          "labelContent": "Label slot, corresponding to Naive UI FormItem label slot.",
+          "renderFeedback": "Feedback slot, corresponding to Naive UI FormItem feedback slot."
+        },
+        "itemGi": {
+          "grid": "GridItem parameters.",
+          "responsive": "Responsive GridItem parameters.",
+          "formItemProps": "Accepts the combined FormItem and GridItem parameter set."
+        },
+        "integration": {
+          "fieldState": "The shared entry for input components to merge explicit props with FormItem context.",
+          "inputChange": "Triggers form rules when input value or committed value changes. Internal input components should call it for matching events.",
+          "focusBlur": "Triggers form rules on focus and blur.",
+          "isolatedContent": "Popup, menu, preview and other non-field content can isolate FormItem context to avoid inheriting disabled/status by mistake."
+        },
+        "diff": {
+          "onSubmit": "Naive UI renders an HTML form and intercepts submit. Compose Desktop has no DOM submit event; call controller.validate from a button instead.",
+          "style": "CSS class, style and HTML label props map to Modifier, labelContent, renderFeedback and other Compose capabilities.",
+          "validateResult": "Naive UI uses Promise resolve/reject. Compose returns errors / warnings / valid for coroutine calls.",
+          "requiredProp": "Aligned with Naive UI: required only affects the mark, not validation. Use NativeFormRule(required = true).",
+          "labelAlignCenter": "Naive UI provides only left / right. Compose also keeps Center for desktop layouts."
+        }
+      }
+    },
     "text": {
       "10046398": "Set `closable` on `n-drawer-content`.",
       "10278428": "Demos",
@@ -1067,7 +1238,7 @@
       "254862a0": "Custom download",
       "254bcf0a": "Icon size in normal state",
       "256cdaa3": "Warn: when manually positioned, the `trigger` prop must be `'manual'`.",
-      "257ed0a1": "Officialdemo, debug wrap/size/align.",
+      "257ed0a1": "Official demo, debug wrap/size/align.",
       "25dd8c12": "Show menu",
       "260a7fa7": "Input supportloadingstate.",
       "260b1195": "Not Indeterminate",
@@ -1510,7 +1681,7 @@
       "50d20191": "Controlleduncontrolledpopupshowstate.",
       "50db63bc": "SVG path.",
       "50e92275": "Check all fields",
-      "50f20d44": "Leftrightplaceholder text.",
+      "50f20d44": "Left/right placeholder text.",
       "510e20ae": "See codes to know what happens. Basically it is relative position change.",
       "51196ccb": "Whisky",
       "5177f0b7": "Field key / label / children, datamap Menu data.",
@@ -1612,7 +1783,7 @@
       "5a48c52f": "Render only the tab labels, without panel content.",
       "5a72e49c": "Upload",
       "5a7d69fb": "Validate / restoreValidation.",
-      "5a9ac4e3": "Whether to allowkeyboard focus.",
+      "5a9ac4e3": "Whether to allow keyboard focus.",
       "5a9f8ef8": "Calendar",
       "5aa39333": "Currenticonlist.",
       "5aad52a1": "Dynamic Input",
@@ -1637,7 +1808,7 @@
       "5c0d1a7b": "Validation status",
       "5c3b1d86": "Set `width=\"trigger\"` to make popover's width the same as its trigger.",
       "5c3b52e7": "NativeCheckbox API",
-      "5c45de94": "Leftrightinput value.",
+      "5c45de94": "Left/right input value.",
       "5c60217b": "Content whose theme background should be synced",
       "5ca32281": "Group content",
       "5cabaa0b": "Project-specific demo copy",
@@ -2019,7 +2190,7 @@
       "7f861f39": "Whether to play animation on first appearance",
       "7f94a4c6": "Drag to upload",
       "7fa9a9b8": "Space",
-      "7fb06892": "Whetherkeyboard, Compose",
+      "7fb06892": "Whether keyboard is enabled, Compose",
       "7fb7d66b": "Controlledstate, Naive UI checked",
       "7fbbe6c2": "NativeMentionAutosize API",
       "7fbf1821": "Lazy-load callback",
@@ -2299,7 +2470,7 @@
       "9a49f967": "Switchable Editable Table",
       "9a54169a": "Notification content",
       "9a5b5716": "Project-specific demo copy",
-      "9a71c9b2": "Press/releasekeyboardevent.",
+      "9a71c9b2": "Press/release keyboard event.",
       "9a75af9f": "Opendefaultnotification",
       "9ac0d847": "Toolbar tooltip",
       "9b1e6175": "🧐🧐🧐",
@@ -2491,7 +2662,7 @@
       "abfa0a5a": "Pairwise value",
       "abfa9f4b": "Customize input element",
       "ac08b899": "Before taking action, please confirm.",
-      "ac16723b": "Alignofficial debug : span, offset, span=0 suffix button.",
+      "ac16723b": "Align official debug: span, offset, span=0 suffix button.",
       "ac1ba813": "By default, the preset element of `n-dynamic-input` is `input`.",
       "ac20fc89": "Info, Success, Warning, Error, Loading semanticsmessage.",
       "ac2637dd": "Customize key and label field",
@@ -2628,7 +2799,7 @@
       "b8b755d6": "No Food.",
       "b8e92af4": "Controlledstate; NativeRadioGroup use value",
       "b9513288": "Number of icons (max rating).",
-      "b9528541": "Leftrightinputinputvalidation.",
+      "b9528541": "Left/right input validation.",
       "b9cff851": "La La La",
       "b9dea368": "Locale Debug",
       "b9e574cc": "Default expanded",
@@ -2696,12 +2867,13 @@
       "c099a530": "It is recommend to use [xicons](https://www.xicons.org) as your icon library.",
       "c0ad6e2b": "Project-specific demo copy",
       "c0b492f5": "Dashboard",
-      "c0c014c7": "Align Naive UI debugdemo: validatespacing.",
+      "c0c014c7": "Align Naive UI debug demo: validate spacing.",
       "c0ce1d10": "Recommended key/name model, align Naive UI pane name",
       "c0e74d98": "Riders On the Storm",
       "c0ea94a3": "Whether dynamic sizing is enabled; Compose LazyColumn supports dynamic heights naturally",
       "c0eb3ff3": "The Window",
       "c0f819f1": "Container",
+      "c4d95200": "When labels are placed on the left, the form follows Naive UI's official 640px max width and auto label width uses the longest label.",
       "c10a2435": "Selected value",
       "c11c281d": "Submit Answer",
       "c13057be": "Format",
@@ -2914,7 +3086,7 @@
       "d4c929e3": "Explicit value has priority; when nullreads the global Input default, finally defaults to true.",
       "d4e6d989": "Pop some hidden message around content. There isn't much builtin styles in popover. It's more up to you to fill the content.",
       "d4f62242": "Tagwhether",
-      "d502862c": "Inputsupportlayoutplaceholder text.",
+      "d502862c": "Input support layout placeholder text.",
       "d512e67e": "Use the `color-theme` prop to apply built-in color themes. Available themes: `green`, `blue`, `orange`, `purple`, `red`.",
       "d557900f": "In some cases, different roles will see different options. You can use the `show` field to control the visibility of menu options.",
       "d56ed784": "File-1-2-1",
@@ -3074,7 +3246,7 @@
       "e24aaba9": "After much deliberation, I decided to drop the slot API for rendering options; however, using `render-label`, `style`, and/or `class` properties you can do almost anything.",
       "e2813f92": "Customtagcolor, set type take effect.",
       "e28f6903": "Wrap",
-      "e2df9a0b": "Leftrightinputpress Enter.",
+      "e2df9a0b": "Left/right input press Enter.",
       "e2e266cc": "(16)",
       "e314f498": "Strong text; when nullreads the global Button default, finally defaults to false",
       "e31c96bf": "Normal options or group options",
@@ -3229,7 +3401,7 @@
       "f02f3e5d": "Whether to blur after selection",
       "f04e9d67": "You can customize the content to jump to (press `Enter` to jump quickly).",
       "f092dbed": "Use `month-format` to format month item inside panel.",
-      "f09e6e26": "Whether to support Enter/Space keyboardtrigger",
+      "f09e6e26": "Whether to support Enter/Space keyboard trigger",
       "f0ad09ee": "Virtual List",
       "f0b092ad": "Other Characters",
       "f0c75770": "Is there anybody who needs slots on a cascader menu?",
@@ -3274,7 +3446,7 @@
       "f44f6369": "They danced alone in imagination",
       "f467c03e": "Controlled value; Naive UI type number | null",
       "f48c7413": "Custom source list",
-      "f4b392cf": "Officialdemodebug: size, align, wrap .",
+      "f4b392cf": "Official demo debug: size, align, wrap.",
       "f4b64d61": "Multiple column sorting",
       "f4c9dd72": "Path whetherkeep.",
       "f4df96e0": "Download when finished",

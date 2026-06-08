@@ -18,10 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -67,6 +65,7 @@ import xyz.labmem.nativeui.components.rememberNativeNotificationHostState
 import xyz.labmem.nativeui.components.NativeInputType
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSpin
+import xyz.labmem.nativeui.components.NativeScrollbar
 import xyz.labmem.nativeui.components.NativeSurface
 import xyz.labmem.nativeui.components.NativeTabs
 import xyz.labmem.nativeui.components.NativeTabsType
@@ -459,23 +458,24 @@ fun RebuiltApp(
                                     componentLabels = menuItemLabelMap,
                                 )
                             } else {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 24.dp, vertical = 20.dp)
-                                        .verticalScroll(rememberScrollState()),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    RenderDocPage(
-                                        pageKey = renderedKey,
-                                        onPushMessage = ::pushMessage,
-                                        messageHostState = messageHostState,
-                                        notificationHostState = notificationHostState,
-                                        notificationMaxHostState = notificationMaxHostState,
-                                        notificationPlacementHostState = notificationPlacementHostState,
-                                        onNotificationPlacementChange = { notificationPlacement = it },
-                                        componentLabels = menuItemLabelMap,
-                                    )
+                                NativeScrollbar(modifier = Modifier.fillMaxSize()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 24.dp, vertical = 20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                                    ) {
+                                        RenderDocPage(
+                                            pageKey = renderedKey,
+                                            onPushMessage = ::pushMessage,
+                                            messageHostState = messageHostState,
+                                            notificationHostState = notificationHostState,
+                                            notificationMaxHostState = notificationMaxHostState,
+                                            notificationPlacementHostState = notificationPlacementHostState,
+                                            onNotificationPlacementChange = { notificationPlacement = it },
+                                            componentLabels = menuItemLabelMap,
+                                        )
+                                    }
                                 }
                             }
                         } else {
@@ -1530,5 +1530,3 @@ private fun ComingSoonPage(componentName: String) {
         }
     }
 }
-
-

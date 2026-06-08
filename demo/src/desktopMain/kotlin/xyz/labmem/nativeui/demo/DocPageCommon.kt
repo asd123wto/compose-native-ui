@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
@@ -45,6 +43,7 @@ import xyz.labmem.nativeui.components.NativeCard
 import xyz.labmem.nativeui.components.NativeCollapseTransition
 import xyz.labmem.nativeui.components.NativeGrid
 import xyz.labmem.nativeui.components.NativeGridItem
+import xyz.labmem.nativeui.components.NativeScrollbar
 import xyz.labmem.nativeui.components.NativeSection
 import xyz.labmem.nativeui.components.NativeSpace
 import xyz.labmem.nativeui.components.NativeSpaceAlign
@@ -58,12 +57,15 @@ data class DocApiRow(
     val type: String,
     val defaultValue: String,
     val description: String,
+    val descriptionKey: String? = null,
 )
 
 data class DocDemoCardSpec(
     val title: String,
     val description: String,
     val code: () -> String,
+    val titleKey: String? = null,
+    val descriptionKey: String? = null,
     val content: @Composable ColumnScope.() -> Unit,
 ) {
     constructor(
@@ -79,14 +81,47 @@ data class DocDemoCardSpec(
     )
 }
 
+class DocLazyPageScope {
+    internal val items = mutableListOf<DocLazyPageItem>()
+
+    @Suppress("UNUSED_PARAMETER")
+    fun item(
+        key: Any? = null,
+        contentType: Any? = null,
+        content: @Composable () -> Unit,
+    ) {
+        items += DocLazyPageItem(key = key, content = content)
+    }
+}
+
+internal data class DocLazyPageItem(
+    val key: Any?,
+    val content: @Composable () -> Unit,
+)
+
 @Composable
-fun DocLazyPage(content: LazyListScope.() -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        content = content,
-    )
+fun DocLazyPage(content: DocLazyPageScope.() -> Unit) {
+    val pageItems = DocLazyPageScope().apply(content).items
+    NativeScrollbar(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            pageItems.forEach { item ->
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                    if (item.key != null) {
+                        androidx.compose.runtime.key(item.key) {
+                            item.content()
+                        }
+                    } else {
+                        item.content()
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -135,10 +170,14 @@ fun DocApiSection(
     title: String,
     rows: List<DocApiRow>,
     eventRows: List<DocApiRow> = emptyList(),
+    titleKey: String? = null,
 ) {
     DocDeferredMount(frameDelay = 4) {
         val palette = NativeThemeDefaults.palette
-        NativeSection(title = demoText(title), subtitle = demoText("Props")) {
+        val resolvedTitle = titleKey
+            ?.let { key -> NativeThemeDefaults.locale.demoMessage(key, fallback = title) }
+            ?: demoText(title)
+        NativeSection(title = resolvedTitle, subtitle = demoText("Props")) {
             SelectionContainer {
                 Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     DocApiHeader()
@@ -190,7 +229,10 @@ private fun DocApiRowView(row: DocApiRow) {
         DocApiCell(row.name, 0.18f)
         DocApiCell(row.type, 0.22f)
         DocApiCell(row.defaultValue, 0.2f)
-        DocApiCell(demoText(row.description), 0.4f)
+        val resolvedDescription = row.descriptionKey
+            ?.let { key -> NativeThemeDefaults.locale.demoMessage(key, fallback = row.description) }
+            ?: demoText(row.description)
+        DocApiCell(resolvedDescription, 0.4f)
     }
 }
 
@@ -311,9 +353,12 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
     val metrics = NativeThemeDefaults.metrics
     val codeShape = RoundedCornerShape(metrics.radiusMedium)
     var showCode by remember(spec.title) { mutableStateOf(false) }
+    val resolvedTitle = spec.titleKey
+        ?.let { key -> NativeThemeDefaults.locale.demoMessage(key, fallback = spec.title) }
+        ?: demoText(spec.title)
     NativeCard(
         modifier = Modifier.fillMaxWidth(),
-        title = demoText(spec.title),
+        title = resolvedTitle,
         size = NativeCardSize.Small,
         headerExtra = {
             NativeTooltip(tooltip = if (showCode) demoText("隐藏代码") else demoText("查看代码")) {
@@ -329,8 +374,11 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
         },
     ) {
         if (spec.description.isNotBlank()) {
+            val resolvedDescription = spec.descriptionKey
+                ?.let { key -> NativeThemeDefaults.locale.demoMessage(key, fallback = spec.description) }
+                ?: demoText(spec.description)
             Text(
-                text = demoText(spec.description),
+                text = resolvedDescription,
                 color = palette.textMuted,
                 fontSize = 13.sp,
                 lineHeight = 21.sp,

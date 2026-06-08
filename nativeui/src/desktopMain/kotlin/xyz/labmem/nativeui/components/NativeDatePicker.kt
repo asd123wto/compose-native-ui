@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -50,11 +51,18 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -548,7 +556,7 @@ fun NativeDatePicker(
     fastYearSelect: Boolean = false,
     fastMonthSelect: Boolean = false,
     firstDayOfWeek: Int? = null,
-    inputReadonly: Boolean = true,
+    inputReadonly: Boolean = false,
     yearRange: Pair<Int, Int> = 1901 to 2100,
     defaultCalendarStartTime: Long? = null,
     defaultCalendarEndTime: Long? = null,
@@ -796,6 +804,28 @@ private fun NativeDatePickerImpl(
         onValueCommit(null)
         onClear?.invoke()
     }
+    fun commitText(text: String) {
+        val parsed = parseSingleFormattedValue(text, type, format, localeTag) ?: return
+        commit(parsed)
+    }
+    fun commitRangeText(position: NativeDateRangePosition, text: String) {
+        if (!isRangeType(type)) return
+        val itemType = when (type) {
+            NativeDatePickerType.Daterange -> NativeDatePickerType.Date
+            NativeDatePickerType.Datetimerange -> NativeDatePickerType.Datetime
+            NativeDatePickerType.Monthrange -> NativeDatePickerType.Month
+            NativeDatePickerType.Yearrange -> NativeDatePickerType.Year
+            NativeDatePickerType.Quarterrange -> NativeDatePickerType.Quarter
+            else -> NativeDatePickerType.Date
+        }
+        val parsed = parseSingleFormattedValue(text, itemType, format, localeTag) ?: return
+        val current = coerceRangeValue(draftValue ?: value)
+        val next = when (position) {
+            NativeDateRangePosition.Start -> parsed to (current?.second ?: parsed)
+            NativeDateRangePosition.End -> (current?.first ?: parsed) to parsed
+        }
+        commit(next)
+    }
 
     DisposableEffect(controller, disabled, panel, focusManager, onFocus) {
         controller?.focusAction = {
@@ -930,6 +960,9 @@ private fun NativeDatePickerImpl(
                 },
             borderColor = borderColor.copy(alpha = focusAlpha),
             onClear = if (clearable && !disabled && value != null) ::clearValue else null,
+            onInputCommit = ::commitText,
+            onRangeInputCommit = ::commitRangeText,
+            onInputFocus = { if (!mergedShow) updateShow(true) },
         )
         NativePopupLayer(
             visible = mergedShow,
@@ -1061,10 +1094,21 @@ private fun NativeDatePickerTrigger(
     modifier: Modifier,
     borderColor: Color,
     onClear: (() -> Unit)?,
+    onInputCommit: (String) -> Unit,
+    onRangeInputCommit: (NativeDateRangePosition, String) -> Unit,
+    onInputFocus: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
     if (isRangeType(type)) {
         val range = value as? Pair<*, *>
+        var startText by remember(range?.first) { mutableStateOf(range?.first as? String ?: "") }
+        var endText by remember(range?.second) { mutableStateOf(range?.second as? String ?: "") }
+        fun commitStart() {
+            if (startText.isNotBlank()) onRangeInputCommit(NativeDateRangePosition.Start, startText)
+        }
+        fun commitEnd() {
+            if (endText.isNotBlank()) onRangeInputCommit(NativeDateRangePosition.End, endText)
+        }
         Row(
             modifier = modifier,
             verticalAlignment = Alignment.CenterVertically,
@@ -1075,15 +1119,27 @@ private fun NativeDatePickerTrigger(
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = range?.first as? String ?: startPlaceholder,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = if (range?.first == null) palette.textDisabled else palette.text,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+                if (inputReadonly) {
+                    Text(
+                        text = range?.first as? String ?: startPlaceholder,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (range?.first == null) palette.textDisabled else palette.text,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    NativeDatePickerInputText(
+                        value = startText,
+                        onValueChange = { startText = it },
+                        placeholder = startPlaceholder,
+                        disabled = disabled,
+                        textAlign = TextAlign.Center,
+                        onFocus = onInputFocus,
+                        onCommit = ::commitStart,
+                    )
+                }
             }
             Box(contentAlignment = Alignment.Center) {
                 when {
@@ -1104,15 +1160,29 @@ private fun NativeDatePickerTrigger(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = range?.second as? String ?: endPlaceholder,
-                    modifier = Modifier.weight(1f),
-                    color = if (range?.second == null) palette.textDisabled else palette.text,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+                if (inputReadonly) {
+                    Text(
+                        text = range?.second as? String ?: endPlaceholder,
+                        modifier = Modifier.weight(1f),
+                        color = if (range?.second == null) palette.textDisabled else palette.text,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    Box(modifier = Modifier.weight(1f)) {
+                        NativeDatePickerInputText(
+                            value = endText,
+                            onValueChange = { endText = it },
+                            placeholder = endPlaceholder,
+                            disabled = disabled,
+                            textAlign = TextAlign.Center,
+                            onFocus = onInputFocus,
+                            onCommit = ::commitEnd,
+                        )
+                    }
+                }
                 NativeDatePickerSuffixIcon(
                     clearable = clearable,
                     clearVisible = clearVisible,
@@ -1124,19 +1194,35 @@ private fun NativeDatePickerTrigger(
             }
         }
     } else {
+        var text by remember(value) { mutableStateOf(value as? String ?: "") }
+        fun commitText() {
+            if (text.isNotBlank()) onInputCommit(text)
+        }
         Row(
             modifier = modifier.padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = value as? String ?: placeholder,
-                modifier = Modifier.weight(1f),
-                color = if (value == null) palette.textDisabled else palette.text,
-                fontSize = 13.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (inputReadonly) {
+                Text(
+                    text = value as? String ?: placeholder,
+                    modifier = Modifier.weight(1f),
+                    color = if (value == null) palette.textDisabled else palette.text,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                NativeDatePickerInputText(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = placeholder,
+                    disabled = disabled,
+                    modifier = Modifier.weight(1f),
+                    onFocus = onInputFocus,
+                    onCommit = ::commitText,
+                )
+            }
             NativeDatePickerSuffixIcon(
                 clearable = clearable,
                 clearVisible = clearVisible,
@@ -1147,6 +1233,69 @@ private fun NativeDatePickerTrigger(
             )
         }
     }
+}
+
+@Composable
+@OptIn(ExperimentalComposeUiApi::class)
+private fun NativeDatePickerInputText(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    disabled: Boolean,
+    modifier: Modifier = Modifier,
+    textAlign: TextAlign = TextAlign.Start,
+    onFocus: () -> Unit,
+    onCommit: () -> Unit,
+) {
+    val palette = NativeThemeDefaults.palette
+    BasicTextField(
+        value = value,
+        onValueChange = { if (!disabled) onValueChange(it) },
+        enabled = !disabled,
+        singleLine = true,
+        textStyle = TextStyle(
+            color = if (disabled) palette.textDisabled else palette.text,
+            fontSize = 13.sp,
+            textAlign = textAlign,
+        ),
+        cursorBrush = SolidColor(palette.primary),
+        modifier = modifier
+            .fillMaxWidth()
+            .onPointerEvent(PointerEventType.Press) {
+                if (!disabled) onFocus()
+            }
+            .onFocusChanged {
+                if (it.hasFocus || it.isFocused) {
+                    onFocus()
+                } else {
+                    onCommit()
+                }
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && (event.key == Key.Enter || event.key == Key.NumPadEnter)) {
+                    onCommit()
+                    true
+                } else {
+                    false
+                }
+            },
+        decorationBox = { inner ->
+            Box(contentAlignment = if (textAlign == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        color = palette.textDisabled,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = textAlign,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                inner()
+            }
+        },
+    )
 }
 
 @Composable

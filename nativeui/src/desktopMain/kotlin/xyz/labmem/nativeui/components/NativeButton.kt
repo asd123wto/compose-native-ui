@@ -307,6 +307,7 @@ fun NativeButton(
         defaultSize = buttonDefaults?.size ?: NativeSize.Medium,
     )
     val resolvedSize = formFieldState.size
+    val resolvedDisabled = disabled || formFieldState.disabled
     val resolvedBordered = bordered ?: buttonDefaults?.bordered ?: true
     val resolvedStrong = strong ?: buttonDefaults?.strong ?: false
     val resolvedTone = when (type) {
@@ -347,7 +348,7 @@ fun NativeButton(
                 previousGroupItem.type == NativeButtonGroupCollapseType.Default) ||
                 (previousGroupItem.ghost && previousGroupItem.type == groupCollapseType)
             )
-    val enabledNow = enabled && !disabled
+    val enabledNow = enabled && !resolvedDisabled
     var keyPressed by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val hoveredActual by interactionSource.collectIsHoveredAsState()
@@ -651,32 +652,6 @@ fun NativeButton(
     val waveDuration = 600
     val disabledOpacity = disabledContentOverride?.opacity ?: if (palette.isDark) 0.38f else 0.5f
     val resolvedWaveOverflowPadding = groupWaveOverflowPadding ?: waveOverflowPadding
-    val wavePaddingStart = when {
-        resolvedLevel == NativeButtonLevel.Text -> 0.dp
-        !inButtonGroup -> resolvedWaveOverflowPadding
-        groupContext?.vertical == true -> resolvedWaveOverflowPadding
-        isGroupFirst -> resolvedWaveOverflowPadding
-        else -> 0.dp
-    }
-    val wavePaddingEnd = when {
-        resolvedLevel == NativeButtonLevel.Text -> 0.dp
-        !inButtonGroup -> resolvedWaveOverflowPadding
-        groupContext?.vertical == true -> resolvedWaveOverflowPadding
-        isGroupLast -> resolvedWaveOverflowPadding
-        else -> 0.dp
-    }
-    val wavePaddingTop = when {
-        resolvedLevel == NativeButtonLevel.Text -> 0.dp
-        !inButtonGroup -> resolvedWaveOverflowPadding
-        groupContext?.vertical == true -> if (isGroupFirst) resolvedWaveOverflowPadding else 0.dp
-        else -> resolvedWaveOverflowPadding
-    }
-    val wavePaddingBottom = when {
-        resolvedLevel == NativeButtonLevel.Text -> 0.dp
-        !inButtonGroup -> resolvedWaveOverflowPadding
-        groupContext?.vertical == true -> if (isGroupLast) resolvedWaveOverflowPadding else 0.dp
-        else -> resolvedWaveOverflowPadding
-    }
     val subtleShadowEnabled = !inButtonGroup && !inInputGroup && (isSecondaryButton || isTertiaryButton)
     val groupBaseZIndex = when {
         !inButtonGroup -> 0f
@@ -773,12 +748,6 @@ fun NativeButton(
         ) {
             Box(
                 modifier = Modifier
-                    .padding(
-                        start = wavePaddingStart,
-                        top = wavePaddingTop,
-                        end = wavePaddingEnd,
-                        bottom = wavePaddingBottom,
-                    )
                     .alpha(if (enabledNow) 1f else disabledOpacity)
                     .shadow(
                         elevation = subtleShadowElevation.dp,
@@ -932,7 +901,8 @@ fun NativeButton(
                         )
                     }
                     if (supportsWave && waveAlpha.value > 0.001f) {
-                        val spread = 4.5.dp.toPx() * waveProgress.value
+                        val spread = (4.5.dp.toPx() * waveProgress.value)
+                            .coerceAtMost(resolvedWaveOverflowPadding.toPx())
                         val ringStrokeWidth = (spread + 0.5.dp.toPx()).coerceAtLeast(0.5.dp.toPx())
                         drawPath(
                             path = roundRectPath(spread / 2f),

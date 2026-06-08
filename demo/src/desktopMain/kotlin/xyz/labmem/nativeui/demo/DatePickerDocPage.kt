@@ -842,7 +842,7 @@ fun DatePickerPageAdvanced(
             DocApiRow("clearable", "Boolean", "false", "是否可清除。"),
             DocApiRow("disabled", "Boolean?", "null", "显式值优先；null 时继承 FormItem disabled，最终默认 false。"),
             DocApiRow("bordered", "Boolean", "true", "边框显示状态，对应 Naive UI bordered。"),
-            DocApiRow("inputReadonly", "Boolean", "true", "是否把触发器作为只读输入；Compose 当前不做完整文本编辑，参数保留用于和 Naive UI API 对齐。"),
+            DocApiRow("inputReadonly", "Boolean", "false", "是否把触发器作为只读输入；false 时可在触发器内输入并用 Enter 或失焦提交。"),
             DocApiRow("placement", "NativeDatePickerPlacement", "BottomStart", "弹层位置。"),
             DocApiRow("size", "NativeSize?", "null", "显式值优先；null 时继承 FormItem，最终默认 Medium。"),
             DocApiRow("status", "NativeStatus?", "null", "显式值优先；null 时继承 FormItem 校验状态，最终默认 Default。"),
