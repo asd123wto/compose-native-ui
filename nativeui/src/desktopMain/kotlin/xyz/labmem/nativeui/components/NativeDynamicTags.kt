@@ -143,7 +143,7 @@ fun NativeDynamicTags(
 
     fun handleInputConfirm(externalValue: String? = null) {
         val nextValue = externalValue ?: inputValue
-        if (nextValue.isNotEmpty()) {
+        if (nextValue.isNotEmpty() && !triggerDisabled) {
             val nextTags = mergedValue.toMutableList()
             nextTags += onCreate(nextValue)
             doChange(nextTags)

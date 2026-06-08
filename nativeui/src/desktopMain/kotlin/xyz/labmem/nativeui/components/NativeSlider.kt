@@ -153,13 +153,13 @@ fun NativeSlider(
     val tokens = NativeThemeDefaults.semantic.slider
     val sliderDefaults = NativeThemeDefaults.componentDefaults.slider
     val formFieldState = rememberNativeFormFieldState(
-        size = null,
+        size = size,
         disabled = disabled,
         status = null,
         defaultSize = sliderDefaults?.size ?: NativeSize.Medium,
     )
     val resolvedDisabled = formFieldState.disabled
-    val resolvedSize = size ?: sliderDefaults?.size ?: NativeSize.Medium
+    val resolvedSize = formFieldState.size
     val spec = remember(resolvedSize) { nativeSliderSpec(resolvedSize) }
     val thumbPx = with(LocalDensity.current) { spec.thumbSize.toPx() }
     val effectiveRange = range

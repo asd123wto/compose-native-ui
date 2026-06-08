@@ -261,11 +261,11 @@ fun DynamicTagsPageAdvanced() {
             DocApiRow("onCreate", "(String) -> Any", "{ it }", "根据输入值创建标签；返回 String 或 NativeDynamicTagsOption。"),
             DocApiRow("renderTag", "Composable slot", "null", "自定义每一个标签的渲染。"),
             DocApiRow("input / trigger", "Composable slot", "null", "替换默认输入元素或触发元素。"),
-            DocApiRow("input scope", "NativeDynamicTagsInputScope", "-", "input slot 参数：submit(value)、deactivate()、size、height；自定义输入建议使用 scope.size 和 scope.height。"),
+            DocApiRow("input scope", "NativeDynamicTagsInputScope", "-", "input slot 参数：submit(value)、deactivate()、size、height；disabled 或达到 max 时不会新增标签。"),
             DocApiRow("trigger scope", "NativeDynamicTagsTriggerScope", "-", "trigger slot 参数：activate()、disabled、size、height；自定义触发按钮建议使用 scope.size 和 scope.height。"),
             DocApiRow("NativeDynamicTagsOption", "data class", "-", "对象格式标签值，包含 label 与 value。"),
             DocApiRow("inputModifier / tagModifier", "Modifier", "Modifier", "Compose 扩展：替代 inputStyle / tagStyle 这类 DOM 样式注入。"),
-            DocApiRow("controller", "NativeDynamicTagsController?", "null", "activate / deactivate 方法。"),
+            DocApiRow("controller", "NativeDynamicTagsController?", "null", "activate / deactivate 方法；disabled 或达到 max 时不会新增标签。"),
         ),
         eventRows = listOf(
             DocApiRow("onUpdateValue", "((List<Any>) -> Unit)?", "null", "标签值变化时回调。"),

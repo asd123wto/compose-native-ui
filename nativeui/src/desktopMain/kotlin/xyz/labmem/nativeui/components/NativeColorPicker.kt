@@ -831,11 +831,11 @@ private fun NativeColorPickerImpl(
         updateShow(false)
     }
 
-    controller?.focusAction = { focusRequester.requestFocus() }
+    controller?.focusAction = { if (!resolvedDisabled) focusRequester.requestFocus() }
     controller?.blurAction = { updateShow(false) }
     controller?.openAction = { if (!resolvedDisabled) updateShow(true) }
     controller?.closeAction = { updateShow(false) }
-    controller?.clearAction = { clearValue() }
+    controller?.clearAction = { if (!resolvedDisabled) clearValue() }
 
     val borderColor by animateColorAsState(
         targetValue = when {

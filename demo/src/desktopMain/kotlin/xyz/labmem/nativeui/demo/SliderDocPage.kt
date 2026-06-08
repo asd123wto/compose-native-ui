@@ -262,7 +262,7 @@ fun SliderPageAdvanced() {
             DocApiRow("step", "NativeSliderStep", "Fixed(1f)", "步长或仅允许 marks 值"),
             DocApiRow("tooltip", "Boolean", "true", "是否展示 tooltip"),
             DocApiRow("vertical", "Boolean", "false", "是否启用垂直模式"),
-            DocApiRow("size", "NativeSize?", "null", "Compose 扩展尺寸；默认 Medium 对齐 Naive UI"),
+            DocApiRow("size", "NativeSize?", "null", "Compose 扩展尺寸；显式值优先，null 时继承 FormItem 或 Slider 全局默认，最终默认 Medium"),
             DocApiRow("thumb", "@Composable (Boolean) -> Unit", "null", "滑块按钮插槽"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
         ),

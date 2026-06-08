@@ -378,6 +378,8 @@ fun NativeUpload(
 
     fun currentList(): List<NativeUploadFileInfo> = operationFileList ?: latestFileList.value
 
+    val maxReached = max != null && mergedFileList.size >= max
+
     fun emitFileList(next: List<NativeUploadFileInfo>, changedFile: NativeUploadFileInfo) {
         operationFileList = next
         if (fileList == null) innerFileList = next
@@ -578,7 +580,7 @@ fun NativeUpload(
     }
 
     fun openFileDialog() {
-        if (resolvedDisabled) return
+        if (resolvedDisabled || maxReached) return
         val options = NativeUploadFileDialogOptions(
             title = locale.uploadFileDialogTitle,
             multiple = multiple || directory,
@@ -624,7 +626,6 @@ fun NativeUpload(
         }
     }
 
-    val maxReached = max != null && mergedFileList.size >= max
     val triggerDisabled = resolvedDisabled || maxReached
     val open = { openFileDialog() }
     val triggerContent: @Composable () -> Unit = {

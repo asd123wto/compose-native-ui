@@ -1107,7 +1107,7 @@ private fun uploadTypeRows(): List<DocApiRow> {
         DocApiRow("NativeUploadDownloadRequest", "file, chooseSaveFile, saveLocalFileAs, openFile, openContainingFolder", "-", "桌面下载请求入参。"),
         DocApiRow("NativeUploadRejectedFile", "file, name, reason, message", "-", "被拒绝文件信息。"),
         DocApiRow("NativeUploadController.clear", "() -> Unit", "-", "清空文件列表。"),
-        DocApiRow("NativeUploadController.openOpenFileDialog", "() -> Unit", "-", "打开文件选择器；如果传入 fileDialog，会使用应用侧自定义实现。"),
+        DocApiRow("NativeUploadController.openOpenFileDialog", "() -> Unit", "-", "打开文件选择器；组件 disabled 或达到 max 时不会打开。如果传入 fileDialog，会使用应用侧自定义实现。"),
         DocApiRow("NativeUploadController.submit", "(fileId: String? = null, retry: Boolean = false) -> Unit", "-", "提交所有 pending 文件，或提交指定文件。"),
         DocApiRow("NativeUploadController.cancel", "(fileId: String? = null) -> Unit", "-", "取消上传中任务；传入 fileId 时只取消指定文件。"),
     )

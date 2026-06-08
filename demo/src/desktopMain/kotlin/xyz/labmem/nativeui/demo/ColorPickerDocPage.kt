@@ -346,7 +346,7 @@ fun ColorPickerPageAdvanced(
             DocApiRow("swatches", "List<String>?", "null", "底部预设色板；支持标准颜色格式，常见颜色名会转为当前模式，非法值按黑色处理。"),
             DocApiRow("actions", "List<NativeColorPickerAction>?", "null", "显示确认、清除动作。"),
             DocApiRow("onUpdateValue", "((String?) -> Unit)?", "null", "非受控重载中的值更新回调；受控重载也可作为 onValueChange 的别名回调。"),
-            DocApiRow("controller", "NativeColorPickerController?", "null", "Compose 扩展：focus / blur / open / close / clear。"),
+            DocApiRow("controller", "NativeColorPickerController?", "null", "Compose 扩展：focus / blur / open / close / clear；focus、open、clear 会尊重 disabled。"),
             DocApiRow("internalActions", "List<NativeColorPickerInternalAction>?", "null", "Compose 扩展：撤销 / 重做。"),
         ),
         eventRows = listOf(
@@ -373,10 +373,10 @@ fun ColorPickerPageAdvanced(
             DocApiRow("NativeColorPickerMode", "enum", "Rgb / Hex / Hsl / Hsv", "颜色值显示和输出模式。"),
             DocApiRow("NativeColorPickerAction", "enum", "Confirm / Clear", "底部动作按钮；对应 Naive UI actions。"),
             DocApiRow("NativeColorPickerPlacement", "enum", "12 个方向", "Top/Right/Bottom/Left 与 start/end 组合。"),
-            DocApiRow("NativeColorPickerController.focus()", "method", "-", "让触发器获得焦点。"),
+            DocApiRow("NativeColorPickerController.focus()", "method", "-", "让触发器获得焦点；disabled 时不生效。"),
             DocApiRow("NativeColorPickerController.blur()", "method", "-", "关闭面板并移出交互状态。"),
-            DocApiRow("NativeColorPickerController.open() / close()", "method", "-", "命令式打开或关闭面板。"),
-            DocApiRow("NativeColorPickerController.clear()", "method", "-", "清空当前颜色，并触发清除逻辑。"),
+            DocApiRow("NativeColorPickerController.open() / close()", "method", "-", "命令式打开或关闭面板；open 在 disabled 时不生效。"),
+            DocApiRow("NativeColorPickerController.clear()", "method", "-", "清空当前颜色，并触发清除逻辑；disabled 时不生效。"),
         ),
     )
 }
