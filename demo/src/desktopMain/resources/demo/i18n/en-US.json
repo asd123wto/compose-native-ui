@@ -4451,7 +4451,7 @@
           "restSlot": "Custom rest avatar rendering; scope.options are rest options and scope.rest is the rest count.",
           "tokens": "Override background, text, border, radius, size and group gap tokens.",
           "dom": "imgProps, intersectionObserverOptions and HTML loading are browser semantics; Compose uses NativeImage loading and slots instead.",
-          "badge": "NativeBadge is not implemented yet; Avatar can be composed with an outer Box or the future Badge component."
+          "badge": "Avatar can be used directly as NativeBadge default slot content."
         }
       },
       "samples": {
@@ -4462,6 +4462,78 @@
         "qiZai": "Qi Zai",
         "lazySingle": "Set lazy alone",
         "lazyScroll": "Use lazy in a scroll container"
+      }
+    },
+    "badge": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "type": {
+          "title": "Type",
+          "description": "Badge supports default, error, info, success and warning types."
+        },
+        "processing": {
+          "title": "Processing",
+          "description": "Set processing to show that something is being handled."
+        },
+        "showZero": {
+          "title": "Show Zero",
+          "description": "Set showZero to display 0."
+        },
+        "overflow": {
+          "title": "Overflow",
+          "description": "Set max to handle overflow values."
+        },
+        "manual": {
+          "title": "Manual",
+          "description": ""
+        },
+        "customContent": {
+          "title": "Custom Content",
+          "description": "Insert custom content into the badge."
+        },
+        "color": {
+          "title": "Custom Color",
+          "description": ""
+        },
+        "raw": {
+          "title": "Raw",
+          "description": ""
+        },
+        "offset": {
+          "title": "Custom Offset",
+          "description": ""
+        }
+      },
+      "apiSections": {
+        "props": "NativeBadge Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "value": "Badge value or text; Number and String are supported.",
+          "max": "When a numeric value is greater than max, it is displayed as max+.",
+          "dot": "Whether to display an 8dp status dot.",
+          "type": "Default / Error / Info / Success / Warning.",
+          "show": "Controlled visibility; hides the badge when false.",
+          "showZero": "Whether to display the badge when value is 0.",
+          "processing": "Displays an infinite spreading wave.",
+          "color": "Custom badge color; Compose uses Color instead of a CSS string.",
+          "offset": "x / y offset from the default position."
+        },
+        "usage": {
+          "content": "Default slot, usually Avatar, Button, Icon or other marked content; when empty, Badge renders in raw/as-is mode.",
+          "valueContent": "Custom content inside the badge, matching Naive's value slot.",
+          "tokens": "Override default color, font size, height, dot size, radius and processing wave spread.",
+          "dom": "Naive title/class/style and CSS string colors are Web semantics; Compose uses modifier, Color and DpOffset.",
+          "methods": "Badge has no controller or imperative methods; visibility is controlled by show/value."
+        }
+      },
+      "samples": {
+        "new": "New",
+        "hot": "Hot"
       }
     },
     "tag": {
@@ -4706,6 +4778,10 @@
         "title": "Avatar",
         "subtitle": "On the Internet, nobody knows you're ***."
       },
+      "badge": {
+        "title": "Badge",
+        "subtitle": "I bet you've seen this thing and already know what it's for."
+      },
       "divider": {
         "title": "Divider",
         "subtitle": "Separate some content."
@@ -4912,7 +4988,7 @@
         "general": "General: Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "Data Entry: Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "Navigation: Menu / Tabs",
-        "feedback": "Feedback: Dialog / Message / Notification / Spin",
+        "feedback": "Feedback: Badge / Dialog / Message / Notification / Spin",
         "layout": "Layout: Flex / Grid / Layout / Space / Split",
         "display": "Data Display: Tree"
       },

@@ -872,6 +872,23 @@ internal fun buildTypographyTokens(palette: NativePalette): NativeTypographyToke
     )
 }
 
+internal fun buildBadgeTokens(palette: NativePalette): NativeBadgeTokens {
+    return NativeBadgeTokens(
+        color = palette.error,
+        colorInfo = palette.info,
+        colorSuccess = palette.success,
+        colorError = palette.error,
+        colorWarning = palette.warning,
+        textColor = Color.White,
+        fontSize = 12.sp,
+        height = 18.dp,
+        dotSize = 8.dp,
+        paddingHorizontal = 6.dp,
+        borderRadius = 9.dp,
+        waveSpread = 4.5.dp,
+    )
+}
+
 internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
     return NativeSemanticTokens(
         button = buildButtonTokens(palette),
@@ -898,6 +915,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         skeleton = buildSkeletonTokens(palette),
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),
+        badge = buildBadgeTokens(palette),
         typography = buildTypographyTokens(palette),
     )
 }

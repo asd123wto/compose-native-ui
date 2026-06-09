@@ -467,7 +467,7 @@
           "restSlot": "自定义溢出头像；scope.options 是剩余选项，scope.rest 是剩余数量。",
           "tokens": "可覆盖背景、文字、边框、圆角、尺寸和组间距 token。",
           "dom": "imgProps、intersectionObserverOptions、HTML loading 属性属于浏览器语义；Compose 侧用 NativeImage 的加载能力和 slots 替代。",
-          "badge": "正式 NativeBadge 尚未实现；Avatar 可通过外层 Box 或后续 Badge 组件组合。"
+          "badge": "Avatar 可直接作为 NativeBadge 的默认 slot 内容组合使用。"
         }
       },
       "samples": {
@@ -478,6 +478,78 @@
         "qiZai": "七仔",
         "lazySingle": "单独设置 lazy 属性",
         "lazyScroll": "lazy 属性配合滚动容器"
+      }
+    },
+    "badge": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "type": {
+          "title": "类型",
+          "description": "标记有 default、error、info、success、warning 类型。"
+        },
+        "processing": {
+          "title": "处理中",
+          "description": "设定 processing 来表明正在处理。"
+        },
+        "showZero": {
+          "title": "显示 0",
+          "description": "设定 showZero 来显示 0。"
+        },
+        "overflow": {
+          "title": "溢出",
+          "description": "设定 max 来处理溢出情况。"
+        },
+        "manual": {
+          "title": "受控显示",
+          "description": ""
+        },
+        "customContent": {
+          "title": "自定义内容",
+          "description": "在里面插入一些自定义内容。"
+        },
+        "color": {
+          "title": "自定义颜色",
+          "description": ""
+        },
+        "raw": {
+          "title": "直接使用",
+          "description": ""
+        },
+        "offset": {
+          "title": "自定义位置偏移",
+          "description": ""
+        }
+      },
+      "apiSections": {
+        "props": "NativeBadge 属性",
+        "usage": "Slots / 主题 / 差异"
+      },
+      "api": {
+        "props": {
+          "value": "标记数量或文本；支持 Number / String。",
+          "max": "数值大于 max 时显示为 max+。",
+          "dot": "是否显示为 8dp 状态点。",
+          "type": "Default / Error / Info / Success / Warning。",
+          "show": "受控显示；为 false 时隐藏角标。",
+          "showZero": "value 为 0 时是否显示。",
+          "processing": "显示循环扩散波纹。",
+          "color": "自定义标记颜色；Compose 使用 Color 而不是 CSS 字符串。",
+          "offset": "在默认位置基础上的 x / y 偏移。"
+        },
+        "usage": {
+          "content": "默认 slot，通常放 Avatar、Button、Icon 等被标记内容；为空时以 raw/as-is 模式直接显示徽标。",
+          "valueContent": "自定义徽标内部内容，对应 Naive 的 value slot。",
+          "tokens": "可覆盖默认颜色、字号、高度、dot 尺寸、圆角和 processing 波纹扩散距离。",
+          "dom": "Naive 的 title/class/style 和 CSS 字符串颜色是 Web 语义；Compose 侧用 modifier、Color 和 DpOffset 表达。",
+          "methods": "Badge 没有 controller 或命令式方法，显示状态由 show/value 控制。"
+        }
+      },
+      "samples": {
+        "new": "新",
+        "hot": "火"
       }
     },
     "tag": {
@@ -722,6 +794,10 @@
         "title": "头像 Avatar",
         "subtitle": "在互联网上，没有人知道你是 *** 。"
       },
+      "badge": {
+        "title": "标记 Badge",
+        "subtitle": "我敢说你肯定见过这玩意而且知道怎么用它。"
+      },
       "divider": {
         "title": "分割线 Divider",
         "subtitle": "分割一些内容。"
@@ -928,7 +1004,7 @@
         "general": "通用：Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "导航：Menu / Tabs",
-        "feedback": "反馈：Dialog / Message / Notification / Spin",
+        "feedback": "反馈：Badge / Dialog / Message / Notification / Spin",
         "layout": "布局：Flex / Grid / Layout / Space / Split",
         "display": "数据展示：Tree"
       },

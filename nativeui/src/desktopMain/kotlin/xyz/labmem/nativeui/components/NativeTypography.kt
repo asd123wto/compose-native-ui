@@ -113,8 +113,7 @@ fun NativeText(
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.typography
-    // Naive's tag/as controls the rendered DOM element. Compose has no DOM node here,
-    // so the value is kept only as compatibility metadata for callers and docs.
+    // Naive 的 tag/as 控制真实 DOM 标签；Compose 没有 DOM 节点，这里只保留兼容语义。
     @Suppress("UNUSED_VARIABLE")
     val semanticTag = tag
     val textColor = nativeTypographyTextColor(tokens, type, depth)

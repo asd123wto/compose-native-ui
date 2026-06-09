@@ -306,7 +306,7 @@ private fun typographyCard(
 )
 
 private fun typographyHeaderCode(): String = """
-// alignText keeps the text column aligned with headings that have no prefix.
+// alignText 会让文字列和无前缀标题保持对齐。
 NativeH1 {
     NativeText("sin(x)", type = NativeTypographyType.Primary)
 }
@@ -324,7 +324,7 @@ NativeH6("循环啊！", prefix = NativeTypographyHeadingPrefix.Bar, alignText =
 private fun typographyTagsCode(): String = """
 val paragraph = "《且听风吟》是日本作家村上春树的第一本小说。"
 
-NativeA("且听风吟", onClick = { /* open link or navigate */ })
+NativeA("且听风吟", onClick = { /* 打开链接或执行路由跳转 */ })
 NativeH1("h1 标签")
 NativeP(paragraph)
 NativeUl {
@@ -360,7 +360,7 @@ NativeText("Primary Depth", depth = NativeTypographyDepth.One)
 NativeText("Secondary Depth", depth = NativeTypographyDepth.Two)
 NativeText("Tertiary Depth", depth = NativeTypographyDepth.Three)
 
-// tag is compatibility metadata in Compose; it does not render a DOM element.
+// tag 在 Compose 中只是兼容语义，不会渲染真实 DOM 元素。
 NativeText("作为 Div", tag = "div")
 """.trimIndent()
 
@@ -368,7 +368,7 @@ private fun typographyRouterLinkCode(): String = """
 NativeA(
     text = "回到主页",
     onClick = {
-        // Use your app router, browser opener or message API here.
+        // 在这里接入应用路由、打开链接或消息 API。
         navigate("/")
     },
 )

@@ -511,6 +511,22 @@ data class NativeDividerTokens(
 )
 
 @Immutable
+data class NativeBadgeTokens(
+    val color: Color,
+    val colorInfo: Color,
+    val colorSuccess: Color,
+    val colorError: Color,
+    val colorWarning: Color,
+    val textColor: Color,
+    val fontSize: TextUnit,
+    val height: Dp,
+    val dotSize: Dp,
+    val paddingHorizontal: Dp,
+    val borderRadius: Dp,
+    val waveSpread: Dp,
+)
+
+@Immutable
 data class NativeTypographyTokens(
     val textColor: Color,
     val textColorDepth1: Color,
@@ -601,6 +617,7 @@ data class NativeSemanticTokens(
     val skeleton: NativeSkeletonTokens,
     val avatar: NativeAvatarTokens,
     val divider: NativeDividerTokens,
+    val badge: NativeBadgeTokens,
     val typography: NativeTypographyTokens,
 )
 

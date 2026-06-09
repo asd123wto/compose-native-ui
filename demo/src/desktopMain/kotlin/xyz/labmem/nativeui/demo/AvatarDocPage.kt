@@ -1,36 +1,27 @@
 package xyz.labmem.nativeui.demo
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import xyz.labmem.nativeui.components.NativeAvatar
 import xyz.labmem.nativeui.components.NativeAvatarGroup
 import xyz.labmem.nativeui.components.NativeAvatarGroupOption
 import xyz.labmem.nativeui.components.NativeAvatarText
+import xyz.labmem.nativeui.components.NativeBadge
 import xyz.labmem.nativeui.components.NativeScrollbar
 import xyz.labmem.nativeui.components.NativeSpace
 import xyz.labmem.nativeui.components.NativeSpaceAlign
@@ -150,7 +141,7 @@ fun AvatarPageAdvanced() {
             avatarApiRow("usage", "restSlot", "AvatarGroup.rest", "(scope) -> Unit", "+N Avatar", "自定义溢出头像；scope.options 是剩余选项，scope.rest 是剩余数量。"),
             avatarApiRow("usage", "tokens", "NativeComponentThemeOverrides.avatar", "((NativeAvatarTokens) -> NativeAvatarTokens)?", "null", "可覆盖背景、文字、边框、圆角、尺寸和组间距 token。"),
             avatarApiRow("usage", "dom", "DOM-only props", "-", "-", "imgProps、intersectionObserverOptions、HTML loading 属性属于浏览器语义；Compose 侧用 NativeImage 的加载能力和 slots 替代。"),
-            avatarApiRow("usage", "badge", "Badge", "-", "-", "正式 NativeBadge 尚未实现；Avatar 可通过外层 Box 或后续 Badge 组件组合。"),
+            avatarApiRow("usage", "badge", "Badge", "-", "-", "Avatar 可直接作为 NativeBadge 的默认 slot 内容组合使用。"),
         ),
     )
 }
@@ -197,18 +188,9 @@ private fun AvatarColorDemo() {
 
 @Composable
 private fun AvatarBadgeDemo() {
-    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-        NativeAvatar(text = "App", modifier = Modifier.align(Alignment.Center))
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 5.dp, y = (-5).dp)
-                .clip(CircleShape)
-                .background(Color(0xFFD03050))
-                .defaultMinSize(minWidth = 18.dp)
-                .padding(horizontal = 5.dp, vertical = 1.dp),
-        ) {
-            Text("999+", color = Color.White, fontSize = 10.sp)
+    NativeBadge(value = "999+") {
+        NativeAvatar {
+            NativeAvatarText("App")
         }
     }
 }
@@ -366,18 +348,9 @@ private fun avatarColorCode(): String = """
 """.trimIndent()
 
 private fun avatarBadgeCode(): String = """
-    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-        NativeAvatar(text = "App")
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 5.dp, y = (-5).dp)
-                .clip(CircleShape)
-                .background(Color(0xFFD03050))
-                .defaultMinSize(minWidth = 18.dp)
-                .padding(horizontal = 5.dp, vertical = 1.dp),
-        ) {
-            Text("999+", color = Color.White, fontSize = 10.sp)
+    NativeBadge(value = "999+") {
+        NativeAvatar {
+            NativeAvatarText("App")
         }
     }
 """.trimIndent()
