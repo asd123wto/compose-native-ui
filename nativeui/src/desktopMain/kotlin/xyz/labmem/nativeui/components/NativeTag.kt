@@ -211,7 +211,11 @@ fun NativeTag(
                     size = spec.height - 8.dp,
                     marginStart = if (round) -(spec.height - 8.dp) / 2 else 0.dp,
                     marginEnd = 6.dp,
-                    content = avatar,
+                    content = {
+                        CompositionLocalProvider(LocalNativeAvatarTagRound provides round) {
+                            avatar()
+                        }
+                    },
                 )
             }
             ProvideNativeTagText(
@@ -342,6 +346,7 @@ fun NativeTagText(
         text = text,
         color = style.color,
         fontSize = style.fontSize,
+        lineHeight = style.fontSize,
         fontWeight = style.fontWeight,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -403,19 +408,19 @@ private fun NativeTagClose(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.size(iconSize)) {
-            val inset = size.minDimension * 0.30f
+            val inset = size.minDimension * 0.28f
             drawLine(
                 color = icon,
                 start = Offset(inset, inset),
                 end = Offset(size.width - inset, size.height - inset),
-                strokeWidth = 1.4.dp.toPx(),
+                strokeWidth = 1.25.dp.toPx(),
                 cap = StrokeCap.Round,
             )
             drawLine(
                 color = icon,
                 start = Offset(size.width - inset, inset),
                 end = Offset(inset, size.height - inset),
-                strokeWidth = 1.4.dp.toPx(),
+                strokeWidth = 1.25.dp.toPx(),
                 cap = StrokeCap.Round,
             )
         }

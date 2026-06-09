@@ -171,7 +171,10 @@ fun NativeScrollbar(
                 .verticalScroll(state.verticalScrollState)
         }
 
-        CompositionLocalProvider(LocalNativeLazyViewportBounds provides viewportBounds) {
+        CompositionLocalProvider(
+            LocalNativeLazyViewportBounds provides viewportBounds,
+            LocalNativeLazyScrollSignal provides (state.verticalScrollState.value + state.horizontalScrollState.value),
+        ) {
             Box(
                 modifier = scrollModifier.padding(contentPadding),
                 content = content,

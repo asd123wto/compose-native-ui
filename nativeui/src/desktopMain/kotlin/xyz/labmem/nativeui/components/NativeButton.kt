@@ -992,19 +992,16 @@ fun NativeButton(
                         } else {
                             inlineText.copy(alpha = 0.24f)
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(inlineBg, RoundedCornerShape(999.dp))
-                                .border(1.dp, inlineBorder, RoundedCornerShape(999.dp))
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        NativeTag(
+                            size = NativeSize.Tiny,
+                            round = true,
+                            color = NativeTagColor(
+                                color = inlineBg,
+                                borderColor = inlineBorder,
+                                textColor = inlineText,
+                            ),
                         ) {
-                            Text(
-                                text = tag!!,
-                                color = inlineText,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
+                            NativeTagText(tag!!)
                         }
                     }
 

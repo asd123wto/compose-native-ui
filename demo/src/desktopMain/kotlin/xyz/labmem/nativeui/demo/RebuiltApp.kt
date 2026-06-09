@@ -84,9 +84,12 @@ private const val PAGE_SPACE = "space"
 private const val PAGE_GRID = "grid"
 private const val PAGE_FLEX = "flex"
 private const val PAGE_SPLIT = "split"
+private const val PAGE_AVATAR = "avatar"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_CARD = "card"
+private const val PAGE_DIVIDER = "divider"
 private const val PAGE_TAG = "tag"
+private const val PAGE_TYPOGRAPHY = "typography"
 private const val PAGE_EMPTY = "empty"
 private const val PAGE_ELLIPSIS = "ellipsis"
 private const val PAGE_TOOLTIP = "tooltip"
@@ -135,19 +138,19 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         key = "group-general",
         label = "通用组件(15)",
         children = listOf(
-            sidebarMenuItem("avatar", "头像 Avatar", available = false),
+            sidebarMenuItem(PAGE_AVATAR, "头像 Avatar"),
             sidebarMenuItem(PAGE_BUTTON, "按钮 Button"),
             sidebarMenuItem(PAGE_CARD, "卡片 Card"),
             sidebarMenuItem("carousel", "轮播图 Carousel", available = false),
             sidebarMenuItem("collapse", "折叠面板 Collapse", available = false),
-            sidebarMenuItem("divider", "分割线 Divider", available = false),
+            sidebarMenuItem(PAGE_DIVIDER, "分割线 Divider"),
             sidebarMenuItem(PAGE_DROPDOWN, "下拉菜单 Dropdown"),
             sidebarMenuItem(PAGE_ELLIPSIS, "文本省略 Ellipsis"),
             sidebarMenuItem("gradient-text", "渐变文字 Gradient Text", available = false),
             sidebarMenuItem(PAGE_ICON, "图标 Icon"),
             sidebarMenuItem("page-header", "页头 PageHeader", available = false),
             sidebarMenuItem(PAGE_TAG, "标签 Tag"),
-            sidebarMenuItem("typography", "排印 Typography", available = false),
+            sidebarMenuItem(PAGE_TYPOGRAPHY, "排印 Typography"),
             sidebarMenuItem("watermark", "水印 Watermark", available = false),
             sidebarMenuItem("float-button", "悬浮按钮 Float Button", available = false),
         ),
@@ -973,9 +976,12 @@ private fun RenderDocPage(
             PAGE_GRID -> GridPageAdvanced()
             PAGE_FLEX -> FlexPageAdvanced()
             PAGE_SPLIT -> SplitPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_AVATAR -> AvatarPageAdvanced()
             PAGE_BUTTON -> ButtonPageAdvanced()
             PAGE_CARD -> CardPageAdvanced()
+            PAGE_DIVIDER -> DividerPageAdvanced()
             PAGE_TAG -> TagPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_TYPOGRAPHY -> TypographyPageAdvanced(onPushMessage = onPushMessage)
             PAGE_EMPTY -> EmptyPageAdvanced()
             PAGE_ELLIPSIS -> EllipsisPageAdvanced()
             PAGE_TOOLTIP -> TooltipPageAdvanced(onPushMessage = onPushMessage)
@@ -1432,7 +1438,7 @@ private fun OverviewPage() {
     DocSection(title = locale.demoMessage("demo.overview.scope.title", fallback = "已接入范围")) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OverviewLine("demo.overview.scope.general", "通用：Button / Dropdown / Icon")
+                OverviewLine("demo.overview.scope.general", "通用：Avatar / Button / Divider / Dropdown / Icon / Typography")
                 OverviewLine("demo.overview.scope.input", "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Tags / Form / Input / Input Number / Mention / Radio / Rate / Select / Slider / Switch / Time Picker")
                 OverviewLine("demo.overview.scope.navigation", "导航：Menu / Tabs")
                 OverviewLine("demo.overview.scope.feedback", "反馈：Dialog / Message / Notification / Spin")

@@ -76,6 +76,9 @@ data class NativeComponentThemeOverrides(
     val scrollbar: ((NativeScrollbarTokens) -> NativeScrollbarTokens)? = null,
     val card: ((NativeCardTokens) -> NativeCardTokens)? = null,
     val skeleton: ((NativeSkeletonTokens) -> NativeSkeletonTokens)? = null,
+    val avatar: ((NativeAvatarTokens) -> NativeAvatarTokens)? = null,
+    val divider: ((NativeDividerTokens) -> NativeDividerTokens)? = null,
+    val typography: ((NativeTypographyTokens) -> NativeTypographyTokens)? = null,
 )
 
 @Immutable
@@ -181,6 +184,13 @@ data class NativeSkeletonDefaults(
 )
 
 @Immutable
+data class NativeAvatarDefaults(
+    val size: NativeSize? = null,
+    val round: Boolean? = null,
+    val bordered: Boolean? = null,
+)
+
+@Immutable
 data class NativeSizeComponentDefaults(
     val size: NativeSize? = null,
 )
@@ -215,6 +225,7 @@ data class NativeComponentDefaults(
     val rate: NativeSizeComponentDefaults? = null,
     val card: NativeCardDefaults? = null,
     val skeleton: NativeSkeletonDefaults? = null,
+    val avatar: NativeAvatarDefaults? = null,
 )
 
 @Immutable
@@ -490,6 +501,9 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         scrollbar = chainOverrides(scrollbar, other.scrollbar),
         card = chainOverrides(card, other.card),
         skeleton = chainOverrides(skeleton, other.skeleton),
+        avatar = chainOverrides(avatar, other.avatar),
+        divider = chainOverrides(divider, other.divider),
+        typography = chainOverrides(typography, other.typography),
     )
 }
 
@@ -576,6 +590,7 @@ internal fun NativeComponentDefaults.merge(other: NativeComponentDefaults?): Nat
         rate = rate.merge(other.rate),
         card = card.merge(other.card),
         skeleton = skeleton.merge(other.skeleton),
+        avatar = avatar.merge(other.avatar),
     )
 }
 
@@ -721,6 +736,16 @@ private fun NativeSkeletonDefaults?.merge(other: NativeSkeletonDefaults?): Nativ
     )
 }
 
+private fun NativeAvatarDefaults?.merge(other: NativeAvatarDefaults?): NativeAvatarDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
+        round = other.round ?: round,
+        bordered = other.bordered ?: bordered,
+    )
+}
+
 internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentThemeOverrides?): NativeSemanticTokens {
     if (overrides == null) return this
     return copy(
@@ -746,6 +771,9 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         scrollbar = overrides.scrollbar?.invoke(scrollbar) ?: scrollbar,
         card = overrides.card?.invoke(card) ?: card,
         skeleton = overrides.skeleton?.invoke(skeleton) ?: skeleton,
+        avatar = overrides.avatar?.invoke(avatar) ?: avatar,
+        divider = overrides.divider?.invoke(divider) ?: divider,
+        typography = overrides.typography?.invoke(typography) ?: typography,
     )
 }
 

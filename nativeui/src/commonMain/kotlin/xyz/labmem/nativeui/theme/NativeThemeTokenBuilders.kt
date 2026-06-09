@@ -2,6 +2,7 @@ package xyz.labmem.nativeui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 internal fun buildButtonToneTokens(
@@ -772,6 +773,105 @@ internal fun buildSkeletonTokens(palette: NativePalette): NativeSkeletonTokens {
     )
 }
 
+internal fun buildAvatarTokens(palette: NativePalette): NativeAvatarTokens {
+    return NativeAvatarTokens(
+        color = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFE0E0E6),
+        colorModal = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFE0E0E6),
+        colorPopover = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFE0E0E6),
+        textColor = Color.White,
+        borderColor = palette.card,
+        borderWidth = 2.dp,
+        borderRadius = 3.dp,
+        fontSize = 14.sp,
+        heightSmall = 28.dp,
+        heightMedium = 34.dp,
+        heightLarge = 40.dp,
+        groupGap = (-12).dp,
+    )
+}
+
+internal fun buildDividerTokens(palette: NativePalette): NativeDividerTokens {
+    return NativeDividerTokens(
+        color = palette.border,
+        textColor = palette.text,
+        fontWeight = 600,
+        fontSize = 16.sp,
+        lineWidth = 1.dp,
+        horizontalMarginTop = 24.dp,
+        horizontalMarginBottom = 24.dp,
+        titleMarginHorizontal = 12.dp,
+        titleSideLineWidth = 28.dp,
+        verticalHeight = 16.dp,
+        verticalMarginHorizontal = 8.dp,
+    )
+}
+
+internal fun buildTypographyTokens(palette: NativePalette): NativeTypographyTokens {
+    return NativeTypographyTokens(
+        textColor = palette.textMuted,
+        textColorDepth1 = palette.text,
+        textColorDepth2 = palette.textMuted,
+        textColorDepth3 = palette.textDisabled,
+        textColorPrimary = palette.primary,
+        textColorInfo = palette.info,
+        textColorSuccess = palette.success,
+        textColorWarning = palette.warning,
+        textColorError = palette.error,
+        codeTextColor = palette.textMuted,
+        codeBackground = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFF4F4F8),
+        codeBorder = Color.Transparent,
+        codeBorderRadius = 3.dp,
+        linkTextColor = palette.primary,
+        paragraphFontSize = 14.sp,
+        paragraphLineHeight = 1.6.em,
+        paragraphMarginTop = 16.dp,
+        paragraphMarginBottom = 16.dp,
+        headingTextColor = palette.text,
+        headingFontWeight = 600,
+        headingFontSize1 = 30.sp,
+        headingFontSize2 = 22.sp,
+        headingFontSize3 = 18.sp,
+        headingFontSize4 = 16.sp,
+        headingFontSize5 = 16.sp,
+        headingFontSize6 = 16.sp,
+        headingMarginTop1 = 28.dp,
+        headingMarginTop2 = 28.dp,
+        headingMarginTop3 = 28.dp,
+        headingMarginTop4 = 28.dp,
+        headingMarginTop5 = 28.dp,
+        headingMarginTop6 = 28.dp,
+        headingMarginBottom1 = 20.dp,
+        headingMarginBottom2 = 20.dp,
+        headingMarginBottom3 = 20.dp,
+        headingMarginBottom4 = 18.dp,
+        headingMarginBottom5 = 18.dp,
+        headingMarginBottom6 = 18.dp,
+        headingPrefixWidth1 = 16.dp,
+        headingPrefixWidth2 = 16.dp,
+        headingPrefixWidth3 = 12.dp,
+        headingPrefixWidth4 = 12.dp,
+        headingPrefixWidth5 = 12.dp,
+        headingPrefixWidth6 = 12.dp,
+        headingBarWidth1 = 4.dp,
+        headingBarWidth2 = 4.dp,
+        headingBarWidth3 = 3.dp,
+        headingBarWidth4 = 3.dp,
+        headingBarWidth5 = 3.dp,
+        headingBarWidth6 = 3.dp,
+        blockquoteTextColor = palette.textMuted,
+        blockquotePrefixColor = palette.border,
+        blockquoteFontSize = 14.sp,
+        blockquoteLineHeight = 1.6.em,
+        listTextColor = palette.textMuted,
+        listFontSize = 14.sp,
+        listLineHeight = 1.6.em,
+        listItemMarginTop = 4.dp,
+        listPaddingStart = 28.dp,
+        hrColor = palette.border,
+        strongFontWeight = 600,
+    )
+}
+
 internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
     return NativeSemanticTokens(
         button = buildButtonTokens(palette),
@@ -796,5 +896,8 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         scrollbar = buildScrollbarTokens(palette),
         card = buildCardTokens(palette),
         skeleton = buildSkeletonTokens(palette),
+        avatar = buildAvatarTokens(palette),
+        divider = buildDividerTokens(palette),
+        typography = buildTypographyTokens(palette),
     )
 }

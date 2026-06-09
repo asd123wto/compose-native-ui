@@ -4374,6 +4374,321 @@
         "global-style": "Global Style"
       }
     },
+    "avatar": {
+      "demos": {
+        "size": {
+          "title": "Size",
+          "description": "Avatar supports small, medium and large sizes, or a custom size."
+        },
+        "shape": {
+          "title": "Shape",
+          "description": "Avatar can be round."
+        },
+        "color": {
+          "title": "Color",
+          "description": "You can set it to a color related to something you like to eat."
+        },
+        "badge": {
+          "title": "Badge",
+          "description": "It also works well with Badge."
+        },
+        "icon": {
+          "title": "Icon",
+          "description": "I like using an icon in an avatar."
+        },
+        "nameSize": {
+          "title": "Font Size",
+          "description": "Text is resized to fit the avatar."
+        },
+        "fallback": {
+          "title": "Image Shown on Load Failure",
+          "description": "Use fallbackSrc or the fallback slot when loading fails."
+        },
+        "group": {
+          "title": "Avatar Group",
+          "description": "AvatarGroup overlaps avatars and shows a rest avatar when max is exceeded."
+        },
+        "lazy": {
+          "title": "Lazy",
+          "description": "Compose reuses NativeImage lazy viewport detection."
+        }
+      },
+      "apiSections": {
+        "props": "Avatar Props",
+        "group": "AvatarGroup Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "src": "Image source; supports http, https, file URI or local file path, implemented through NativeImage.",
+          "fallbackSrc": "Fallback image source used after image load failure.",
+          "objectFit": "Image fit mode: Fill / Contain / Cover / None / ScaleDown.",
+          "lazy": "Delay loading until the avatar enters the current window or NativeImage lazy viewport.",
+          "size": "Small / Medium / Large; Tiny maps to Small. null reads ConfigProvider and ultimately Medium.",
+          "customSize": "Custom avatar size, corresponding to Naive's numeric size.",
+          "round": "Whether the avatar is round; avatars inside AvatarGroup are round by default.",
+          "circle": "Compatibility alias for Naive circle, merged with round.",
+          "bordered": "Whether to show a 2dp border; avatars inside AvatarGroup are bordered by default.",
+          "color": "Avatar background color; corresponds to Naive's deprecated but still available color prop.",
+          "textColor": "Text or slot foreground color; Compose-side replacement for DOM style.",
+          "onLoad": "Callback fired after image load succeeds.",
+          "onError": "Callback fired after image load fails.",
+          "modifier": "Compose layout modifier."
+        },
+        "group": {
+          "options": "Avatar group options containing src, label and key.",
+          "max": "Maximum visible count; when exceeded, renders max - 1 avatars and one +N rest avatar.",
+          "size": "Avatar size for children.",
+          "customSize": "Custom avatar size for children.",
+          "vertical": "Whether avatars are arranged vertically.",
+          "expandOnHover": "Expand the overlap gap to 0 when hovering the group."
+        },
+        "usage": {
+          "defaultSlot": "Avatar content slot, commonly used for text, icons or custom image content.",
+          "placeholder": "Placeholder content before an image has loaded.",
+          "fallback": "Custom content after image load failure; fallbackSrc is preferred when a fallback image is needed.",
+          "avatarSlot": "Custom group avatar rendering; scope.option provides the current option.",
+          "restSlot": "Custom rest avatar rendering; scope.options are rest options and scope.rest is the rest count.",
+          "tokens": "Override background, text, border, radius, size and group gap tokens.",
+          "dom": "imgProps, intersectionObserverOptions and HTML loading are browser semantics; Compose uses NativeImage loading and slots instead.",
+          "badge": "NativeBadge is not implemented yet; Avatar can be composed with an outer Box or the future Badge component."
+        }
+      },
+      "samples": {
+        "zhangSan": "Zhang San",
+        "liSi": "Li Si",
+        "wangWu": "Wang Wu",
+        "zhaoLiu": "Zhao Liu",
+        "qiZai": "Qi Zai",
+        "lazySingle": "Set lazy alone",
+        "lazyScroll": "Use lazy in a scroll container"
+      }
+    },
+    "tag": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "It has different types."
+        },
+        "bordered": {
+          "title": "Borderless",
+          "description": "Set bordered = false to hide the border."
+        },
+        "closable": {
+          "title": "Closable",
+          "description": "Click the close button to trigger onClose."
+        },
+        "disabled": {
+          "title": "Disabled",
+          "description": "When disabled, tag click, close and checkable updates do not trigger."
+        },
+        "size": {
+          "title": "Size",
+          "description": "Supports Tiny / Small / Medium / Large sizes."
+        },
+        "checkable": {
+          "title": "Checkable",
+          "description": "It can become selectable."
+        },
+        "shape": {
+          "title": "Shape",
+          "description": "Round tags look like capsules."
+        },
+        "color": {
+          "title": "Color",
+          "description": "Customize tag colors with a color object."
+        },
+        "avatar": {
+          "title": "Avatar",
+          "description": "Use an avatar inside the tag."
+        },
+        "icon": {
+          "title": "Icon",
+          "description": "Use an icon inside the tag."
+        }
+      },
+      "apiSections": {
+        "props": "NativeTag Props",
+        "slots": "NativeTag Slots",
+        "usage": "Types / Theme / Methods"
+      },
+      "api": {
+        "props": {
+          "bordered": "Whether to show the border; null reads the Tag global default, ultimately true.",
+          "checkable": "Whether the tag is selectable; when enabled, it uses checkable color states and type, closable and bordered do not affect the visual state.",
+          "checked": "Controlled checked state; use with checkable.",
+          "closable": "Whether the tag is closable; the close button is hidden when checkable is true.",
+          "color": "Tag colors; set it to override the type background, border or text color.",
+          "defaultChecked": "Initial unchecked/checked state for uncontrolled checkable tags.",
+          "disabled": "Whether disabled; disabled tags do not trigger click, close or checkable updates.",
+          "round": "Whether rounded; when enabled, the radius is based on the tag height.",
+          "size": "Tiny / Small / Medium / Large; null reads the Tag global default, ultimately Medium.",
+          "strong": "Whether the text is bold.",
+          "triggerClickOnClose": "Whether closing also triggers tag click, matching Naive trigger-click-on-close.",
+          "type": "Default / Primary / Info / Success / Warning / Error.",
+          "modifier": "Compose layout modifier."
+        },
+        "events": {
+          "onClick": "Triggered when the tag is clicked; disabled tags do not trigger it.",
+          "onClose": "Triggered when the close button is clicked; disabled tags do not trigger it.",
+          "onUpdateChecked": "Triggered when checked changes, matching Naive on-update:checked.",
+          "onCheckedChange": "Compatibility alias; internally fired together with onUpdateChecked."
+        },
+        "slots": {
+          "avatar": "Avatar inside the tag; round tags automatically handle the avatar's left negative margin.",
+          "default": "Tag content; use NativeTagText to get correct color, font size and ellipsis behavior.",
+          "icon": "Icon inside the tag; color is inherited through LocalContentColor."
+        },
+        "usage": {
+          "type": "Default / Primary / Success / Info / Warning / Error.",
+          "color": "Set color, borderColor and textColor separately; missing fields keep the corresponding type tokens.",
+          "defaults": "Use ConfigProvider to set default size / bordered.",
+          "tokens": "Override type colors, checkable states, sizes, close button and font tokens.",
+          "methods": "Naive setTextContent is a DOM method; Compose does not expose imperative text mutation, use state-driven content instead.",
+          "mouseEvents": "Compose does not expose DOM MouseEvent arguments; use modifier or upper-level interaction state when hover state is needed."
+        }
+      },
+      "samples": {
+        "loveBeforeAd": "Love Before BC",
+        "shouldNot": "Shouldn't Be",
+        "supermanCannotFly": "Superman Can't Fly",
+        "handwrittenPast": "Handwritten Past",
+        "everywhereYouAre": "Wherever You Are",
+        "waitingForDawn": "Say Goodbye to Night, Wait for Dawn"
+      }
+    },
+    "typography": {
+      "demos": {
+        "header": {
+          "title": "Header",
+          "description": "Headings support a prefix bar, text alignment and typed colors."
+        },
+        "tags": {
+          "title": "Tags",
+          "description": "Common typography tags, including links, headings, paragraphs, lists, dividers and blockquotes."
+        },
+        "text": {
+          "title": "Text",
+          "description": "Display information with different text types, depths and decorations."
+        },
+        "routerLink": {
+          "title": "With Router Link",
+          "description": "In Compose, NativeA can be paired with app routing or a regular callback."
+        }
+      },
+      "apiSections": {
+        "text": "NativeText Props",
+        "link": "NativeA Props",
+        "paragraphHeading": "Paragraph / Heading Props",
+        "blocks": "List / Blockquote / Hr Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "text": {
+          "text": "String convenience overload; use the content slot when nested content is needed.",
+          "type": "Typography type: Default / Primary / Info / Success / Warning / Error.",
+          "strong": "Bold text, matching Naive Text strong.",
+          "italic": "Italic text.",
+          "underline": "Text underline.",
+          "delete": "Text line-through; can be used together with code.",
+          "code": "Code mode with monospace font, code background and rounded corners.",
+          "depth": "Text depth: One / Two / Three, matching Naive 1 / 2 / 3.",
+          "tag": "Compose compatibility parameter; kept as semantic metadata and does not create a DOM element."
+        },
+        "link": {
+          "text": "Link text convenience overload; the content slot is also available.",
+          "onClick": "Click callback; use it to connect routing, opening links or messages in Compose.",
+          "modifier": "Layout and interaction modifier."
+        },
+        "paragraphHeading": {
+          "pDepth": "Paragraph text depth; color comes from Typography tokens.",
+          "hLevel": "Heading level, clamped to 1 through 6; NativeH1-H6 are also available.",
+          "hType": "Color type for the heading prefix bar; heading text still uses the heading token or the nested text slot color.",
+          "hPrefix": "Heading prefix; Bar is currently supported and matches Naive prefix=\"bar\".",
+          "hAlignText": "Text alignment; when enabled, text is not indented and the prefix bar moves left by one prefixWidth."
+        },
+        "blocks": {
+          "ulAlign": "Unordered list text alignment; removes the list container left padding when enabled.",
+          "olAlign": "Ordered list text alignment; removes the list container left padding when enabled.",
+          "olStart": "Ordered list start number; NativeLi increments automatically inside NativeOl.",
+          "liContent": "List item content; shows a number marker inside NativeOl and a bullet otherwise.",
+          "blockquoteAlign": "Blockquote text alignment; moves the left line 16dp left so text aligns with regular paragraphs.",
+          "hrModifier": "Typography divider; color comes from Typography tokens."
+        },
+        "usage": {
+          "defaultSlot": "All Typography subcomponents provide a default slot for nesting NativeText or custom Compose content.",
+          "tokens": "Override font sizes, margins, heading prefix, code background, list, blockquote and divider tokens.",
+          "dom": "Naive href, target and real tag rendering are browser semantics; Compose Desktop documents them through onClick / tag compatibility.",
+          "methods": "Typography has no controller or imperative methods; interaction lives in NativeA.onClick."
+        }
+      },
+      "samples": {
+        "windTitle": "Hear the Wind Sing",
+        "wind": "Hear the Wind Sing is the first novel by Japanese writer Haruki Murakami. It first appeared in Gunzo in June 1979 and was published as a book the following month. It was adapted into a film by Kazuki Omori and released by the Art Theatre Guild in 1981. Alfred Birnbaum translated it into English in 1987.",
+        "h1": "h1 tag",
+        "h2": "h2 tag",
+        "h3": "h3 tag",
+        "h4": "h4 tag",
+        "h5": "h5 tag",
+        "h6": "h6 tag",
+        "li": "li tag",
+        "asDiv": "As Div",
+        "goHome": "Back Home",
+        "goHomeMessage": "Mock navigation to the home page"
+      }
+    },
+    "divider": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "The most basic horizontal divider."
+        },
+        "content": {
+          "title": "Title",
+          "description": "Show a title on the divider, with left, center, right and dashed variants."
+        },
+        "vertical": {
+          "title": "Vertical",
+          "description": "Vertical dividers separate inline text or buttons."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override line, text and spacing tokens through NativeComponentThemeOverrides.divider."
+        }
+      },
+      "apiSections": {
+        "props": "Divider Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "String title convenience overload; use the content slot when custom title content is needed.",
+          "dashed": "Whether to use a dashed divider.",
+          "titlePlacement": "Title placement: Left / Center / Right, corresponding to Naive title-placement.",
+          "vertical": "Whether the divider is vertical; vertical mode ignores title content.",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "defaultSlot": "Default slot is the divider title; vertical dividers do not render title content.",
+          "tokens": "Override color, title text, horizontal margin, title spacing, vertical height and other tokens.",
+          "methods": "Divider has no interaction events or imperative methods.",
+          "compose": "Compose has no DOM role/class/style; semantics are represented by parameters and theme tokens."
+        }
+      },
+      "samples": {
+        "a": "Ah",
+        "left": "Left",
+        "right": "Right",
+        "dashed": "Dashed",
+        "verticalStart": "This",
+        "verticalMiddle": "looks",
+        "verticalEnd": "not very obvious, well...",
+        "scoped": "Scoped Theme",
+        "before": "Before",
+        "action": "Action",
+        "after": "After"
+      }
+    },
     "pages": {
       "overview": {
         "title": "Overview",
@@ -4386,6 +4701,22 @@
       "card": {
         "title": "Card",
         "subtitle": "Put something inside."
+      },
+      "avatar": {
+        "title": "Avatar",
+        "subtitle": "On the Internet, nobody knows you're ***."
+      },
+      "divider": {
+        "title": "Divider",
+        "subtitle": "Separate some content."
+      },
+      "tag": {
+        "title": "Tag",
+        "subtitle": "Usually used to show attributes, and sometimes used as selectable options."
+      },
+      "typography": {
+        "title": "Typography",
+        "subtitle": "Common text semantics, headings, paragraphs, lists and links."
       },
       "icon": {
         "title": "Icon",
@@ -4578,7 +4909,7 @@
       },
       "scope": {
         "title": "Implemented Scope",
-        "general": "General: Button / Dropdown / Icon",
+        "general": "General: Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "Data Entry: Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "Navigation: Menu / Tabs",
         "feedback": "Feedback: Dialog / Message / Notification / Spin",

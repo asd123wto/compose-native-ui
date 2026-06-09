@@ -77,6 +77,7 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -195,6 +196,7 @@ private data class NativeImageGroupContext(
 private val LocalNativeImageGroupContext = staticCompositionLocalOf<NativeImageGroupContext?> { null }
 
 internal val LocalNativeLazyViewportBounds = staticCompositionLocalOf<ComposeRect?> { null }
+internal val LocalNativeLazyScrollSignal = staticCompositionLocalOf { 0 }
 
 @Composable
 fun NativeImage(
@@ -219,6 +221,84 @@ fun NativeImage(
     error: (@Composable () -> Unit)? = null,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)? = null,
 ) {
+    NativeImageImpl(
+        src = src,
+        modifier = modifier,
+        alt = alt,
+        width = width,
+        height = height,
+        previewSrc = previewSrc,
+        fallbackSrc = fallbackSrc,
+        objectFit = objectFit,
+        previewDisabled = previewDisabled,
+        lazy = lazy,
+        previewModifier = previewModifier,
+        showToolbar = showToolbar,
+        showToolbarTooltip = showToolbarTooltip,
+        toolbarStyle = toolbarStyle,
+        rasterSize = null,
+        controller = controller,
+        onLoad = onLoad,
+        onError = onError,
+        placeholder = placeholder,
+        error = error,
+        renderToolbar = renderToolbar,
+    )
+}
+
+@Composable
+internal fun NativeImageRasterized(
+    src: String?,
+    modifier: Modifier = Modifier,
+    fallbackSrc: String? = null,
+    objectFit: NativeImageObjectFit = NativeImageObjectFit.Fill,
+    lazy: Boolean = false,
+    previewDisabled: Boolean = false,
+    rasterSize: IntSize? = null,
+    onLoad: (() -> Unit)? = null,
+    onError: (() -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    error: (@Composable () -> Unit)? = null,
+) {
+    NativeImageImpl(
+        src = src,
+        modifier = modifier,
+        fallbackSrc = fallbackSrc,
+        objectFit = objectFit,
+        previewDisabled = previewDisabled,
+        lazy = lazy,
+        rasterSize = rasterSize,
+        onLoad = onLoad,
+        onError = onError,
+        placeholder = placeholder,
+        error = error,
+    )
+}
+
+@Composable
+private fun NativeImageImpl(
+    src: String?,
+    modifier: Modifier = Modifier,
+    alt: String? = null,
+    width: Dp? = null,
+    height: Dp? = null,
+    previewSrc: String? = null,
+    fallbackSrc: String? = null,
+    objectFit: NativeImageObjectFit = NativeImageObjectFit.Fill,
+    previewDisabled: Boolean = false,
+    lazy: Boolean = false,
+    previewModifier: Modifier = Modifier,
+    showToolbar: Boolean = true,
+    showToolbarTooltip: Boolean = false,
+    toolbarStyle: NativeImageToolbarStyle = NativeImageToolbarStyle(),
+    rasterSize: IntSize? = null,
+    controller: NativeImageController? = null,
+    onLoad: (() -> Unit)? = null,
+    onError: (() -> Unit)? = null,
+    placeholder: (@Composable () -> Unit)? = null,
+    error: (@Composable () -> Unit)? = null,
+    renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)? = null,
+) {
     val groupContext = LocalNativeImageGroupContext.current
     val windowSize = LocalWindowInfo.current.containerSize
     val windowBounds = remember(windowSize) {
@@ -230,10 +310,12 @@ fun NativeImage(
         )
     }
     val lazyViewportBounds = LocalNativeLazyViewportBounds.current ?: windowBounds
+    val lazyScrollSignal = LocalNativeLazyScrollSignal.current
     val imageId = remember { "native-image-${NativeImageIdCounter.incrementAndGet()}" }
     var showPreview by remember { mutableStateOf(false) }
     var lazyReady by remember(src, lazy) { mutableStateOf(!lazy) }
     var lazyBounds by remember(src, lazy) { mutableStateOf<ComposeRect?>(null) }
+    var lazyCoordinates by remember(src, lazy) { mutableStateOf<LayoutCoordinates?>(null) }
     val previewSource = previewSrc ?: src
     val result = rememberNativeImage(
         src = src,
@@ -241,6 +323,7 @@ fun NativeImage(
         onLoad = onLoad,
         onError = onError,
         enabled = lazyReady,
+        rasterSize = rasterSize,
     )
     val clickable = !previewDisabled && !result.failed && !result.sourceFailed && !previewSource.isNullOrBlank()
     val usesGroupPreview = groupContext != null
@@ -284,8 +367,12 @@ fun NativeImage(
         onDispose { unregister?.invoke() }
     }
 
-    LaunchedEffect(lazy, lazyReady, lazyBounds, lazyViewportBounds) {
-        val bounds = lazyBounds
+    LaunchedEffect(lazy, lazyReady, lazyBounds, lazyViewportBounds, lazyScrollSignal) {
+        val bounds = lazyCoordinates
+            ?.takeIf { it.isAttached }
+            ?.boundsInWindow()
+            ?.also { lazyBounds = it }
+            ?: lazyBounds
         if (lazy && !lazyReady && bounds != null && nativeImageBoundsIntersect(bounds, lazyViewportBounds)) {
             lazyReady = true
         }
@@ -297,6 +384,7 @@ fun NativeImage(
             .then(
                 if (lazy) {
                     Modifier.onGloballyPositioned {
+                        lazyCoordinates = it
                         val bounds = it.boundsInWindow()
                         lazyBounds = bounds
                         if (!lazyReady && nativeImageBoundsIntersect(bounds, lazyViewportBounds)) {
@@ -878,12 +966,13 @@ private fun rememberNativeImage(
     onLoad: (() -> Unit)?,
     onError: (() -> Unit)?,
     enabled: Boolean = true,
+    rasterSize: IntSize? = null,
 ): NativeImageLoadResult {
-    var result by remember(src, fallbackSrc) { mutableStateOf(NativeImageLoadResult(bitmap = null, failed = false)) }
+    var result by remember(src, fallbackSrc, rasterSize) { mutableStateOf(NativeImageLoadResult(bitmap = null, failed = false)) }
     val latestOnLoad = rememberUpdatedState(onLoad)
     val latestOnError = rememberUpdatedState(onError)
 
-    LaunchedEffect(src, fallbackSrc, enabled) {
+    LaunchedEffect(src, fallbackSrc, enabled, rasterSize) {
         if (!enabled) {
             result = NativeImageLoadResult(bitmap = null, failed = false)
             return@LaunchedEffect
@@ -893,13 +982,13 @@ private fun rememberNativeImage(
             latestOnError.value?.invoke()
             return@LaunchedEffect
         }
-        val bitmap = withContext(Dispatchers.IO) { nativeImageLoadBitmap(src) }
+        val bitmap = withContext(Dispatchers.IO) { nativeImageLoadBitmap(src, rasterSize) }
         if (bitmap != null) {
             result = NativeImageLoadResult(bitmap = bitmap)
             latestOnLoad.value?.invoke()
             return@LaunchedEffect
         }
-        val fallbackBitmap = fallbackSrc?.let { withContext(Dispatchers.IO) { nativeImageLoadBitmap(it) } }
+        val fallbackBitmap = fallbackSrc?.let { withContext(Dispatchers.IO) { nativeImageLoadBitmap(it, rasterSize) } }
         if (fallbackBitmap != null) {
             result = NativeImageLoadResult(bitmap = fallbackBitmap, sourceFailed = true)
             latestOnError.value?.invoke()
@@ -912,10 +1001,10 @@ private fun rememberNativeImage(
     return result
 }
 
-private fun nativeImageLoadBitmap(src: String): ImageBitmap? {
+private fun nativeImageLoadBitmap(src: String, rasterSize: IntSize? = null): ImageBitmap? {
     val bytes = nativeImageReadBytes(src) ?: return null
     if (nativeImageLooksSvg(src, bytes)) {
-        return nativeImageRenderSvg(bytes)
+        return nativeImageRenderSvg(bytes, rasterSize)
     }
     return runCatching {
         SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
@@ -934,8 +1023,9 @@ private fun nativeImageLooksSvg(src: String, bytes: ByteArray): Boolean {
     return header.startsWith("<svg", ignoreCase = true) || header.contains("<svg", ignoreCase = true)
 }
 
-private fun nativeImageRenderSvg(bytes: ByteArray): ImageBitmap? = runCatching {
-    val svgSize = nativeImageReadSvgSize(bytes)
+private fun nativeImageRenderSvg(bytes: ByteArray, rasterSize: IntSize? = null): ImageBitmap? = runCatching {
+    val intrinsicSize = nativeImageReadSvgSize(bytes)
+    val svgSize = nativeImageResolveSvgRasterSize(intrinsicSize, rasterSize)
     val surface = Surface.makeRasterN32Premul(svgSize.width, svgSize.height)
     val dom = SVGDOM(Data.makeFromBytes(bytes))
     dom.root?.apply {
@@ -948,6 +1038,19 @@ private fun nativeImageRenderSvg(bytes: ByteArray): ImageBitmap? = runCatching {
     dom.render(surface.canvas)
     surface.makeImageSnapshot().toComposeImageBitmap()
 }.getOrNull()
+
+private fun nativeImageResolveSvgRasterSize(
+    intrinsicSize: NativeImageSvgSize,
+    rasterSize: IntSize?,
+): NativeImageSvgSize {
+    val requestedWidth = rasterSize?.width?.takeIf { it > 0 }
+    val requestedHeight = rasterSize?.height?.takeIf { it > 0 }
+    if (requestedWidth == null || requestedHeight == null) return intrinsicSize
+    return NativeImageSvgSize(
+        width = requestedWidth.coerceIn(1, 4096),
+        height = requestedHeight.coerceIn(1, 4096),
+    )
+}
 
 private fun nativeImageReadSvgSize(bytes: ByteArray): NativeImageSvgSize {
     val fallback = NativeImageSvgSize(256, 256)

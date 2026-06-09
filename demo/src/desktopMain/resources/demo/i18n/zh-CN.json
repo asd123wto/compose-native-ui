@@ -390,6 +390,321 @@
         "global-style": "全局样式 Global Style"
       }
     },
+    "avatar": {
+      "demos": {
+        "size": {
+          "title": "尺寸",
+          "description": "头像有 small、medium 和 large 大小，也可以自己设定尺寸。"
+        },
+        "shape": {
+          "title": "形状",
+          "description": "头像可以是圆形。"
+        },
+        "color": {
+          "title": "颜色",
+          "description": "你可以把它设成某种和你爱吃的东西有关的颜色。"
+        },
+        "badge": {
+          "title": "标记",
+          "description": "和 Badge 一起用也挺好的。"
+        },
+        "icon": {
+          "title": "图标",
+          "description": "我喜欢用图标当头像。"
+        },
+        "nameSize": {
+          "title": "字号",
+          "description": "字号会根据内容文字自动调整。"
+        },
+        "fallback": {
+          "title": "加载失败时显示的图像",
+          "description": "加载失败时可以使用 fallbackSrc 或 fallback slot。"
+        },
+        "group": {
+          "title": "头像组",
+          "description": "头像组会重叠头像，并在超过 max 时显示剩余数量。"
+        },
+        "lazy": {
+          "title": "懒加载",
+          "description": "Compose 侧复用 NativeImage 的懒加载视口判断。"
+        }
+      },
+      "apiSections": {
+        "props": "Avatar Props",
+        "group": "AvatarGroup Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "src": "图片地址；支持 http、https、file URI 或本地文件路径，内部复用 NativeImage。",
+          "fallbackSrc": "图片加载失败时使用的后备图片地址。",
+          "objectFit": "图片适应方式：Fill / Contain / Cover / None / ScaleDown。",
+          "lazy": "是否延迟到进入当前窗口或 NativeImage 懒加载视口后再加载。",
+          "size": "Small / Medium / Large；Tiny 按 Small 处理。null 时读取 ConfigProvider，最终 Medium。",
+          "customSize": "自定义头像尺寸，对应 Naive 的 number size。",
+          "round": "是否圆形；AvatarGroup 内头像默认圆形。",
+          "circle": "兼容 Naive 的 circle 别名，与 round 合并。",
+          "bordered": "是否带 2dp 边框；AvatarGroup 内默认 bordered。",
+          "color": "头像背景色；对应 Naive 已废弃但仍可用的 color 语义。",
+          "textColor": "文字或 slot 前景色；Compose 侧补充以替代 DOM style。",
+          "onLoad": "图片加载成功回调。",
+          "onError": "图片加载失败回调。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "group": {
+          "options": "头像组选项；包含 src、label 和 key。",
+          "max": "最多显示数量；超过时显示 max - 1 个头像和一个 +N rest 头像。",
+          "size": "组内头像尺寸，传给子 Avatar。",
+          "customSize": "组内头像自定义尺寸。",
+          "vertical": "头像是否纵向排列。",
+          "expandOnHover": "悬浮组时把重叠间距展开为 0。"
+        },
+        "usage": {
+          "defaultSlot": "头像内容 slot；常用于文字、图标或自定义图片内容。",
+          "placeholder": "图片未加载完成时的占位内容。",
+          "fallback": "图片加载失败时的自定义内容；fallbackSrc 优先用于后备图片。",
+          "avatarSlot": "自定义组内头像渲染，scope.option 提供当前选项。",
+          "restSlot": "自定义溢出头像；scope.options 是剩余选项，scope.rest 是剩余数量。",
+          "tokens": "可覆盖背景、文字、边框、圆角、尺寸和组间距 token。",
+          "dom": "imgProps、intersectionObserverOptions、HTML loading 属性属于浏览器语义；Compose 侧用 NativeImage 的加载能力和 slots 替代。",
+          "badge": "正式 NativeBadge 尚未实现；Avatar 可通过外层 Box 或后续 Badge 组件组合。"
+        }
+      },
+      "samples": {
+        "zhangSan": "张三",
+        "liSi": "李四",
+        "wangWu": "王五",
+        "zhaoLiu": "赵六",
+        "qiZai": "七仔",
+        "lazySingle": "单独设置 lazy 属性",
+        "lazyScroll": "lazy 属性配合滚动容器"
+      }
+    },
+    "tag": {
+      "demos": {
+        "basic": {
+          "title": "基础",
+          "description": "它有不同的类型。"
+        },
+        "bordered": {
+          "title": "无边框",
+          "description": "设置 bordered = false 可以隐藏边框。"
+        },
+        "closable": {
+          "title": "可关闭",
+          "description": "点击关闭按钮触发 onClose。"
+        },
+        "disabled": {
+          "title": "禁用",
+          "description": "禁用后标签点击、关闭和选择都不触发。"
+        },
+        "size": {
+          "title": "尺寸",
+          "description": "支持 Tiny / Small / Medium / Large 四种尺寸。"
+        },
+        "checkable": {
+          "title": "可选择",
+          "description": "它可以变成可选择的。"
+        },
+        "shape": {
+          "title": "形状",
+          "description": "圆的 Tag 长得像个胶囊。"
+        },
+        "color": {
+          "title": "颜色",
+          "description": "使用一个颜色对象定制标签的颜色。"
+        },
+        "avatar": {
+          "title": "头像",
+          "description": "在标签中使用头像。"
+        },
+        "icon": {
+          "title": "图标",
+          "description": "在标签中使用图标。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeTag 属性",
+        "slots": "NativeTag 插槽",
+        "usage": "类型 / 主题 / 方法"
+      },
+      "api": {
+        "props": {
+          "bordered": "是否有边框；null 时读取 Tag 全局默认，最终默认 true。",
+          "checkable": "是否可以选择；开启后按 Naive 语义使用 checkable 的颜色状态，type、closable 和 bordered 不参与视觉状态。",
+          "checked": "受控选择状态；配合 checkable 使用。",
+          "closable": "是否可关闭；checkable 为 true 时不显示关闭按钮。",
+          "color": "标签颜色；设置后覆盖 type 的背景、边框或文本颜色。",
+          "defaultChecked": "非受控初始选择状态。",
+          "disabled": "是否禁用；禁用后 click、close、checkable 更新都不触发。",
+          "round": "是否圆角，开启后按高度生成胶囊形状。",
+          "size": "Tiny / Small / Medium / Large；null 时读取 Tag 全局默认，最终默认 Medium。",
+          "strong": "文字是否加粗。",
+          "triggerClickOnClose": "关闭时是否同时触发标签点击事件，对应 Naive trigger-click-on-close。",
+          "type": "Default / Primary / Info / Success / Warning / Error。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "events": {
+          "onClick": "点击标签时触发；disabled 时不触发。",
+          "onClose": "点击关闭按钮时触发；disabled 时不触发。",
+          "onUpdateChecked": "选择状态变化时触发，对应 Naive on-update:checked。",
+          "onCheckedChange": "兼容旧命名；内部与 onUpdateChecked 同步触发。"
+        },
+        "slots": {
+          "avatar": "标签中的头像；圆角标签会自动处理头像左侧负 margin。",
+          "default": "标签内容；推荐使用 NativeTagText 获得正确颜色、字号和省略。",
+          "icon": "标签中的图标，颜色通过 LocalContentColor 继承。"
+        },
+        "usage": {
+          "type": "Default / Primary / Success / Info / Warning / Error。",
+          "color": "可分别设置 color、borderColor、textColor；未设置的字段继续使用对应 type token。",
+          "defaults": "可通过 ConfigProvider 设置默认 size / bordered。",
+          "tokens": "可覆盖各类型颜色、checkable 状态、尺寸、关闭按钮和字体 token。",
+          "methods": "Naive 的 setTextContent 是 DOM 方法；Compose 侧不暴露命令式改文本，推荐用状态驱动 content。",
+          "mouseEvents": "Compose 侧不暴露 DOM MouseEvent 参数；需要悬浮状态时用 modifier 或上层交互状态组合。"
+        }
+      },
+      "samples": {
+        "loveBeforeAd": "爱在西元前",
+        "shouldNot": "不该",
+        "supermanCannotFly": "超人不会飞",
+        "handwrittenPast": "手写的从前",
+        "everywhereYouAre": "哪里都是你",
+        "waitingForDawn": "告别夜晚 等待天亮"
+      }
+    },
+    "typography": {
+      "demos": {
+        "header": {
+          "title": "标题",
+          "description": "标题支持前缀竖条、文本对齐和类型色。"
+        },
+        "tags": {
+          "title": "标签",
+          "description": "提供常用排印标签，包括链接、标题、段落、列表、分割线和引用。"
+        },
+        "text": {
+          "title": "文本",
+          "description": "用不同类型、深度和文本装饰展示信息。"
+        },
+        "routerLink": {
+          "title": "配合 Router Link",
+          "description": "在 Compose 中可以把 NativeA 与路由或普通回调组合使用。"
+        }
+      },
+      "apiSections": {
+        "text": "NativeText 属性",
+        "link": "NativeA 属性",
+        "paragraphHeading": "段落 / 标题属性",
+        "blocks": "列表 / 引用 / 分割线属性",
+        "usage": "Slots / 主题 / 差异"
+      },
+      "api": {
+        "text": {
+          "text": "字符串便利用法；需要嵌套内容时使用 content slot。",
+          "type": "排印类型：Default / Primary / Info / Success / Warning / Error。",
+          "strong": "粗体，对应 Naive Text 的 strong。",
+          "italic": "斜体。",
+          "underline": "文字下划线。",
+          "delete": "文字删除线；可与 code 同时使用。",
+          "code": "代码模式，使用等宽字体、代码背景和圆角。",
+          "depth": "文字深度：One / Two / Three，对应 Naive 的 1 / 2 / 3。",
+          "tag": "Compose 兼容参数，仅保留语义记录，不创建 DOM 标签。"
+        },
+        "link": {
+          "text": "链接文本便利用法；也可以使用 content slot。",
+          "onClick": "点击回调；Compose 侧用它组合路由、打开链接或消息提示。",
+          "modifier": "布局与交互修饰符。"
+        },
+        "paragraphHeading": {
+          "pDepth": "段落文字深度，颜色来自 Typography token。",
+          "hLevel": "标题级别，范围会限制在 1 到 6；也可直接使用 NativeH1-H6。",
+          "hType": "标题前缀条颜色类型；标题文字仍继承 Typography 标题文字色或 slot 内文本色。",
+          "hPrefix": "标题前缀；当前支持 Bar，与 Naive prefix=\"bar\" 对齐。",
+          "hAlignText": "文本对齐；开启后文字不缩进，前缀条向左移动一个 prefixWidth。"
+        },
+        "blocks": {
+          "ulAlign": "无序列表文本对齐；开启后去掉列表容器左缩进。",
+          "olAlign": "有序列表文本对齐；开启后去掉列表容器左缩进。",
+          "olStart": "有序列表起始序号；NativeLi 在 NativeOl 内自动递增编号。",
+          "liContent": "列表项内容；在 NativeOl 内显示数字标记，否则显示圆点标记。",
+          "blockquoteAlign": "引用块文本对齐；开启后左线向左移动 16dp，文本与普通段落对齐。",
+          "hrModifier": "排印内分割线，颜色来自 Typography token。"
+        },
+        "usage": {
+          "defaultSlot": "所有 Typography 子组件都提供默认 slot，适合嵌套 NativeText 或自定义 Compose 内容。",
+          "tokens": "可覆盖字号、margin、标题前缀、代码背景、列表、引用和分割线 token。",
+          "dom": "Naive 的 href、target、真实标签渲染等浏览器语义在 Compose Desktop 中用 onClick / tag 兼容说明替代。",
+          "methods": "Typography 没有 controller 或命令式方法；交互集中在 NativeA.onClick。"
+        }
+      },
+      "samples": {
+        "windTitle": "且听风吟",
+        "wind": "《且听风吟》是日本作家村上春树的第一本小说。它首次出现在 1979 年 6 月的《群像》（日本最有影响力的文学杂志之一），并于次月出版成书。这部小说被日本导演 Kazuki Omori 改编成电影，并于 1981 年由艺术剧院协会发行。1987 年被阿尔弗雷德伯恩鲍姆译成英文。",
+        "h1": "h1 标签",
+        "h2": "h2 标签",
+        "h3": "h3 标签",
+        "h4": "h4 标签",
+        "h5": "h5 标签",
+        "h6": "h6 标签",
+        "li": "li 标签",
+        "asDiv": "作为 Div",
+        "goHome": "回到主页",
+        "goHomeMessage": "模拟跳转到主页"
+      }
+    },
+    "divider": {
+      "demos": {
+        "basic": {
+          "title": "基础",
+          "description": "最基础的水平分割线。"
+        },
+        "content": {
+          "title": "标题",
+          "description": "可以在分割线上展示标题，支持左、中、右和虚线。"
+        },
+        "vertical": {
+          "title": "垂直",
+          "description": "垂直分割线用于行内文字或按钮之间的轻量分隔。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.divider 覆盖线条、文字和间距 token。"
+        }
+      },
+      "apiSections": {
+        "props": "Divider Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "字符串标题便利用法；需要自定义标题内容时使用 content slot。",
+          "dashed": "是否使用虚线分割。",
+          "titlePlacement": "标题位置：Left / Center / Right，对应 Naive 的 title-placement。",
+          "vertical": "是否垂直分隔；垂直模式会忽略标题内容。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "usage": {
+          "defaultSlot": "默认 slot 是分割线标题；垂直分割线不渲染标题。",
+          "tokens": "可覆盖颜色、标题文字、水平 margin、标题间距、垂直高度等 token。",
+          "methods": "Divider 没有交互事件或命令式方法。",
+          "compose": "Compose 没有 DOM role/class/style；语义通过组件参数和主题 token 表达。"
+        }
+      },
+      "samples": {
+        "a": "啊",
+        "left": "左",
+        "right": "右",
+        "dashed": "虚线",
+        "verticalStart": "这个",
+        "verticalMiddle": "看起来",
+        "verticalEnd": "好像不是很显眼，额...",
+        "scoped": "局部主题",
+        "before": "前置内容",
+        "action": "操作",
+        "after": "后置内容"
+      }
+    },
     "pages": {
       "overview": {
         "title": "概览",
@@ -402,6 +717,22 @@
       "card": {
         "title": "卡片 Card",
         "subtitle": "放点东西进去。"
+      },
+      "avatar": {
+        "title": "头像 Avatar",
+        "subtitle": "在互联网上，没有人知道你是 *** 。"
+      },
+      "divider": {
+        "title": "分割线 Divider",
+        "subtitle": "分割一些内容。"
+      },
+      "tag": {
+        "title": "标签 Tag",
+        "subtitle": "通常用来展示一些属性，偶尔也用来当一些备选的属性。"
+      },
+      "typography": {
+        "title": "排印 Typography",
+        "subtitle": "常用文本语义、标题、段落、列表和链接。"
       },
       "icon": {
         "title": "图标 Icon",
@@ -594,7 +925,7 @@
       },
       "scope": {
         "title": "已接入范围",
-        "general": "通用：Button / Dropdown / Icon",
+        "general": "通用：Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "导航：Menu / Tabs",
         "feedback": "反馈：Dialog / Message / Notification / Spin",
