@@ -390,6 +390,118 @@
         "global-style": "全局样式 Global Style"
       }
     },
+    "alert": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "bordered": {
+          "title": "无边框",
+          "description": "通过 bordered 控制边框。"
+        },
+        "closable": {
+          "title": "可以关掉",
+          "description": "点击关闭按钮后 Alert 会折叠隐藏。"
+        },
+        "icon": {
+          "title": "图标",
+          "description": "可以通过 icon slot 自定义图标。"
+        },
+        "noIcon": {
+          "title": "没有图标",
+          "description": "设置 showIcon = false 去掉图标和左侧预留空间。"
+        },
+        "marquee": {
+          "title": "跑马灯",
+          "description": "可以配合 NativeMarquee 实现轮播的效果。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeAlert 属性",
+        "usage": "Slots / 主题 / 差异"
+      },
+      "api": {
+        "props": {
+          "text": "字符串便利用法；复杂内容使用 content slot。",
+          "title": "标题文本；也可使用 header slot 自定义。",
+          "type": "Default / Info / Success / Warning / Error。",
+          "bordered": "是否显示边框。",
+          "closable": "是否显示关闭按钮。",
+          "showIcon": "是否显示图标和左侧图标预留空间。",
+          "onClose": "点击关闭按钮时触发；返回 false 可阻止关闭。",
+          "onAfterLeave": "关闭折叠动画结束后触发。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "usage": {
+          "content": "默认内容 slot。",
+          "header": "标题 slot；优先于 title。",
+          "icon": "图标 slot；为空时按 type 渲染默认图标，Default 类型默认图标为空。",
+          "tokens": "可覆盖颜色、边框、字号、padding、图标和关闭按钮尺寸。",
+          "dom": "Naive 的 on-after-hide 已废弃，Compose 侧不保留；role/class/style 由 modifier 和主题覆盖替代。",
+          "methods": "Alert 没有 controller 或命令式方法；关闭由 closable/onClose 控制。"
+        }
+      },
+      "samples": {
+        "defaultTitle": "Default 类型",
+        "infoTitle": "Info 类型",
+        "successTitle": "Success 类型",
+        "warningTitle": "Warning 类型",
+        "errorTitle": "Error 类型",
+        "noBorderTitle": "可以没有边框",
+        "songTitle": "Back in the U.S.S.R.",
+        "backHome": "Gee it's good to be back home",
+        "unpack": "Leave it till tomorrow to unpack my case",
+        "phone": "Honey disconnect the phone",
+        "ussr": "I'm back in the U.S.S.R.",
+        "longLine1": "Well the Ukraine girls really knock me out",
+        "longLine2": "They leave the West behind",
+        "longLine3": "And Moscow girls make me sing and shout",
+        "longLine4": "That Georgia's always on my mind",
+        "longLine5": "Aw come on!",
+        "noIcon1": "Yeah I'm back in the U.S.S.R.",
+        "noIcon2": "You don't know how lucky you are boys",
+        "marqueeTitle": "呵呵",
+        "marqueeContent": "测试环境又挂了。"
+      }
+    },
+    "marquee": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "在跑马灯中输入文字。"
+        },
+        "image": {
+          "title": "图片",
+          "description": "可以将任何内容放入跑马灯中。"
+        },
+        "autoFill": {
+          "title": "自动填充",
+          "description": "使用 autoFill 属性让内容重复铺满容器空白。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeMarquee 属性",
+        "usage": "Slots / 差异"
+      },
+      "api": {
+        "props": {
+          "autoFill": "是否重复内容以铺满容器空白。",
+          "speed": "移动速度，单位为像素每秒。",
+          "text": "文字便利用法，内部会保持单行不换行。",
+          "modifier": "默认会填满父宽；需要限制宽度或添加外边距时传入。"
+        },
+        "usage": {
+          "content": "默认内容 slot，可放文本、图片或任意 Compose 内容。",
+          "theme": "Naive Marquee 本身没有颜色 token；内容样式由 slot 内组件控制。",
+          "dom": "Naive 的 class/style 和 CSS 动画事件是 Web 语义；Compose 侧使用 modifier 与帧驱动动画替代。",
+          "methods": "Marquee 没有 controller 或命令式方法。"
+        }
+      },
+      "samples": {
+        "basicText": "谁用运气换呼吸 谁用灵魂换稻米 谁用运气换呼吸 谁用灵魂换稻米"
+      }
+    },
     "avatar": {
       "demos": {
         "size": {
@@ -798,6 +910,10 @@
         "title": "标记 Badge",
         "subtitle": "我敢说你肯定见过这玩意而且知道怎么用它。"
       },
+      "alert": {
+        "title": "警示信息 Alert",
+        "subtitle": "根据我的经验，这东西使用最频繁的场景是让你关掉 AdBlocks。"
+      },
       "divider": {
         "title": "分割线 Divider",
         "subtitle": "分割一些内容。"
@@ -1004,7 +1120,7 @@
         "general": "通用：Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "导航：Menu / Tabs",
-        "feedback": "反馈：Badge / Dialog / Message / Notification / Spin",
+        "feedback": "反馈：Alert / Badge / Dialog / Message / Notification / Spin",
         "layout": "布局：Flex / Grid / Layout / Space / Split",
         "display": "数据展示：Tree"
       },

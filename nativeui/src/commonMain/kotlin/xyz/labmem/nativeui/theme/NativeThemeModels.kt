@@ -527,6 +527,45 @@ data class NativeBadgeTokens(
 )
 
 @Immutable
+data class NativeAlertToneTokens(
+    val color: Color,
+    val borderColor: Color,
+    val iconColor: Color,
+    val titleTextColor: Color,
+    val contentTextColor: Color,
+    val closeIconColor: Color,
+    val closeIconColorHover: Color,
+    val closeIconColorPressed: Color,
+    val closeColorHover: Color,
+    val closeColorPressed: Color,
+)
+
+@Immutable
+data class NativeAlertTokens(
+    val defaultTone: NativeAlertToneTokens,
+    val infoTone: NativeAlertToneTokens,
+    val successTone: NativeAlertToneTokens,
+    val warningTone: NativeAlertToneTokens,
+    val errorTone: NativeAlertToneTokens,
+    val fontSize: TextUnit,
+    val lineHeight: TextUnit,
+    val titleFontSize: TextUnit,
+    val titleLineHeight: TextUnit,
+    val titleFontWeight: Int,
+    val borderRadius: Dp,
+    val padding: Dp,
+    val titleContentGap: Dp,
+    val iconSize: Dp,
+    val iconMarginStart: Dp,
+    val iconMarginTop: Dp,
+    val iconMarginEnd: Dp,
+    val closeSize: Dp,
+    val closeIconSize: Dp,
+    val closeMarginTop: Dp,
+    val closeMarginEnd: Dp,
+)
+
+@Immutable
 data class NativeTypographyTokens(
     val textColor: Color,
     val textColorDepth1: Color,
@@ -618,6 +657,7 @@ data class NativeSemanticTokens(
     val avatar: NativeAvatarTokens,
     val divider: NativeDividerTokens,
     val badge: NativeBadgeTokens,
+    val alert: NativeAlertTokens,
     val typography: NativeTypographyTokens,
 )
 

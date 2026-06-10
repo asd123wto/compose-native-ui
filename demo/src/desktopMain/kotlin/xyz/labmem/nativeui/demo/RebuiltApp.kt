@@ -86,6 +86,8 @@ private const val PAGE_FLEX = "flex"
 private const val PAGE_SPLIT = "split"
 private const val PAGE_AVATAR = "avatar"
 private const val PAGE_BADGE = "badge"
+private const val PAGE_ALERT = "alert"
+private const val PAGE_MARQUEE = "marquee"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_CARD = "card"
 private const val PAGE_DIVIDER = "divider"
@@ -229,11 +231,11 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         key = "group-feedback",
         label = "反馈组件(16)",
         children = listOf(
-            sidebarMenuItem("alert", "警告 Alert", available = false),
+            sidebarMenuItem(PAGE_ALERT, "警告 Alert"),
             sidebarMenuItem(PAGE_BADGE, "标记 Badge"),
             sidebarMenuItem(PAGE_DIALOG, "对话框 Dialog"),
             sidebarMenuItem("drawer", "抽屉 Drawer", available = false),
-            sidebarMenuItem("marquee", "跑马灯 Marquee", available = false),
+            sidebarMenuItem(PAGE_MARQUEE, "跑马灯 Marquee"),
             sidebarMenuItem(PAGE_MESSAGE, "消息 Message"),
             sidebarMenuItem("modal", "模态框 Modal", available = false),
             sidebarMenuItem(PAGE_NOTIFICATION, "通知 Notification"),
@@ -979,6 +981,8 @@ private fun RenderDocPage(
             PAGE_SPLIT -> SplitPageAdvanced(onPushMessage = onPushMessage)
             PAGE_AVATAR -> AvatarPageAdvanced()
             PAGE_BADGE -> BadgePageAdvanced()
+            PAGE_ALERT -> AlertPageAdvanced()
+            PAGE_MARQUEE -> MarqueePageAdvanced()
             PAGE_BUTTON -> ButtonPageAdvanced()
             PAGE_CARD -> CardPageAdvanced()
             PAGE_DIVIDER -> DividerPageAdvanced()

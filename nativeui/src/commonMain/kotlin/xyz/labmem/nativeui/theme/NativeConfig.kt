@@ -79,6 +79,7 @@ data class NativeComponentThemeOverrides(
     val avatar: ((NativeAvatarTokens) -> NativeAvatarTokens)? = null,
     val divider: ((NativeDividerTokens) -> NativeDividerTokens)? = null,
     val badge: ((NativeBadgeTokens) -> NativeBadgeTokens)? = null,
+    val alert: ((NativeAlertTokens) -> NativeAlertTokens)? = null,
     val typography: ((NativeTypographyTokens) -> NativeTypographyTokens)? = null,
 )
 
@@ -775,6 +776,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         avatar = overrides.avatar?.invoke(avatar) ?: avatar,
         divider = overrides.divider?.invoke(divider) ?: divider,
         badge = overrides.badge?.invoke(badge) ?: badge,
+        alert = overrides.alert?.invoke(alert) ?: alert,
         typography = overrides.typography?.invoke(typography) ?: typography,
     )
 }

@@ -4374,6 +4374,118 @@
         "global-style": "Global Style"
       }
     },
+    "alert": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "bordered": {
+          "title": "Borderless",
+          "description": "Control the border with bordered."
+        },
+        "closable": {
+          "title": "Closable",
+          "description": "Clicking the close button collapses and hides the alert."
+        },
+        "icon": {
+          "title": "Icon",
+          "description": "Customize the icon through the icon slot."
+        },
+        "noIcon": {
+          "title": "No Icon",
+          "description": "Set showIcon = false to remove the icon and reserved left space."
+        },
+        "marquee": {
+          "title": "Marquee",
+          "description": "Use NativeMarquee with Alert to build a scrolling alert."
+        }
+      },
+      "apiSections": {
+        "props": "NativeAlert Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "String convenience overload; use the content slot for complex content.",
+          "title": "Title text; the header slot can also be used.",
+          "type": "Default / Info / Success / Warning / Error.",
+          "bordered": "Whether to show the border.",
+          "closable": "Whether to show the close button.",
+          "showIcon": "Whether to show the icon and reserve left icon space.",
+          "onClose": "Called when the close button is clicked; return false to prevent closing.",
+          "onAfterLeave": "Called after the closing collapse animation finishes.",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "content": "Default content slot.",
+          "header": "Title slot; takes priority over title.",
+          "icon": "Icon slot; when empty, the default icon is rendered by type. Default type has no default icon.",
+          "tokens": "Override colors, border, font sizes, padding, icon and close button sizes.",
+          "dom": "Naive on-after-hide is deprecated and not kept in Compose; role/class/style are replaced by modifier and theme overrides.",
+          "methods": "Alert has no controller or imperative methods; closing is controlled by closable/onClose."
+        }
+      },
+      "samples": {
+        "defaultTitle": "Default Type",
+        "infoTitle": "Info Type",
+        "successTitle": "Success Type",
+        "warningTitle": "Warning Type",
+        "errorTitle": "Error Type",
+        "noBorderTitle": "Can Be Borderless",
+        "songTitle": "Back in the U.S.S.R.",
+        "backHome": "Gee it's good to be back home",
+        "unpack": "Leave it till tomorrow to unpack my case",
+        "phone": "Honey disconnect the phone",
+        "ussr": "I'm back in the U.S.S.R.",
+        "longLine1": "Well the Ukraine girls really knock me out",
+        "longLine2": "They leave the West behind",
+        "longLine3": "And Moscow girls make me sing and shout",
+        "longLine4": "That Georgia's always on my mind",
+        "longLine5": "Aw come on!",
+        "noIcon1": "Yeah I'm back in the U.S.S.R.",
+        "noIcon2": "You don't know how lucky you are boys",
+        "marqueeTitle": "Hehe",
+        "marqueeContent": "The test environment is down again."
+      }
+    },
+    "marquee": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Put text inside the marquee."
+        },
+        "image": {
+          "title": "Image",
+          "description": "Any content can be placed inside the marquee."
+        },
+        "autoFill": {
+          "title": "Auto Fill",
+          "description": "Use autoFill to repeat content and fill the empty space."
+        }
+      },
+      "apiSections": {
+        "props": "NativeMarquee Props",
+        "usage": "Slots / Differences"
+      },
+      "api": {
+        "props": {
+          "autoFill": "Whether to repeat content and fill the empty space.",
+          "speed": "Movement speed in pixels per second.",
+          "text": "String convenience overload. The text is kept on a single non-wrapping line.",
+          "modifier": "Fills the parent width by default; pass a modifier when constraining width or adding outer spacing."
+        },
+        "usage": {
+          "content": "Default content slot. It can contain text, images, or any Compose content.",
+          "theme": "Naive Marquee has no color tokens; content styling is controlled by slot components.",
+          "dom": "Naive class/style and CSS animation events are Web semantics; Compose uses modifier and frame-driven animation instead.",
+          "methods": "Marquee has no controller or imperative methods."
+        }
+      },
+      "samples": {
+        "basicText": "Who trades luck for breath, who trades a soul for rice, who trades luck for breath, who trades a soul for rice"
+      }
+    },
     "avatar": {
       "demos": {
         "size": {
@@ -4782,6 +4894,10 @@
         "title": "Badge",
         "subtitle": "I bet you've seen this thing and already know what it's for."
       },
+      "alert": {
+        "title": "Alert",
+        "subtitle": "From my experience, this thing is most frequently used to ask you to turn off AdBlocks."
+      },
       "divider": {
         "title": "Divider",
         "subtitle": "Separate some content."
@@ -4988,7 +5104,7 @@
         "general": "General: Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "Data Entry: Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "Navigation: Menu / Tabs",
-        "feedback": "Feedback: Badge / Dialog / Message / Notification / Spin",
+        "feedback": "Feedback: Alert / Badge / Dialog / Message / Notification / Spin",
         "layout": "Layout: Flex / Grid / Layout / Space / Split",
         "display": "Data Display: Tree"
       },

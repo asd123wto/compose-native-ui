@@ -889,6 +889,68 @@ internal fun buildBadgeTokens(palette: NativePalette): NativeBadgeTokens {
     )
 }
 
+private fun alertTone(
+    palette: NativePalette,
+    accent: Color,
+    backgroundAlpha: Float,
+    borderAlpha: Float,
+): NativeAlertToneTokens {
+    val neutralHover = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.09f)
+    val neutralPressed = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.13f)
+    return NativeAlertToneTokens(
+        color = accent.copy(alpha = backgroundAlpha),
+        borderColor = accent.copy(alpha = borderAlpha),
+        iconColor = accent,
+        titleTextColor = palette.text,
+        contentTextColor = palette.textMuted,
+        closeIconColor = palette.textMuted,
+        closeIconColorHover = palette.text,
+        closeIconColorPressed = palette.text,
+        closeColorHover = neutralHover,
+        closeColorPressed = neutralPressed,
+    )
+}
+
+internal fun buildAlertTokens(palette: NativePalette): NativeAlertTokens {
+    val stateBackgroundAlpha = if (palette.isDark) 0.25f else 0.08f
+    val stateBorderAlpha = if (palette.isDark) 0.35f else 0.25f
+    val defaultTone = NativeAlertToneTokens(
+        color = if (palette.isDark) palette.cardPressed else Color(0xFFF3F3F5),
+        borderColor = palette.border,
+        iconColor = palette.textMuted,
+        titleTextColor = palette.text,
+        contentTextColor = palette.textMuted,
+        closeIconColor = palette.textMuted,
+        closeIconColorHover = palette.text,
+        closeIconColorPressed = palette.text,
+        closeColorHover = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.09f),
+        closeColorPressed = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.13f),
+    )
+    return NativeAlertTokens(
+        defaultTone = defaultTone,
+        infoTone = alertTone(palette, palette.info, stateBackgroundAlpha, stateBorderAlpha),
+        successTone = alertTone(palette, palette.success, stateBackgroundAlpha, stateBorderAlpha),
+        warningTone = alertTone(palette, palette.warning, stateBackgroundAlpha, if (palette.isDark) 0.35f else 0.33f),
+        errorTone = alertTone(palette, palette.error, stateBackgroundAlpha, stateBorderAlpha),
+        fontSize = 14.sp,
+        lineHeight = 1.6.em,
+        titleFontSize = 16.sp,
+        titleLineHeight = 19.sp,
+        titleFontWeight = 600,
+        borderRadius = 3.dp,
+        padding = 13.dp,
+        titleContentGap = 9.dp,
+        iconSize = 24.dp,
+        iconMarginStart = 12.dp,
+        iconMarginTop = 11.dp,
+        iconMarginEnd = 8.dp,
+        closeSize = 20.dp,
+        closeIconSize = 16.dp,
+        closeMarginTop = 13.dp,
+        closeMarginEnd = 14.dp,
+    )
+}
+
 internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
     return NativeSemanticTokens(
         button = buildButtonTokens(palette),
@@ -916,6 +978,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),
         badge = buildBadgeTokens(palette),
+        alert = buildAlertTokens(palette),
         typography = buildTypographyTokens(palette),
     )
 }
