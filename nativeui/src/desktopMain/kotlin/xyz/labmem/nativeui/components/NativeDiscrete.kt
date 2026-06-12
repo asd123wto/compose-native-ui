@@ -7,20 +7,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -170,6 +158,10 @@ class NativeMessageHostState {
         return NativeMessageReactive(this, id)
     }
 
+    fun create(content: Number, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return create(content.toString(), options)
+    }
+
     fun open(
         content: String,
         type: NativeMessageType = NativeMessageType.Default,
@@ -178,24 +170,52 @@ class NativeMessageHostState {
         return create(NativeMessageItem(id = 0L, content = content, type = type, durationMillis = durationMillis))
     }
 
+    fun open(
+        content: Number,
+        type: NativeMessageType = NativeMessageType.Default,
+        durationMillis: Long? = null,
+    ): Long {
+        return open(content.toString(), type = type, durationMillis = durationMillis)
+    }
+
     fun info(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
         return create(content, options.copy(type = NativeMessageType.Info))
+    }
+
+    fun info(content: Number, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return info(content.toString(), options)
     }
 
     fun success(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
         return create(content, options.copy(type = NativeMessageType.Success))
     }
 
+    fun success(content: Number, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return success(content.toString(), options)
+    }
+
     fun warning(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
         return create(content, options.copy(type = NativeMessageType.Warning))
+    }
+
+    fun warning(content: Number, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return warning(content.toString(), options)
     }
 
     fun error(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
         return create(content, options.copy(type = NativeMessageType.Error))
     }
 
+    fun error(content: Number, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return error(content.toString(), options)
+    }
+
     fun loading(content: String, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
         return create(content, options.copy(type = NativeMessageType.Loading))
+    }
+
+    fun loading(content: Number, options: NativeMessageOptions = NativeMessageOptions()): NativeMessageReactive {
+        return loading(content.toString(), options)
     }
 
     fun update(id: Long, transform: (NativeMessageItem) -> NativeMessageItem): Boolean {

@@ -5020,7 +5020,67 @@
       },
       "message": {
         "title": "Message",
-        "subtitle": "Oracle from the top of the browser, usually."
+        "subtitle": "Oracle from the top of the browser, usually.",
+        "prerequisite": {
+          "title": "Prerequisite",
+          "content": "In Compose, usually remember a NativeMessageHostState first, mount NativeMessageViewport at the page or app root, then create messages through hostState.info()/success()/warning()/error()/loading(). Mount it at the app root for app-level placement, or inside a page container for local placement."
+        },
+        "demos": {
+          "basic": {
+            "title": "Basic",
+            "description": ""
+          },
+          "icon": {
+            "title": "Icon",
+            "description": ""
+          },
+          "timing": {
+            "title": "Timing",
+            "description": "Specify the duration of messages."
+          },
+          "closable": {
+            "title": "Closable",
+            "description": "Set `closable` to make message closable by a click."
+          },
+          "modifyContent": {
+            "title": "Modify Created Message",
+            "description": ""
+          },
+          "manuallyClose": {
+            "title": "Manually Close",
+            "description": ""
+          },
+          "aboutTheme": {
+            "title": "Theme Note",
+            "description": "If no theme is explicitly specified, created messages use the theme from the corresponding `NativeConfigProvider`."
+          },
+          "multipleLine": {
+            "title": "Multiple Lines",
+            "description": ""
+          },
+          "placement": {
+            "title": "Placement",
+            "description": ""
+          },
+          "customizeMessage": {
+            "title": "Customize Message",
+            "description": "Some users said that they want to use Alert as Message. Other custom renderers work too."
+          },
+          "noIcon": {
+            "title": "No Icon",
+            "description": ""
+          }
+        },
+        "apiSections": {
+          "itemOptions": "NativeMessageItem / NativeMessageOptions API",
+          "spinProps": "NativeMessageSpinProps API",
+          "message": "NativeMessage API",
+          "renderProps": "NativeMessageRenderProps API",
+          "hostState": "NativeMessageHostState API",
+          "defaults": "NativeMessageDefaults / NativeConfig API",
+          "viewport": "NativeMessageViewport API",
+          "differences": "Message Compose API Differences"
+        }
       },
       "notification": {
         "title": "Notification",

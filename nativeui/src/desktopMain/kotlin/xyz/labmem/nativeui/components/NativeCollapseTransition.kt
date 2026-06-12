@@ -5,12 +5,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
@@ -91,11 +86,7 @@ fun NativeCollapseTransition(
             },
         ) { measurables, constraints ->
             val placeable = measurables.firstOrNull()?.measure(constraints)
-            val fullWidth = if (constraints.hasBoundedWidth) {
-                constraints.maxWidth
-            } else {
-                placeable?.width ?: constraints.minWidth
-            }
+            val fullWidth = placeable?.width ?: constraints.minWidth
             val fullHeight = placeable?.height ?: 0
             val animatedHeight = (fullHeight * heightProgress.value)
                 .toInt()

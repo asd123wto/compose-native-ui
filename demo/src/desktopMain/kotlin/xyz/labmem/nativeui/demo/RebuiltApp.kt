@@ -1,43 +1,21 @@
 ﻿package xyz.labmem.nativeui.demo
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.Image
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,28 +27,7 @@ import try_compose_desktop.generated.resources.logo_nativeui
 import xyz.labmem.demo.DemoLanguage
 import xyz.labmem.demo.StartupSplashHandle
 import xyz.labmem.demo.ThemeMode
-import xyz.labmem.nativeui.components.NativeMessageItem
-import xyz.labmem.nativeui.components.NativeMessageHostState
-import xyz.labmem.nativeui.components.NativeMessageViewport
-import xyz.labmem.nativeui.components.NativeMenu
-import xyz.labmem.nativeui.components.NativeMenuGroupOption
-import xyz.labmem.nativeui.components.NativeMenuMode
-import xyz.labmem.nativeui.components.NativeMenuNode
-import xyz.labmem.nativeui.components.NativeMenuOption
-import xyz.labmem.nativeui.components.NativeNotificationHostState
-import xyz.labmem.nativeui.components.NativeNotificationItem
-import xyz.labmem.nativeui.components.NativeNotificationPlacement
-import xyz.labmem.nativeui.components.NativeNotificationViewport
-import xyz.labmem.nativeui.components.rememberNativeNotificationHostState
-import xyz.labmem.nativeui.components.NativeInputType
-import xyz.labmem.nativeui.components.NativeSection
-import xyz.labmem.nativeui.components.NativeSpin
-import xyz.labmem.nativeui.components.NativeScrollbar
-import xyz.labmem.nativeui.components.NativeSurface
-import xyz.labmem.nativeui.components.NativeTabs
-import xyz.labmem.nativeui.components.NativeTabsType
-import xyz.labmem.nativeui.components.NativeTextField
-import xyz.labmem.nativeui.components.rememberNativeInputController
+import xyz.labmem.nativeui.components.*
 import xyz.labmem.nativeui.core.NativeComponentStandards
 import xyz.labmem.nativeui.core.NativeRuleGroup
 import xyz.labmem.nativeui.core.rememberNativeDeferredCommit
@@ -423,6 +380,17 @@ fun RebuiltApp(
                 }
             },
     ) {
+        if (interactiveReady) {
+            NativeMessageViewport(
+                messages = messageHostState.items,
+                onDismiss = messageHostState::destroy,
+                modifier = Modifier.fillMaxSize(),
+                width = 720.dp,
+                edgePadding = 12.dp,
+                popupLayer = true,
+            )
+        }
+
         if (!shellReady) {
             RebuiltAppStartupShell(
                 themeMode = themeMode,
@@ -504,15 +472,6 @@ fun RebuiltApp(
         }
 
         if (interactiveReady) {
-            NativeMessageViewport(
-                messages = messageHostState.items,
-                onDismiss = messageHostState::destroy,
-                modifier = Modifier.fillMaxSize(),
-                width = 720.dp,
-                edgePadding = 12.dp,
-                popupLayer = true,
-            )
-
             if (notificationHostState != null) {
                 if (
                     renderedKey == PAGE_NOTIFICATION &&

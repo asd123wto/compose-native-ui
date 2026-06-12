@@ -1036,7 +1036,67 @@
       },
       "message": {
         "title": "消息 Message",
-        "subtitle": "（一般是）从浏览器顶部降下来的神谕。"
+        "subtitle": "（一般是）从浏览器顶部降下来的神谕。",
+        "prerequisite": {
+          "title": "使用前提",
+          "content": "在 Compose 中通常先 remember 一个 NativeMessageHostState，再把 NativeMessageViewport 挂在页面或应用根部；业务代码通过 hostState.info()/success()/warning()/error()/loading() 创建消息。需要全应用定位时挂在应用根层，需要局部定位时挂在页面容器内。"
+        },
+        "demos": {
+          "basic": {
+            "title": "基础用法",
+            "description": ""
+          },
+          "icon": {
+            "title": "图标",
+            "description": ""
+          },
+          "timing": {
+            "title": "时间",
+            "description": "设定 Message 的持续时间。"
+          },
+          "closable": {
+            "title": "可关闭",
+            "description": "设定 `closable` 使 Message 可以通过点击关闭。"
+          },
+          "modifyContent": {
+            "title": "修改创建的信息",
+            "description": ""
+          },
+          "manuallyClose": {
+            "title": "手动关闭",
+            "description": ""
+          },
+          "aboutTheme": {
+            "title": "关于主题的注意事项",
+            "description": "如果你不明确指明主题，被创建信息的主题会与对应 `NativeConfigProvider` 的主题一致。"
+          },
+          "multipleLine": {
+            "title": "多行",
+            "description": ""
+          },
+          "placement": {
+            "title": "位置",
+            "description": ""
+          },
+          "customizeMessage": {
+            "title": "自定义信息渲染",
+            "description": "有些人表示特别想用 Alert 来当成 Message，当然换个别的也行。"
+          },
+          "noIcon": {
+            "title": "无图标",
+            "description": ""
+          }
+        },
+        "apiSections": {
+          "itemOptions": "NativeMessageItem / NativeMessageOptions API",
+          "spinProps": "NativeMessageSpinProps API",
+          "message": "NativeMessage API",
+          "renderProps": "NativeMessageRenderProps API",
+          "hostState": "NativeMessageHostState API",
+          "defaults": "NativeMessageDefaults / NativeConfig API",
+          "viewport": "NativeMessageViewport API",
+          "differences": "Message Compose API 差异"
+        }
       },
       "notification": {
         "title": "通知 Notification",
