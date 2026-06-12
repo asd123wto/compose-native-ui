@@ -5,43 +5,19 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -49,6 +25,8 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -139,6 +117,8 @@ fun NativeMenu(
     rootIndent: Dp? = null,
     dropdownPlacement: NativeDropdownPlacement = NativeDropdownPlacement.Bottom,
     dropdownSize: NativeDropdownSize = NativeDropdownSize.Large,
+    verticalScrollState: ScrollState? = null,
+    onVerticalOptionPositioned: ((key: Any, top: Int, bottom: Int) -> Unit)? = null,
     renderLabel: (@Composable (NativeMenuNode) -> Unit)? = null,
     renderIcon: (@Composable (NativeMenuOption) -> Unit)? = null,
     renderExtra: (@Composable (NativeMenuNode) -> Unit)? = null,
@@ -219,8 +199,8 @@ fun NativeMenu(
         setExpanded(expandedSet.toList())
     }
 
-    fun showOptionInternal(key: Any?) {
-        val target = key ?: mergedValue ?: return
+    fun showOptionInternal(key: Any?): Any? {
+        val target = key ?: mergedValue ?: return null
         val expandedSet = currentExpandedKeys().toMutableSet()
         val ancestors = mutableListOf<Any>()
         var cursor = parentMap[target]
@@ -242,6 +222,7 @@ fun NativeMenu(
         } else if (ancestors.isNotEmpty()) {
             setExpanded((expandedSet + ancestors).toList())
         }
+        return target
     }
 
     LaunchedEffect(defaultValue, watchProps) {
@@ -256,11 +237,6 @@ fun NativeMenu(
         }
     }
 
-    LaunchedEffect(controller, mergedValue, mergedExpanded, options, accordion) {
-        controller?.showOptionAction = { key -> showOptionInternal(key) }
-        controller?.deriveResponsiveAction = { responsiveMeasureRevision += 1 }
-    }
-
     DisposableEffect(controller) {
         onDispose {
             controller?.showOptionAction = null
@@ -271,6 +247,11 @@ fun NativeMenu(
     val containerModifier = modifier
 
     if (mode == NativeMenuMode.Horizontal) {
+        SideEffect {
+            controller?.showOptionAction = { key -> showOptionInternal(key) }
+            controller?.deriveResponsiveAction = { responsiveMeasureRevision += 1 }
+        }
+
         NativeHorizontalMenu(
             options = options,
             modifier = containerModifier,
@@ -290,8 +271,10 @@ fun NativeMenu(
             onSelect = { key, item -> setValue(key, item) },
         )
     } else {
-        val scrollState = rememberScrollState()
+        val internalScrollState = rememberScrollState()
+        val scrollState = verticalScrollState ?: internalScrollState
         var menuHovered by remember { mutableStateOf(false) }
+        var menuContentCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
         BoxWithConstraints(
             modifier = containerModifier
                 .onPointerEvent(PointerEventType.Enter) { menuHovered = true }
@@ -303,8 +286,14 @@ fun NativeMenu(
                 .then(if (menuCanScroll) Modifier.verticalScroll(scrollState) else Modifier)
                 .padding(end = if (menuCanScroll) 8.dp else 0.dp, bottom = 6.dp)
 
+            SideEffect {
+                controller?.showOptionAction = { key -> showOptionInternal(key) }
+                controller?.deriveResponsiveAction = { responsiveMeasureRevision += 1 }
+            }
+
             Column(
-                modifier = menuContentModifier,
+                modifier = menuContentModifier
+                    .onGloballyPositioned { menuContentCoordinates = it },
                 verticalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 options.forEach { node ->
@@ -320,7 +309,7 @@ fun NativeMenu(
                         collapsedWidth = collapsedWidth,
                         iconSize = iconSize,
                         collapsedIconSize = collapsedIconSize,
-                    inverted = resolvedInverted,
+                        inverted = resolvedInverted,
                         indent = indent,
                         rootIndent = resolvedRootIndent,
                         dropdownSize = dropdownSize,
@@ -329,6 +318,8 @@ fun NativeMenu(
                         renderExtra = renderExtra,
                         expandIcon = expandIcon,
                         optionMap = optionMap,
+                        menuContentCoordinates = menuContentCoordinates,
+                        onOptionPositioned = onVerticalOptionPositioned,
                         onToggleExpand = ::toggleExpand,
                         onSelect = { key, item -> setValue(key, item) },
                     )
@@ -694,6 +685,8 @@ private fun NativeVerticalMenuNode(
     renderExtra: (@Composable (NativeMenuNode) -> Unit)?,
     expandIcon: (@Composable (NativeMenuOption, Boolean) -> Unit)?,
     optionMap: Map<Any, NativeMenuOption>,
+    menuContentCoordinates: LayoutCoordinates?,
+    onOptionPositioned: ((key: Any, top: Int, bottom: Int) -> Unit)?,
     onToggleExpand: (Any) -> Unit,
     onSelect: (Any, NativeMenuOption) -> Unit,
 ) {
@@ -775,6 +768,8 @@ private fun NativeVerticalMenuNode(
                     renderExtra = renderExtra,
                     expandIcon = expandIcon,
                     optionMap = optionMap,
+                    menuContentCoordinates = menuContentCoordinates,
+                    onOptionPositioned = onOptionPositioned,
                     onToggleExpand = onToggleExpand,
                     onSelect = onSelect,
                 )
@@ -806,6 +801,8 @@ private fun NativeVerticalMenuNode(
                     renderIcon = renderIcon,
                     renderExtra = renderExtra,
                     expandIcon = expandIcon,
+                    menuContentCoordinates = menuContentCoordinates,
+                    onPositioned = { top, bottom -> onOptionPositioned?.invoke(node.key, top, bottom) },
                     onClick = {
                         if (hasChildren && !(collapsed && isRoot)) onToggleExpand(node.key)
                         else if (!hasChildren && !disabled && !node.disabled) onSelect(node.key, node)
@@ -862,6 +859,8 @@ private fun NativeVerticalMenuNode(
                                 renderExtra = renderExtra,
                                 expandIcon = expandIcon,
                                 optionMap = optionMap,
+                                menuContentCoordinates = menuContentCoordinates,
+                                onOptionPositioned = onOptionPositioned,
                                 onToggleExpand = onToggleExpand,
                                 onSelect = onSelect,
                             )
@@ -891,6 +890,8 @@ private fun NativeVerticalMenuItem(
     renderIcon: (@Composable (NativeMenuOption) -> Unit)?,
     renderExtra: (@Composable (NativeMenuNode) -> Unit)?,
     expandIcon: (@Composable (NativeMenuOption, Boolean) -> Unit)?,
+    menuContentCoordinates: LayoutCoordinates?,
+    onPositioned: ((top: Int, bottom: Int) -> Unit)?,
     onClick: () -> Unit,
 ) {
     val tokens = menuTokens(inverted)
@@ -981,6 +982,11 @@ private fun NativeVerticalMenuItem(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coordinates ->
+                val content = menuContentCoordinates ?: return@onGloballyPositioned
+                val top = content.localPositionOf(coordinates, Offset.Zero).y.toInt()
+                onPositioned?.invoke(top, top + coordinates.size.height)
+            }
             .padding(top = rowTopPadding),
     ) {
         Box(

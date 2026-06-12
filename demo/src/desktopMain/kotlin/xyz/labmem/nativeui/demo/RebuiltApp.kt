@@ -1,9 +1,6 @@
 ﻿package xyz.labmem.nativeui.demo
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -284,6 +281,7 @@ fun RebuiltApp(
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var searchHighlightIndex by remember { mutableIntStateOf(0) }
+    var sidebarRevealKey by remember { mutableStateOf<String?>(null) }
     val searchInputController = rememberNativeInputController()
     val searchResults = remember(searchQuery, sidebarSearchEntries) {
         filterSidebarSearchEntries(sidebarSearchEntries, searchQuery)
@@ -304,6 +302,7 @@ fun RebuiltApp(
 
     fun jumpToSearchEntry(entry: SidebarSearchEntry) {
         selectedKey = entry.key
+        sidebarRevealKey = entry.key
         closeComponentSearch()
     }
 
@@ -405,6 +404,8 @@ fun RebuiltApp(
                     DocSidebar(
                         options = localizedSidebarOptions,
                         selectedKey = selectedKey,
+                        revealSelectedKey = sidebarRevealKey,
+                        onRevealConsumed = { sidebarRevealKey = null },
                         onSelect = { selectedKey = it },
                         themeMode = themeMode,
                         onThemeModeChange = onThemeModeChange,
@@ -697,6 +698,8 @@ private fun SkeletonBar(
 private fun DocSidebar(
     options: List<NativeMenuNode>,
     selectedKey: String,
+    revealSelectedKey: String?,
+    onRevealConsumed: () -> Unit,
     onSelect: (String) -> Unit,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
@@ -706,6 +709,9 @@ private fun DocSidebar(
     val palette = NativeThemeDefaults.palette
     val locale = NativeThemeDefaults.locale
     val metrics = NativeThemeDefaults.metrics
+    val menuController = rememberNativeMenuController()
+    val menuScrollState = rememberScrollState()
+    val menuOptionPositions = remember { mutableStateMapOf<String, IntRange>() }
     val navCardShape = RoundedCornerShape(metrics.radiusMedium)
     val themeItems = listOf(
         locale.t("demo.theme.light"),
@@ -736,6 +742,19 @@ private fun DocSidebar(
                 else -> ThemeMode.System
             },
         )
+    }
+
+    LaunchedEffect(revealSelectedKey) {
+        val key = revealSelectedKey ?: return@LaunchedEffect
+        withFrameNanos { }
+        withFrameNanos { }
+        menuController.showOption(key)
+        scrollSidebarMenuToKey(
+            key = key,
+            scrollState = menuScrollState,
+            optionPositions = menuOptionPositions,
+        )
+        onRevealConsumed()
     }
 
     NativeSurface(modifier = Modifier.width(296.dp).fillMaxHeight(), padded = false) {
@@ -814,11 +833,39 @@ private fun DocSidebar(
                 options = options,
                 value = selectedKey,
                 mode = NativeMenuMode.Vertical,
+                controller = menuController,
+                verticalScrollState = menuScrollState,
+                onVerticalOptionPositioned = { key, top, bottom ->
+                    if (key is String) {
+                        menuOptionPositions[key] = top until bottom
+                    }
+                },
                 rootIndent = 10.dp,
                 indent = 16.dp,
                 onUpdateValue = { key, _ -> onSelect(key as String) },
             )
         }
+    }
+}
+
+private suspend fun scrollSidebarMenuToKey(
+    key: String,
+    scrollState: ScrollState,
+    optionPositions: Map<String, IntRange>,
+) {
+    withFrameNanos { }
+    var attempts = 0
+    var targetBounds = optionPositions[key]
+    while (attempts < 12 && (targetBounds == null || scrollState.maxValue <= 0 || scrollState.viewportSize <= 0)) {
+        withFrameNanos { }
+        targetBounds = optionPositions[key]
+        attempts += 1
+    }
+    val resolvedBounds = targetBounds ?: return
+    val targetCenter = (resolvedBounds.first + resolvedBounds.last) / 2
+    val desired = (targetCenter - scrollState.viewportSize / 2).coerceIn(0, scrollState.maxValue)
+    if (desired != scrollState.value) {
+        scrollState.scrollTo(desired)
     }
 }
 
