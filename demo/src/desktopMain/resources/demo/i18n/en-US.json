@@ -4449,6 +4449,84 @@
         "marqueeContent": "The test environment is down again."
       }
     },
+    "collapse": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "A basic collapse."
+        },
+        "arrowPlacement": {
+          "title": "Arrow Placement",
+          "description": "Use arrowPlacement to place the arrow on the left or right of the header."
+        },
+        "accordion": {
+          "title": "Accordion",
+          "description": "Accordion mode allows only one item to be expanded at a time."
+        },
+        "nested": {
+          "title": "Nested",
+          "description": "Collapse can be nested."
+        },
+        "displayDirective": {
+          "title": "Display Directive",
+          "description": "displayDirective = Show keeps content instances mounted and only toggles visibility."
+        },
+        "itemHeaderClick": {
+          "title": "Header Click",
+          "description": "Use onItemHeaderClick to receive the item name and expanded state."
+        },
+        "customizeIcon": {
+          "title": "Custom Icon",
+          "description": "Customize arrows and header extra content globally or per item."
+        },
+        "defaultExpanded": {
+          "title": "Default Expanded",
+          "description": "Use defaultExpandedNames to set initial expanded items in uncontrolled mode."
+        },
+        "headerExtra": {
+          "title": "Header Extra",
+          "description": "Use headerExtra to render additional content on the right."
+        },
+        "disabled": {
+          "title": "Disabled",
+          "description": "Disabled items do not respond to expand or collapse interactions."
+        },
+        "triggerAreas": {
+          "title": "Trigger Areas",
+          "description": "Use triggerAreas to control whether main, extra or arrow can trigger expansion."
+        }
+      },
+      "apiSections": {
+        "props": "Collapse Props",
+        "usage": "CollapseItem / Slots / Theme"
+      },
+      "api": {
+        "props": {
+          "items": "Recommended data-driven entry. Each item describes title, content and slots.",
+          "expandedNames": "Controlled expanded item names. In accordion mode this usually has zero or one item.",
+          "defaultExpandedNames": "Initial expanded item names in uncontrolled mode.",
+          "accordion": "Whether only one item can be expanded at a time.",
+          "arrowPlacement": "Arrow placement: Left or Right.",
+          "displayDirective": "If unmounts collapsed content; Show keeps content instances mounted.",
+          "triggerAreas": "Areas allowed to trigger expansion.",
+          "modifier": "Compose layout modifier."
+        },
+        "events": {
+          "onUpdateExpandedNames": "Called when expanded items change.",
+          "onItemHeaderClick": "Called after a trigger area is clicked and the item is toggled."
+        },
+        "usage": {
+          "itemName": "Unique item name, matching Naive UI name.",
+          "itemTitle": "String title. Use the header slot for custom content.",
+          "itemDisabled": "Whether the item is disabled.",
+          "itemDisplayDirective": "Per-item override for the outer displayDirective.",
+          "slots": "Global and per-item header, headerExtra, arrow and content slots are supported; item slots take priority. The slot scope provides name, expanded, collapsed and disabled.",
+          "dsl": "Convenience DSL for declaring panels directly in Compose.",
+          "tokens": "Override text, divider, arrow, spacing and font-size tokens.",
+          "composeDifference": "Compose has no DOM MouseEvent/class/style; event info keeps name and expanded."
+        }
+      }
+    },
     "marquee": {
       "demos": {
         "basic": {
@@ -4897,6 +4975,10 @@
       "alert": {
         "title": "Alert",
         "subtitle": "From my experience, this thing is most frequently used to ask you to turn off AdBlocks."
+      },
+      "collapse": {
+        "title": "Collapse",
+        "subtitle": "Collapse and expand groups of content."
       },
       "divider": {
         "title": "Divider",

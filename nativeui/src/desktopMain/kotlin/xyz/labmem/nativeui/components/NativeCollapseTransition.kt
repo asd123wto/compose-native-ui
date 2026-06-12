@@ -29,6 +29,7 @@ fun NativeCollapseTransition(
     modifier: Modifier = Modifier,
     appear: Boolean = false,
     durationMillis: Int? = null,
+    keepMounted: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val motion = NativeThemeDefaults.motion
@@ -54,7 +55,7 @@ fun NativeCollapseTransition(
                 targetValue = 0f,
                 animationSpec = tween(resolvedDuration, easing = NativeCollapseHeightEasing),
             )
-            renderContent = false
+            renderContent = keepMounted
         }
     }
 
@@ -76,7 +77,7 @@ fun NativeCollapseTransition(
         }
     }
 
-    if (renderContent || heightProgress.value > 0f) {
+    if (renderContent || heightProgress.value > 0f || keepMounted) {
         Layout(
             modifier = modifier
                 .clipToBounds()

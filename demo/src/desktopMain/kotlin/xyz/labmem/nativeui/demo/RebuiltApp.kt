@@ -44,6 +44,7 @@ private const val PAGE_ALERT = "alert"
 private const val PAGE_MARQUEE = "marquee"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_CARD = "card"
+private const val PAGE_COLLAPSE = "collapse"
 private const val PAGE_DIVIDER = "divider"
 private const val PAGE_TAG = "tag"
 private const val PAGE_TYPOGRAPHY = "typography"
@@ -99,7 +100,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_BUTTON, "按钮 Button"),
             sidebarMenuItem(PAGE_CARD, "卡片 Card"),
             sidebarMenuItem("carousel", "轮播图 Carousel", available = false),
-            sidebarMenuItem("collapse", "折叠面板 Collapse", available = false),
+            sidebarMenuItem(PAGE_COLLAPSE, "折叠面板 Collapse"),
             sidebarMenuItem(PAGE_DIVIDER, "分割线 Divider"),
             sidebarMenuItem(PAGE_DROPDOWN, "下拉菜单 Dropdown"),
             sidebarMenuItem(PAGE_ELLIPSIS, "文本省略 Ellipsis"),
@@ -991,6 +992,7 @@ private fun RenderDocPage(
             PAGE_MARQUEE -> MarqueePageAdvanced()
             PAGE_BUTTON -> ButtonPageAdvanced()
             PAGE_CARD -> CardPageAdvanced()
+            PAGE_COLLAPSE -> CollapsePageAdvanced(onPushMessage = onPushMessage)
             PAGE_DIVIDER -> DividerPageAdvanced()
             PAGE_TAG -> TagPageAdvanced(onPushMessage = onPushMessage)
             PAGE_TYPOGRAPHY -> TypographyPageAdvanced(onPushMessage = onPushMessage)

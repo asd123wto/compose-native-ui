@@ -3,10 +3,10 @@ package xyz.labmem.nativeui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import xyz.labmem.nativeui.core.NativeCardSize
+import xyz.labmem.nativeui.components.NativeTabsSize
 import xyz.labmem.nativeui.components.NativeTabsTrigger
 import xyz.labmem.nativeui.components.NativeTabsType
-import xyz.labmem.nativeui.components.NativeTabsSize
+import xyz.labmem.nativeui.core.NativeCardSize
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.i18n.NativeI18nBundle
 import xyz.labmem.nativeui.i18n.NativeI18nBundles
@@ -78,6 +78,7 @@ data class NativeComponentThemeOverrides(
     val skeleton: ((NativeSkeletonTokens) -> NativeSkeletonTokens)? = null,
     val avatar: ((NativeAvatarTokens) -> NativeAvatarTokens)? = null,
     val divider: ((NativeDividerTokens) -> NativeDividerTokens)? = null,
+    val collapse: ((NativeCollapseTokens) -> NativeCollapseTokens)? = null,
     val badge: ((NativeBadgeTokens) -> NativeBadgeTokens)? = null,
     val alert: ((NativeAlertTokens) -> NativeAlertTokens)? = null,
     val typography: ((NativeTypographyTokens) -> NativeTypographyTokens)? = null,
@@ -505,6 +506,9 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         skeleton = chainOverrides(skeleton, other.skeleton),
         avatar = chainOverrides(avatar, other.avatar),
         divider = chainOverrides(divider, other.divider),
+        collapse = chainOverrides(collapse, other.collapse),
+        badge = chainOverrides(badge, other.badge),
+        alert = chainOverrides(alert, other.alert),
         typography = chainOverrides(typography, other.typography),
     )
 }
@@ -775,6 +779,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         skeleton = overrides.skeleton?.invoke(skeleton) ?: skeleton,
         avatar = overrides.avatar?.invoke(avatar) ?: avatar,
         divider = overrides.divider?.invoke(divider) ?: divider,
+        collapse = overrides.collapse?.invoke(collapse) ?: collapse,
         badge = overrides.badge?.invoke(badge) ?: badge,
         alert = overrides.alert?.invoke(alert) ?: alert,
         typography = overrides.typography?.invoke(typography) ?: typography,

@@ -806,6 +806,26 @@ internal fun buildDividerTokens(palette: NativePalette): NativeDividerTokens {
     )
 }
 
+internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
+    return NativeCollapseTokens(
+        textColor = palette.textMuted,
+        dividerColor = palette.border,
+        titleTextColor = palette.text,
+        titleTextColorDisabled = palette.textDisabled,
+        arrowColor = palette.textMuted,
+        arrowColorDisabled = palette.textDisabled,
+        fontSize = 14.sp,
+        titleFontSize = 14.sp,
+        titleFontWeight = 400,
+        itemMarginTop = 16.dp,
+        titlePaddingTop = 16.dp,
+        contentPaddingTop = 16.dp,
+        nestedIndent = 32.dp,
+        arrowSize = 18.dp,
+        arrowGap = 4.dp,
+    )
+}
+
 internal fun buildTypographyTokens(palette: NativePalette): NativeTypographyTokens {
     return NativeTypographyTokens(
         textColor = palette.textMuted,
@@ -977,6 +997,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         skeleton = buildSkeletonTokens(palette),
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),
+        collapse = buildCollapseTokens(palette),
         badge = buildBadgeTokens(palette),
         alert = buildAlertTokens(palette),
         typography = buildTypographyTokens(palette),

@@ -465,6 +465,84 @@
         "marqueeContent": "测试环境又挂了。"
       }
     },
+    "collapse": {
+      "demos": {
+        "basic": {
+          "title": "基础",
+          "description": "最基础的折叠面板。"
+        },
+        "arrowPlacement": {
+          "title": "箭头位置",
+          "description": "使用 arrowPlacement 调整箭头在标题左侧或右侧。"
+        },
+        "accordion": {
+          "title": "手风琴",
+          "description": "accordion 模式同一时间只展开一个面板。"
+        },
+        "nested": {
+          "title": "嵌套",
+          "description": "Collapse 可以嵌套使用。"
+        },
+        "displayDirective": {
+          "title": "显示指令",
+          "description": "displayDirective = Show 会保留内容实例，仅切换显示状态。"
+        },
+        "itemHeaderClick": {
+          "title": "点击标题",
+          "description": "点击标题时通过 onItemHeaderClick 获得 name 与 expanded。"
+        },
+        "customizeIcon": {
+          "title": "自定义图标",
+          "description": "可以全局或按 item 自定义箭头和头部额外内容。"
+        },
+        "defaultExpanded": {
+          "title": "默认展开",
+          "description": "使用 defaultExpandedNames 设置非受控初始展开项。"
+        },
+        "headerExtra": {
+          "title": "额外信息",
+          "description": "使用 headerExtra 在右侧渲染附加内容。"
+        },
+        "disabled": {
+          "title": "禁用",
+          "description": "禁用的 item 不响应展开/收起。"
+        },
+        "triggerAreas": {
+          "title": "触发展开的区域",
+          "description": "通过 triggerAreas 控制 main / extra / arrow 哪些区域可触发展开。"
+        }
+      },
+      "apiSections": {
+        "props": "Collapse Props",
+        "usage": "CollapseItem / Slots / Theme"
+      },
+      "api": {
+        "props": {
+          "items": "推荐的数据驱动入口，每个 item 描述标题、内容和 slots。",
+          "expandedNames": "受控展开项。accordion 模式下通常传入 0 或 1 个 name。",
+          "defaultExpandedNames": "非受控模式下的初始展开项。",
+          "accordion": "是否只允许同时展开一个面板。",
+          "arrowPlacement": "箭头位置，Left / Right。",
+          "displayDirective": "If 折叠后卸载内容；Show 保留内容实例。",
+          "triggerAreas": "允许触发展开的区域。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "events": {
+          "onUpdateExpandedNames": "展开项变化时触发。",
+          "onItemHeaderClick": "点击可触发区域并切换后触发。"
+        },
+        "usage": {
+          "itemName": "面板唯一名称，对应 Naive 的 name。",
+          "itemTitle": "字符串标题。需要自定义时使用 header slot。",
+          "itemDisabled": "是否禁用该面板。",
+          "itemDisplayDirective": "单项覆盖外层 displayDirective。",
+          "slots": "支持全局 slot 和 item 局部 slot，局部 slot 优先；slot scope 提供 name、expanded、collapsed 和 disabled。",
+          "dsl": "便利用法，适合直接在 Compose 中声明面板。",
+          "tokens": "可覆盖文字、分隔线、箭头、间距和字号 token。",
+          "composeDifference": "Compose 没有 DOM MouseEvent/class/style；事件信息保留 name 与 expanded。"
+        }
+      }
+    },
     "marquee": {
       "demos": {
         "basic": {
@@ -913,6 +991,10 @@
       "alert": {
         "title": "警示信息 Alert",
         "subtitle": "根据我的经验，这东西使用最频繁的场景是让你关掉 AdBlocks。"
+      },
+      "collapse": {
+        "title": "折叠面板 Collapse",
+        "subtitle": "可以折叠或展开一组内容区域。"
       },
       "divider": {
         "title": "分割线 Divider",
