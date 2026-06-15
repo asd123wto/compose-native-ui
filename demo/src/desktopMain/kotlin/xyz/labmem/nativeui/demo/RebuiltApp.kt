@@ -77,6 +77,7 @@ private const val PAGE_DESCRIPTIONS = "descriptions"
 private const val PAGE_STATISTIC = "statistic"
 private const val PAGE_THING = "thing"
 private const val PAGE_TIME = "time"
+private const val PAGE_TIMELINE = "timeline"
 private const val PAGE_SWITCH = "switch"
 private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_RADIO = "radio"
@@ -167,7 +168,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("table", "表格 Table", available = false),
             sidebarMenuItem(PAGE_THING, "东西 Thing"),
             sidebarMenuItem(PAGE_TIME, "时间 Time"),
-            sidebarMenuItem("timeline", "时间线 Timeline", available = false),
+            sidebarMenuItem(PAGE_TIMELINE, "时间线 Timeline"),
             sidebarMenuItem(PAGE_TREE, "树 Tree"),
             sidebarMenuItem("infinite-scroll", "无限滚动 Infinite Scroll", available = false),
             sidebarMenuItem("highlight", "高亮文本 Highlight", available = false),
@@ -367,7 +368,8 @@ fun RebuiltApp(
     }
 
     LaunchedEffect(searchResults) {
-        searchHighlightIndex = if (searchResults.isEmpty()) 0 else searchHighlightIndex.coerceIn(0, searchResults.lastIndex)
+        searchHighlightIndex =
+            if (searchResults.isEmpty()) 0 else searchHighlightIndex.coerceIn(0, searchResults.lastIndex)
     }
 
     Box(
@@ -892,12 +894,12 @@ private fun NotificationDemoViewports(
     // 这里保持各 demo host 隔离，同时合并同 placement 项，避免固定浮层互相覆盖。
     val topRightItems =
         hostState.items +
-            maxHostState.items.withNotificationIdOffset(NotificationMaxHostIdOffset) +
-            if (placement == NativeNotificationPlacement.TopRight) {
-                placementHostState.items.withNotificationIdOffset(NotificationPlacementHostIdOffset)
-            } else {
-                emptyList()
-            }
+                maxHostState.items.withNotificationIdOffset(NotificationMaxHostIdOffset) +
+                if (placement == NativeNotificationPlacement.TopRight) {
+                    placementHostState.items.withNotificationIdOffset(NotificationPlacementHostIdOffset)
+                } else {
+                    emptyList()
+                }
 
     NativeNotificationViewport(
         items = topRightItems,
@@ -957,20 +959,20 @@ private fun destroyDemoNotificationByScopedId(
 
 private fun isLazyDocPage(pageKey: String): Boolean {
     return pageKey == PAGE_SPACE ||
-        pageKey == PAGE_GRID ||
-        pageKey == PAGE_FLEX ||
-        pageKey == PAGE_ELEMENT ||
-        pageKey == PAGE_GLOBAL_STYLE ||
-        pageKey == PAGE_COLLAPSE_TRANSITION ||
-        pageKey == PAGE_DISCRETE ||
-        pageKey == PAGE_SCROLLBAR ||
-        pageKey == PAGE_VIRTUAL_LIST ||
-        pageKey == PAGE_IMAGE ||
-        pageKey == PAGE_TRANSFER ||
-        pageKey == PAGE_TREE_SELECT ||
-        pageKey == PAGE_UPLOAD ||
-        pageKey == PAGE_DYNAMIC_INPUT ||
-        pageKey == PAGE_INPUT_OTP
+            pageKey == PAGE_GRID ||
+            pageKey == PAGE_FLEX ||
+            pageKey == PAGE_ELEMENT ||
+            pageKey == PAGE_GLOBAL_STYLE ||
+            pageKey == PAGE_COLLAPSE_TRANSITION ||
+            pageKey == PAGE_DISCRETE ||
+            pageKey == PAGE_SCROLLBAR ||
+            pageKey == PAGE_VIRTUAL_LIST ||
+            pageKey == PAGE_IMAGE ||
+            pageKey == PAGE_TRANSFER ||
+            pageKey == PAGE_TREE_SELECT ||
+            pageKey == PAGE_UPLOAD ||
+            pageKey == PAGE_DYNAMIC_INPUT ||
+            pageKey == PAGE_INPUT_OTP
 }
 
 @Composable
@@ -1027,6 +1029,7 @@ private fun RenderDocPage(
                 onPushMessage = onPushMessage,
                 notificationHostState = notificationHostState,
             )
+
             PAGE_IMAGE -> ImagePageAdvanced(onPushMessage = onPushMessage)
             PAGE_LIST -> ListPageAdvanced(onPushMessage = onPushMessage)
             PAGE_COUNTDOWN -> CountdownPageAdvanced()
@@ -1035,6 +1038,7 @@ private fun RenderDocPage(
             PAGE_STATISTIC -> StatisticPageAdvanced()
             PAGE_THING -> ThingPageAdvanced()
             PAGE_TIME -> TimePageAdvanced()
+            PAGE_TIMELINE -> TimelinePageAdvanced()
             PAGE_SWITCH -> SwitchPageAdvanced()
             PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RADIO -> RadioPageAdvanced()
@@ -1045,6 +1049,7 @@ private fun RenderDocPage(
                 onPushMessage = onPushMessage,
                 messageHostState = messageHostState,
             )
+
             PAGE_NOTIFICATION -> NotificationPageAdvanced(
                 hostState = notificationHostState,
                 maxHostState = notificationMaxHostState ?: notificationHostState,
@@ -1052,6 +1057,7 @@ private fun RenderDocPage(
                 onPlacementChange = onNotificationPlacementChange,
                 onPushMessage = onPushMessage,
             )
+
             PAGE_DIALOG -> DialogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_SKELETON -> SkeletonPageAdvanced()
             PAGE_SPIN -> SpinPageAdvanced()
@@ -1118,6 +1124,7 @@ private fun buildSidebarLabelMap(options: List<NativeMenuNode>): Map<String, Str
                     labels[node.key as String] = node.label
                     collect(node.children)
                 }
+
                 is NativeMenuGroupOption -> collect(node.children)
                 else -> Unit
             }
@@ -1187,7 +1194,12 @@ private fun filterSidebarSearchEntries(
         val score = when {
             zh == trimmed || en == lower || label == lower || key == lower -> 0
             zh.startsWith(trimmed) || en.startsWith(lower) || compactCandidates.any { it.startsWith(compact) } -> 1
-            zh.contains(trimmed) || en.contains(lower) || label.contains(lower) || key.contains(lower) || compactCandidates.any { it.contains(compact) } -> 2
+            zh.contains(trimmed) || en.contains(lower) || label.contains(lower) || key.contains(lower) || compactCandidates.any {
+                it.contains(
+                    compact
+                )
+            } -> 2
+
             else -> null
         }
 
@@ -1445,10 +1457,22 @@ private fun OverviewPage() {
     DocSection(title = locale.demoMessage("demo.overview.foundation.title", fallback = "底层能力")) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OverviewLine("demo.overview.foundation.config", "NativeConfigProvider 作为主题、组件默认值与 locale 的统一入口。")
-                OverviewLine("demo.overview.foundation.theme", "palette / metrics / motion / component tokens 支持全局合并与局部覆盖。")
-                OverviewLine("demo.overview.foundation.i18n", "NativeUI 内置文案与 demo 项目文案分包加载，应用侧可以继续注册自己的 JSON 语言包。")
-                OverviewLine("demo.overview.foundation.interaction", "组件状态、动效、弹层、controller 命名已经按统一底座收敛。")
+                OverviewLine(
+                    "demo.overview.foundation.config",
+                    "NativeConfigProvider 作为主题、组件默认值与 locale 的统一入口。"
+                )
+                OverviewLine(
+                    "demo.overview.foundation.theme",
+                    "palette / metrics / motion / component tokens 支持全局合并与局部覆盖。"
+                )
+                OverviewLine(
+                    "demo.overview.foundation.i18n",
+                    "NativeUI 内置文案与 demo 项目文案分包加载，应用侧可以继续注册自己的 JSON 语言包。"
+                )
+                OverviewLine(
+                    "demo.overview.foundation.interaction",
+                    "组件状态、动效、弹层、controller 命名已经按统一底座收敛。"
+                )
             }
         }
     }
@@ -1456,9 +1480,18 @@ private fun OverviewPage() {
     DocSection(title = locale.demoMessage("demo.overview.demoI18n.title", fallback = "Demo 国际化")) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OverviewLine("demo.overview.demoI18n.runtime", "语言包使用 JSON + Unicode MessageFormat，在启动阶段动态载入。")
-                OverviewLine("demo.overview.demoI18n.scope", "nativeui 模块只保存组件默认文案；demo 模块保存文档、导航、示例与 API 文案。")
-                OverviewLine("demo.overview.demoI18n.switcher", "侧边栏语言切换会刷新导航、页面标题、示例标题、API 表头与 demo 页面文案。")
+                OverviewLine(
+                    "demo.overview.demoI18n.runtime",
+                    "语言包使用 JSON + Unicode MessageFormat，在启动阶段动态载入。"
+                )
+                OverviewLine(
+                    "demo.overview.demoI18n.scope",
+                    "nativeui 模块只保存组件默认文案；demo 模块保存文档、导航、示例与 API 文案。"
+                )
+                OverviewLine(
+                    "demo.overview.demoI18n.switcher",
+                    "侧边栏语言切换会刷新导航、页面标题、示例标题、API 表头与 demo 页面文案。"
+                )
             }
         }
     }
@@ -1466,8 +1499,14 @@ private fun OverviewPage() {
     DocSection(title = locale.demoMessage("demo.overview.scope.title", fallback = "已接入范围")) {
         SelectionContainer {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OverviewLine("demo.overview.scope.general", "通用：Avatar / Button / Divider / Dropdown / Icon / Typography")
-                OverviewLine("demo.overview.scope.input", "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Tags / Form / Input / Input Number / Mention / Radio / Rate / Select / Slider / Switch / Time Picker")
+                OverviewLine(
+                    "demo.overview.scope.general",
+                    "通用：Avatar / Button / Divider / Dropdown / Icon / Typography"
+                )
+                OverviewLine(
+                    "demo.overview.scope.input",
+                    "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Tags / Form / Input / Input Number / Mention / Radio / Rate / Select / Slider / Switch / Time Picker"
+                )
                 OverviewLine("demo.overview.scope.navigation", "导航：Menu / Tabs")
                 OverviewLine("demo.overview.scope.feedback", "反馈：Badge / Dialog / Message / Notification / Spin")
                 OverviewLine("demo.overview.scope.layout", "布局：Flex / Grid / Layout / Space / Split")

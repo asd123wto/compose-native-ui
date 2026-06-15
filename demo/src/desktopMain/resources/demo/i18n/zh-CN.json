@@ -1359,6 +1359,10 @@
       "time": {
         "title": "时间 Time",
         "subtitle": "Time 提供一些基本的时间格式化功能。"
+      },
+      "timeline": {
+        "title": "时间线 Timeline",
+        "subtitle": "这个世界有两个纬度：时间、事件。"
       }
     },
     "overview": {
@@ -5081,6 +5085,85 @@
       "samples": {
         "shanghai": "上海",
         "pittsburgh": "匹兹堡"
+      }
+    },
+    "timeline": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "展示不同类型、标题、内容、时间和虚线连接。"
+        },
+        "size": {
+          "title": "大小",
+          "description": "Timeline 支持 medium 和 large 两种官方尺寸。"
+        },
+        "itemPlacement": {
+          "title": "方向",
+          "description": "itemPlacement=Right 时，时间轴在右侧，内容右对齐。"
+        },
+        "horizontal": {
+          "title": "水平",
+          "description": "horizontal 会切换为横向时间线，宽内容可配合 Scrollbar。"
+        },
+        "customizeIcon": {
+          "title": "自定义图标",
+          "description": "通过 icon slot 自定义节点图标，也可以用 color 覆盖节点颜色。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.timeline 覆盖颜色、间距和尺寸 token。"
+        }
+      },
+      "apiSections": {
+        "props": "Timeline Props",
+        "item": "TimelineItem Props / Slots",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "horizontal": "是否使用水平时间线。",
+          "iconSize": "节点图标尺寸；未设置时跟随 size token。",
+          "itemPlacement": "垂直时间线的节点方向：Left 或 Right；水平模式下不生效。",
+          "size": "时间线尺寸；对齐 Naive 的 medium / large，Tiny 和 Small 按 Medium 视觉处理。",
+          "items": "数据驱动入口，适合从列表渲染时间线。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "item": {
+          "title": "节点标题；也可以使用 header slot。",
+          "content": "节点内容；也可以使用 defaultContent slot。",
+          "time": "节点时间或元信息；也可以使用 footer slot。",
+          "color": "自定义节点圆点边框或 icon 颜色。",
+          "lineType": "连接线类型：Default 或 Dashed。",
+          "type": "节点类型：Default、Success、Error、Warning、Info。",
+          "header": "自定义标题 slot，优先于 title。",
+          "icon": "自定义节点图标 slot。",
+          "footer": "自定义底部元信息 slot，优先于 time。",
+          "defaultContent": "自定义默认内容 slot，优先于 content。"
+        },
+        "usage": {
+          "dsl": "接近 Naive 父子结构的 Compose 声明入口。",
+          "tokens": "可覆盖标题、内容、meta、线条、类型色、字号、间距和图标尺寸。",
+          "nestedDebug": "Naive 的 nested-debug 属于调试 demo，常规文档不展示；需要嵌套时可在 defaultContent slot 内放另一个 NativeTimeline。",
+          "dom": "Naive 的 class/style 和 CSS 变量是 Web 能力，Compose 侧通过 modifier、slot 与主题 token 表达。",
+          "methods": "Timeline 没有事件、controller 或命令式方法。"
+        }
+      },
+      "samples": {
+        "ah": "啊",
+        "success": "成功",
+        "successWhere": "哪里成功",
+        "errorWhere": "哪里错误",
+        "failure": "哪里失败",
+        "warning": "警告",
+        "warningWhere": "哪里警告",
+        "info": "信息",
+        "yes": "是的",
+        "shipped": "已发布",
+        "shippedContent": "版本进入灰度环境。",
+        "review": "复核",
+        "reviewContent": "设计、交互与 API 文档同步检查。",
+        "observe": "观察",
+        "observeContent": "继续观察边界场景。"
       }
     },
     "statistic": {

@@ -574,6 +574,41 @@ data class NativeStatisticTokens(
 )
 
 @Immutable
+data class NativeTimelineToneTokens(
+    val circleBorder: Color,
+    val iconColor: Color,
+)
+
+@Immutable
+data class NativeTimelineTokens(
+    val defaultTone: NativeTimelineToneTokens,
+    val successTone: NativeTimelineToneTokens,
+    val errorTone: NativeTimelineToneTokens,
+    val warningTone: NativeTimelineToneTokens,
+    val infoTone: NativeTimelineToneTokens,
+    val titleTextColor: Color,
+    val contentTextColor: Color,
+    val metaTextColor: Color,
+    val lineColor: Color,
+    val titleFontWeight: Int,
+    val contentFontSize: TextUnit,
+    val titleFontSizeMedium: TextUnit,
+    val titleFontSizeLarge: TextUnit,
+    val iconSizeMedium: Dp,
+    val iconSizeLarge: Dp,
+    val titleMarginTopMedium: Dp,
+    val titleMarginTopLarge: Dp,
+    val titleMarginBottom: Dp,
+    val lineWidth: Dp,
+    val timelineGap: Dp,
+    val metaMarginTop: Dp,
+    val itemMarginBottom: Dp,
+    val horizontalItemPaddingEnd: Dp,
+    val horizontalContentGap: Dp,
+    val dashedInterval: Dp,
+)
+
+@Immutable
 data class NativeCollapseTokens(
     val textColor: Color,
     val dividerColor: Color,
@@ -757,6 +792,7 @@ data class NativeSemanticTokens(
     val thing: NativeThingTokens,
     val descriptions: NativeDescriptionsTokens,
     val statistic: NativeStatisticTokens,
+    val timeline: NativeTimelineTokens,
     val collapse: NativeCollapseTokens,
     val list: NativeListTokens,
     val badge: NativeBadgeTokens,

@@ -877,6 +877,43 @@ internal fun buildStatisticTokens(palette: NativePalette): NativeStatisticTokens
     )
 }
 
+private fun timelineTone(color: Color): NativeTimelineToneTokens {
+    return NativeTimelineToneTokens(
+        circleBorder = color,
+        iconColor = color,
+    )
+}
+
+internal fun buildTimelineTokens(palette: NativePalette): NativeTimelineTokens {
+    return NativeTimelineTokens(
+        defaultTone = timelineTone(palette.textDisabled),
+        successTone = timelineTone(palette.success),
+        errorTone = timelineTone(palette.error),
+        warningTone = timelineTone(palette.warning),
+        infoTone = timelineTone(palette.info),
+        titleTextColor = palette.text,
+        contentTextColor = palette.textMuted,
+        metaTextColor = palette.textDisabled,
+        lineColor = palette.border,
+        titleFontWeight = 600,
+        contentFontSize = 14.sp,
+        titleFontSizeMedium = 14.sp,
+        titleFontSizeLarge = 16.sp,
+        iconSizeMedium = 14.dp,
+        iconSizeLarge = 14.dp,
+        titleMarginTopMedium = 0.dp,
+        titleMarginTopLarge = (-2).dp,
+        titleMarginBottom = 6.dp,
+        lineWidth = 2.dp,
+        timelineGap = 12.dp,
+        metaMarginTop = 6.dp,
+        itemMarginBottom = 20.dp,
+        horizontalItemPaddingEnd = 40.dp,
+        horizontalContentGap = 12.dp,
+        dashedInterval = 10.dp,
+    )
+}
+
 internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
     return NativeCollapseTokens(
         textColor = palette.textMuted,
@@ -1092,6 +1129,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         thing = buildThingTokens(palette),
         descriptions = buildDescriptionsTokens(palette),
         statistic = buildStatisticTokens(palette),
+        timeline = buildTimelineTokens(palette),
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),

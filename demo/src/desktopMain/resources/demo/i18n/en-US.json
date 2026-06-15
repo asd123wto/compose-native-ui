@@ -5343,6 +5343,10 @@
       "time": {
         "title": "Time",
         "subtitle": "Time provides some basic formatting for time."
+      },
+      "timeline": {
+        "title": "Timeline",
+        "subtitle": "Time and event are the two dimensions of the world."
       }
     },
     "overview": {
@@ -5618,6 +5622,85 @@
       "samples": {
         "shanghai": "Shanghai",
         "pittsburgh": "Pittsburgh"
+      }
+    },
+    "timeline": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Shows different types, title, content, time and dashed connector lines."
+        },
+        "size": {
+          "title": "Size",
+          "description": "Timeline supports the official medium and large sizes."
+        },
+        "itemPlacement": {
+          "title": "Item Placement",
+          "description": "When itemPlacement=Right, the axis is on the right and content is right-aligned."
+        },
+        "horizontal": {
+          "title": "Horizontal",
+          "description": "horizontal switches the timeline to a horizontal layout; wide content can use Scrollbar."
+        },
+        "customizeIcon": {
+          "title": "Custom Icon",
+          "description": "Use the icon slot to customize node icons, and use color to override node color."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override colors, spacing and size tokens with NativeComponentThemeOverrides.timeline."
+        }
+      },
+      "apiSections": {
+        "props": "Timeline Props",
+        "item": "TimelineItem Props / Slots",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "horizontal": "Whether to use a horizontal timeline.",
+          "iconSize": "Node icon size. When unset, it follows the size token.",
+          "itemPlacement": "Axis placement for vertical timelines: Left or Right. It has no effect in horizontal mode.",
+          "size": "Timeline size. It aligns with Naive UI medium / large; Tiny and Small use the Medium visual treatment.",
+          "items": "Data-driven entry, suitable for rendering a timeline from a list.",
+          "modifier": "Compose layout modifier."
+        },
+        "item": {
+          "title": "Node title. You can also use the header slot.",
+          "content": "Node content. You can also use the defaultContent slot.",
+          "time": "Node time or metadata. You can also use the footer slot.",
+          "color": "Custom color for the node circle border or icon.",
+          "lineType": "Connector line type: Default or Dashed.",
+          "type": "Node type: Default, Success, Error, Warning or Info.",
+          "header": "Custom title slot. It has priority over title.",
+          "icon": "Custom node icon slot.",
+          "footer": "Custom footer metadata slot. It has priority over time.",
+          "defaultContent": "Custom default content slot. It has priority over content."
+        },
+        "usage": {
+          "dsl": "Compose declaration entry close to Naive UI's parent-child structure.",
+          "tokens": "Can override title, content, meta, line, type colors, font sizes, spacing and icon sizes.",
+          "nestedDebug": "Naive UI's nested-debug is a debug demo and is not shown in regular docs. Put another NativeTimeline in defaultContent when nesting is needed.",
+          "dom": "Naive UI class/style and CSS variables are Web capabilities. Compose uses modifier, slots and theme tokens instead.",
+          "methods": "Timeline has no events, controller or imperative methods."
+        }
+      },
+      "samples": {
+        "ah": "Ah",
+        "success": "Success",
+        "successWhere": "Where it succeeded",
+        "errorWhere": "Where it failed",
+        "failure": "Where it failed",
+        "warning": "Warning",
+        "warningWhere": "Where to warn",
+        "info": "Info",
+        "yes": "Yes",
+        "shipped": "Shipped",
+        "shippedContent": "The release entered the canary environment.",
+        "review": "Review",
+        "reviewContent": "Design, interaction and API docs were checked together.",
+        "observe": "Observe",
+        "observeContent": "Keep watching the edge cases."
       }
     },
     "statistic": {
