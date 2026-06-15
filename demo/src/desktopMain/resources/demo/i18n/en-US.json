@@ -4899,6 +4899,98 @@
         "goHomeMessage": "Mock navigation to the home page"
       }
     },
+    "list": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "A regular list with header, footer, prefix and suffix."
+        },
+        "hoverable": {
+          "title": "Hoverable",
+          "description": "hoverable provides the hover background, clickable provides pointer styling, and item onClick handles business actions."
+        },
+        "border": {
+          "title": "Border",
+          "description": "bordered adds an outer border and horizontal padding to items, header and footer."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override colors, radius, spacing and font size through NativeComponentThemeOverrides.list."
+        }
+      },
+      "apiSections": {
+        "props": "List Props",
+        "usage": "ListItem / Slots / Theme"
+      },
+      "api": {
+        "props": {
+          "items": "Recommended data-driven entry. Each item describes prefix, suffix, content and onClick.",
+          "size": "List size. Compose also supports Tiny to stay consistent with the NativeUI size system.",
+          "bordered": "Whether to show the outer border.",
+          "clickable": "Whether list items show clickable pointer styling. It does not trigger clicks by itself; use item onClick for business actions.",
+          "hoverable": "Whether list items show a hover background.",
+          "showDivider": "Whether to show dividers between list items.",
+          "header": "List header slot.",
+          "footer": "List footer slot.",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "itemKey": "Stable item key, mainly used to remember interaction state.",
+          "itemOnClick": "List item click callback. Only items with onClick respond to clicks.",
+          "itemPrefix": "Leading content of the list item.",
+          "itemSuffix": "Trailing content of the list item.",
+          "itemContent": "Main content of the list item.",
+          "dsl": "Convenience DSL for declaring static lists directly in Compose.",
+          "tokens": "Override text, background, hover color, border, radius, padding and font-size tokens.",
+          "thing": "List's official demos use Thing. Compose can now use NativeThing directly for title, description, avatar, actions and extra content.",
+          "methods": "List has no imperative methods."
+        }
+      }
+    },
+    "thing": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Thing provides many slots for customization."
+        },
+        "indent": {
+          "title": "Content Indented",
+          "description": "Content can be indented after the avatar."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override text, title and spacing through NativeComponentThemeOverrides.thing."
+        }
+      },
+      "apiSections": {
+        "props": "Thing Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "contentIndented": "Whether to enable content indentation. When enabled, avatar stays on the left and header, description, content, footer and action stay on the right.",
+          "title": "Title text. Use the header slot for custom content.",
+          "titleExtra": "Extra content on the right side of the title. Use the headerExtra slot for custom content.",
+          "description": "Description text. Use descriptionContent for custom content.",
+          "content": "Content text. Use defaultContent for custom content.",
+          "descriptionModifier": "Description area modifier, the Compose mapping for description-style / description-class.",
+          "contentModifier": "Content area modifier, the Compose mapping for content-style / content-class.",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "avatar": "Avatar area slot, usually NativeAvatar or an icon.",
+          "header": "Header title slot. It has priority over title.",
+          "headerExtra": "Header extra slot. It has priority over titleExtra.",
+          "descriptionContent": "Description area slot. It has priority over description.",
+          "defaultContent": "Content area slot. It has priority over content.",
+          "footer": "Footer area slot.",
+          "action": "Action area slot.",
+          "tokens": "Override title color, text color, font size, title weight and section spacing.",
+          "dom": "These are Naive DOM class/style capabilities. Compose uses descriptionModifier, contentModifier, slots and theme tokens instead.",
+          "methods": "Thing has no controller or imperative methods."
+        }
+      }
+    },
     "divider": {
       "demos": {
         "basic": {
@@ -4963,6 +5055,14 @@
       "card": {
         "title": "Card",
         "subtitle": "Put something inside."
+      },
+      "list": {
+        "title": "List",
+        "subtitle": "Making a list look elegant is surprisingly hard, but we still need one."
+      },
+      "thing": {
+        "title": "Thing",
+        "subtitle": "When you want to describe a thing, use Thing."
       },
       "avatar": {
         "title": "Avatar",

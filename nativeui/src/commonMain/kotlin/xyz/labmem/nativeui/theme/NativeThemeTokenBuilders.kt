@@ -1,6 +1,7 @@
 package xyz.labmem.nativeui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -806,6 +807,20 @@ internal fun buildDividerTokens(palette: NativePalette): NativeDividerTokens {
     )
 }
 
+internal fun buildThingTokens(palette: NativePalette): NativeThingTokens {
+    return NativeThingTokens(
+        textColor = palette.textMuted,
+        titleTextColor = palette.text,
+        titleFontWeight = 600,
+        fontSize = 14.sp,
+        titleFontSize = 16.sp,
+        avatarMarginEnd = 12.dp,
+        avatarMarginTop = 2.dp,
+        headerToDescriptionGap = 4.dp,
+        sectionMarginTop = 12.dp,
+    )
+}
+
 internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
     return NativeCollapseTokens(
         textColor = palette.textMuted,
@@ -823,6 +838,27 @@ internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
         nestedIndent = 32.dp,
         arrowSize = 18.dp,
         arrowGap = 4.dp,
+    )
+}
+
+internal fun buildListTokens(palette: NativePalette): NativeListTokens {
+    return NativeListTokens(
+        textColor = palette.textMuted,
+        color = palette.card,
+        colorHover = if (palette.isDark) {
+            Color.White.copy(alpha = 0.09f).compositeOver(palette.card)
+        } else {
+            Color(0xFFF3F3F5)
+        },
+        borderColor = palette.border,
+        borderRadius = 3.dp,
+        fontSize = 14.sp,
+        itemPaddingVertical = 12.dp,
+        itemPaddingHorizontal = 20.dp,
+        headerFooterPaddingVertical = 12.dp,
+        prefixMarginEnd = 20.dp,
+        suffixMarginStart = 20.dp,
+        dividerWidth = 1.dp,
     )
 }
 
@@ -997,7 +1033,9 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         skeleton = buildSkeletonTokens(palette),
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),
+        thing = buildThingTokens(palette),
         collapse = buildCollapseTokens(palette),
+        list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),
         alert = buildAlertTokens(palette),
         typography = buildTypographyTokens(palette),

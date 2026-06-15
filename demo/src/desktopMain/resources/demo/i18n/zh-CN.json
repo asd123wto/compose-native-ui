@@ -915,6 +915,98 @@
         "goHomeMessage": "模拟跳转到主页"
       }
     },
+    "list": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "带 header、footer、prefix 和 suffix 的普通列表。"
+        },
+        "hoverable": {
+          "title": "可悬浮",
+          "description": "hoverable 提供悬浮背景，clickable 提供指针样式；业务点击放在 item 的 onClick。"
+        },
+        "border": {
+          "title": "边框",
+          "description": "bordered 会添加外边框，并给列表项与头尾区域增加水平 padding。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.list 覆盖颜色、圆角、间距和字号。"
+        }
+      },
+      "apiSections": {
+        "props": "List Props",
+        "usage": "ListItem / Slots / Theme"
+      },
+      "api": {
+        "props": {
+          "items": "推荐的数据驱动入口，每项描述 prefix、suffix、content 和 onClick。",
+          "size": "列表尺寸；Compose 侧额外支持 Tiny，以便和其他 NativeUI 组件尺寸系统一致。",
+          "bordered": "是否显示外边框。",
+          "clickable": "列表项是否显示可点击指针样式；不会自动触发点击，业务动作使用 item 的 onClick。",
+          "hoverable": "列表项是否有悬浮背景。",
+          "showDivider": "是否显示列表项之间的分割线。",
+          "header": "列表头部 slot。",
+          "footer": "列表底部 slot。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "usage": {
+          "itemKey": "列表项稳定 key，主要用于交互状态记忆。",
+          "itemOnClick": "列表项点击回调；只有提供 onClick 的条目才会响应点击。",
+          "itemPrefix": "列表项首部内容。",
+          "itemSuffix": "列表项尾部内容。",
+          "itemContent": "列表项主内容。",
+          "dsl": "便利用法，适合直接在 Compose 中声明静态列表。",
+          "tokens": "可覆盖文字、背景、悬浮色、边框、圆角、padding 和字号 token。",
+          "thing": "List 官方示例使用 Thing；Compose 侧可直接用 NativeThing 组合标题、描述、头像、操作和附加信息。",
+          "methods": "List 没有命令式方法。"
+        }
+      }
+    },
+    "thing": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "Thing 提供了很多 slot 来定制。"
+        },
+        "indent": {
+          "title": "内容缩进",
+          "description": "内容可以缩进到头像旁边。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.thing 覆盖文字、标题和间距。"
+        }
+      },
+      "apiSections": {
+        "props": "Thing Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "contentIndented": "是否启用内容缩进；开启后 avatar 位于根布局左侧，header、description、content、footer 和 action 在右侧。",
+          "title": "标题文本；也可以使用 header slot 自定义。",
+          "titleExtra": "标题右侧附加信息；也可以使用 headerExtra slot 自定义。",
+          "description": "描述文本；也可以使用 descriptionContent slot 自定义。",
+          "content": "内容文本；也可以使用 defaultContent slot 自定义。",
+          "descriptionModifier": "描述区域修饰符，对应 description-style / description-class 的 Compose 表达。",
+          "contentModifier": "内容区域修饰符，对应 content-style / content-class 的 Compose 表达。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "usage": {
+          "avatar": "头像区域 slot，通常放 NativeAvatar 或图标。",
+          "header": "头部标题 slot；优先级高于 title。",
+          "headerExtra": "头部附加区域 slot；优先级高于 titleExtra。",
+          "descriptionContent": "描述区域 slot；优先级高于 description。",
+          "defaultContent": "内容区域 slot；优先级高于 content。",
+          "footer": "尾部区域 slot。",
+          "action": "操作区域 slot。",
+          "tokens": "可覆盖标题色、正文色、字号、标题字重和各区域间距。",
+          "dom": "这些是 Naive 的 DOM class/style 能力；Compose 侧使用 descriptionModifier、contentModifier、slot 和主题 token 表达。",
+          "methods": "Thing 没有 controller 或命令式方法。"
+        }
+      }
+    },
     "divider": {
       "demos": {
         "basic": {
@@ -979,6 +1071,14 @@
       "card": {
         "title": "卡片 Card",
         "subtitle": "放点东西进去。"
+      },
+      "list": {
+        "title": "列表 List",
+        "subtitle": "想让列表看起来优雅真的挺难的。但是也不能不做这个组件啊。"
+      },
+      "thing": {
+        "title": "东西 Thing",
+        "subtitle": "当你想要描述一个东西，使用 Thing。"
       },
       "avatar": {
         "title": "头像 Avatar",

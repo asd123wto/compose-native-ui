@@ -70,6 +70,8 @@ private const val PAGE_TRANSFER = "transfer"
 private const val PAGE_TREE_SELECT = "tree-select"
 private const val PAGE_UPLOAD = "upload"
 private const val PAGE_IMAGE = "image"
+private const val PAGE_LIST = "list"
+private const val PAGE_THING = "thing"
 private const val PAGE_SWITCH = "switch"
 private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_RADIO = "radio"
@@ -152,13 +154,13 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_EMPTY, "空状态 Empty"),
             sidebarMenuItem("equation", "公式 Equation", available = false),
             sidebarMenuItem(PAGE_IMAGE, "图像 Image"),
-            sidebarMenuItem("list", "列表 List", available = false),
+            sidebarMenuItem(PAGE_LIST, "列表 List"),
             sidebarMenuItem("log", "日志 Log", available = false),
             sidebarMenuItem("number-animation", "数字动画 Number Animation", available = false),
             sidebarMenuItem("qr-code", "二维码 QR Code", available = false),
             sidebarMenuItem("statistic", "统计数据 Statistic", available = false),
             sidebarMenuItem("table", "表格 Table", available = false),
-            sidebarMenuItem("thing", "东西 Thing", available = false),
+            sidebarMenuItem(PAGE_THING, "东西 Thing"),
             sidebarMenuItem("time", "时间 Time", available = false),
             sidebarMenuItem("timeline", "时间线 Timeline", available = false),
             sidebarMenuItem(PAGE_TREE, "树 Tree"),
@@ -1021,6 +1023,8 @@ private fun RenderDocPage(
                 notificationHostState = notificationHostState,
             )
             PAGE_IMAGE -> ImagePageAdvanced(onPushMessage = onPushMessage)
+            PAGE_LIST -> ListPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_THING -> ThingPageAdvanced()
             PAGE_SWITCH -> SwitchPageAdvanced()
             PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RADIO -> RadioPageAdvanced()
