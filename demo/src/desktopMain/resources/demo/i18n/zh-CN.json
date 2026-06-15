@@ -1339,6 +1339,14 @@
       "virtual-list": {
         "title": "虚拟列表 Virtual List",
         "subtitle": "当谈到虚拟列表时，能让你感觉列表像是无限长的，但实际上它只是在偷偷隐藏那些不可见的元素。"
+      },
+      "descriptions": {
+        "title": "描述 Descriptions",
+        "subtitle": "简单地列出信息。"
+      },
+      "statistic": {
+        "title": "统计数据 Statistic",
+        "subtitle": "和它看起来一样简单。"
       }
     },
     "overview": {
@@ -4825,6 +4833,117 @@
       "bfc4f73f": "悬浮离开后关闭前的延迟，单位毫秒。",
       "3b425f11": "Hover 触发时，鼠标移入提示面板后是否保持显示。",
       "a44f6b9f": "当内部触发器改变显示状态时触发；Manual 由外部 show 控制。"
+    },
+    "descriptions": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "最基础的信息描述列表。"
+        },
+        "columns": {
+          "title": "列数",
+          "description": "可以通过列数控制每行显示的内容数量。"
+        },
+        "span": {
+          "title": "跨度",
+          "description": "每个描述项都可以设定跨度。"
+        },
+        "placement": {
+          "title": "标签位置",
+          "description": "标签位置可以在 top 或 left。"
+        },
+        "bordered": {
+          "title": "边框",
+          "description": "信息较多或者存在多行内容时，可以启用 bordered。"
+        },
+        "size": {
+          "title": "尺寸",
+          "description": "支持 small、medium、large 三种尺寸。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.descriptions 覆盖表头、内容、边框和间距。"
+        }
+      },
+      "apiSections": {
+        "props": "Descriptions Props",
+        "item": "DescriptionItem Props / Slots",
+        "usage": "Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "bordered": "是否显示边框。",
+          "columns": "总列数；对应 Naive 的 column。",
+          "column": "兼容 Naive columns / column 过渡语义；传入后优先于 columns。",
+          "labelPlacement": "标签显示位置，支持 Top 与 Left。",
+          "labelAlign": "表头标签对齐方式，支持 Left、Center、Right。",
+          "separator": "分隔符；仅在 labelPlacement = Left 且 bordered = false 时显示。",
+          "size": "尺寸；Tiny 会按 Small 处理，因为 Naive Descriptions 只有 small / medium / large。",
+          "title": "标题文本；也可以使用 header slot 自定义。",
+          "modifier": "Compose 布局修饰符。",
+          "labelModifier": "所有 label 的修饰符，对应 label-style / label-class 的 Compose 表达。",
+          "contentModifier": "所有内容单元格的修饰符，对应 content-style / content-class 的 Compose 表达。",
+          "items": "受控数据入口；也可以使用 DSL item(...) 写法。"
+        },
+        "item": {
+          "label": "描述项标签文本；也可以使用 labelContent slot。",
+          "span": "描述项所占列数。",
+          "labelModifier": "当前描述项 label 修饰符。",
+          "contentModifier": "当前描述项内容修饰符。",
+          "labelContent": "自定义 label slot；优先级高于 label。",
+          "content": "描述项内容 slot。"
+        },
+        "usage": {
+          "tokens": "可覆盖标题色、表头色、内容色、边框、字号、padding 和圆角。",
+          "dom": "这些是 Naive 的 DOM class/style 能力；Compose 侧使用 Modifier、slot 和主题 token 表达。",
+          "slots": "分别对应 Descriptions header、DescriptionItem label 和 default slots。",
+          "methods": "Descriptions 没有 controller 或命令式方法。"
+        }
+      }
+    },
+    "statistic": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "展示 label、value、prefix、suffix 和默认值 slot。"
+        },
+        "tabular": {
+          "title": "等宽数字",
+          "description": "开启 tabularNums 后，数字会使用等宽特性，适合仪表盘或实时数值。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.statistic 覆盖标签和值的颜色、字号和间距。"
+        }
+      },
+      "apiSections": {
+        "props": "Statistic Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "label": "展示的 label 信息；也可以使用 labelContent slot。",
+          "value": "统计数据的值；Compose 参数类型为 Any? 是为了兼容 Kotlin 数字类型，推荐传 String 或 Number。设置后优先于 content slot。",
+          "tabularNums": "是否让数字等宽；Compose 侧通过 fontFeatureSettings = \"tnum\" 表达。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "usage": {
+          "labelContent": "自定义 label slot；优先级高于 label。",
+          "content": "值的默认 slot；仅在 value == null 时渲染。",
+          "prefix": "值的前缀 slot，通常放图标或单位。",
+          "suffix": "值的后缀 slot。",
+          "tokens": "可覆盖 label/value/prefix/suffix 的颜色、字号、字重和间距。",
+          "methods": "Statistic 没有事件、controller 或命令式方法。"
+        }
+      },
+      "samples": {
+        "statistic": "统计数据",
+        "activeUsers": "活跃用户",
+        "notEnabled": "未开启",
+        "tabularEnabled": "开启等宽数字",
+        "completionRate": "完成率",
+        "saved": "已保存"
+      }
     }
   }
 }

@@ -5323,6 +5323,14 @@
       "virtual-list": {
         "title": "Virtual List",
         "subtitle": "A virtual list can feel infinitely long, while in fact it quietly hides the invisible elements."
+      },
+      "descriptions": {
+        "title": "Descriptions",
+        "subtitle": "Display items of content easily."
+      },
+      "statistic": {
+        "title": "Statistic",
+        "subtitle": "As simple as it looks."
       }
     },
     "overview": {
@@ -5362,6 +5370,117 @@
       "subtitle": "This component is not implemented yet; the menu entry is reserved.",
       "placeholder": "This page is a documentation placeholder.",
       "detail": "The component implementation, demos and API table will be added later."
+    },
+    "descriptions": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "The basic information description list."
+        },
+        "columns": {
+          "title": "Columns",
+          "description": "Adjust how many description items are shown per row."
+        },
+        "span": {
+          "title": "Span",
+          "description": "Each description item can define its column span."
+        },
+        "placement": {
+          "title": "Label Placement",
+          "description": "Labels can be placed on top or on the left."
+        },
+        "bordered": {
+          "title": "Bordered",
+          "description": "Enable bordered when the content has many or multiline fields."
+        },
+        "size": {
+          "title": "Size",
+          "description": "Descriptions supports small, medium and large sizes."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Use NativeComponentThemeOverrides.descriptions to override headers, content, borders and spacing."
+        }
+      },
+      "apiSections": {
+        "props": "Descriptions Props",
+        "item": "DescriptionItem Props / Slots",
+        "usage": "Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "bordered": "Whether to display borders.",
+          "columns": "Total columns; maps to Naive UI column.",
+          "column": "Compatibility alias for Naive UI columns / column transition semantics; takes precedence over columns when set.",
+          "labelPlacement": "Label placement, Top or Left.",
+          "labelAlign": "Header label alignment: Left, Center or Right.",
+          "separator": "Separator. It is shown only when labelPlacement = Left and bordered = false.",
+          "size": "Size. Tiny is treated as Small because Naive UI Descriptions only has small / medium / large.",
+          "title": "Title text. Use the header slot for custom header content.",
+          "modifier": "Compose layout modifier.",
+          "labelModifier": "Modifier applied to all labels; Compose replacement for label-style / label-class.",
+          "contentModifier": "Modifier applied to all content cells; Compose replacement for content-style / content-class.",
+          "items": "Controlled data entry. The DSL item(...) form is also available."
+        },
+        "item": {
+          "label": "Item label text. Use labelContent for a custom label slot.",
+          "span": "Column span of the item.",
+          "labelModifier": "Modifier applied to the current item label.",
+          "contentModifier": "Modifier applied to the current item content.",
+          "labelContent": "Custom label slot. It takes precedence over label.",
+          "content": "Item content slot."
+        },
+        "usage": {
+          "tokens": "Override title color, header color, content color, border, font size, padding and radius.",
+          "dom": "These are Naive UI DOM class/style APIs. Compose uses Modifier, slots and theme tokens instead.",
+          "slots": "Maps to Descriptions header, DescriptionItem label and default slots.",
+          "methods": "Descriptions has no controller or imperative methods."
+        }
+      }
+    },
+    "statistic": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Shows label, value, prefix, suffix and the default value slot."
+        },
+        "tabular": {
+          "title": "Tabular Numbers",
+          "description": "Enable tabularNums to use tabular number glyphs, useful for dashboards or live values."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Use NativeComponentThemeOverrides.statistic to override label/value colors, font sizes and spacing."
+        }
+      },
+      "apiSections": {
+        "props": "Statistic Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "label": "Label text. Use labelContent for a custom label slot.",
+          "value": "Statistic value. The Compose parameter is Any? to accept Kotlin numeric types, but String or Number is recommended. It takes precedence over the content slot.",
+          "tabularNums": "Whether to make numbers the same width. Compose maps it to fontFeatureSettings = \"tnum\".",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "labelContent": "Custom label slot. It takes precedence over label.",
+          "content": "Default value slot. Rendered only when value == null.",
+          "prefix": "Value prefix slot, usually an icon or unit.",
+          "suffix": "Value suffix slot.",
+          "tokens": "Override label/value/prefix/suffix colors, font sizes, font weights and spacing.",
+          "methods": "Statistic has no events, controller or imperative methods."
+        }
+      },
+      "samples": {
+        "statistic": "Statistic",
+        "activeUsers": "Active Users",
+        "notEnabled": "Off",
+        "tabularEnabled": "Tabular Numbers",
+        "completionRate": "Completion Rate",
+        "saved": "Saved"
+      }
     }
   }
 }

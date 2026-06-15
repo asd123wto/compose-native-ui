@@ -524,6 +524,56 @@ data class NativeThingTokens(
 )
 
 @Immutable
+data class NativeDescriptionsTokens(
+    val titleTextColor: Color,
+    val thTextColor: Color,
+    val tdTextColor: Color,
+    val thColor: Color,
+    val tdColor: Color,
+    val borderColor: Color,
+    val borderRadius: Dp,
+    val thFontWeight: Int,
+    val borderedThFontWeight: Int,
+    val fontSizeSmall: TextUnit,
+    val fontSizeMedium: TextUnit,
+    val fontSizeLarge: TextUnit,
+    val titleFontSize: TextUnit,
+    val lineHeight: TextUnit,
+    val headerMarginBottom: Dp,
+    val separatorMarginStart: Dp,
+    val separatorMarginEnd: Dp,
+    val inlineLabelMarginEnd: Dp,
+    val paddingSmall: Dp,
+    val paddingMedium: Dp,
+    val paddingLarge: Dp,
+    val contentPaddingBottomSmall: Dp,
+    val contentPaddingBottomMedium: Dp,
+    val contentPaddingBottomLarge: Dp,
+    val borderedPaddingVerticalSmall: Dp,
+    val borderedPaddingHorizontalSmall: Dp,
+    val borderedPaddingVerticalMedium: Dp,
+    val borderedPaddingHorizontalMedium: Dp,
+    val borderedPaddingVerticalLarge: Dp,
+    val borderedPaddingHorizontalLarge: Dp,
+    val borderWidth: Dp,
+)
+
+@Immutable
+data class NativeStatisticTokens(
+    val labelTextColor: Color,
+    val valueTextColor: Color,
+    val valuePrefixTextColor: Color,
+    val valueSuffixTextColor: Color,
+    val labelFontSize: TextUnit,
+    val valueFontSize: TextUnit,
+    val labelFontWeight: Int,
+    val valueFontWeight: Int,
+    val valueMarginTop: Dp,
+    val prefixMarginEnd: Dp,
+    val suffixMarginStart: Dp,
+)
+
+@Immutable
 data class NativeCollapseTokens(
     val textColor: Color,
     val dividerColor: Color,
@@ -705,6 +755,8 @@ data class NativeSemanticTokens(
     val avatar: NativeAvatarTokens,
     val divider: NativeDividerTokens,
     val thing: NativeThingTokens,
+    val descriptions: NativeDescriptionsTokens,
+    val statistic: NativeStatisticTokens,
     val collapse: NativeCollapseTokens,
     val list: NativeListTokens,
     val badge: NativeBadgeTokens,

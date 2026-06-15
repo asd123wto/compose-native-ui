@@ -821,6 +821,62 @@ internal fun buildThingTokens(palette: NativePalette): NativeThingTokens {
     )
 }
 
+internal fun buildDescriptionsTokens(palette: NativePalette): NativeDescriptionsTokens {
+    return NativeDescriptionsTokens(
+        titleTextColor = palette.text,
+        thTextColor = palette.text,
+        tdTextColor = palette.textMuted,
+        thColor = if (palette.isDark) {
+            Color.White.copy(alpha = 0.06f).compositeOver(palette.card)
+        } else {
+            palette.cardAlt
+        },
+        tdColor = palette.card,
+        borderColor = palette.border,
+        borderRadius = 3.dp,
+        thFontWeight = 600,
+        borderedThFontWeight = 400,
+        fontSizeSmall = 14.sp,
+        fontSizeMedium = 14.sp,
+        fontSizeLarge = 15.sp,
+        titleFontSize = 18.sp,
+        lineHeight = 1.6.em,
+        headerMarginBottom = 16.dp,
+        separatorMarginStart = 2.dp,
+        separatorMarginEnd = 8.dp,
+        inlineLabelMarginEnd = 14.dp,
+        paddingSmall = 0.dp,
+        paddingMedium = 0.dp,
+        paddingLarge = 0.dp,
+        contentPaddingBottomSmall = 8.dp,
+        contentPaddingBottomMedium = 12.dp,
+        contentPaddingBottomLarge = 16.dp,
+        borderedPaddingVerticalSmall = 8.dp,
+        borderedPaddingHorizontalSmall = 12.dp,
+        borderedPaddingVerticalMedium = 12.dp,
+        borderedPaddingHorizontalMedium = 16.dp,
+        borderedPaddingVerticalLarge = 16.dp,
+        borderedPaddingHorizontalLarge = 24.dp,
+        borderWidth = 1.dp,
+    )
+}
+
+internal fun buildStatisticTokens(palette: NativePalette): NativeStatisticTokens {
+    return NativeStatisticTokens(
+        labelTextColor = palette.textDisabled,
+        valueTextColor = palette.textMuted,
+        valuePrefixTextColor = palette.textMuted,
+        valueSuffixTextColor = palette.textMuted,
+        labelFontSize = 14.sp,
+        valueFontSize = 24.sp,
+        labelFontWeight = 400,
+        valueFontWeight = 400,
+        valueMarginTop = 4.dp,
+        prefixMarginEnd = 4.dp,
+        suffixMarginStart = 4.dp,
+    )
+}
+
 internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
     return NativeCollapseTokens(
         textColor = palette.textMuted,
@@ -1034,6 +1090,8 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),
         thing = buildThingTokens(palette),
+        descriptions = buildDescriptionsTokens(palette),
+        statistic = buildStatisticTokens(palette),
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),
