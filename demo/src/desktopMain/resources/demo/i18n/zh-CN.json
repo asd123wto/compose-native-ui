@@ -1344,9 +1344,21 @@
         "title": "描述 Descriptions",
         "subtitle": "简单地列出信息。"
       },
+      "countdown": {
+        "title": "倒计时 Countdown",
+        "subtitle": "每过一秒，就会少一秒。"
+      },
+      "number-animation": {
+        "title": "数字动画 Number Animation",
+        "subtitle": "这个动画，那么有科技感，快请到我们的大屏上来。"
+      },
       "statistic": {
         "title": "统计数据 Statistic",
         "subtitle": "和它看起来一样简单。"
+      },
+      "time": {
+        "title": "时间 Time",
+        "subtitle": "Time 提供一些基本的时间格式化功能。"
       }
     },
     "overview": {
@@ -4899,6 +4911,176 @@
           "slots": "分别对应 Descriptions header、DescriptionItem label 和 default slots。",
           "methods": "Descriptions 没有 controller 或命令式方法。"
         }
+      }
+    },
+    "countdown": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "一个字符串而已。"
+        },
+        "precision": {
+          "title": "精度",
+          "description": "知道的太多对你没有好处。"
+        },
+        "render": {
+          "title": "自定义倒计时",
+          "description": "通过 render 自定义时间字符串，并放进 Statistic 的默认值 slot。"
+        },
+        "reset": {
+          "title": "重置",
+          "description": "通过 controller.reset() 重新开始倒计时。"
+        },
+        "finish": {
+          "title": "完成回调",
+          "description": "倒计时结束时触发 onFinish；reset 后可以再次触发。"
+        }
+      },
+      "apiSections": {
+        "props": "Countdown Props",
+        "usage": "Methods / Types / Differences"
+      },
+      "api": {
+        "props": {
+          "duration": "倒计时持续时间，单位毫秒。对齐 Naive UI 的非响应式语义：改变 duration 会重置当前倒计时。",
+          "active": "是否处于计时状态；切到 false 会暂停，切回 true 会从暂停点继续。",
+          "precision": "秒的小数精度；Compose 侧会限制到 0..3。",
+          "controller": "倒计时控制器，当前提供 reset()。",
+          "tabularNums": "是否使用等宽数字特性；默认开启，便于倒计时不抖动。",
+          "render": "自定义时间字符串渲染函数，对应 Naive UI render prop。",
+          "content": "自定义时间内容 slot；优先用于需要图标、颜色或多段内容的 Compose 场景。",
+          "onFinish": "倒计时结束回调；一次倒计时只触发一次，reset 后可再次触发。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "usage": {
+          "reset": "重置倒计时，等价于 Naive UI 暴露的 reset method。",
+          "timeInfo": "render 回调收到的时间信息；hours 是总小时数，不会按天取余。",
+          "statistic": "Countdown 没有独立视觉 token；需要 label、prefix 或 suffix 时推荐组合 NativeStatistic。",
+          "durationReactive": "Naive UI 文档写明 duration 非响应式；Compose 侧没有 DOM ref 限制，duration 改变会按新值重置倒计时。"
+        }
+      },
+      "samples": {
+        "statisticLabel": "大哥你玩技术，玩它有啥用啊",
+        "reset": "重置",
+        "finishCount": "完成次数：{count}"
+      }
+    },
+    "numberAnimation": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "组合 Statistic 展示一个可重新播放的数字动画。"
+        },
+        "precision": {
+          "title": "精度",
+          "description": "使用 precision 设定精度。"
+        },
+        "separator": {
+          "title": "分隔符",
+          "description": "欢乐豆太多的时候容易数不清有几位。"
+        },
+        "intl": {
+          "title": "国际化",
+          "description": "使用 locale 设定数字分隔符和小数点语言。"
+        },
+        "finish": {
+          "title": "结束的回调",
+          "description": "动画完成时触发 onFinish。"
+        }
+      },
+      "apiSections": {
+        "props": "NumberAnimation Props",
+        "usage": "Methods / Formatting / Differences"
+      },
+      "api": {
+        "props": {
+          "from": "数值动画起始值。",
+          "to": "数值动画目标值。",
+          "active": "是否自动播放动画；false 时停在 from，使用 controller.play() 手动播放。",
+          "duration": "动画持续时间，单位毫秒；源码默认值为 2000ms。",
+          "precision": "保留小数点后几位。",
+          "showSeparator": "是否显示千分位分隔符。",
+          "locale": "数字格式化语言，例如 ru-RU；为 null 时使用 JVM 默认 Locale。",
+          "controller": "数字动画控制器，当前提供 play()。",
+          "tabularNums": "是否使用等宽数字特性，避免动画过程数字宽度跳动。",
+          "onFinish": "动画结束回调。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "usage": {
+          "play": "播放动画，对应 Naive UI 暴露的 play method。",
+          "format": "公共格式化函数，便于测试或在自定义组合里复用。",
+          "statistic": "Number Animation 没有独立视觉 token；需要 label、prefix、suffix 时推荐组合 NativeStatistic。",
+          "locale": "Naive UI 使用浏览器 Intl；Compose Desktop 使用 JVM Locale / NumberFormat，极少数 locale 的细节可能随 JDK 数据而不同。",
+          "durationDefault": "Naive 源码默认 duration 为 2000ms，demo-entry 表格写 3000ms；Compose 侧按源码实现。"
+        }
+      },
+      "samples": {
+        "processed": "你一共处理了",
+        "messages": "条群消息",
+        "encouragement": "花时间、花精力、花心思，愿你每一份努力都不负所望",
+        "play": "播放",
+        "target": "一个小目标",
+        "russian": "你可能不知道俄语的小数点是逗号",
+        "finishLabel": "完成之后发个消息",
+        "start": "开始",
+        "finished": "Finished"
+      }
+    },
+    "time": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "传入毫秒时间戳或 Date 对应的毫秒值。"
+        },
+        "type": {
+          "title": "类型",
+          "description": "date、datetime 或 relative。"
+        },
+        "format": {
+          "title": "格式化",
+          "description": "使用格式化字符串控制输出。"
+        },
+        "relative": {
+          "title": "相对时间",
+          "description": "使用 strict 距离格式化相对时间。"
+        },
+        "unix": {
+          "title": "Unix 时间戳",
+          "description": "使用 unix=true 时，time 和 to 按秒级 Unix 时间戳解析。"
+        },
+        "timezone": {
+          "title": "时区",
+          "description": "通过 timeZone 使用 IANA 时区格式化当前时间。"
+        }
+      },
+      "apiSections": {
+        "props": "Time Props",
+        "usage": "Formatting / Differences"
+      },
+      "api": {
+        "props": {
+          "time": "时间；默认使用组件组合时刻的当前时间。非 unix 模式下单位是毫秒。",
+          "to": "相对时间目标；默认使用组件组合时刻的当前时间。非 unix 模式下单位是毫秒。",
+          "type": "时间类型：Date、Datetime 或 Relative。",
+          "unix": "是否把 time / to 当成秒级 Unix 时间戳。",
+          "format": "格式化字符串；覆盖 type 的 date / datetime 默认格式。",
+          "timeZone": "格式化值时使用的 IANA 时区，例如 Asia/Shanghai、America/New_York、UTC。",
+          "text": "Naive 的 DOM 渲染差异参数；Compose 没有 <time> 标签，保留为兼容 no-op。",
+          "localeTag": "格式化和相对时间文案语言；默认跟随当前 NativeTheme locale。",
+          "style": "文本样式。",
+          "modifier": "Compose 布局修饰符。"
+        },
+        "usage": {
+          "formatHelper": "公共格式化函数，便于测试或在非 Composable 组合里复用。",
+          "dateFns": "Naive UI 使用 date-fns format；Compose 侧支持 demo 常用 token，并映射到 JVM DateTimeFormatter。复杂 date-fns token 需要按 JVM 格式写法调整。",
+          "relative": "Naive 使用 date-fns formatDistanceStrict；Compose 侧提供年、月、日、小时、分钟、秒的 strict 距离和中英文后缀。",
+          "methods": "Time 没有事件、controller 或命令式方法。",
+          "tokens": "Time 没有独立视觉 token，文本样式继承当前 TextStyle / LocalContentColor。"
+        }
+      },
+      "samples": {
+        "shanghai": "上海",
+        "pittsburgh": "匹兹堡"
       }
     },
     "statistic": {

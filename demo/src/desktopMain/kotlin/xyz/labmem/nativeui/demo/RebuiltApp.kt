@@ -71,9 +71,12 @@ private const val PAGE_TREE_SELECT = "tree-select"
 private const val PAGE_UPLOAD = "upload"
 private const val PAGE_IMAGE = "image"
 private const val PAGE_LIST = "list"
+private const val PAGE_COUNTDOWN = "countdown"
+private const val PAGE_NUMBER_ANIMATION = "number-animation"
 private const val PAGE_DESCRIPTIONS = "descriptions"
 private const val PAGE_STATISTIC = "statistic"
 private const val PAGE_THING = "thing"
+private const val PAGE_TIME = "time"
 private const val PAGE_SWITCH = "switch"
 private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_RADIO = "radio"
@@ -149,7 +152,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         label = "数据展示组件(21)",
         children = listOf(
             sidebarMenuItem("calendar", "日历 Calendar", available = false),
-            sidebarMenuItem("countdown", "倒计时 Countdown", available = false),
+            sidebarMenuItem(PAGE_COUNTDOWN, "倒计时 Countdown"),
             sidebarMenuItem("code", "代码 Code", available = false),
             sidebarMenuItem("data-table", "数据表格 Data Table", available = false),
             sidebarMenuItem(PAGE_DESCRIPTIONS, "描述 Descriptions"),
@@ -158,12 +161,12 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_IMAGE, "图像 Image"),
             sidebarMenuItem(PAGE_LIST, "列表 List"),
             sidebarMenuItem("log", "日志 Log", available = false),
-            sidebarMenuItem("number-animation", "数字动画 Number Animation", available = false),
+            sidebarMenuItem(PAGE_NUMBER_ANIMATION, "数字动画 Number Animation"),
             sidebarMenuItem("qr-code", "二维码 QR Code", available = false),
             sidebarMenuItem(PAGE_STATISTIC, "统计数据 Statistic"),
             sidebarMenuItem("table", "表格 Table", available = false),
             sidebarMenuItem(PAGE_THING, "东西 Thing"),
-            sidebarMenuItem("time", "时间 Time", available = false),
+            sidebarMenuItem(PAGE_TIME, "时间 Time"),
             sidebarMenuItem("timeline", "时间线 Timeline", available = false),
             sidebarMenuItem(PAGE_TREE, "树 Tree"),
             sidebarMenuItem("infinite-scroll", "无限滚动 Infinite Scroll", available = false),
@@ -1026,9 +1029,12 @@ private fun RenderDocPage(
             )
             PAGE_IMAGE -> ImagePageAdvanced(onPushMessage = onPushMessage)
             PAGE_LIST -> ListPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_COUNTDOWN -> CountdownPageAdvanced()
+            PAGE_NUMBER_ANIMATION -> NumberAnimationPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DESCRIPTIONS -> DescriptionsPageAdvanced()
             PAGE_STATISTIC -> StatisticPageAdvanced()
             PAGE_THING -> ThingPageAdvanced()
+            PAGE_TIME -> TimePageAdvanced()
             PAGE_SWITCH -> SwitchPageAdvanced()
             PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RADIO -> RadioPageAdvanced()

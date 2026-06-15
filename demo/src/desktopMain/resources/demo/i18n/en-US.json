@@ -5328,9 +5328,21 @@
         "title": "Descriptions",
         "subtitle": "Display items of content easily."
       },
+      "countdown": {
+        "title": "Countdown",
+        "subtitle": "A second is passed after a second has passed."
+      },
+      "number-animation": {
+        "title": "Number Animation",
+        "subtitle": "Tween the number."
+      },
       "statistic": {
         "title": "Statistic",
         "subtitle": "As simple as it looks."
+      },
+      "time": {
+        "title": "Time",
+        "subtitle": "Time provides some basic formatting for time."
       }
     },
     "overview": {
@@ -5436,6 +5448,176 @@
           "slots": "Maps to Descriptions header, DescriptionItem label and default slots.",
           "methods": "Descriptions has no controller or imperative methods."
         }
+      }
+    },
+    "countdown": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "A countdown string."
+        },
+        "precision": {
+          "title": "Precision",
+          "description": "Knowing too much is not good for you."
+        },
+        "render": {
+          "title": "Customizing Countdown",
+          "description": "Customize the countdown string with render and place it in Statistic's default value slot."
+        },
+        "reset": {
+          "title": "Reset",
+          "description": "Restart the countdown with controller.reset()."
+        },
+        "finish": {
+          "title": "Finish Callback",
+          "description": "onFinish fires when countdown finishes. It can fire again after reset."
+        }
+      },
+      "apiSections": {
+        "props": "Countdown Props",
+        "usage": "Methods / Types / Differences"
+      },
+      "api": {
+        "props": {
+          "duration": "Countdown duration in milliseconds. Following Naive UI's non-reactive wording, changing duration resets the current countdown.",
+          "active": "Whether countdown is active. Setting it to false pauses, and true resumes from the paused point.",
+          "precision": "Decimal precision of seconds. Compose clamps it to 0..3.",
+          "controller": "Countdown controller. It currently exposes reset().",
+          "tabularNums": "Whether to use tabular number glyphs. Enabled by default so the countdown does not visually jitter.",
+          "render": "Custom time string renderer, corresponding to Naive UI's render prop.",
+          "content": "Custom time content slot. Prefer it for Compose cases that need icons, colors or multiple content parts.",
+          "onFinish": "Callback when countdown finishes. It fires once per run and can fire again after reset.",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "reset": "Reset countdown, equivalent to Naive UI's exposed reset method.",
+          "timeInfo": "Time info passed to render. hours is total hours and is not modulo days.",
+          "statistic": "Countdown has no standalone visual tokens. Compose it with NativeStatistic when label, prefix or suffix is needed.",
+          "durationReactive": "Naive UI documents duration as not reactive. Compose has no DOM ref limitation, so changing duration resets to the new value."
+        }
+      },
+      "samples": {
+        "statisticLabel": "Buddy, what is the point of playing with tech like this?",
+        "reset": "Reset",
+        "finishCount": "Finished: {count}"
+      }
+    },
+    "numberAnimation": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Compose it with Statistic to show a replayable number animation."
+        },
+        "precision": {
+          "title": "Precision",
+          "description": "Use precision to set decimal precision."
+        },
+        "separator": {
+          "title": "Separator",
+          "description": "Large numbers are easier to read with grouping separators."
+        },
+        "intl": {
+          "title": "Internationalization",
+          "description": "Use locale to set grouping and decimal separators."
+        },
+        "finish": {
+          "title": "Finish Callback",
+          "description": "onFinish fires when animation finishes."
+        }
+      },
+      "apiSections": {
+        "props": "NumberAnimation Props",
+        "usage": "Methods / Formatting / Differences"
+      },
+      "api": {
+        "props": {
+          "from": "Start value of the animation.",
+          "to": "Target value of the animation.",
+          "active": "Whether to play automatically. When false it stays at from and can be started with controller.play().",
+          "duration": "Animation duration in milliseconds. Source default is 2000ms.",
+          "precision": "Decimal precision of the displayed value.",
+          "showSeparator": "Whether to show grouping separators.",
+          "locale": "Number formatting locale such as ru-RU. When null, JVM default Locale is used.",
+          "controller": "Number animation controller. It currently exposes play().",
+          "tabularNums": "Whether to use tabular number glyphs so widths do not jump during animation.",
+          "onFinish": "Callback when animation finishes.",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "play": "Play the animation, corresponding to Naive UI's exposed play method.",
+          "format": "Public formatting helper, useful for tests or custom compositions.",
+          "statistic": "Number Animation has no standalone visual tokens. Compose it with NativeStatistic when label, prefix or suffix is needed.",
+          "locale": "Naive UI uses browser Intl. Compose Desktop uses JVM Locale / NumberFormat, so tiny locale details may follow JDK data.",
+          "durationDefault": "Naive source defaults duration to 2000ms while the demo-entry table says 3000ms. Compose follows the source."
+        }
+      },
+      "samples": {
+        "processed": "You have processed",
+        "messages": "group messages",
+        "encouragement": "Time, energy and thought all count. May every effort be worth it.",
+        "play": "Play",
+        "target": "A Small Goal",
+        "russian": "You may not know Russian uses a comma as the decimal separator",
+        "finishLabel": "Send a message after finishing",
+        "start": "Start",
+        "finished": "Finished"
+      }
+    },
+    "time": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Pass a millisecond timestamp or the millisecond value of a Date."
+        },
+        "type": {
+          "title": "Type",
+          "description": "date, datetime or relative."
+        },
+        "format": {
+          "title": "Format",
+          "description": "Use a format string to control output."
+        },
+        "relative": {
+          "title": "Relative",
+          "description": "Format relative time with strict distance."
+        },
+        "unix": {
+          "title": "Unix Timestamp",
+          "description": "When unix=true, time and to are parsed as Unix timestamps in seconds."
+        },
+        "timezone": {
+          "title": "Time Zone",
+          "description": "Use an IANA time zone with timeZone to format the current time."
+        }
+      },
+      "apiSections": {
+        "props": "Time Props",
+        "usage": "Formatting / Differences"
+      },
+      "api": {
+        "props": {
+          "time": "Time value. Defaults to the composition-time current time. In non-unix mode the unit is milliseconds.",
+          "to": "Target time for relative formatting. Defaults to the composition-time current time. In non-unix mode the unit is milliseconds.",
+          "type": "Time type: Date, Datetime or Relative.",
+          "unix": "Whether to treat time / to as Unix timestamps in seconds.",
+          "format": "Format string. It overrides the default date / datetime format from type.",
+          "timeZone": "IANA time zone used to format the value, such as Asia/Shanghai, America/New_York or UTC.",
+          "text": "Naive UI DOM rendering difference. Compose has no <time> element, so this is kept as a compatibility no-op.",
+          "localeTag": "Locale used by formatting and relative copy. Defaults to the current NativeTheme locale.",
+          "style": "Text style.",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "formatHelper": "Public formatting helper, useful for tests or non-Composable compositions.",
+          "dateFns": "Naive UI uses date-fns format. Compose supports the demo-used tokens and maps them to JVM DateTimeFormatter. Complex date-fns tokens may need JVM pattern adjustments.",
+          "relative": "Naive uses date-fns formatDistanceStrict. Compose provides strict year, month, day, hour, minute and second distance with Chinese / English suffixes.",
+          "methods": "Time has no events, controller or imperative methods.",
+          "tokens": "Time has no standalone visual tokens. Text style inherits the current TextStyle / LocalContentColor."
+        }
+      },
+      "samples": {
+        "shanghai": "Shanghai",
+        "pittsburgh": "Pittsburgh"
       }
     },
     "statistic": {
