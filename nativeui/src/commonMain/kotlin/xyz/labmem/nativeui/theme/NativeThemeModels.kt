@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import xyz.labmem.nativeui.components.NativeCodeHighlightColors
 
 @Immutable
 data class NativeMotion(
@@ -609,6 +610,35 @@ data class NativeTimelineTokens(
 )
 
 @Immutable
+data class NativeCodeTokens(
+    val textColor: Color,
+    val fontSize: TextUnit,
+    val fontWeightStrong: Int,
+    val lineNumberTextColor: Color,
+    val mono3: Color,
+    val hue1: Color,
+    val hue2: Color,
+    val hue3: Color,
+    val hue4: Color,
+    val hue5: Color,
+    val hue52: Color,
+    val hue6: Color,
+    val hue62: Color,
+) {
+    fun toHighlightColors(): NativeCodeHighlightColors = NativeCodeHighlightColors(
+        text = textColor,
+        comment = mono3,
+        keyword = hue3,
+        section = hue5,
+        literal = hue1,
+        string = hue4,
+        builtIn = hue62,
+        number = hue6,
+        title = hue2,
+    )
+}
+
+@Immutable
 data class NativeCollapseTokens(
     val textColor: Color,
     val dividerColor: Color,
@@ -793,6 +823,7 @@ data class NativeSemanticTokens(
     val descriptions: NativeDescriptionsTokens,
     val statistic: NativeStatisticTokens,
     val timeline: NativeTimelineTokens,
+    val code: NativeCodeTokens,
     val collapse: NativeCollapseTokens,
     val list: NativeListTokens,
     val badge: NativeBadgeTokens,

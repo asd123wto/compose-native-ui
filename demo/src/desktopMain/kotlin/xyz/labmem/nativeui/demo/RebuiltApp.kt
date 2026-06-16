@@ -71,6 +71,7 @@ private const val PAGE_TREE_SELECT = "tree-select"
 private const val PAGE_UPLOAD = "upload"
 private const val PAGE_IMAGE = "image"
 private const val PAGE_LIST = "list"
+private const val PAGE_CODE = "code"
 private const val PAGE_COUNTDOWN = "countdown"
 private const val PAGE_NUMBER_ANIMATION = "number-animation"
 private const val PAGE_DESCRIPTIONS = "descriptions"
@@ -154,7 +155,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         children = listOf(
             sidebarMenuItem("calendar", "日历 Calendar", available = false),
             sidebarMenuItem(PAGE_COUNTDOWN, "倒计时 Countdown"),
-            sidebarMenuItem("code", "代码 Code", available = false),
+            sidebarMenuItem(PAGE_CODE, "代码 Code"),
             sidebarMenuItem("data-table", "数据表格 Data Table", available = false),
             sidebarMenuItem(PAGE_DESCRIPTIONS, "描述 Descriptions"),
             sidebarMenuItem(PAGE_EMPTY, "空状态 Empty"),
@@ -1032,6 +1033,7 @@ private fun RenderDocPage(
 
             PAGE_IMAGE -> ImagePageAdvanced(onPushMessage = onPushMessage)
             PAGE_LIST -> ListPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_CODE -> CodePageAdvanced()
             PAGE_COUNTDOWN -> CountdownPageAdvanced()
             PAGE_NUMBER_ANIMATION -> NumberAnimationPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DESCRIPTIONS -> DescriptionsPageAdvanced()

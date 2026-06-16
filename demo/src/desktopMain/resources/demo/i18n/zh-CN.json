@@ -1454,6 +1454,7 @@
       "70983379": "NativeLayoutState API",
       "72595761": "子菜单节点",
       "74291500": "CollapseTransition 插槽",
+      "76932297": "自定义 Tooltip",
       "77646499": "选项组",
       "80458127": "不要说连升两级",
       "81083230": "增加一些标签页；只对 card 类型生效，示例最多添加到 10 个。",
@@ -4820,7 +4821,6 @@
       "1938d589": "受控提示",
       "36c1a900": "隐藏",
       "f92f7981": "显示",
-      "76932297": "自定义 Tooltip",
       "0ff07859": "支持多行内容",
       "bb6bd636": "不会显示",
       "a2784807": "文件名",
@@ -5208,6 +5208,67 @@
         "tabularEnabled": "开启等宽数字",
         "completionRate": "完成率",
         "saved": "已保存"
+      }
+    },
+    "code": {
+      "precondition": "Naive UI 不内置 highlight.js；Compose 侧保留 hljs 只是为了兼容 Naive 的 API 习惯，不接收 JS 的 highlight.js 对象，而是使用 NativeCodeHighlighter。默认轻量高亮覆盖常见示例语言，项目可用 highlighter 或 NativeConfig.codeHighlighter 替换。",
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "JavaScript、Python、C++ 的例子。"
+        },
+        "inline": {
+          "title": "行内显示",
+          "description": "小段代码可以作为行内片段展示。"
+        },
+        "softwrap": {
+          "title": "软换行",
+          "description": "超长代码在 wordWrap 模式下可以自动换行。"
+        },
+        "lineNumbers": {
+          "title": "显示行号",
+          "description": "显示行号时，便于比对片段内容。"
+        },
+        "languages": {
+          "title": "主流语言",
+          "description": "默认轻量高亮覆盖更多常见桌面与 Web 项目语言。"
+        },
+        "highlighter": {
+          "title": "自定义高亮",
+          "description": "高亮器可以由 highlighter 或 NativeConfig.codeHighlighter 提供。"
+        },
+        "decodeAndRaw": {
+          "title": "URI 与纯文本",
+          "description": "展示 uri / trim / internalNoHighlight 的差异。"
+        }
+      },
+      "apiSections": {
+        "props": "Code Props",
+        "usage": "Highlighter / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "code": "传入的 code 字符串。",
+          "language": "Code 传给高亮器的语言标识；默认轻量高亮识别 javascript/js、typescript/ts、kotlin、java、python/py、cpp/c++/c、c#/cs、go、rust、swift、dart、php、ruby、scala、sql、shell、json、yaml、xml、html、css、markdown。",
+          "trim": "是否对高亮输入 trim。",
+          "hljs": "Naive 风格兼容别名；Compose 侧建议使用 highlighter。",
+          "uri": "是否把 code 当作 URI 解码。",
+          "inline": "是否作为行内代码展示。",
+          "wordWrap": "代码过长时是否自动换行。",
+          "showLineNumbers": "是否显示行号；inline 或 wordWrap 时不生效。",
+          "internalFontSize": "内部字体大小；主要给 n-log 之类的场景复用。",
+          "internalNoHighlight": "仅使用代码样式，不做语法高亮。",
+          "highlighter": "局部高亮器；优先级高于全局配置。"
+        },
+        "usage": {
+          "highlighter": "通过 NativeConfigProvider 提供全局高亮器。",
+          "theme": "可覆盖文本色、行号色和语法高亮色。",
+          "inline": "行内代码不显示行号，也不依赖外部滚动条。",
+          "wordWrap": "换行模式下不显示行号，并使用自然宽度文本流。",
+          "methods": "Code 没有事件、controller 或命令式方法。",
+          "languages": "轻量默认高亮覆盖 JS/TS、Kotlin/Java、Python、C/C++、C#/Go/Rust/Swift/Dart/PHP/Ruby/Scala、SQL、Shell、JSON/YAML/XML/HTML/CSS/Markdown 的常见 token；其他语言会退回通用词法或纯文本。",
+          "trim": "只会影响高亮输入，不会篡改纯文本 fallback。"
+        }
       }
     }
   }

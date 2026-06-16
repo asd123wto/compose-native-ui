@@ -3,6 +3,7 @@ package xyz.labmem.nativeui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
+import xyz.labmem.nativeui.components.NativeCodeHighlighter
 import xyz.labmem.nativeui.components.NativeTabsSize
 import xyz.labmem.nativeui.components.NativeTabsTrigger
 import xyz.labmem.nativeui.components.NativeTabsType
@@ -82,6 +83,7 @@ data class NativeComponentThemeOverrides(
     val descriptions: ((NativeDescriptionsTokens) -> NativeDescriptionsTokens)? = null,
     val statistic: ((NativeStatisticTokens) -> NativeStatisticTokens)? = null,
     val timeline: ((NativeTimelineTokens) -> NativeTimelineTokens)? = null,
+    val code: ((NativeCodeTokens) -> NativeCodeTokens)? = null,
     val collapse: ((NativeCollapseTokens) -> NativeCollapseTokens)? = null,
     val list: ((NativeListTokens) -> NativeListTokens)? = null,
     val badge: ((NativeBadgeTokens) -> NativeBadgeTokens)? = null,
@@ -413,6 +415,7 @@ data class NativeConfig(
     val themeOverrides: NativeThemeOverrides? = null,
     val componentDefaults: NativeComponentDefaults? = null,
     val locale: NativeLocale? = null,
+    val codeHighlighter: NativeCodeHighlighter? = null,
 )
 
 @Immutable
@@ -424,6 +427,7 @@ data class NativeResolvedConfig(
     val themeOverrides: NativeThemeOverrides,
     val componentDefaults: NativeComponentDefaults,
     val locale: NativeLocale,
+    val codeHighlighter: NativeCodeHighlighter?,
 )
 
 internal fun NativePalette.applyOverrides(overrides: NativePaletteOverrides?): NativePalette {
@@ -515,6 +519,7 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         descriptions = chainOverrides(descriptions, other.descriptions),
         statistic = chainOverrides(statistic, other.statistic),
         timeline = chainOverrides(timeline, other.timeline),
+        code = chainOverrides(code, other.code),
         collapse = chainOverrides(collapse, other.collapse),
         list = chainOverrides(list, other.list),
         badge = chainOverrides(badge, other.badge),
@@ -793,6 +798,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         descriptions = overrides.descriptions?.invoke(descriptions) ?: descriptions,
         statistic = overrides.statistic?.invoke(statistic) ?: statistic,
         timeline = overrides.timeline?.invoke(timeline) ?: timeline,
+        code = overrides.code?.invoke(code) ?: code,
         collapse = overrides.collapse?.invoke(collapse) ?: collapse,
         list = overrides.list?.invoke(list) ?: list,
         badge = overrides.badge?.invoke(badge) ?: badge,
@@ -808,6 +814,7 @@ internal fun resolveNativeConfig(
     themeOverrides: NativeThemeOverrides,
     componentDefaults: NativeComponentDefaults,
     locale: NativeLocale,
+    codeHighlighter: NativeCodeHighlighter? = null,
 ): NativeResolvedConfig {
     val resolvedPalette = palette.applyOverrides(themeOverrides.paletteOverrides)
     val resolvedMetrics = metrics.applyOverrides(themeOverrides.metricsOverrides)
@@ -821,6 +828,7 @@ internal fun resolveNativeConfig(
         themeOverrides = themeOverrides,
         componentDefaults = componentDefaults,
         locale = locale,
+        codeHighlighter = codeHighlighter,
     )
 }
 
@@ -832,5 +840,6 @@ internal fun NativeResolvedConfig.merge(config: NativeConfig): NativeResolvedCon
         themeOverrides = themeOverrides.merge(config.themeOverrides),
         componentDefaults = componentDefaults.merge(config.componentDefaults),
         locale = config.locale ?: locale,
+        codeHighlighter = config.codeHighlighter ?: codeHighlighter,
     )
 }

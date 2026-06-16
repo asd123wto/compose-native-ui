@@ -914,6 +914,42 @@ internal fun buildTimelineTokens(palette: NativePalette): NativeTimelineTokens {
     )
 }
 
+internal fun buildCodeTokens(palette: NativePalette): NativeCodeTokens {
+    return if (palette.isDark) {
+        NativeCodeTokens(
+            textColor = Color(0xFFD4D4D8),
+            fontSize = 14.sp,
+            fontWeightStrong = 600,
+            lineNumberTextColor = Color(0xFF7A7A82),
+            mono3 = Color(0xFF8B949E),
+            hue1 = Color(0xFF56B6C2),
+            hue2 = Color(0xFF61AEEE),
+            hue3 = Color(0xFFC678DD),
+            hue4 = Color(0xFF98C379),
+            hue5 = Color(0xFFE06C75),
+            hue52 = Color(0xFFBE5046),
+            hue6 = Color(0xFFD19A66),
+            hue62 = Color(0xFFE6C07B),
+        )
+    } else {
+        NativeCodeTokens(
+            textColor = palette.textMuted,
+            fontSize = 14.sp,
+            fontWeightStrong = 600,
+            lineNumberTextColor = palette.textDisabled,
+            mono3 = Color(0xFFA0A1A7),
+            hue1 = Color(0xFF0184BB),
+            hue2 = Color(0xFF4078F2),
+            hue3 = Color(0xFFA626A4),
+            hue4 = Color(0xFF50A14F),
+            hue5 = Color(0xFFE45649),
+            hue52 = Color(0xFFC91243),
+            hue6 = Color(0xFF986801),
+            hue62 = Color(0xFFC18401),
+        )
+    }
+}
+
 internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
     return NativeCollapseTokens(
         textColor = palette.textMuted,
@@ -1130,6 +1166,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         descriptions = buildDescriptionsTokens(palette),
         statistic = buildStatisticTokens(palette),
         timeline = buildTimelineTokens(palette),
+        code = buildCodeTokens(palette),
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),

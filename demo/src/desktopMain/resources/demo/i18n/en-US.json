@@ -329,6 +329,7 @@
       "70983379": "NativeLayoutState API",
       "72595761": "Submenu nodes.",
       "74291500": "CollapseTransition Slots",
+      "76932297": "Custom Tooltip",
       "77646499": "Group",
       "80458127": "Do not stop at two promotions",
       "81083230": "Add some tabs. This only works with card tabs; the demo allows up to 10 tabs.",
@@ -4224,7 +4225,6 @@
       "1938d589": "Controlled tooltip",
       "36c1a900": "Hide",
       "f92f7981": "Show",
-      "76932297": "Custom Tooltip",
       "0ff07859": "Supports multiline content",
       "bb6bd636": "Will not show",
       "a2784807": "File name",
@@ -5745,6 +5745,67 @@
         "tabularEnabled": "Tabular Numbers",
         "completionRate": "Completion Rate",
         "saved": "Saved"
+      }
+    },
+    "code": {
+      "precondition": "Naive UI does not bundle highlight.js. Compose keeps hljs only as a Naive-style compatibility alias; it does not accept the JavaScript highlight.js object and uses NativeCodeHighlighter instead. The default lightweight highlighter covers common demo languages and can be replaced through highlighter or NativeConfig.codeHighlighter.",
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "JavaScript, Python and C++ examples."
+        },
+        "inline": {
+          "title": "Inline",
+          "description": "Short code snippets can be displayed inline."
+        },
+        "softwrap": {
+          "title": "Soft Wrap",
+          "description": "Long code can wrap automatically when wordWrap is enabled."
+        },
+        "lineNumbers": {
+          "title": "Line Numbers",
+          "description": "Line numbers make snippets easier to compare."
+        },
+        "languages": {
+          "title": "Mainstream Languages",
+          "description": "The default lightweight highlighter covers more common desktop and web project languages."
+        },
+        "highlighter": {
+          "title": "Custom Highlighter",
+          "description": "A highlighter can be provided by highlighter or NativeConfig.codeHighlighter."
+        },
+        "decodeAndRaw": {
+          "title": "URI and Plain Text",
+          "description": "Shows the difference between uri, trim and internalNoHighlight."
+        }
+      },
+      "apiSections": {
+        "props": "Code Props",
+        "usage": "Highlighter / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "code": "Incoming code string.",
+          "language": "Language id passed to the highlighter. The default lightweight highlighter recognizes javascript/js, typescript/ts, kotlin, java, python/py, cpp/c++/c, c#/cs, go, rust, swift, dart, php, ruby, scala, sql, shell, json, yaml, xml, html, css and markdown.",
+          "trim": "Whether to trim the input before highlighting.",
+          "hljs": "Naive-style compatibility alias. Prefer highlighter in Compose.",
+          "uri": "Whether to decode code as a URI component.",
+          "inline": "Whether to display code inline.",
+          "wordWrap": "Whether long code should wrap automatically.",
+          "showLineNumbers": "Whether to show line numbers. It has no effect when inline or wordWrap is true.",
+          "internalFontSize": "Internal font size, mainly for n-log-like reuse.",
+          "internalNoHighlight": "Use code styles only and skip syntax highlighting.",
+          "highlighter": "Local highlighter. It has priority over the global config."
+        },
+        "usage": {
+          "highlighter": "Provide a global highlighter through NativeConfigProvider.",
+          "theme": "Override text color, line-number color and syntax colors.",
+          "inline": "Inline code does not show line numbers and does not rely on external scrolling.",
+          "wordWrap": "Word-wrap mode hides line numbers and uses normal text flow.",
+          "methods": "Code has no events, controller or imperative methods.",
+          "languages": "The lightweight default highlighter covers common JS/TS, Kotlin/Java, Python, C/C++, C#/Go/Rust/Swift/Dart/PHP/Ruby/Scala, SQL, Shell, JSON/YAML/XML/HTML/CSS/Markdown tokens. Other languages fall back to generic tokenization or plain text.",
+          "trim": "Only affects input passed to the highlighter; it does not mutate plain-text fallback."
+        }
       }
     }
   }
