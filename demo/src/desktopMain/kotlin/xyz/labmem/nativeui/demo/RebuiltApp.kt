@@ -72,6 +72,7 @@ private const val PAGE_UPLOAD = "upload"
 private const val PAGE_IMAGE = "image"
 private const val PAGE_LIST = "list"
 private const val PAGE_CODE = "code"
+private const val PAGE_LOG = "log"
 private const val PAGE_COUNTDOWN = "countdown"
 private const val PAGE_NUMBER_ANIMATION = "number-animation"
 private const val PAGE_DESCRIPTIONS = "descriptions"
@@ -162,7 +163,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("equation", "公式 Equation", available = false),
             sidebarMenuItem(PAGE_IMAGE, "图像 Image"),
             sidebarMenuItem(PAGE_LIST, "列表 List"),
-            sidebarMenuItem("log", "日志 Log", available = false),
+            sidebarMenuItem(PAGE_LOG, "日志 Log"),
             sidebarMenuItem(PAGE_NUMBER_ANIMATION, "数字动画 Number Animation"),
             sidebarMenuItem("qr-code", "二维码 QR Code", available = false),
             sidebarMenuItem(PAGE_STATISTIC, "统计数据 Statistic"),
@@ -1034,6 +1035,7 @@ private fun RenderDocPage(
             PAGE_IMAGE -> ImagePageAdvanced(onPushMessage = onPushMessage)
             PAGE_LIST -> ListPageAdvanced(onPushMessage = onPushMessage)
             PAGE_CODE -> CodePageAdvanced()
+            PAGE_LOG -> LogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_COUNTDOWN -> CountdownPageAdvanced()
             PAGE_NUMBER_ANIMATION -> NumberAnimationPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DESCRIPTIONS -> DescriptionsPageAdvanced()

@@ -639,6 +639,17 @@ data class NativeCodeTokens(
 }
 
 @Immutable
+data class NativeLogTokens(
+    val loaderFontSize: TextUnit,
+    val loaderTextColor: Color,
+    val loaderColor: Color,
+    val loaderBorderColor: Color,
+    val loaderBorderWidth: Dp,
+    val loaderHeight: Dp,
+    val loadingColor: Color,
+)
+
+@Immutable
 data class NativeCollapseTokens(
     val textColor: Color,
     val dividerColor: Color,
@@ -824,6 +835,7 @@ data class NativeSemanticTokens(
     val statistic: NativeStatisticTokens,
     val timeline: NativeTimelineTokens,
     val code: NativeCodeTokens,
+    val log: NativeLogTokens,
     val collapse: NativeCollapseTokens,
     val list: NativeListTokens,
     val badge: NativeBadgeTokens,

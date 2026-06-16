@@ -5807,6 +5807,75 @@
           "trim": "Only affects input passed to the highlighter; it does not mutate plain-text fallback."
         }
       }
+    },
+    "log": {
+      "precondition": "Naive UI does not bundle highlight.js. Compose reuses NativeCodeHighlighter, and hljs is only a compatibility alias. For precise log languages, provide highlighter or NativeConfig.codeHighlighter.",
+      "demos": {
+        "size": {
+          "title": "Rows",
+          "description": "Use rows to set the Log size."
+        },
+        "event": {
+          "title": "Events",
+          "description": "Reach-top, reach-bottom and boundary wheel loading are separate events."
+        },
+        "scroll": {
+          "title": "Scroll",
+          "description": "Use controller.scrollTo() to scroll to the top, bottom or a specific position."
+        },
+        "highlight": {
+          "title": "Highlight",
+          "description": "Use NativeCodeHighlighter to highlight each log line."
+        },
+        "loading": {
+          "title": "Loading",
+          "description": "loading displays a loading pill in the top-right corner."
+        },
+        "autoBottom": {
+          "title": "Scroll to Latest",
+          "description": "When logs keep growing, pair the controller with automatic bottom scrolling."
+        }
+      },
+      "apiSections": {
+        "props": "Log Props",
+        "usage": "Methods / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "log": "Full log content. When non-empty it takes precedence over lines and is split by newline.",
+          "lines": "Line-based log content. Ignored when log is non-empty.",
+          "loading": "Whether to show the loading pill.",
+          "trim": "Whether to trim each line before display.",
+          "language": "Log language id. When non-null, every line is passed to the highlighter.",
+          "rows": "Visible row count, used for height calculation.",
+          "fontSize": "Log font size in sp.",
+          "lineHeight": "Log line-height multiplier.",
+          "offsetTop": "Trigger reachTop within this many scroll pixels from the top.",
+          "offsetBottom": "Trigger reachBottom within this many scroll pixels from the bottom.",
+          "highlighter": "Local highlighter. It has priority over the global config.",
+          "hljs": "Naive-style compatibility alias. Prefer highlighter in Compose.",
+          "spinProps": "Loading icon props: stroke, strokeWidth, scale and radius.",
+          "controller": "Log controller that provides scrollTo.",
+          "onReachTop": "Called when scroll position reaches the top.",
+          "onReachBottom": "Called when scroll position reaches the bottom.",
+          "onRequireMore": "Called when reaching a boundary, or when the user keeps wheeling at an existing boundary."
+        },
+        "usage": {
+          "scrollToPosition": "Scroll to the top or bottom. silent=true suppresses callbacks from this imperative scroll.",
+          "scrollToTop": "Scroll to a specific vertical pixel position.",
+          "theme": "Override loading pill colors, border, font size and loading color. Body text uses Code tokens.",
+          "code": "Log reuses NativeCode highlighting per line. Inject NativeCodeHighlighter for precise syntax.",
+          "dom": "Naive DOM class/style and HTML scroll event objects are not exposed as Compose API."
+        }
+      },
+      "samples": {
+        "lastEvent": "Last event: {event}",
+        "bottom": "Bottom",
+        "bottomSilent": "Bottom silent",
+        "top": "Top",
+        "topSilent": "Top silent",
+        "addData": "Add data"
+      }
     }
   }
 }

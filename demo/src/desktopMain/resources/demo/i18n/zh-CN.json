@@ -5270,6 +5270,75 @@
           "trim": "只会影响高亮输入，不会篡改纯文本 fallback。"
         }
       }
+    },
+    "log": {
+      "precondition": "Naive UI 不内置 highlight.js；Compose 侧复用 NativeCodeHighlighter，hljs 只是兼容别名。需要精准日志语言时，可通过 highlighter 或 NativeConfig.codeHighlighter 注入。",
+      "demos": {
+        "size": {
+          "title": "行数",
+          "description": "使用 rows 来设定 Log 的尺寸。"
+        },
+        "event": {
+          "title": "事件",
+          "description": "触顶、触底和继续滚轮加载是不同事件。"
+        },
+        "scroll": {
+          "title": "滚动",
+          "description": "通过 controller.scrollTo() 滚动到顶部、底部或指定位置。"
+        },
+        "highlight": {
+          "title": "高亮",
+          "description": "通过 NativeCodeHighlighter 高亮每一行日志。"
+        },
+        "loading": {
+          "title": "加载",
+          "description": "loading 会在右上角显示加载胶囊。"
+        },
+        "autoBottom": {
+          "title": "滚动到最新",
+          "description": "日志不断增加时可配合 controller 自动滚动到底部。"
+        }
+      },
+      "apiSections": {
+        "props": "Log Props",
+        "usage": "Methods / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "log": "整段日志内容；非空时优先于 lines，并按换行符拆分。",
+          "lines": "按行提供日志内容；当 log 非空时不生效。",
+          "loading": "是否显示加载胶囊。",
+          "trim": "是否对每一行日志 trim 后展示。",
+          "language": "日志语言标识；非空时会按行调用高亮器。",
+          "rows": "日志视窗行数，参与高度计算。",
+          "fontSize": "日志文字字号，单位 sp。",
+          "lineHeight": "日志行高倍率。",
+          "offsetTop": "距离顶部多少滚动像素内触发 reachTop。",
+          "offsetBottom": "距离底部多少滚动像素内触发 reachBottom。",
+          "highlighter": "局部高亮器；优先级高于全局配置。",
+          "hljs": "Naive 风格兼容别名；Compose 侧建议使用 highlighter。",
+          "spinProps": "加载图标属性，支持 stroke、strokeWidth、scale 和 radius。",
+          "controller": "日志控制器，提供 scrollTo。",
+          "onReachTop": "滚动位置到达顶部时触发。",
+          "onReachBottom": "滚动位置到达底部时触发。",
+          "onRequireMore": "触顶/触底，或已经在边界继续滚轮时触发。"
+        },
+        "usage": {
+          "scrollToPosition": "滚动到顶部或底部；silent=true 会抑制本次命令式滚动触发的回调。",
+          "scrollToTop": "滚动到指定垂直像素位置。",
+          "theme": "可覆盖加载胶囊颜色、边框、字号和 loading 色。正文样式来自 Code token。",
+          "code": "Log 按行复用 NativeCode 高亮；精准语法建议注入 NativeCodeHighlighter。",
+          "dom": "Naive 的 DOM class/style、HTML scroll event 对象不作为 Compose API 暴露。"
+        }
+      },
+      "samples": {
+        "lastEvent": "最近事件：{event}",
+        "bottom": "滚动到底部",
+        "bottomSilent": "滚动到底部（无事件）",
+        "top": "滚动到顶部",
+        "topSilent": "滚动到顶部（无事件）",
+        "addData": "添加数据"
+      }
     }
   }
 }

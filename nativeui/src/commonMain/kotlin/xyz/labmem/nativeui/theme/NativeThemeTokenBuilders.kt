@@ -950,6 +950,18 @@ internal fun buildCodeTokens(palette: NativePalette): NativeCodeTokens {
     }
 }
 
+internal fun buildLogTokens(palette: NativePalette): NativeLogTokens {
+    return NativeLogTokens(
+        loaderFontSize = 14.sp,
+        loaderTextColor = palette.textMuted,
+        loaderColor = if (palette.isDark) palette.cardAlt else palette.card,
+        loaderBorderColor = if (palette.isDark) Color.Transparent else palette.border,
+        loaderBorderWidth = 1.dp,
+        loaderHeight = 34.dp,
+        loadingColor = palette.primary,
+    )
+}
+
 internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
     return NativeCollapseTokens(
         textColor = palette.textMuted,
@@ -1167,6 +1179,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         statistic = buildStatisticTokens(palette),
         timeline = buildTimelineTokens(palette),
         code = buildCodeTokens(palette),
+        log = buildLogTokens(palette),
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),
