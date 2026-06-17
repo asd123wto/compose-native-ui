@@ -655,6 +655,28 @@ data class NativeQRCodeTokens(
 )
 
 @Immutable
+data class NativeCalendarTokens(
+    val textColor: Color,
+    val titleTextColor: Color,
+    val dayTextColor: Color,
+    val borderColor: Color,
+    val borderRadius: Dp,
+    val titleFontSize: TextUnit,
+    val titleFontWeight: Int,
+    val fontSize: TextUnit,
+    val lineHeight: TextUnit,
+    val dateColorCurrent: Color,
+    val dateTextColorCurrent: Color,
+    val cellColor: Color,
+    val cellColorHover: Color,
+    val barColor: Color,
+    val height: Dp,
+    val headerPaddingBottom: Dp,
+    val cellPadding: Dp,
+    val selectedBarHeight: Dp,
+)
+
+@Immutable
 data class NativeCollapseTokens(
     val textColor: Color,
     val dividerColor: Color,
@@ -842,6 +864,7 @@ data class NativeSemanticTokens(
     val code: NativeCodeTokens,
     val log: NativeLogTokens,
     val qrCode: NativeQRCodeTokens,
+    val calendar: NativeCalendarTokens,
     val collapse: NativeCollapseTokens,
     val list: NativeListTokens,
     val badge: NativeBadgeTokens,

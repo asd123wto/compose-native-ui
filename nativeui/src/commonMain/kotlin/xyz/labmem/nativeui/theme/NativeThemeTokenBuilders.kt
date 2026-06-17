@@ -969,6 +969,30 @@ internal fun buildQRCodeTokens(palette: NativePalette): NativeQRCodeTokens {
     )
 }
 
+internal fun buildCalendarTokens(palette: NativePalette): NativeCalendarTokens {
+    val hoverOverlay = if (palette.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.04f)
+    return NativeCalendarTokens(
+        textColor = palette.text,
+        titleTextColor = palette.text,
+        dayTextColor = palette.textDisabled,
+        borderColor = if (palette.isDark) Color(0x24FFFFFF) else Color(0xFFE0E0E6),
+        borderRadius = 3.dp,
+        titleFontSize = 22.sp,
+        titleFontWeight = 600,
+        fontSize = 14.sp,
+        lineHeight = 1.6.em,
+        dateColorCurrent = palette.primary,
+        dateTextColorCurrent = if (palette.isDark) Color(0xFF101014) else Color.White,
+        cellColor = palette.card,
+        cellColorHover = hoverOverlay.compositeOver(palette.card),
+        barColor = palette.primary,
+        height = 720.dp,
+        headerPaddingBottom = 18.dp,
+        cellPadding = 10.dp,
+        selectedBarHeight = 3.dp,
+    )
+}
+
 internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
     return NativeCollapseTokens(
         textColor = palette.textMuted,
@@ -1188,6 +1212,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         code = buildCodeTokens(palette),
         log = buildLogTokens(palette),
         qrCode = buildQRCodeTokens(palette),
+        calendar = buildCalendarTokens(palette),
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),

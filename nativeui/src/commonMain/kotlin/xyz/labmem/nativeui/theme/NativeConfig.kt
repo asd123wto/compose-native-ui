@@ -86,6 +86,7 @@ data class NativeComponentThemeOverrides(
     val code: ((NativeCodeTokens) -> NativeCodeTokens)? = null,
     val log: ((NativeLogTokens) -> NativeLogTokens)? = null,
     val qrCode: ((NativeQRCodeTokens) -> NativeQRCodeTokens)? = null,
+    val calendar: ((NativeCalendarTokens) -> NativeCalendarTokens)? = null,
     val collapse: ((NativeCollapseTokens) -> NativeCollapseTokens)? = null,
     val list: ((NativeListTokens) -> NativeListTokens)? = null,
     val badge: ((NativeBadgeTokens) -> NativeBadgeTokens)? = null,
@@ -284,6 +285,8 @@ data class NativeDateLocale(
         get() = t("datePicker.clear", "清除")
     val nowText: String
         get() = t("datePicker.now", "此刻")
+    val todayText: String
+        get() = t("datePicker.today", "今天")
     val confirmText: String
         get() = t("datePicker.confirm", "确认")
 
@@ -524,6 +527,7 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         code = chainOverrides(code, other.code),
         log = chainOverrides(log, other.log),
         qrCode = chainOverrides(qrCode, other.qrCode),
+        calendar = chainOverrides(calendar, other.calendar),
         collapse = chainOverrides(collapse, other.collapse),
         list = chainOverrides(list, other.list),
         badge = chainOverrides(badge, other.badge),
@@ -805,6 +809,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         code = overrides.code?.invoke(code) ?: code,
         log = overrides.log?.invoke(log) ?: log,
         qrCode = overrides.qrCode?.invoke(qrCode) ?: qrCode,
+        calendar = overrides.calendar?.invoke(calendar) ?: calendar,
         collapse = overrides.collapse?.invoke(collapse) ?: collapse,
         list = overrides.list?.invoke(list) ?: list,
         badge = overrides.badge?.invoke(badge) ?: badge,

@@ -71,6 +71,7 @@ private const val PAGE_TREE_SELECT = "tree-select"
 private const val PAGE_UPLOAD = "upload"
 private const val PAGE_IMAGE = "image"
 private const val PAGE_LIST = "list"
+private const val PAGE_CALENDAR = "calendar"
 private const val PAGE_CODE = "code"
 private const val PAGE_LOG = "log"
 private const val PAGE_QR_CODE = "qr-code"
@@ -155,7 +156,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         key = "group-display",
         label = "数据展示组件(21)",
         children = listOf(
-            sidebarMenuItem("calendar", "日历 Calendar", available = false),
+            sidebarMenuItem(PAGE_CALENDAR, "日历 Calendar"),
             sidebarMenuItem(PAGE_COUNTDOWN, "倒计时 Countdown"),
             sidebarMenuItem(PAGE_CODE, "代码 Code"),
             sidebarMenuItem("data-table", "数据表格 Data Table", available = false),
@@ -1035,6 +1036,7 @@ private fun RenderDocPage(
 
             PAGE_IMAGE -> ImagePageAdvanced(onPushMessage = onPushMessage)
             PAGE_LIST -> ListPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_CALENDAR -> CalendarPageAdvanced(onPushMessage = onPushMessage)
             PAGE_CODE -> CodePageAdvanced()
             PAGE_LOG -> LogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_QR_CODE -> QRCodePageAdvanced(onPushMessage = onPushMessage)

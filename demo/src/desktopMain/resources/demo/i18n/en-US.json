@@ -5351,6 +5351,52 @@
       "timeline": {
         "title": "Timeline",
         "subtitle": "Time and event are the two dimensions of the world."
+      },
+      "calendar": {
+        "title": "Calendar",
+        "subtitle": "How time flies.",
+        "demos": {
+          "basic": {
+            "title": "Basic",
+            "description": "A basic calendar."
+          },
+          "header": {
+            "title": "Custom Header",
+            "description": "Use the header slot to customize the year and month title."
+          },
+          "theme": {
+            "title": "Theme Override",
+            "description": "Use NativeComponentThemeOverrides.calendar to override height, radius, border and selected colors."
+          }
+        },
+        "apiSections": {
+          "props": "Calendar Props",
+          "usage": "Slots / Theme / Differences"
+        },
+        "api": {
+          "props": {
+            "value": "Controlled selected date timestamp in milliseconds.",
+            "defaultValue": "Default selected date timestamp. It also decides the initially displayed month.",
+            "isDateDisabled": "Date disabled validator. Returning true makes the date unclickable.",
+            "onPanelChange": "Called when the displayed month panel changes. month starts from 1.",
+            "onUpdateValue": "Called when a date is selected. info.month starts from 1.",
+            "content": "Default slot for each date cell.",
+            "header": "Calendar title slot.",
+            "modifier": "Compose layout modifier."
+          },
+          "usage": {
+            "cellScope": "Date cell slot scope: year, month, date, timestamp, in-current-month, today, selected and disabled states.",
+            "headerScope": "Header slot scope. month starts from 1.",
+            "tokens": "Override text, border, hover, today, selected bar, height, padding and font tokens.",
+            "locale": "Month title, weekday labels, Today text and first-day rule reuse DatePicker locale.",
+            "methods": "Calendar has no imperative methods. Month changes and date selection are expressed with state and callbacks.",
+            "dom": "Naive class/style and DOM title semantics are not exposed as Compose API; use modifier, slots and theme tokens."
+          }
+        },
+        "samples": {
+          "selectedPrefix": "Selected",
+          "schedule": "Schedule"
+        }
       }
     },
     "overview": {

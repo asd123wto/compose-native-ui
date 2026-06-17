@@ -1367,6 +1367,52 @@
       "timeline": {
         "title": "时间线 Timeline",
         "subtitle": "这个世界有两个纬度：时间、事件。"
+      },
+      "calendar": {
+        "title": "日历 Calendar",
+        "subtitle": "时间过的快。",
+        "demos": {
+          "basic": {
+            "title": "基础用法",
+            "description": "一个普通的日历。"
+          },
+          "header": {
+            "title": "自定义标题",
+            "description": "使用 header slot 自定义年月标题。"
+          },
+          "theme": {
+            "title": "主题覆盖",
+            "description": "通过 NativeComponentThemeOverrides.calendar 覆盖高度、圆角、边框和选中色。"
+          }
+        },
+        "apiSections": {
+          "props": "Calendar Props",
+          "usage": "Slots / Theme / Differences"
+        },
+        "api": {
+          "props": {
+            "value": "受控选中日期的时间戳，单位为毫秒。",
+            "defaultValue": "默认选中日期的时间戳，同时决定初始展示月份。",
+            "isDateDisabled": "日期禁用校验函数；返回 true 时该日期不可点击。",
+            "onPanelChange": "切换月份面板时触发，month 从 1 开始。",
+            "onUpdateValue": "选中日期时触发，info.month 从 1 开始。",
+            "content": "每个日期单元格的默认 slot。",
+            "header": "日历标题 slot。",
+            "modifier": "Compose 布局修饰符。"
+          },
+          "usage": {
+            "cellScope": "日期单元格 slot scope，包含年月日、时间戳、是否本月、今天、选中和禁用状态。",
+            "headerScope": "标题 slot scope，month 从 1 开始。",
+            "tokens": "可覆盖文字、边框、hover、今天、选中条、高度、padding 和字号 token。",
+            "locale": "月份标题、星期标题、Today 文案和首日规则复用 DatePicker locale。",
+            "methods": "Calendar 没有命令式方法；切换月份和选中日期都通过状态与回调表达。",
+            "dom": "Naive 的 class/style 与 DOM title 语义不作为 Compose API 暴露；使用 modifier、slot 和主题 token 表达。"
+          }
+        },
+        "samples": {
+          "selectedPrefix": "已选择",
+          "schedule": "排期"
+        }
       }
     },
     "overview": {
