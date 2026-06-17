@@ -650,6 +650,11 @@ data class NativeLogTokens(
 )
 
 @Immutable
+data class NativeQRCodeTokens(
+    val borderRadius: Dp,
+)
+
+@Immutable
 data class NativeCollapseTokens(
     val textColor: Color,
     val dividerColor: Color,
@@ -836,6 +841,7 @@ data class NativeSemanticTokens(
     val timeline: NativeTimelineTokens,
     val code: NativeCodeTokens,
     val log: NativeLogTokens,
+    val qrCode: NativeQRCodeTokens,
     val collapse: NativeCollapseTokens,
     val list: NativeListTokens,
     val badge: NativeBadgeTokens,

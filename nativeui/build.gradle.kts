@@ -26,6 +26,7 @@ kotlin {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.icu4j)
+                implementation(libs.zxing.core)
             }
         }
         val commonTest by getting {

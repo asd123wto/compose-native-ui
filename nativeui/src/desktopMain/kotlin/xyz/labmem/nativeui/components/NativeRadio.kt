@@ -4,54 +4,33 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -519,29 +498,50 @@ fun NativeRadioButton(
             disabledOpacity = disabledOpacity,
         )
     }
-    val shape = when {
-        !inTrack -> RoundedCornerShape(spec.buttonRadius)
-        isFirst -> RoundedCornerShape(
-            topStart = spec.buttonRadius,
-            bottomStart = spec.buttonRadius,
-            topEnd = 0.dp,
-            bottomEnd = 0.dp,
-        )
+    val topStartRadius: Dp
+    val topEndRadius: Dp
+    val bottomEndRadius: Dp
+    val bottomStartRadius: Dp
+    when {
+        !inTrack -> {
+            topStartRadius = spec.buttonRadius
+            topEndRadius = spec.buttonRadius
+            bottomEndRadius = spec.buttonRadius
+            bottomStartRadius = spec.buttonRadius
+        }
 
-        isLast -> RoundedCornerShape(
-            topStart = 0.dp,
-            bottomStart = 0.dp,
-            topEnd = spec.buttonRadius,
-            bottomEnd = spec.buttonRadius,
-        )
+        isFirst -> {
+            topStartRadius = spec.buttonRadius
+            topEndRadius = 0.dp
+            bottomEndRadius = 0.dp
+            bottomStartRadius = spec.buttonRadius
+        }
 
-        else -> RoundedCornerShape(0.dp)
+        isLast -> {
+            topStartRadius = 0.dp
+            topEndRadius = spec.buttonRadius
+            bottomEndRadius = spec.buttonRadius
+            bottomStartRadius = 0.dp
+        }
+
+        else -> {
+            topStartRadius = 0.dp
+            topEndRadius = 0.dp
+            bottomEndRadius = 0.dp
+            bottomStartRadius = 0.dp
+        }
     }
+    val shape = RoundedCornerShape(
+        topStart = topStartRadius,
+        topEnd = topEndRadius,
+        bottomEnd = bottomEndRadius,
+        bottomStart = bottomStartRadius,
+    )
     val zIndex = when {
-        focused || pressed -> 2f
-        hovered -> 1.5f
-        checkedState -> 1f
-        else -> 0f
+        focused || pressed -> 4f
+        hovered -> 3f
+        checkedState -> 2f
+        else -> 1f
     }
 
     fun select() {
@@ -573,20 +573,30 @@ fun NativeRadioButton(
         animationSpec = tween(motion.durationMid, easing = NativeRadioEasing),
         label = "nativeRadioButtonBackground",
     )
-    val borderColor by animateColorAsState(
+    val staticBorderColor by animateColorAsState(
         targetValue = when {
-            focused && interactive -> tokens.buttonBorderChecked.rest
             mergedDisabled && checkedState -> tokens.buttonBorderChecked.rest.copy(alpha = disabledOpacity)
             mergedDisabled -> tokens.buttonBorder.rest.copy(alpha = disabledOpacity)
-            checkedState && pressed -> tokens.buttonBorderChecked.pressed
-            checkedState && hovered -> tokens.buttonBorderChecked.hover
             checkedState -> tokens.buttonBorderChecked.rest
-            pressed -> tokens.buttonBorder.pressed
-            hovered -> tokens.buttonBorder.hover
             else -> tokens.buttonBorder.rest
         },
         animationSpec = tween(motion.durationMid, easing = NativeRadioEasing),
-        label = "nativeRadioButtonBorder",
+        label = "nativeRadioButtonStaticBorder",
+    )
+    val stateBorderColor by animateColorAsState(
+        targetValue = when {
+            !interactive -> Color.Transparent
+            focused -> tokens.buttonBorderChecked.rest
+            NativeThemeDefaults.palette.isDark && (hovered || pressed) -> tokens.buttonBorder.hover
+            else -> Color.Transparent
+        },
+        animationSpec = tween(motion.durationMid, easing = NativeRadioEasing),
+        label = "nativeRadioButtonStateBorder",
+    )
+    val buttonFocusRingAlpha by animateFloatAsState(
+        targetValue = if (focused && interactive && !pressed) 1f else 0f,
+        animationSpec = tween(motion.durationFast, easing = NativeRadioEasing),
+        label = "nativeRadioButtonFocusRing",
     )
     val textColor by animateColorAsState(
         targetValue = when {
@@ -635,16 +645,21 @@ fun NativeRadioButton(
                 onClick = ::select,
             )
             .defaultMinSize(minHeight = spec.buttonHeight)
-            .clip(shape)
             .background(background, shape)
             .then(
                 nativeRadioButtonBorderModifier(
                     inTrack = inTrack,
                     isFirst = isFirst,
                     isLast = isLast,
-                    borderColor = borderColor,
+                    staticBorderColor = staticBorderColor,
+                    stateBorderColor = stateBorderColor,
+                    focusRingColor = tokens.focusRing,
+                    focusRingAlpha = buttonFocusRingAlpha,
                     separatorColor = separatorColor,
-                    shape = shape,
+                    topStartRadius = topStartRadius,
+                    topEndRadius = topEndRadius,
+                    bottomEndRadius = bottomEndRadius,
+                    bottomStartRadius = bottomStartRadius,
                 ),
             )
             .padding(horizontal = spec.buttonHorizontalPadding, vertical = 0.dp),
@@ -673,52 +688,115 @@ private fun nativeRadioButtonBorderModifier(
     inTrack: Boolean,
     isFirst: Boolean,
     isLast: Boolean,
-    borderColor: Color,
+    staticBorderColor: Color,
+    stateBorderColor: Color,
+    focusRingColor: Color,
+    focusRingAlpha: Float,
     separatorColor: Color?,
-    shape: RoundedCornerShape,
+    topStartRadius: Dp,
+    topEndRadius: Dp,
+    bottomEndRadius: Dp,
+    bottomStartRadius: Dp,
 ): Modifier {
-    if (!inTrack) {
-        return Modifier.border(1.dp, borderColor, shape)
-    }
     return Modifier.drawBehind {
         val stroke = 1.dp.toPx()
         val halfStroke = stroke / 2f
-        drawLine(
-            color = borderColor,
-            start = Offset(0f, halfStroke),
-            end = Offset(size.width, halfStroke),
-            strokeWidth = stroke,
-        )
-        drawLine(
-            color = borderColor,
-            start = Offset(0f, size.height - halfStroke),
-            end = Offset(size.width, size.height - halfStroke),
-            strokeWidth = stroke,
-        )
-        if (isFirst) {
-            drawLine(
-                color = borderColor,
-                start = Offset(halfStroke, 0f),
-                end = Offset(halfStroke, size.height),
-                strokeWidth = stroke,
+        val minDimension = kotlin.math.min(size.width, size.height)
+
+        fun cornerRadius(radius: Dp, inset: Float, spread: Float): Float {
+            return (radius.toPx().coerceAtMost(minDimension / 2f) - inset + spread).coerceAtLeast(0f)
+        }
+
+        fun roundRectPath(
+            inset: Float,
+            horizontalSpread: Float = 0f,
+        ): Path {
+            return Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = inset - horizontalSpread,
+                        top = inset,
+                        right = size.width - inset + horizontalSpread,
+                        bottom = size.height - inset,
+                        topLeftCornerRadius = CornerRadius(cornerRadius(topStartRadius, inset, horizontalSpread)),
+                        topRightCornerRadius = CornerRadius(cornerRadius(topEndRadius, inset, horizontalSpread)),
+                        bottomRightCornerRadius = CornerRadius(cornerRadius(bottomEndRadius, inset, horizontalSpread)),
+                        bottomLeftCornerRadius = CornerRadius(cornerRadius(bottomStartRadius, inset, horizontalSpread)),
+                    ),
+                )
+            }
+        }
+
+        fun drawFullBorder(
+            color: Color,
+            width: Float = stroke,
+            horizontalSpread: Float = 0f,
+        ) {
+            if (color.alpha <= 0f) return
+            drawPath(
+                path = roundRectPath(width / 2f, horizontalSpread),
+                color = color,
+                style = Stroke(width = width),
             )
         }
-        if (isLast) {
+
+        if (!inTrack) {
+            drawFullBorder(staticBorderColor)
+        } else {
             drawLine(
-                color = borderColor,
-                start = Offset(size.width - halfStroke, 0f),
-                end = Offset(size.width - halfStroke, size.height),
+                color = staticBorderColor,
+                start = Offset(0f, halfStroke),
+                end = Offset(size.width, halfStroke),
                 strokeWidth = stroke,
             )
-        }
-        if (separatorColor != null) {
             drawLine(
-                color = separatorColor,
-                start = Offset(halfStroke, 0f),
-                end = Offset(halfStroke, size.height),
+                color = staticBorderColor,
+                start = Offset(0f, size.height - halfStroke),
+                end = Offset(size.width, size.height - halfStroke),
                 strokeWidth = stroke,
             )
+            if (isFirst) {
+                drawLine(
+                    color = staticBorderColor,
+                    start = Offset(halfStroke, 0f),
+                    end = Offset(halfStroke, size.height),
+                    strokeWidth = stroke,
+                )
+            }
+            if (isLast) {
+                drawLine(
+                    color = staticBorderColor,
+                    start = Offset(size.width - halfStroke, 0f),
+                    end = Offset(size.width - halfStroke, size.height),
+                    strokeWidth = stroke,
+                )
+            }
+            if (separatorColor != null) {
+                drawLine(
+                    color = separatorColor,
+                    start = Offset(halfStroke, halfStroke),
+                    end = Offset(halfStroke, size.height - halfStroke),
+                    strokeWidth = stroke,
+                )
+            }
         }
+
+        val stateSpread = if (inTrack) stroke else 0f
+        if (focusRingAlpha > 0f) {
+            clipRect(
+                left = -stateSpread,
+                top = -3.dp.toPx(),
+                right = size.width + stateSpread,
+                bottom = size.height + 3.dp.toPx(),
+            ) {
+                drawFullBorder(
+                    color = focusRingColor.copy(alpha = focusRingColor.alpha * focusRingAlpha),
+                    width = 3.dp.toPx(),
+                    horizontalSpread = stateSpread,
+                )
+            }
+        }
+        drawFullBorder(stateBorderColor, horizontalSpread = stateSpread)
     }
 }
 

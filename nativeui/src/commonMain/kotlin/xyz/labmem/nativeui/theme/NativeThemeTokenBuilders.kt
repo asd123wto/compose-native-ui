@@ -496,6 +496,7 @@ internal fun buildRadioTokens(palette: NativePalette): NativeRadioTokens {
         )
     }
     val buttonBackgroundChecked = if (palette.isDark) palette.primary else buttonBackground.rest
+    val buttonBorderRest = if (palette.isDark) Color.White.copy(alpha = 0.10f) else palette.border
     val buttonBorderHover = if (palette.isDark) palette.primary else palette.border
     val buttonTextChecked = if (palette.isDark) Color.Black else palette.primary
     val dotBackground = if (palette.isDark) Color.Transparent else palette.card
@@ -534,7 +535,7 @@ internal fun buildRadioTokens(palette: NativePalette): NativeRadioTokens {
             pressed = buttonBackgroundChecked,
         ),
         buttonBorder = NativeInteractionColors(
-            rest = palette.border,
+            rest = buttonBorderRest,
             hover = buttonBorderHover,
             pressed = buttonBorderHover,
         ),
@@ -554,7 +555,7 @@ internal fun buildRadioTokens(palette: NativePalette): NativeRadioTokens {
             pressed = buttonTextChecked,
         ),
         buttonBackgroundDisabled = if (palette.isDark) Color(0x0FFFFFFF) else Color(0xFFF5F5F7),
-        buttonBorderDisabled = palette.border,
+        buttonBorderDisabled = buttonBorderRest,
         buttonTextDisabled = palette.textDisabled,
     )
 }
@@ -962,6 +963,12 @@ internal fun buildLogTokens(palette: NativePalette): NativeLogTokens {
     )
 }
 
+internal fun buildQRCodeTokens(palette: NativePalette): NativeQRCodeTokens {
+    return NativeQRCodeTokens(
+        borderRadius = 3.dp,
+    )
+}
+
 internal fun buildCollapseTokens(palette: NativePalette): NativeCollapseTokens {
     return NativeCollapseTokens(
         textColor = palette.textMuted,
@@ -1180,6 +1187,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         timeline = buildTimelineTokens(palette),
         code = buildCodeTokens(palette),
         log = buildLogTokens(palette),
+        qrCode = buildQRCodeTokens(palette),
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),

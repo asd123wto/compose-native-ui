@@ -1,17 +1,11 @@
 ﻿package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -20,36 +14,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
@@ -57,15 +32,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -531,9 +501,18 @@ fun NativeButton(
         animationSpec = tween(motion.durationMid, easing = NaiveEasing),
         label = "nativeButtonForeground",
     )
-    val borderColor by animateColorAsState(
+    val staticBorderColor by animateColorAsState(
         targetValue = when {
             !enabledNow -> disabledBorder
+            baseBorder.alpha <= 0f -> Color.Transparent
+            else -> baseBorder
+        },
+        animationSpec = tween(motion.durationMid, easing = NaiveEasing),
+        label = "nativeButtonStaticBorder",
+    )
+    val stateBorderColor by animateColorAsState(
+        targetValue = when {
+            !enabledNow -> Color.Transparent
             baseBorder.alpha <= 0f -> Color.Transparent
             pressed && resolvedTone == NativeButtonTone.Default && !isCustomColor -> semanticTokens.defaultSolidBorder.pressed
             hovered && resolvedTone == NativeButtonTone.Default && !isCustomColor -> semanticTokens.defaultSolidBorder.hover
@@ -541,10 +520,10 @@ fun NativeButton(
             hovered && resolvedTone == NativeButtonTone.Default && isCustomColor -> toneTokens.accentHover
             pressed && resolvedTone != NativeButtonTone.Default -> toneTokens.accentPressed
             hovered && resolvedTone != NativeButtonTone.Default -> toneTokens.accentHover
-            else -> baseBorder
+            else -> Color.Transparent
         },
         animationSpec = tween(motion.durationMid, easing = NaiveEasing),
-        label = "nativeButtonBorder",
+        label = "nativeButtonStateBorder",
     )
     val dashedStrokeColor by animateColorAsState(
         targetValue = when {
@@ -640,7 +619,7 @@ fun NativeButton(
     val shouldDashedBorder = dashed &&
         resolvedLevel != NativeButtonLevel.Quaternary &&
         resolvedLevel != NativeButtonLevel.Text &&
-        borderColor.alpha > 0f
+        staticBorderColor.alpha > 0f
     val supportsWave = resolvedLevel != NativeButtonLevel.Text &&
         !isSecondaryButton &&
         !isTertiaryButton &&
@@ -861,21 +840,21 @@ fun NativeButton(
                             )
                         }
                     }
-                    fun drawButtonBorder(color: Color, style: Stroke) {
-                        val shouldClipCollapsedSide = collapseLeadingGroupBorder && !hovered && !pressed && !keyPressed
-                        val activeLeadingExtension = if (collapseLeadingGroupBorder && !shouldClipCollapsedSide) {
-                            1.dp.toPx()
-                        } else {
-                            0f
-                        }
-                        val path = roundRectPath(0f, leadingExtension = activeLeadingExtension)
+                    fun drawButtonBorder(
+                        color: Color,
+                        style: Stroke,
+                        collapseLeadingSide: Boolean,
+                        extendLeadingSide: Boolean,
+                    ) {
+                        val leadingExtension = if (extendLeadingSide) 1.dp.toPx() else 0f
+                        val path = roundRectPath(0f, leadingExtension = leadingExtension)
                         when {
-                            shouldClipCollapsedSide && groupContext?.vertical == true -> {
+                            collapseLeadingSide && groupContext?.vertical == true -> {
                                 clipRect(top = 1.dp.toPx()) {
                                     drawPath(path = path, color = color, style = style)
                                 }
                             }
-                            shouldClipCollapsedSide -> {
+                            collapseLeadingSide -> {
                                 clipRect(left = 1.dp.toPx()) {
                                     drawPath(path = path, color = color, style = style)
                                 }
@@ -892,12 +871,24 @@ fun NativeButton(
                                     floatArrayOf(4.dp.toPx(), 3.dp.toPx()),
                                 ),
                             ),
+                            collapseLeadingSide = collapseLeadingGroupBorder,
+                            extendLeadingSide = false,
                         )
                     }
-                    if (!shouldDashedBorder && borderColor.alpha > 0f) {
+                    if (!shouldDashedBorder && staticBorderColor.alpha > 0f) {
                         drawButtonBorder(
-                            color = borderColor,
+                            color = staticBorderColor,
                             style = Stroke(width = 1.dp.toPx()),
+                            collapseLeadingSide = collapseLeadingGroupBorder,
+                            extendLeadingSide = false,
+                        )
+                    }
+                    if (!shouldDashedBorder && stateBorderColor.alpha > 0f) {
+                        drawButtonBorder(
+                            color = stateBorderColor,
+                            style = Stroke(width = 1.dp.toPx()),
+                            collapseLeadingSide = false,
+                            extendLeadingSide = collapseLeadingGroupBorder,
                         )
                     }
                     if (supportsWave && waveAlpha.value > 0.001f) {

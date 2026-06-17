@@ -5336,6 +5336,10 @@
         "title": "Number Animation",
         "subtitle": "Tween the number."
       },
+      "qr-code": {
+        "title": "QR Code",
+        "subtitle": "Always about to expire."
+      },
       "statistic": {
         "title": "Statistic",
         "subtitle": "As simple as it looks."
@@ -5745,6 +5749,88 @@
         "tabularEnabled": "Tabular Numbers",
         "completionRate": "Completion Rate",
         "saved": "Saved"
+      }
+    },
+    "qrCode": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "A basic QR code."
+        },
+        "icon": {
+          "title": "Icon",
+          "description": "Put a representative icon in the center."
+        },
+        "size": {
+          "title": "Size",
+          "description": "Changing size updates the QR body while padding remains the outer quiet area."
+        },
+        "color": {
+          "title": "Color",
+          "description": "Make the QR code less monotonous."
+        },
+        "errorCorrection": {
+          "title": "Error Correction",
+          "description": "Use errorCorrectionLevel to set the QR error correction level."
+        },
+        "download": {
+          "title": "Download",
+          "description": "Export the QR code as a PNG file."
+        },
+        "type": {
+          "title": "Custom Render Type",
+          "description": "Use type to switch between Canvas and Svg rendering strategies."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Use NativeComponentThemeOverrides.qrCode to override the outer border radius."
+        }
+      },
+      "apiSections": {
+        "props": "QR Code Props",
+        "usage": "Methods / Theme / Differences",
+        "errorCorrection": "About Error Correction"
+      },
+      "api": {
+        "props": {
+          "value": "Encoded text. null or an empty string encodes '-' to avoid empty-content encoder errors.",
+          "color": "Dark module color. Compose uses Color instead of CSS hex strings.",
+          "backgroundColor": "QR background and outer quiet-area color.",
+          "iconSrc": "Center icon source. Supports http, https, file URI and local file paths.",
+          "iconSize": "Icon size.",
+          "iconBackgroundColor": "Icon background color in Canvas rendering strategy.",
+          "iconBorderRadius": "Icon background radius in Canvas rendering strategy.",
+          "size": "QR body size, excluding padding.",
+          "padding": "Outer quiet area. The final box is roughly size + padding * 2.",
+          "errorCorrectionLevel": "QR error correction level.",
+          "type": "Rendering strategy: Canvas or Svg.",
+          "modifier": "Compose layout modifier."
+        },
+        "usage": {
+          "exportPng": "Export PNG bytes on desktop; pair it with FileDialog, Upload or custom storage.",
+          "exportImage": "Generate a BufferedImage for copy, preview or further processing.",
+          "theme": "Override the outer borderRadius. Default QR colors stay black and white for scanability.",
+          "type": "Compose has no DOM canvas/svg nodes. Svg means a crisper module drawing and icon handling strategy close to SVG.",
+          "iconSvg": "Matches Naive SVG behavior: Svg type does not draw iconBackgroundColor or iconBorderRadius.",
+          "generator": "Compose uses ZXing to generate real scannable QR codes; Naive UI bundles a Nayuki encoder.",
+          "methods": "QR Code has no events, controller or imperative component methods. Export is handled by helper functions."
+        },
+        "errorCorrection": {
+          "l": "Low correction, about 7% recovery, sparser modules for clean displays.",
+          "m": "Default level, about 15% recovery, balancing density and tolerance.",
+          "q": "Quartile correction, about 25% recovery, useful for slight occlusion.",
+          "h": "High correction, about 30% recovery, usually recommended when a center icon is used."
+        }
+      },
+      "samples": {
+        "rain": "The rain dampened the sky",
+        "rainEn": "The rain dampened the sky",
+        "minus10": "-10",
+        "add10": "+10",
+        "magic": "Like a witty magician, it turns tedious information into a mysterious QR code.",
+        "download": "Download",
+        "downloadSuccess": "QR code saved",
+        "downloadCanceled": "Save canceled"
       }
     },
     "code": {
