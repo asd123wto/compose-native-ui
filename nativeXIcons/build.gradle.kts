@@ -1,9 +1,3 @@
-import org.gradle.api.tasks.Copy
-import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputFile
-import org.gradle.api.tasks.OutputFile
-import org.gradle.api.tasks.TaskAction
-import org.gradle.api.tasks.bundling.Zip
 import org.gradle.jvm.tasks.Jar
 import java.security.MessageDigest
 
@@ -20,13 +14,13 @@ val bundleMetadataName = "xicons-bundle.properties"
 
 abstract class GenerateXiconsBundleMetadataTask : org.gradle.api.DefaultTask() {
     @get:InputFile
-    abstract val bundleFile: org.gradle.api.file.RegularFileProperty
+    abstract val bundleFile: RegularFileProperty
 
     @get:Input
-    abstract val entryCount: org.gradle.api.provider.Property<Int>
+    abstract val entryCount: Property<Int>
 
     @get:OutputFile
-    abstract val outputFile: org.gradle.api.file.RegularFileProperty
+    abstract val outputFile: RegularFileProperty
 
     @TaskAction
     fun writeMetadata() {

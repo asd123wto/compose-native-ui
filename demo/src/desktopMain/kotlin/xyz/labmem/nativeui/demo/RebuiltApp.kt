@@ -73,6 +73,8 @@ private const val PAGE_IMAGE = "image"
 private const val PAGE_LIST = "list"
 private const val PAGE_CALENDAR = "calendar"
 private const val PAGE_CODE = "code"
+private const val PAGE_DATA_TABLE = "data-table"
+private const val PAGE_TABLE = "table"
 private const val PAGE_LOG = "log"
 private const val PAGE_QR_CODE = "qr-code"
 private const val PAGE_COUNTDOWN = "countdown"
@@ -88,6 +90,7 @@ private const val PAGE_RADIO = "radio"
 private const val PAGE_TABS = "tabs"
 private const val PAGE_MENU = "menu"
 private const val PAGE_DROPDOWN = "dropdown"
+private const val PAGE_PAGINATION = "pagination"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
@@ -159,7 +162,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_CALENDAR, "日历 Calendar"),
             sidebarMenuItem(PAGE_COUNTDOWN, "倒计时 Countdown"),
             sidebarMenuItem(PAGE_CODE, "代码 Code"),
-            sidebarMenuItem("data-table", "数据表格 Data Table", available = false),
+            sidebarMenuItem(PAGE_DATA_TABLE, "数据表格 Data Table"),
             sidebarMenuItem(PAGE_DESCRIPTIONS, "描述 Descriptions"),
             sidebarMenuItem(PAGE_EMPTY, "空状态 Empty"),
             sidebarMenuItem("equation", "公式 Equation", available = false),
@@ -169,7 +172,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_NUMBER_ANIMATION, "数字动画 Number Animation"),
             sidebarMenuItem(PAGE_QR_CODE, "二维码 QR Code"),
             sidebarMenuItem(PAGE_STATISTIC, "统计数据 Statistic"),
-            sidebarMenuItem("table", "表格 Table", available = false),
+            sidebarMenuItem(PAGE_TABLE, "表格 Table"),
             sidebarMenuItem(PAGE_THING, "东西 Thing"),
             sidebarMenuItem(PAGE_TIME, "时间 Time"),
             sidebarMenuItem(PAGE_TIMELINE, "时间线 Timeline"),
@@ -189,7 +192,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("breadcrumb", "面包屑 Breadcrumb", available = false),
             sidebarMenuItem("loading-bar", "加载条 Loading Bar", available = false),
             sidebarMenuItem(PAGE_MENU, "菜单 Menu"),
-            sidebarMenuItem("pagination", "分页 Pagination", available = false),
+            sidebarMenuItem(PAGE_PAGINATION, "分页 Pagination"),
             sidebarMenuItem("steps", "步骤条 Steps", available = false),
             sidebarMenuItem(PAGE_TABS, "标签页 Tabs"),
         ),
@@ -1038,6 +1041,8 @@ private fun RenderDocPage(
             PAGE_LIST -> ListPageAdvanced(onPushMessage = onPushMessage)
             PAGE_CALENDAR -> CalendarPageAdvanced(onPushMessage = onPushMessage)
             PAGE_CODE -> CodePageAdvanced()
+            PAGE_DATA_TABLE -> DataTablePageAdvanced(onPushMessage = onPushMessage)
+            PAGE_TABLE -> TablePageAdvanced()
             PAGE_LOG -> LogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_QR_CODE -> QRCodePageAdvanced(onPushMessage = onPushMessage)
             PAGE_COUNTDOWN -> CountdownPageAdvanced()
@@ -1053,6 +1058,7 @@ private fun RenderDocPage(
             PAGE_TABS -> TabsPageAdvanced(onPushMessage = onPushMessage)
             PAGE_MENU -> MenuPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_PAGINATION -> PaginationPageAdvanced()
             PAGE_MESSAGE -> MessagePageAdvanced(
                 onPushMessage = onPushMessage,
                 messageHostState = messageHostState,

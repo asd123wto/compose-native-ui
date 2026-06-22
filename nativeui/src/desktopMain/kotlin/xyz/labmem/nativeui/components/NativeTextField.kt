@@ -4,50 +4,18 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -64,42 +32,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
-import java.util.regex.Pattern
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import try_compose_desktop.generated.resources.Res
-import try_compose_desktop.generated.resources.input_eye_hide
-import try_compose_desktop.generated.resources.input_eye_hide_d
-import try_compose_desktop.generated.resources.input_eye_show
-import try_compose_desktop.generated.resources.input_eye_show_d
+import try_compose_desktop.generated.resources.*
 import xyz.labmem.nativeui.core.NativeFieldSlots
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.core.NativeStatus
 import xyz.labmem.nativeui.theme.NativeInputTokens
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import java.util.regex.Pattern
 
 private val NaiveInputEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -108,6 +64,10 @@ private val EyeShowHoverIcon: DrawableResource = Res.drawable.input_eye_show_d
 private val EyeHideIcon: DrawableResource = Res.drawable.input_eye_hide
 private val EyeHideHoverIcon: DrawableResource = Res.drawable.input_eye_hide_d
 private val ExtendedGraphemePattern: Pattern = Pattern.compile("\\X")
+
+private fun nativeInputIsEnterKey(key: Key): Boolean {
+    return key == Key.Enter || key == Key.NumPadEnter
+}
 
 enum class NativeInputPreviewState {
     Hover, Focused
@@ -783,7 +743,8 @@ fun NativeTextField(
                     KeyEventType.KeyDown -> {
                         if (onKeyDown?.invoke(event.key) == true) return@onPreviewKeyEvent true
                         when (event.key) {
-                            Key.Enter -> {
+                            Key.Enter,
+                            Key.NumPadEnter -> {
                                 pendingInnerFocus = true
                                 passivelyActivatedState = true
                                 true
@@ -898,7 +859,7 @@ fun NativeTextField(
                                                 wrapperFocusRequester.requestFocus()
                                                 return@onPreviewKeyEvent true
                                             }
-                                            if (event.key == Key.Enter) {
+                                            if (nativeInputIsEnterKey(event.key)) {
                                                 onEnter?.invoke()
                                             }
                                             false
@@ -1031,7 +992,7 @@ fun NativeTextField(
                                     wrapperFocusRequester.requestFocus()
                                     return@onPreviewKeyEvent true
                                 }
-                                if (event.key == Key.Enter) {
+                                if (nativeInputIsEnterKey(event.key)) {
                                     onEnter?.invoke()
                                 }
                                 false
@@ -1467,7 +1428,8 @@ fun NativePairInput(
                     KeyEventType.KeyDown -> {
                         if (onKeyDown?.invoke(event.key) == true) return@onPreviewKeyEvent true
                         when (event.key) {
-                            Key.Enter -> {
+                            Key.Enter,
+                            Key.NumPadEnter -> {
                                 pendingStartFocus = true
                                 passivelyActivatedState = true
                                 true
@@ -1557,7 +1519,7 @@ fun NativePairInput(
                                     wrapperFocusRequester.requestFocus()
                                     return@onPreviewKeyEvent true
                                 }
-                                if (event.key == Key.Enter) {
+                                if (nativeInputIsEnterKey(event.key)) {
                                     onEnter?.invoke()
                                 }
                                 false
@@ -1617,7 +1579,7 @@ fun NativePairInput(
                                     wrapperFocusRequester.requestFocus()
                                     return@onPreviewKeyEvent true
                                 }
-                                if (event.key == Key.Enter) {
+                                if (nativeInputIsEnterKey(event.key)) {
                                     onEnter?.invoke()
                                 }
                                 false

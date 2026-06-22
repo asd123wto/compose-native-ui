@@ -4,41 +4,20 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -46,11 +25,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
-import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 private val NativeScrollbarRailInlineInset = 2.dp
 private val NativeScrollbarRailEdgeInset = 4.dp
@@ -313,6 +292,40 @@ fun NativeScrollStateVerticalScrollbar(
                 size = resolvedSize,
                 hitSize = hitSize,
                 yPlacement = yPlacement,
+                inverted = inverted,
+            )
+        }
+    }
+}
+
+@Composable
+fun NativeScrollStateHorizontalScrollbar(
+    state: ScrollState,
+    modifier: Modifier = Modifier,
+    size: Dp = Dp.Unspecified,
+    visible: Boolean = true,
+    inverted: Boolean = false,
+) {
+    val tokens = NativeThemeDefaults.semantic.scrollbar
+    val resolvedSize = size.takeOrElse { tokens.height }
+    val motion = NativeThemeDefaults.motion
+    var containerWidth by remember { mutableStateOf(0) }
+    AnimatedVisibility(
+        visible = visible && state.maxValue > 0,
+        enter = fadeIn(tween(motion.durationFast)),
+        exit = fadeOut(tween(motion.durationFast)),
+        modifier = modifier.onSizeChanged { containerWidth = it.width },
+    ) {
+        Box(
+            modifier = Modifier
+                .height(resolvedSize + NativeScrollbarRailEdgeInset)
+                .fillMaxWidth()
+                .padding(bottom = NativeScrollbarRailEdgeInset),
+        ) {
+            NativeHorizontalScrollbarThumb(
+                state = state,
+                containerWidth = containerWidth,
+                size = resolvedSize,
                 inverted = inverted,
             )
         }

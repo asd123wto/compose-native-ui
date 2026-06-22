@@ -87,6 +87,9 @@ data class NativeComponentThemeOverrides(
     val log: ((NativeLogTokens) -> NativeLogTokens)? = null,
     val qrCode: ((NativeQRCodeTokens) -> NativeQRCodeTokens)? = null,
     val calendar: ((NativeCalendarTokens) -> NativeCalendarTokens)? = null,
+    val pagination: ((NativePaginationTokens) -> NativePaginationTokens)? = null,
+    val table: ((NativeTableTokens) -> NativeTableTokens)? = null,
+    val dataTable: ((NativeDataTableTokens) -> NativeDataTableTokens)? = null,
     val collapse: ((NativeCollapseTokens) -> NativeCollapseTokens)? = null,
     val list: ((NativeListTokens) -> NativeListTokens)? = null,
     val badge: ((NativeBadgeTokens) -> NativeBadgeTokens)? = null,
@@ -362,6 +365,14 @@ data class NativeLocale(
         get() = t("timePicker.now", fallback = "此刻")
     val timePickerConfirmText: String
         get() = t("timePicker.confirm", fallback = "确认")
+    val dataTableFilterConfirmText: String
+        get() = t("dataTable.filterConfirm", fallback = "确认")
+    val dataTableFilterResetText: String
+        get() = t("dataTable.filterReset", fallback = "重置")
+    val paginationGotoText: String
+        get() = t("pagination.goto", fallback = "跳至")
+    val paginationSelectionSuffixText: String
+        get() = t("pagination.selectionSuffix", fallback = "页")
     val transferSelectAllText: String
         get() = t("transfer.selectAll", fallback = "全选")
     val transferUnselectAllText: String
@@ -528,6 +539,9 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         log = chainOverrides(log, other.log),
         qrCode = chainOverrides(qrCode, other.qrCode),
         calendar = chainOverrides(calendar, other.calendar),
+        pagination = chainOverrides(pagination, other.pagination),
+        table = chainOverrides(table, other.table),
+        dataTable = chainOverrides(dataTable, other.dataTable),
         collapse = chainOverrides(collapse, other.collapse),
         list = chainOverrides(list, other.list),
         badge = chainOverrides(badge, other.badge),
@@ -810,6 +824,9 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         log = overrides.log?.invoke(log) ?: log,
         qrCode = overrides.qrCode?.invoke(qrCode) ?: qrCode,
         calendar = overrides.calendar?.invoke(calendar) ?: calendar,
+        pagination = overrides.pagination?.invoke(pagination) ?: pagination,
+        table = overrides.table?.invoke(table) ?: table,
+        dataTable = overrides.dataTable?.invoke(dataTable) ?: dataTable,
         collapse = overrides.collapse?.invoke(collapse) ?: collapse,
         list = overrides.list?.invoke(list) ?: list,
         badge = overrides.badge?.invoke(badge) ?: badge,

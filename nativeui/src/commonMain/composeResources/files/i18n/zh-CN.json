@@ -58,7 +58,7 @@
     "today": "今天",
     "confirm": "确认",
     "dateFormat": "yyyy-MM-dd",
-    "yearFormat": "yyyy\u5e74",
+    "yearFormat": "yyyy年",
     "monthFormat": "MMM",
     "dayFormat": "eeeeee",
     "monthBeforeYear": "false",
@@ -104,5 +104,13 @@
     "tipDownload": "下载",
     "tipClose": "关闭",
     "loadError": "图片加载失败"
+  },
+  "dataTable": {
+    "filterConfirm": "确认",
+    "filterReset": "重置"
+  },
+  "pagination": {
+    "goto": "跳至",
+    "selectionSuffix": "页"
   }
 }

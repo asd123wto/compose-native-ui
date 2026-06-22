@@ -3,30 +3,12 @@ package xyz.labmem.nativeui.demo
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,21 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.min
-import xyz.labmem.nativeui.components.NativeButton
-import xyz.labmem.nativeui.components.NativeButtonLevel
-import xyz.labmem.nativeui.components.NativeCard
-import xyz.labmem.nativeui.components.NativeCollapseTransition
-import xyz.labmem.nativeui.components.NativeGrid
-import xyz.labmem.nativeui.components.NativeGridItem
-import xyz.labmem.nativeui.components.NativeScrollbar
-import xyz.labmem.nativeui.components.NativeSection
-import xyz.labmem.nativeui.components.NativeSpace
-import xyz.labmem.nativeui.components.NativeSpaceAlign
-import xyz.labmem.nativeui.components.NativeTooltip
+import xyz.labmem.nativeui.components.*
 import xyz.labmem.nativeui.core.NativeCardSize
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import kotlin.math.min
 
 data class DocApiRow(
     val name: String,
@@ -297,14 +269,19 @@ fun DocCardGrid(cards: @Composable () -> List<DocDemoCardSpec>) {
 }
 
 @Composable
-fun DocCardColumn(cards: @Composable () -> List<DocDemoCardSpec>) {
+fun DocCardColumn(
+    initial: Int = 3,
+    chunkSize: Int = 2,
+    frameDelay: Int = 1,
+    cards: @Composable () -> List<DocDemoCardSpec>,
+) {
     DocDeferredMount(frameDelay = 2) {
         val cardList = cards()
         val revealCount = rememberProgressiveCardCount(
             total = cardList.size,
-            initial = 3,
-            chunkSize = 2,
-            frameDelay = 1,
+            initial = initial,
+            chunkSize = chunkSize,
+            frameDelay = frameDelay,
         )
         val visibleCards = remember(cardList, revealCount) { cardList.take(revealCount) }
 
@@ -336,9 +313,8 @@ private fun rememberProgressiveCardCount(
             revealCount = initialCount
         }
         if (revealCount >= total) return@LaunchedEffect
-        repeat(frameDelay.coerceAtLeast(0)) { withFrameNanos { } }
         while (revealCount < total) {
-            withFrameNanos { }
+            repeat(frameDelay.coerceAtLeast(1)) { withFrameNanos { } }
             revealCount = min(total, revealCount + chunkSize)
         }
     }

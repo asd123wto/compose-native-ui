@@ -57,7 +57,8 @@
         "theme": "主题",
         "locale": "国际化",
         "componentDefaults": "组件默认值",
-        "form": "表单"
+        "form": "表单",
+        "dataTable": "数据表格 Data Table"
       }
     },
     "configProvider": {
@@ -1412,6 +1413,403 @@
         "samples": {
           "selectedPrefix": "已选择",
           "schedule": "排期"
+        }
+      },
+      "data-table": {
+        "title": "数据表格 Data Table",
+        "subtitle": "表格不只是把内容排成行列，还要能排序、筛选、选择和分页。"
+      },
+      "dataTable": {
+        "title": "数据表格 Data Table",
+        "subtitle": "表格不只是把内容排成行列，还要能排序、筛选、选择和分页。",
+        "demos": {
+          "basic": {
+            "title": "基础用法",
+            "description": "使用列定义和数据直接渲染表格。"
+          },
+          "empty": {
+            "title": "空与加载",
+            "description": "空数据使用 Empty，loading 会在表格内容上方显示遮罩。"
+          },
+          "borderSize": {
+            "title": "边框、尺寸与斑马纹",
+            "description": "对齐 Naive 的 bordered、singleLine、singleColumn、striped 和 size。"
+          },
+          "rowProps": {
+            "title": "自定义行属性",
+            "description": "rowProps 在 Compose 中映射为行 Modifier、背景、点击和右键回调。"
+          },
+          "mergeCell": {
+            "title": "合并单元格",
+            "description": "通过 titleColSpan、colSpan 和 rowSpan 控制表头与单元格合并。"
+          },
+          "filterSorter": {
+            "title": "筛选与排序",
+            "description": "本地数据默认在组件内部完成筛选和排序；remote=true 时只发出状态。"
+          },
+          "multipleSorter": {
+            "title": "多列排序",
+            "description": "sorterPriority 支持多列排序，优先级越高越先比较。"
+          },
+          "customSorter": {
+            "title": "自定义排序",
+            "description": "customNextSortOrder 可以定制排序状态切换顺序。"
+          },
+          "controlledSorter": {
+            "title": "受控排序",
+            "description": "sortOrderControlled 与 onUpdateSorter 组成受控排序，外部状态负责切换和清空。"
+          },
+          "controlledMultipleSorter": {
+            "title": "受控多列排序",
+            "description": "多个受控排序列可以通过 onUpdateSorters 同步外部状态。"
+          },
+          "controller": {
+            "title": "命令式控制",
+            "description": "controller 暴露 filter、sort、page、scrollTo 和 downloadCsv，适合工具栏控制。"
+          },
+          "groupHeader": {
+            "title": "表头分组",
+            "description": "children 列会渲染为多层表头，父级表头按叶子列宽度跨列。"
+          },
+          "selection": {
+            "title": "选择",
+            "description": "支持多选、单选和受控 checkedRowKeys。"
+          },
+          "customSelect": {
+            "title": "自定义选择项",
+            "description": "选择列可以配置头部下拉菜单，快速选中当前页特定行。"
+          },
+          "expand": {
+            "title": "展开行",
+            "description": "使用 expand 列渲染展开内容。"
+          },
+          "fixedVirtual": {
+            "title": "固定头、固定列与大量数据",
+            "description": "maxHeight 固定表头，scrollX 与 fixed 列配合横向滚动；virtualScroll 处理大量行。"
+          },
+          "columnDraggable": {
+            "title": "列宽拖拽",
+            "description": "resizable 列可以在表头拖动，minWidth 和 maxWidth 会限制宽度。"
+          },
+          "pagination": {
+            "title": "分页",
+            "description": "Data Table 的分页条复用 NativePagination，分页状态仍通过 NativeDataTablePagination 配置。"
+          },
+          "paginationBehavior": {
+            "title": "过滤后页面状态",
+            "description": "paginationBehaviorOnFilter 可控制筛选后回首页或保留当前页并夹到最后一页。"
+          },
+          "controlledPageFilter": {
+            "title": "受控分页与筛选",
+            "description": "分页 page 和列 filterValues 都可以由外部状态接管。"
+          },
+          "summary": {
+            "title": "合计行",
+            "description": "summary 根据当前展示数据生成底部汇总行。"
+          },
+          "renderCell": {
+            "title": "自定义单元格",
+            "description": "renderCell 可统一处理没有列级 render 的空值展示。"
+          },
+          "renderHeaderStyle": {
+            "title": "自定义表头与样式",
+            "description": "renderHeader、cellStyle 和 rowProps 可以组合表达列头与行列样式。"
+          },
+          "tree": {
+            "title": "树型数据",
+            "description": "children 函数和 tree 列可以展示层级数据，defaultExpandAll 默认展开。"
+          },
+          "editable": {
+            "title": "可编辑表格",
+            "description": "render 中组合 NativeTextField 即可构建可编辑单元格。"
+          },
+          "contextMenu": {
+            "title": "右键菜单",
+            "description": "rowProps 的 onContextMenu 可与 NativeDropdown 手动定位模式组合。"
+          },
+          "theme": {
+            "title": "主题覆盖",
+            "description": "通过 NativeComponentThemeOverrides.dataTable 覆盖表头、边框、hover 与加载色。"
+          }
+        },
+        "apiSections": {
+          "props": "DataTable Props",
+          "usage": "Column / Pagination / Methods / Differences"
+        },
+        "api": {
+          "props": {
+            "columns": "列定义，支持普通列、选择列、展开列、render、排序和筛选。",
+            "data": "表格数据源。",
+            "rowKey": "行 key 生成函数；真实业务建议提供稳定 id。",
+            "size": "表格尺寸；Small/Medium/Large 对齐 Naive，Tiny 作为 NativeUI 统一尺寸兼容。",
+            "bordered": "是否显示外边框。",
+            "bottomBordered": "无外边框时是否保留底部分割线。",
+            "singleLine": "是否隐藏列之间的竖线。",
+            "singleColumn": "是否隐藏行之间的横线。",
+            "striped": "是否显示斑马纹。",
+            "remote": "远程模式下不做本地排序、筛选和分页切片，只更新状态并触发回调。",
+            "loading": "是否显示加载遮罩。",
+            "minHeight": "设置表体最小高度。",
+            "maxHeight": "限制表体最大高度，超出后垂直滚动。",
+            "scrollX": "横向滚动内容宽度；固定列或很多列时建议设置。",
+            "virtualScroll": "使用 LazyColumn 渲染大量行；与 Naive 一样不建议和 rowSpan 同时使用。",
+            "pagination": "分页配置；null 表示不分页。",
+            "children": "树型数据的子节点读取函数。",
+            "indent": "树型数据每一层缩进。",
+            "cascade": "树型选择时是否级联子节点。",
+            "paginationBehaviorOnFilter": "筛选后分页停留策略：保留当前页并夹到最后一页，或回到第一页。",
+            "checkedRowKeys": "受控选中行 key。",
+            "expandedRowKeys": "受控展开行 key。",
+            "summary": "根据当前展示数据生成汇总行。",
+            "summaryPlacement": "汇总行显示在表头下方或表体下方。",
+            "renderCell": "全局单元格渲染；列级 render 优先。",
+            "rowProps": "Compose 版 row-props，提供行 Modifier、背景、点击和右键菜单回调。",
+            "controller": "命令式控制器，支持清理筛选/排序、跳页、排序、滚动、替换筛选和生成 CSV。",
+            "getCsvCell": "自定义 controller.downloadCsv() 生成的 CSV 单元格和表头文本。",
+            "onUpdateSorter": "排序状态变化时触发。",
+            "onUpdateSorters": "多列排序状态变化时触发。",
+            "onUpdateFilters": "筛选状态变化时触发。",
+            "onUpdateCheckedRowKeys": "选择变化时触发。",
+            "onUpdateCheckedRowKeysWithMeta": "选择变化时触发，并提供 check/uncheck/checkAll/uncheckAll 动作信息。",
+            "onUpdateExpandedRowKeys": "展开变化时触发。",
+            "onScroll": "表体滚动时触发。",
+            "onUnstableColumnResize": "拖拽列宽结束时触发。",
+            "onRowClick": "点击数据行时触发。"
+          },
+          "usage": {
+            "columnType": "列类型；选择列渲染复选框/单选框，展开列渲染展开按钮。",
+            "columnValue": "默认文本值，也用于内置筛选的等值判断。",
+            "columnRender": "对应 Naive 的 render、render-header 和 render-expand。",
+            "columnChildren": "用于表头分组；叶子列参与数据渲染。",
+            "columnLayout": "列宽、固定列和可拖拽宽度配置；固定列需要配合 scrollX。",
+            "columnMerge": "表头和单元格合并；virtualScroll 下 rowSpan 不生效。",
+            "columnStyle": "Compose 版 className/cellProps，用 Modifier 和 NativeDataTableCellStyle 表达。",
+            "columnDisabled": "选择列禁用单行选择，禁用行不参与当前页全选。",
+            "selectionOptions": "选择列头部下拉菜单；内置 All/None 作用于整张表，自定义 onSelect 接收当前页数据。",
+            "sorter": "本地排序比较器、默认排序和多列排序优先级；priority 大于 0 时参与多列排序。",
+            "customNextSortOrder": "自定义点击表头时排序状态的切换顺序。",
+            "sortOrderControlled": "把列标记为受控排序列，用来表达 Naive sortOrder=false 的清空但受控状态。",
+            "filter": "筛选菜单选项与本地筛选函数；filterMultiple 控制单选或多选，filterMode 控制同列多选为或/与。",
+            "pagination": "Data Table 内部复用 NativePagination；DataTable 只保留与数据切片有关的轻量配置。",
+            "controller": "命令式控制器，同时可读取 filters、sorter、sorters 和 page，可滚动表体并返回 CSV 字符串。",
+            "slots": "对应 Naive 的 empty 和 loading slots。",
+            "theme": "可覆盖表头、单元格、边框、字体、padding、hover、loading 和分页间距 token。",
+            "differences": "DOM class/style、真实浏览器文件下载和 PopoverProps 不保留；使用 rowProps/cellModifier/cellStyle、controller.downloadCsv() 和 Compose 弹层组合替代。"
+          }
+        },
+        "samples": {
+          "published": "已发布",
+          "draft": "草稿",
+          "archived": "归档",
+          "play": "播放",
+          "startLoading": "开始加载",
+          "stopLoading": "停止加载",
+          "hideColumnLines": "隐藏列线",
+          "showColumnLines": "显示列线",
+          "openStriped": "开启斑马纹",
+          "closeStriped": "关闭斑马纹",
+          "clicked": "点击",
+          "sortSongAsc": "歌曲升序",
+          "sortYearAsc": "年份升序",
+          "sortYearDesc": "年份降序",
+          "clearSorter": "清空排序",
+          "filterDraft": "筛选草稿",
+          "filterPublished": "筛选已发布",
+          "clearFilters": "清空筛选",
+          "sortDuration": "时长降序",
+          "gotoPage2": "跳到第 2 页",
+          "scrollRightBottom": "滚到右下",
+          "scrollOrigin": "回到左上",
+          "exportCsv": "生成 CSV",
+          "csvRows": "CSV 行数",
+          "clear": "清空",
+          "controllerReady": "等待命令",
+          "controllerFilterApplied": "已筛选草稿并回到第一页",
+          "controllerDurationSorted": "已按时长降序排序",
+          "controllerPage2": "已跳到第 2 页",
+          "controllerScrolledEnd": "已滚动到右下区域",
+          "controllerScrolledStart": "已回到左上",
+          "controllerCleared": "已清空筛选、排序并回到第一页",
+          "selectAllTable": "选择全部表格数据",
+          "unselectAllTable": "取消选择全部表格数据",
+          "selectTop2": "选中前 2 行",
+          "action": "操作",
+          "copy": "复制",
+          "delete": "删除",
+          "selected": "已选择",
+          "total": "合计",
+          "song": "歌曲",
+          "metadata": "作品信息",
+          "release": "发行",
+          "album": "专辑",
+          "year": "年份",
+          "duration": "时长",
+          "status": "状态",
+          "yearTwoState": "年份（仅升/降）",
+          "durationThreeState": "时长（三态）",
+          "headerTooltip": "这列使用 renderHeader 自定义列头",
+          "sendEmail": "发送邮件",
+          "firstPage": "过滤后回首页",
+          "currentPage": "保留当前页",
+          "summaryTop": "合计在上",
+          "summaryBottom": "合计在下",
+          "missing": "未填写",
+          "note": "记录"
+        }
+      },
+      "table": {
+        "title": "表格 Table",
+        "subtitle": "如果你只想画点简单的表格，用它。需要渲染数据请看 Data Table。",
+        "demos": {
+          "basic": {
+            "title": "基础用法",
+            "description": "无外边框、显示列分割线的基础表格。"
+          },
+          "bordered": {
+            "title": "边框",
+            "description": "默认显示外边框，适合完整表格区域。"
+          },
+          "size": {
+            "title": "尺寸",
+            "description": "small、medium、large 控制单元格 padding 与字号。"
+          },
+          "singleColumn": {
+            "title": "单列",
+            "description": "singleColumn=true 时隐藏数据行之间的横线。"
+          },
+          "singleLine": {
+            "title": "单行",
+            "description": "singleLine=true 时隐藏列之间的竖线。"
+          },
+          "striped": {
+            "title": "斑马纹",
+            "description": "striped=true 时偶数数据行使用条纹背景。"
+          }
+        },
+        "apiSections": {
+          "props": "Table Props",
+          "usage": "Components / Slots / Differences"
+        },
+        "api": {
+          "props": {
+            "headerRows": "表头行定义；DSL 入口中通过 thead/tr/th 声明。",
+            "bodyRows": "表体行定义；DSL 入口中通过 tbody/tr/td 声明。",
+            "bordered": "是否显示外边框。",
+            "bottomBordered": "表格底部是否有边框；bordered=true 时最后一行底边由外边框承担。",
+            "singleColumn": "是否隐藏数据行之间的横线。",
+            "singleLine": "是否隐藏列之间的竖线。",
+            "size": "表格尺寸；Small/Medium/Large 对齐 Naive，Tiny 作为 NativeUI 尺寸兼容。",
+            "striped": "是否显示斑马纹。",
+            "modifier": "Compose 布局修饰符。"
+          },
+          "usage": {
+            "dsl": "对应 Naive 的 n-table、n-thead、n-tbody、n-tr、n-th、n-td 心智模型。",
+            "cell": "单元格可传字符串，也可传 content slot；align 支持 Left、Center、Right；未显式 width 的列按内容固有宽度参与自动布局，普通文本可选中并使用等宽数字特性。",
+            "simple": "数据驱动便利用法，适合纯文本或少量自定义内容。",
+            "theme": "可覆盖边框、表头、表体、斑马纹、字体和 padding token。",
+            "methods": "Table 没有命令式方法；复杂数据交互请使用 Data Table。",
+            "dom": "Naive 的 class/style、HTML table section 组件实例粒度不作为 Compose DOM API 暴露；使用 DSL、modifier 与主题 token 表达。"
+          }
+        }
+      },
+      "pagination": {
+        "title": "分页 Pagination",
+        "subtitle": "长数据之友。",
+        "demos": {
+          "basic": {
+            "title": "基础用法",
+            "description": "受控 page 配合 pageCount 渲染分页。"
+          },
+          "simple": {
+            "title": "简单分页",
+            "description": "simple=true 时只显示前后按钮、页码输入和总页数。"
+          },
+          "slot": {
+            "title": "页面槽位",
+            "description": "pageSlot 控制页码显示数量，减少长度变化导致的误点击。"
+          },
+          "quickJumper": {
+            "title": "快速跳跃",
+            "description": "showQuickJumper 显示快速跳转输入；按 Enter 或提交变更后跳转。"
+          },
+          "size": {
+            "title": "尺寸",
+            "description": "small、medium、large 控制分页按钮、输入和选择器尺寸。"
+          },
+          "sizePicker": {
+            "title": "每页条数",
+            "description": "showSizePicker 配合 pageSizes 调整 pageSize。"
+          },
+          "disabled": {
+            "title": "禁用",
+            "description": "disabled 会禁用页码、输入与 page size 选择。"
+          },
+          "itemCount": {
+            "title": "使用元素个数控制分页",
+            "description": "itemCount 优先于 pageCount，根据 pageSize 计算总页数。"
+          },
+          "prev": {
+            "title": "自定义上一步和下一步",
+            "description": "prev 和 next slot 可替换默认箭头内容。"
+          },
+          "prefix": {
+            "title": "前后缀",
+            "description": "prefix 和 suffix 接收 PaginationInfo，可显示总数与当前范围。"
+          },
+          "pageSizeOption": {
+            "title": "自定义 PageSizes 选项",
+            "description": "pageSizes 可传 label/value 形式的选项。"
+          },
+          "displayOrder": {
+            "title": "展示顺序",
+            "description": "displayOrder 可调整 pages、size-picker、quick-jumper 的排列顺序。"
+          }
+        },
+        "apiSections": {
+          "props": "Pagination Props",
+          "usage": "Slots / Types / Differences"
+        },
+        "api": {
+          "props": {
+            "page": "受控模式下的当前页。",
+            "defaultPage": "非受控模式下的初始页。",
+            "pageCount": "总页数；未设置 itemCount 时生效。",
+            "defaultPageCount": "未传 pageCount/itemCount 时的默认总页数。",
+            "itemCount": "总条数；优先于 pageCount，用于计算 pageCount 与 PaginationInfo。",
+            "pageSize": "受控模式下的分页大小。",
+            "defaultPageSize": "非受控模式下的分页大小；未设置时使用 pageSizes 第一项或 10。",
+            "showSizePicker": "是否显示分页大小选择器。",
+            "pageSizes": "每页条数选项，支持自定义 label。",
+            "showQuickJumper": "是否显示快速跳转输入。",
+            "simple": "是否显示为简单分页。",
+            "size": "分页按钮尺寸；Tiny 作为 NativeUI 尺寸兼容。",
+            "disabled": "是否禁用。",
+            "pageSlot": "页码显示个数，算法对齐 Naive createPageItemsInfo。",
+            "displayOrder": "不同部分的展示顺序。",
+            "showQuickJumpDropdown": "是否在页码省略项 hover 时显示可跳转页下拉菜单。",
+            "onUpdatePage": "当前页变化时触发。",
+            "onUpdatePageSize": "分页大小变化时触发。"
+          },
+          "usage": {
+            "prefix": "分页前缀 slot。",
+            "suffix": "分页后缀 slot。",
+            "prev": "上一页按钮内容 slot。",
+            "next": "下一页按钮内容 slot。",
+            "goto": "快速跳转输入前的文本 slot。",
+            "label": "页码、快进、快退项内容 slot。",
+            "info": "prefix、suffix、prev、next 的 slot scope。",
+            "sizeOption": "pageSizes 选项类型。",
+            "theme": "可覆盖文字、边框、活动态、尺寸、输入宽度和每页条数选择宽度等 token。",
+            "differences": "Naive 的 selectProps、scrollbarProps 和 to 是浏览器/浮层扩展 props；Compose 侧复用既有 Select/Input/Popup 底座表达。"
+          }
+        },
+        "samples": {
+          "answer": "请回答",
+          "prev": "往回走",
+          "next": "继续走",
+          "prefix": "从第 {startIndex} 项开始, 共 {itemCount} 项",
+          "suffix": "从第 {endIndex} 项结束",
+          "perPage": "每页"
         }
       }
     },

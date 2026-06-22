@@ -826,7 +826,7 @@ internal fun buildDescriptionsTokens(palette: NativePalette): NativeDescriptions
     return NativeDescriptionsTokens(
         titleTextColor = palette.text,
         thTextColor = palette.text,
-        tdTextColor = palette.textMuted,
+        tdTextColor = palette.text,
         thColor = if (palette.isDark) {
             Color.White.copy(alpha = 0.06f).compositeOver(palette.card)
         } else {
@@ -990,6 +990,123 @@ internal fun buildCalendarTokens(palette: NativePalette): NativeCalendarTokens {
         headerPaddingBottom = 18.dp,
         cellPadding = 10.dp,
         selectedBarHeight = 3.dp,
+    )
+}
+
+internal fun buildPaginationTokens(palette: NativePalette): NativePaginationTokens {
+    return NativePaginationTokens(
+        itemTextColor = palette.textMuted,
+        itemTextColorHover = palette.primaryHover,
+        itemTextColorPressed = palette.primaryPressed,
+        itemTextColorActive = palette.primary,
+        itemTextColorDisabled = palette.textDisabled,
+        itemColor = Color.Transparent,
+        itemColorHover = Color.Transparent,
+        itemColorPressed = Color.Transparent,
+        itemColorActive = Color.Transparent,
+        itemColorActiveHover = Color.Transparent,
+        itemColorDisabled = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color(0xFFFAFAFC),
+        itemBorderColor = Color.Transparent,
+        itemBorderColorHover = Color.Transparent,
+        itemBorderColorPressed = Color.Transparent,
+        itemBorderColorActive = palette.primary,
+        itemBorderColorDisabled = palette.border,
+        buttonIconColor = palette.textMuted,
+        buttonIconColorHover = palette.textMuted,
+        buttonIconColorPressed = palette.textMuted,
+        buttonColor = Color.Transparent,
+        buttonColorHover = Color.Transparent,
+        buttonColorPressed = Color.Transparent,
+        buttonBorderColor = palette.border,
+        buttonBorderColorHover = palette.border,
+        buttonBorderColorPressed = palette.border,
+        itemBorderRadius = 3.dp,
+        itemSizeSmall = 24.dp,
+        itemSizeMedium = 28.dp,
+        itemSizeLarge = 34.dp,
+        itemFontSizeSmall = 12.sp,
+        itemFontSizeMedium = 14.sp,
+        itemFontSizeLarge = 14.sp,
+        itemPaddingHorizontal = 4.dp,
+        itemMargin = 8.dp,
+        buttonIconSizeSmall = 14.dp,
+        buttonIconSizeMedium = 16.dp,
+        buttonIconSizeLarge = 18.dp,
+        inputWidth = 60.dp,
+        selectWidth = 112.dp,
+        jumperTextColor = palette.textMuted,
+        jumperTextColorDisabled = palette.textDisabled,
+    )
+}
+
+internal fun buildTableTokens(palette: NativePalette): NativeTableTokens {
+    val tableHeaderOverlay = if (palette.isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFFAFAFC)
+    val stripedOverlay = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFAFAFC)
+    return NativeTableTokens(
+        borderColor = if (palette.isDark) Color(0x24FFFFFF) else Color(0xFFE0E0E6),
+        borderRadius = 3.dp,
+        tdColor = palette.card,
+        tdColorStriped = stripedOverlay.compositeOver(palette.card),
+        tdTextColor = palette.text,
+        thColor = tableHeaderOverlay.compositeOver(palette.card),
+        thTextColor = palette.text,
+        thFontWeight = 600,
+        fontSizeSmall = 14.sp,
+        fontSizeMedium = 14.sp,
+        fontSizeLarge = 15.sp,
+        lineHeight = 1.6.em,
+        thPaddingSmall = 6.dp,
+        thPaddingMedium = 12.dp,
+        thPaddingLarge = 12.dp,
+        tdPaddingSmall = 6.dp,
+        tdPaddingMedium = 12.dp,
+        tdPaddingLarge = 12.dp,
+    )
+}
+
+internal fun buildDataTableTokens(palette: NativePalette): NativeDataTableTokens {
+    val hoverOverlay = if (palette.isDark) Color.White.copy(alpha = 0.09f) else Color(0xFFF3F3F5)
+    val stripedOverlay = if (palette.isDark) Color.White.copy(alpha = 0.04f) else Color(0xFFFAFAFC)
+    val sortingOverlay = if (palette.isDark) Color.White.copy(alpha = 0.06f) else Color(0xFFF8F8FA)
+    val thColor = if (palette.isDark) Color.White.copy(alpha = 0.06f).compositeOver(palette.card) else Color(0xFFFAFAFC)
+    return NativeDataTableTokens(
+        borderColor = if (palette.isDark) Color(0x24FFFFFF) else Color(0xFFE0E0E6),
+        borderRadius = 3.dp,
+        thColor = thColor,
+        thColorHover = if (palette.isDark) Color.White.copy(alpha = 0.10f).compositeOver(palette.card) else Color(0xFFF3F3F5),
+        thColorSorting = sortingOverlay.compositeOver(palette.card),
+        thTextColor = palette.text,
+        thFontWeight = 500,
+        thIconColor = palette.textMuted,
+        thIconColorActive = palette.primary,
+        tdColor = palette.card,
+        tdColorHover = hoverOverlay.compositeOver(palette.card),
+        tdColorStriped = stripedOverlay.compositeOver(palette.card),
+        tdColorSorting = sortingOverlay.compositeOver(palette.card),
+        tdTextColor = palette.textMuted,
+        summaryColor = thColor,
+        fontSizeSmall = 14.sp,
+        fontSizeMedium = 14.sp,
+        fontSizeLarge = 15.sp,
+        lineHeight = 1.6.em,
+        thPaddingSmall = 8.dp,
+        thPaddingMedium = 12.dp,
+        thPaddingLarge = 12.dp,
+        tdPaddingSmall = 8.dp,
+        tdPaddingMedium = 12.dp,
+        tdPaddingLarge = 12.dp,
+        rowHeightSmall = 38.dp,
+        rowHeightMedium = 46.dp,
+        rowHeightLarge = 50.dp,
+        sorterSize = 15.dp,
+        filterSize = 15.dp,
+        emptyPadding = 48.dp,
+        paginationMarginTop = 12.dp,
+        actionPaddingHorizontal = 12.dp,
+        actionPaddingVertical = 8.dp,
+        loadingColor = palette.primary,
+        loadingSize = 18.dp,
+        opacityLoading = if (palette.isDark) 0.38f else 0.5f,
     )
 }
 
@@ -1213,6 +1330,9 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         log = buildLogTokens(palette),
         qrCode = buildQRCodeTokens(palette),
         calendar = buildCalendarTokens(palette),
+        pagination = buildPaginationTokens(palette),
+        table = buildTableTokens(palette),
+        dataTable = buildDataTableTokens(palette),
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),

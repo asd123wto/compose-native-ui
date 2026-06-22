@@ -104,5 +104,13 @@
     "tipDownload": "Download",
     "tipClose": "Close",
     "loadError": "Failed to load image"
+  },
+  "dataTable": {
+    "filterConfirm": "Confirm",
+    "filterReset": "Reset"
+  },
+  "pagination": {
+    "goto": "Goto",
+    "selectionSuffix": "page"
   }
 }

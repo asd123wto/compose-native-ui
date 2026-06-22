@@ -28,6 +28,10 @@ internal object NativePointerIcons {
     val VerticalResize: PointerIcon by lazy {
         PointerIcon(Cursor.getPredefinedCursor(Cursor.S_RESIZE_CURSOR))
     }
+
+    val HorizontalResize: PointerIcon by lazy {
+        PointerIcon(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR))
+    }
 }
 
 internal fun nativeClickablePointerIcon(interactive: Boolean): PointerIcon {
