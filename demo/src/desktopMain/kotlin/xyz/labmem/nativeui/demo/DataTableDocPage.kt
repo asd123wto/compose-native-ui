@@ -465,6 +465,7 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
         rows = listOf(
             dataTableApiRow("usage", "columnType", "NativeDataTableColumn.type", "Default / Selection / Expand", "Default", "列类型；选择列渲染复选框/单选框，展开列渲染展开按钮。"),
             dataTableApiRow("usage", "columnValue", "NativeDataTableColumn.value", "(T) -> Any?", "{ null }", "默认文本值，也用于内置筛选的等值判断。"),
+            dataTableApiRow("usage", "columnAlign", "align / titleAlign", "Left / Center / Right", "Left / null", "正文默认左对齐；表头默认继承 align，也可用 titleAlign 单独设置。"),
             dataTableApiRow("usage", "columnRender", "render / renderHeader / renderExpand", "@Composable scope.() -> Unit", "null", "对应 Naive 的 render、render-header 和 render-expand。"),
             dataTableApiRow("usage", "ellipsisTooltip", "ellipsis / ellipsisTooltip", "Boolean", "false", "单元格文本省略和溢出 tooltip；Compose 侧拆成两个布尔参数。"),
             dataTableApiRow("usage", "columnChildren", "children", "List<NativeDataTableColumn<T>>", "empty", "用于表头分组；叶子列参与数据渲染。"),

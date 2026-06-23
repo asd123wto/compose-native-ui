@@ -1675,6 +1675,7 @@
           "usage": {
             "columnType": "列类型；选择列渲染复选框/单选框，展开列渲染展开按钮。",
             "columnValue": "默认文本值，也用于内置筛选的等值判断。",
+            "columnAlign": "正文默认左对齐；表头默认继承 align，也可用 titleAlign 单独设置。",
             "columnRender": "对应 Naive 的 render、render-header 和 render-expand。",
             "columnChildren": "用于表头分组；叶子列参与数据渲染。",
             "columnLayout": "列宽、固定列和可拖拽宽度配置；固定列需要配合 scrollX。",

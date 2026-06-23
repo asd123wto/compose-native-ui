@@ -5659,6 +5659,7 @@
           "usage": {
             "columnType": "Column type. Selection renders checkbox/radio controls, and Expand renders an expand button.",
             "columnValue": "Default display value, also used by built-in equality filtering.",
+            "columnAlign": "Body cells are left-aligned by default. Headers inherit align by default and can be overridden with titleAlign.",
             "columnRender": "Maps to Naive render, render-header and render-expand.",
             "columnChildren": "Used for grouped headers; leaf columns participate in row rendering.",
             "columnLayout": "Column width, fixed column and resizable width configuration. Fixed columns should be used with scrollX.",

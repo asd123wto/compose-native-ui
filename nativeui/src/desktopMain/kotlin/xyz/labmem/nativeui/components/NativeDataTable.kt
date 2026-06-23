@@ -1410,43 +1410,50 @@ private fun <T> NativeDataTableHeaderCell(
                 val headerAlign = column.titleAlign ?: column.align
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, headerAlign.toHorizontalAlignment()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (column.renderHeader != null) {
-                        column.renderHeader(
-                            NativeDataTableHeaderScope(
-                                column = column,
-                                sortOrder = sortOrder,
-                                filterValues = filterValues,
-                            ),
-                        )
-                    } else {
-                        Text(
-                            text = column.title,
-                            color = tokens.thTextColor,
-                            fontSize = tokens.fontSize(size),
-                            lineHeight = tokens.lineHeight,
-                            fontWeight = FontWeight(tokens.thFontWeight),
-                            textAlign = headerAlign.toTextAlign(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (canSort) {
-                        if (column.renderSorterIcon != null) {
-                            column.renderSorterIcon(
-                                NativeDataTableSorterIconScope(
+                    Box(
+                        modifier = Modifier.weight(1f, fill = true),
+                        contentAlignment = headerAlign.toAlignment(),
+                    ) {
+                        if (column.renderHeader != null) {
+                            column.renderHeader(
+                                NativeDataTableHeaderScope(
                                     column = column,
-                                    order = sortOrder,
+                                    sortOrder = sortOrder,
+                                    filterValues = filterValues,
                                 ),
                             )
                         } else {
-                            NativeDataTableSorterIcon(
-                                order = sortOrder,
-                                size = tokens.sorterSize,
-                                color = if (sortOrder == null) tokens.thIconColor else tokens.thIconColorActive,
+                            Text(
+                                modifier = Modifier.fillMaxWidth(),
+                                text = column.title,
+                                color = tokens.thTextColor,
+                                fontSize = tokens.fontSize(size),
+                                lineHeight = tokens.lineHeight,
+                                fontWeight = FontWeight(tokens.thFontWeight),
+                                textAlign = headerAlign.toTextAlign(),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                        }
+                    }
+                    if (canSort) {
+                        Box(modifier = Modifier.padding(start = 4.dp)) {
+                            if (column.renderSorterIcon != null) {
+                                column.renderSorterIcon(
+                                    NativeDataTableSorterIconScope(
+                                        column = column,
+                                        order = sortOrder,
+                                    ),
+                                )
+                            } else {
+                                NativeDataTableSorterIcon(
+                                    order = sortOrder,
+                                    size = tokens.sorterSize,
+                                    color = if (sortOrder == null) tokens.thIconColor else tokens.thIconColorActive,
+                                )
+                            }
                         }
                     }
                     if (canFilter) {
