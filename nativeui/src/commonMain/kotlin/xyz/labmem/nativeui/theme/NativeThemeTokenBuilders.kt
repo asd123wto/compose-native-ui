@@ -1085,6 +1085,7 @@ internal fun buildDataTableTokens(palette: NativePalette): NativeDataTableTokens
         tdColorSorting = sortingOverlay.compositeOver(palette.card),
         tdTextColor = palette.textMuted,
         summaryColor = thColor,
+        fixedColumnShadow = Color.Black.copy(alpha = if (palette.isDark) 0.36f else 0.18f),
         fontSizeSmall = 14.sp,
         fontSizeMedium = 14.sp,
         fontSizeLarge = 15.sp,

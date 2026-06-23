@@ -23,12 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.*
@@ -57,9 +56,6 @@ import kotlin.math.ceil
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.ranges.coerceAtLeast
-import kotlin.ranges.coerceAtMost
-import kotlin.ranges.coerceIn
-import kotlin.ranges.until
 
 private val NativeDataTableEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private val NativeDataTableDefaultColumnWidth = 120.dp
@@ -204,6 +200,7 @@ data class NativeDataTableColumn<T>(
     val titleAlign: NativeDataTableAlign? = null,
     val titleColSpan: Int = 1,
     val ellipsis: Boolean = false,
+    val ellipsisTooltip: Boolean = false,
     val sortable: Boolean = false,
     val sorter: Comparator<T>? = null,
     val sorterPriority: Int? = null,
@@ -226,6 +223,9 @@ data class NativeDataTableColumn<T>(
     val cellStyle: ((row: T, rowIndex: Int) -> NativeDataTableCellStyle)? = null,
     val children: List<NativeDataTableColumn<T>> = emptyList(),
     val renderHeader: (@Composable NativeDataTableHeaderScope<T>.() -> Unit)? = null,
+    val renderFilterIcon: (@Composable NativeDataTableFilterIconScope<T>.() -> Unit)? = null,
+    val renderFilterMenu: (@Composable NativeDataTableFilterMenuScope<T>.() -> Unit)? = null,
+    val renderSorterIcon: (@Composable NativeDataTableSorterIconScope<T>.() -> Unit)? = null,
     val render: (@Composable NativeDataTableCellScope<T>.() -> Unit)? = null,
     val renderExpand: (@Composable NativeDataTableExpandScope<T>.() -> Unit)? = null,
 )
@@ -243,6 +243,27 @@ data class NativeDataTableHeaderScope<T>(
     val column: NativeDataTableColumn<T>,
     val sortOrder: NativeDataTableSortOrder?,
     val filterValues: List<Any>,
+)
+
+@Immutable
+data class NativeDataTableFilterIconScope<T>(
+    val column: NativeDataTableColumn<T>,
+    val active: Boolean,
+    val show: Boolean,
+)
+
+@Immutable
+data class NativeDataTableFilterMenuScope<T>(
+    val column: NativeDataTableColumn<T>,
+    val values: List<Any>,
+    val setValues: (List<Any>) -> Unit,
+    val hide: () -> Unit,
+)
+
+@Immutable
+data class NativeDataTableSorterIconScope<T>(
+    val column: NativeDataTableColumn<T>,
+    val order: NativeDataTableSortOrder?,
 )
 
 @Immutable
@@ -287,10 +308,24 @@ internal data class NativeDataTableFixedMetrics(
 )
 
 private data class NativeDataTableHeaderPlacement(
+    val columnKey: Any,
     val x: Int,
     val y: Int,
+    val width: Int,
     val fixed: NativeDataTableFixed?,
 )
+
+private data class NativeDataTableCellPlacement(
+    val columnKey: Any,
+    val x: Int,
+    val width: Int,
+    val fixed: NativeDataTableFixed?,
+)
+
+internal enum class NativeDataTableFixedShadow {
+    LeftEnd,
+    RightStart,
+}
 
 @Stable
 class NativeDataTableController {
@@ -714,6 +749,7 @@ fun <T> NativeDataTable(
                             renderExpandIcon = renderExpandIcon,
                             rowProps = rowProps,
                             rowModifier = rowModifier,
+                            loading = loading,
                             stickyExpandedRows = stickyExpandedRows,
                             horizontalScrollPx = horizontalScrollState.value,
                             viewportWidthPx = viewportWidthPx,
@@ -813,6 +849,7 @@ private fun <T> NativeDataTableSurface(
     renderExpandIcon: (@Composable NativeDataTableExpandIconScope<T>.() -> Unit)?,
     rowProps: ((row: T, rowIndex: Int) -> NativeDataTableRowProps<T>)?,
     rowModifier: ((row: T, rowIndex: Int) -> Modifier)?,
+    loading: Boolean,
     stickyExpandedRows: Boolean,
     horizontalScrollPx: Int,
     viewportWidthPx: Int,
@@ -826,6 +863,7 @@ private fun <T> NativeDataTableSurface(
     onColumnResize: (NativeDataTableColumn<T>, Dp, Boolean) -> Unit,
     onRowClick: ((T) -> Unit)?,
 ) {
+    // Naive 的 virtual-scroll-x 会裁剪横向列；Compose 当前只保留兼容 API 和固定行高参数。
     @Suppress("UNUSED_VARIABLE")
     val composeVirtualScrollX = virtualScrollX
     @Suppress("UNUSED_VARIABLE")
@@ -858,6 +896,7 @@ private fun <T> NativeDataTableSurface(
     val fixedViewportWidthPx = with(density) {
         val maxBodyHeightPx = maxHeight?.takeIf { it.isSpecified && it.value.isFinite() }?.roundToPx()
         val verticalScrollbarWidthPx = (NativeThemeDefaults.semantic.scrollbar.width + 4.dp).roundToPx()
+        // 右固定列贴的是表体可视宽度；出现纵向滚动条时要扣掉轨道，阴影判断仍使用真实横向 viewport。
         nativeDataTableFixedViewportWidthPx(
             viewportWidthPx = viewportWidthPx,
             contentWidthPx = fixedMetrics.contentWidthPx,
@@ -878,6 +917,7 @@ private fun <T> NativeDataTableSurface(
                 drawBottom = bordered || bottomBordered,
                 horizontalScrollPx = horizontalScrollPx,
                 viewportWidthPx = fixedViewportWidthPx,
+                shadowViewportWidthPx = viewportWidthPx,
                 fixedMetrics = fixedMetrics,
             )
         }
@@ -896,14 +936,17 @@ private fun <T> NativeDataTableSurface(
             filterState = filterState,
             horizontalScrollPx = horizontalScrollPx,
             viewportWidthPx = fixedViewportWidthPx,
+            shadowViewportWidthPx = viewportWidthPx,
             fixedMetrics = fixedMetrics,
             allPageSelected = allPageSelected,
             somePageSelected = somePageSelected,
             selectionMode = selectionMode,
+            loading = loading,
             onSortChange = onSortChange,
             onFilterChange = onFilterChange,
             onColumnResize = onColumnResize,
             onToggleAll = {
+                if (loading) return@NativeDataTableHeaderRows
                 if (allPageSelected) {
                     onCheckedChange(checkedKeys - pageKeys, null, NativeDataTableCheckAction.UncheckAll)
                 } else {
@@ -911,6 +954,7 @@ private fun <T> NativeDataTableSurface(
                 }
             },
             onSelectionOption = { option ->
+                if (loading) return@NativeDataTableHeaderRows
                 when (option.action) {
                     NativeDataTableSelectionAction.All -> {
                         onCheckedChange(checkedKeys + allKeys, null, NativeDataTableCheckAction.CheckAll)
@@ -998,11 +1042,13 @@ private fun <T> NativeDataTableSurface(
                                 stickyExpandedRows = stickyExpandedRows,
                                 horizontalScrollPx = horizontalScrollPx,
                                 viewportWidthPx = fixedViewportWidthPx,
+                                shadowViewportWidthPx = viewportWidthPx,
                                 fixedMetrics = fixedMetrics,
                                 allRows = rows,
                                 allowRowSpan = false,
                                 rowOrdinal = index,
                                 rowCount = rows.size,
+                                loading = loading,
                                 onCheckedChange = onCheckedChange,
                                 onExpandedChange = onExpandedChange,
                                 onLoad = onLoad,
@@ -1049,11 +1095,13 @@ private fun <T> NativeDataTableSurface(
                             stickyExpandedRows = stickyExpandedRows,
                             horizontalScrollPx = horizontalScrollPx,
                             viewportWidthPx = fixedViewportWidthPx,
+                            shadowViewportWidthPx = viewportWidthPx,
                             fixedMetrics = fixedMetrics,
                             allRows = rows,
                             allowRowSpan = true,
                             rowOrdinal = index,
                             rowCount = rows.size,
+                            loading = loading,
                             onCheckedChange = onCheckedChange,
                             onExpandedChange = onExpandedChange,
                             onLoad = onLoad,
@@ -1113,10 +1161,12 @@ private fun <T> NativeDataTableHeaderRows(
     filterState: Map<Any, List<Any>>,
     horizontalScrollPx: Int,
     viewportWidthPx: Int,
+    shadowViewportWidthPx: Int,
     fixedMetrics: NativeDataTableFixedMetrics,
     allPageSelected: Boolean,
     somePageSelected: Boolean,
     selectionMode: NativeDataTableSelectionMode,
+    loading: Boolean,
     onSortChange: (Any, NativeDataTableSortState?) -> Unit,
     onFilterChange: (Any, List<Any>) -> Unit,
     onColumnResize: (NativeDataTableColumn<T>, Dp, Boolean) -> Unit,
@@ -1172,7 +1222,6 @@ private fun <T> NativeDataTableHeaderRows(
                     } else {
                         columns.drop(info.leafStart).take(info.leafSpan).fold(0.dp) { acc, resolved -> acc + resolved.width }
                     }
-                    val startPx = with(density) { startByLeafIndex.getOrElse(info.leafStart) { 0.dp }.roundToPx() }
                     NativeDataTableHeaderCell(
                         column = column,
                         columnType = column.type,
@@ -1182,15 +1231,19 @@ private fun <T> NativeDataTableHeaderRows(
                         size = size,
                         isLast = info.isLast,
                         singleLine = singleLine,
+                        fixedShadow = nativeDataTableFixedShadow(
+                            columns = columns,
+                            index = info.leafStart,
+                            horizontalScrollPx = horizontalScrollPx,
+                            viewportWidthPx = shadowViewportWidthPx,
+                            fixedMetrics = fixedMetrics,
+                        ),
                         sortOrder = sortOrder,
                         filterValues = filterValues,
-                        horizontalScrollPx = horizontalScrollPx,
-                        viewportWidthPx = viewportWidthPx,
-                        startPx = startPx,
-                        fixedMetrics = fixedMetrics,
                         allPageSelected = allPageSelected,
                         somePageSelected = somePageSelected,
                         selectionMode = selectionMode,
+                        disabled = loading,
                         enableActions = info.isLeaf,
                         onSortChange = onSortChange,
                         onFilterChange = onFilterChange,
@@ -1224,8 +1277,10 @@ private fun <T> NativeDataTableHeaderRows(
                 )
                 placeables += placeable
                 positions += NativeDataTableHeaderPlacement(
+                    columnKey = info.column.key,
                     x = with(density) { start.roundToPx() },
                     y = rowIndex * rowHeightPx,
+                    width = widthPx,
                     fixed = info.column.fixed,
                 )
             }
@@ -1235,13 +1290,21 @@ private fun <T> NativeDataTableHeaderRows(
             height = rowHeightPx * effectiveRows.size,
         ) {
             placeables.indices
-                .sortedBy { index -> if (positions[index].fixed == null) 0 else 1 }
+                .sortedBy { index -> nativeDataTableFixedZIndex(positions[index].fixed) }
                 .forEach { index ->
                     val position = positions[index]
                     placeables[index].placeRelative(
-                        position.x,
+                        nativeDataTableFixedPlacedX(
+                            fixed = position.fixed,
+                            columnKey = position.columnKey,
+                            originalX = position.x,
+                            horizontalScrollPx = horizontalScrollPx,
+                            viewportWidthPx = viewportWidthPx,
+                            widthPx = position.width,
+                            fixedMetrics = fixedMetrics,
+                        ),
                         position.y,
-                        zIndex = if (position.fixed == null) 0f else 1f,
+                        zIndex = nativeDataTableFixedZIndex(position.fixed),
                     )
                 }
         }
@@ -1258,15 +1321,13 @@ private fun <T> NativeDataTableHeaderCell(
     size: NativeSize,
     isLast: Boolean,
     singleLine: Boolean,
+    fixedShadow: NativeDataTableFixedShadow?,
     sortOrder: NativeDataTableSortOrder?,
     filterValues: List<Any>,
-    horizontalScrollPx: Int,
-    viewportWidthPx: Int,
-    startPx: Int,
-    fixedMetrics: NativeDataTableFixedMetrics,
     allPageSelected: Boolean,
     somePageSelected: Boolean,
     selectionMode: NativeDataTableSelectionMode,
+    disabled: Boolean,
     enableActions: Boolean,
     onSortChange: (Any, NativeDataTableSortState?) -> Unit,
     onFilterChange: (Any, List<Any>) -> Unit,
@@ -1277,7 +1338,7 @@ private fun <T> NativeDataTableHeaderCell(
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val canSort = enableActions && (column.sorter != null || column.sortable)
-    val canFilter = enableActions && column.filterOptions.isNotEmpty()
+    val canFilter = enableActions && (column.filterOptions.isNotEmpty() || column.renderFilterMenu != null)
     var resizeDraft by remember(width) { mutableStateOf(width) }
     var resizing by remember { mutableStateOf(false) }
     var measuredWidthPx by remember { mutableStateOf(0) }
@@ -1286,7 +1347,6 @@ private fun <T> NativeDataTableHeaderCell(
     val resizeInteractionSource = remember { MutableInteractionSource() }
     val resizeHovered by resizeInteractionSource.collectIsHoveredAsState()
     val density = LocalDensity.current
-    val widthPx = with(density) { width.roundToPx() }
     val background by animateColorAsState(
         targetValue = when {
             sortOrder != null -> tokens.thColorSorting
@@ -1315,22 +1375,12 @@ private fun <T> NativeDataTableHeaderCell(
             .height(height)
             .onSizeChanged { measuredWidthPx = it.width }
             .background(background)
-            .then(
-                nativeDataTableFixedModifier(
-                    fixed = column.fixed,
-                    columnKey = column.key,
-                    horizontalScrollPx = horizontalScrollPx,
-                    viewportWidthPx = viewportWidthPx,
-                    startPx = startPx,
-                    widthPx = widthPx,
-                    fixedMetrics = fixedMetrics,
-                ),
-            )
             .drawNativeTableCellBorder(
                 color = tokens.borderColor,
                 drawBottom = true,
                 drawRight = !singleLine && !isLast,
             )
+            .drawNativeDataTableFixedShadow(fixedShadow, tokens.fixedColumnShadow)
             .then(clickableModifier)
             .padding(
                 horizontal = if (columnType == NativeDataTableColumnType.Selection || columnType == NativeDataTableColumnType.Expand) 0.dp else tokens.thPadding(size),
@@ -1349,6 +1399,7 @@ private fun <T> NativeDataTableHeaderCell(
                         column = column,
                         checked = allPageSelected,
                         indeterminate = somePageSelected,
+                        disabled = disabled,
                         onToggleAll = onToggleAll,
                         onSelectionOption = onSelectionOption,
                     )
@@ -1383,11 +1434,20 @@ private fun <T> NativeDataTableHeaderCell(
                         )
                     }
                     if (canSort) {
-                        NativeDataTableSorterIcon(
-                            order = sortOrder,
-                            size = tokens.sorterSize,
-                            color = if (sortOrder == null) tokens.thIconColor else tokens.thIconColorActive,
-                        )
+                        if (column.renderSorterIcon != null) {
+                            column.renderSorterIcon(
+                                NativeDataTableSorterIconScope(
+                                    column = column,
+                                    order = sortOrder,
+                                ),
+                            )
+                        } else {
+                            NativeDataTableSorterIcon(
+                                order = sortOrder,
+                                size = tokens.sorterSize,
+                                color = if (sortOrder == null) tokens.thIconColor else tokens.thIconColorActive,
+                            )
+                        }
                     }
                     if (canFilter) {
                         NativeDataTableFilterTrigger(
@@ -1471,6 +1531,7 @@ private fun <T> NativeDataTableSelectionHeader(
     column: NativeDataTableColumn<T>,
     checked: Boolean,
     indeterminate: Boolean,
+    disabled: Boolean,
     onToggleAll: () -> Unit,
     onSelectionOption: (NativeDataTableSelectionOption<T>) -> Unit,
 ) {
@@ -1481,6 +1542,7 @@ private fun <T> NativeDataTableSelectionHeader(
         NativeCheckbox(
             checked = checked,
             indeterminate = indeterminate,
+            disabled = disabled,
             size = NativeSize.Small,
             onCheckedChange = { onToggleAll() },
         )
@@ -1491,15 +1553,26 @@ private fun <T> NativeDataTableSelectionHeader(
                     .align(Alignment.CenterEnd)
                     .offset(x = 4.dp)
                     .size(18.dp)
-                    .pointerHoverIcon(nativeClickablePointerIcon(true))
-                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
-                        open = !open
+                    .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+                    .pointerInput(disabled) {
+                        if (disabled) return@pointerInput
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            if (!currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+                            val wasOpen = open
+                            down.consume()
+                            val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                            if (up != null) {
+                                up.consume()
+                                open = !wasOpen
+                            }
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 NativeDataTableChevronIcon(
                     expanded = open,
-                    color = NativeThemeDefaults.semantic.dataTable.thIconColor,
+                    color = if (disabled) NativeThemeDefaults.palette.textDisabled else NativeThemeDefaults.semantic.dataTable.thIconColor,
                 )
                 if (open) {
                     NativePopupLayer(
@@ -1614,11 +1687,13 @@ private fun <T> NativeDataTableBodyBlock(
     stickyExpandedRows: Boolean,
     horizontalScrollPx: Int,
     viewportWidthPx: Int,
+    shadowViewportWidthPx: Int,
     fixedMetrics: NativeDataTableFixedMetrics,
     allRows: List<NativeDataTableDisplayRow<T>>,
     allowRowSpan: Boolean,
     rowOrdinal: Int,
     rowCount: Int,
+    loading: Boolean,
     onCheckedChange: (Set<Any>, T?, NativeDataTableCheckAction) -> Unit,
     onExpandedChange: (Set<Any>) -> Unit,
     onLoad: ((T) -> Unit)?,
@@ -1660,10 +1735,12 @@ private fun <T> NativeDataTableBodyBlock(
         rowModifier = rowModifier,
         horizontalScrollPx = horizontalScrollPx,
         viewportWidthPx = viewportWidthPx,
+        shadowViewportWidthPx = shadowViewportWidthPx,
         fixedMetrics = fixedMetrics,
         allRows = allRows,
         allowRowSpan = allowRowSpan,
         rowOrdinal = rowOrdinal,
+        loading = loading,
         onCheckedChange = onCheckedChange,
         onExpandedChange = onExpandedChange,
         onLoad = onLoad,
@@ -1711,10 +1788,12 @@ private fun <T> NativeDataTableBodyRow(
     rowModifier: ((row: T, rowIndex: Int) -> Modifier)?,
     horizontalScrollPx: Int,
     viewportWidthPx: Int,
+    shadowViewportWidthPx: Int,
     fixedMetrics: NativeDataTableFixedMetrics,
     allRows: List<NativeDataTableDisplayRow<T>>,
     allowRowSpan: Boolean,
     rowOrdinal: Int,
+    loading: Boolean,
     onCheckedChange: (Set<Any>, T?, NativeDataTableCheckAction) -> Unit,
     onExpandedChange: (Set<Any>) -> Unit,
     onLoad: ((T) -> Unit)?,
@@ -1787,15 +1866,11 @@ private fun <T> NativeDataTableBodyRow(
                 val column = resolved.column
                 val cellSorting = sortStates.any { it.columnKey == column.key }
                 val spanWidth = columns.drop(index).take(span.colSpan).fold(0.dp) { acc, item -> acc + item.width }
-                val startPx = with(density) {
-                    columns.take(index).fold(0.dp) { acc, item -> acc + item.width }.roundToPx()
-                }
                 val style = column.cellStyle?.invoke(row, rowIndex)
                 val cellBackground = style?.backgroundColor
                     ?: if (cellSorting) tokens.tdColorSorting else rowBackground
                 val resolvedCellBackground = props?.backgroundColor ?: cellBackground
                 NativeDataTableCell(
-                    columnKey = column.key,
                     columnType = column.type,
                     width = spanWidth,
                     height = rowHeight * span.rowSpan,
@@ -1803,13 +1878,13 @@ private fun <T> NativeDataTableBodyRow(
                     size = size,
                     align = column.align,
                     background = resolvedCellBackground,
-                    textColor = style?.textColor,
-                    fontWeight = style?.fontWeight,
-                    fixed = column.fixed,
-                    horizontalScrollPx = horizontalScrollPx,
-                    viewportWidthPx = viewportWidthPx,
-                    startPx = startPx,
-                    fixedMetrics = fixedMetrics,
+                    fixedShadow = nativeDataTableFixedShadow(
+                        columns = columns,
+                        index = index,
+                        horizontalScrollPx = horizontalScrollPx,
+                        viewportWidthPx = shadowViewportWidthPx,
+                        fixedMetrics = fixedMetrics,
+                    ),
                     isLast = index + span.colSpan > columns.lastIndex,
                     singleLine = singleLine,
                     drawBottom = drawBottom && !singleColumn,
@@ -1822,10 +1897,10 @@ private fun <T> NativeDataTableBodyRow(
                                     NativeDataTableSelectionMode.Multiple -> {
                                         NativeCheckbox(
                                             checked = checked,
-                                            disabled = disabled,
+                                            disabled = disabled || loading,
                                             size = NativeSize.Small,
                                             onCheckedChange = { next ->
-                                                if (!disabled) {
+                                                if (!disabled && !loading) {
                                                     val nextKeys = nativeDataTableSelectionKeysAfterToggle(
                                                         row = row,
                                                         rowKey = rowKey,
@@ -1836,6 +1911,7 @@ private fun <T> NativeDataTableBodyRow(
                                                         children = children,
                                                         cascade = cascade,
                                                         allowCheckingNotLoaded = allowCheckingNotLoaded,
+                                                        loading = loading,
                                                     )
                                                     onCheckedChange(
                                                         nextKeys,
@@ -1850,10 +1926,10 @@ private fun <T> NativeDataTableBodyRow(
                                     NativeDataTableSelectionMode.Single -> {
                                         NativeRadio(
                                             checked = checked,
-                                            disabled = disabled,
+                                            disabled = disabled || loading,
                                             size = NativeSize.Small,
                                             onCheckedChange = { next ->
-                                                if (next && !disabled) {
+                                                if (next && !disabled && !loading) {
                                                     onCheckedChange(setOf(rowKey), row, NativeDataTableCheckAction.Check)
                                                 }
                                             },
@@ -1864,7 +1940,7 @@ private fun <T> NativeDataTableBodyRow(
                         }
 
                         NativeDataTableColumnType.Expand -> {
-                            val expandable = column.renderExpand != null && (column.expandable?.invoke(row) ?: true)
+                            val expandable = !loading && column.renderExpand != null && (column.expandable?.invoke(row) ?: true)
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 NativeDataTableExpandControl(
                                     row = row,
@@ -1904,11 +1980,13 @@ private fun <T> NativeDataTableBodyRow(
                                             depth = displayRow.depth,
                                             indent = indent,
                                             expanded = expanded,
-                                            expandable = displayRow.hasChildren || column.expandable?.invoke(row) == true,
+                                            expandable = !loading && (displayRow.hasChildren || column.expandable?.invoke(row) == true),
                                             tokens = tokens,
                                             onToggle = {
-                                                if (!expanded && onLoad != null) onLoad(row)
-                                                if (expanded) onExpandedChange(expandedKeys - rowKey) else onExpandedChange(expandedKeys + rowKey)
+                                                if (!loading) {
+                                                    if (!expanded && onLoad != null) onLoad(row)
+                                                    if (expanded) onExpandedChange(expandedKeys - rowKey) else onExpandedChange(expandedKeys + rowKey)
+                                                }
                                             },
                                         )
                                         NativeDataTableText(
@@ -1919,6 +1997,9 @@ private fun <T> NativeDataTableBodyRow(
                                             lineHeight = tokens.lineHeight,
                                             align = column.align,
                                             ellipsis = column.ellipsis,
+                                            ellipsisTooltip = column.ellipsisTooltip,
+                                            // 固定列被父 Layout 单独 place；跨 fixed/normal 层级注册 SelectionContainer 会触发 Compose Desktop common-ancestor 崩溃。
+                                            selectable = column.fixed == null,
                                             fontWeight = style?.fontWeight,
                                         )
                                     }
@@ -1931,6 +2012,9 @@ private fun <T> NativeDataTableBodyRow(
                                         lineHeight = tokens.lineHeight,
                                         align = column.align,
                                         ellipsis = column.ellipsis,
+                                        ellipsisTooltip = column.ellipsisTooltip,
+                                        // 固定列被父 Layout 单独 place；跨 fixed/normal 层级注册 SelectionContainer 会触发 Compose Desktop common-ancestor 崩溃。
+                                        selectable = column.fixed == null,
                                         fontWeight = style?.fontWeight,
                                     )
                                 }
@@ -1941,11 +2025,22 @@ private fun <T> NativeDataTableBodyRow(
             }
         },
     ) { measurables, _ ->
+        val placements = mutableListOf<NativeDataTableCellPlacement>()
         val placeables = measurables.mapIndexed { measurableIndex, measurable ->
             val span = spans[measurableIndex]
+            val column = columns[span.columnIndex].column
             val widthPx = with(density) {
                 columns.drop(span.columnIndex).take(span.colSpan).fold(0.dp) { acc, item -> acc + item.width }.roundToPx()
             }
+            val x = with(density) {
+                columns.take(span.columnIndex).fold(0.dp) { acc, item -> acc + item.width }.roundToPx()
+            }
+            placements += NativeDataTableCellPlacement(
+                columnKey = column.key,
+                x = x,
+                width = widthPx,
+                fixed = column.fixed,
+            )
             val heightPx = with(density) { (rowHeight * span.rowSpan).roundToPx() }
             measurable.measure(
                 Constraints.fixed(
@@ -1959,15 +2054,23 @@ private fun <T> NativeDataTableBodyRow(
             height = with(density) { rowHeight.roundToPx() },
         ) {
             placeables.indices
-                .sortedBy { index -> if (columns[spans[index].columnIndex].column.fixed == null) 0 else 1 }
+                .sortedBy { index -> nativeDataTableFixedZIndex(placements[index].fixed) }
                 .forEach { placeableIndex ->
-                    val span = spans[placeableIndex]
+                    val placement = placements[placeableIndex]
                     val placeable = placeables[placeableIndex]
-                    val x = with(density) {
-                        columns.take(span.columnIndex).fold(0.dp) { acc, item -> acc + item.width }.roundToPx()
-                    }
-                    val fixed = columns[span.columnIndex].column.fixed
-                    placeable.placeRelative(x, 0, zIndex = if (fixed == null) 0f else 1f)
+                    placeable.placeRelative(
+                        nativeDataTableFixedPlacedX(
+                            fixed = placement.fixed,
+                            columnKey = placement.columnKey,
+                            originalX = placement.x,
+                            horizontalScrollPx = horizontalScrollPx,
+                            viewportWidthPx = viewportWidthPx,
+                            widthPx = placement.width,
+                            fixedMetrics = fixedMetrics,
+                        ),
+                        0,
+                        zIndex = nativeDataTableFixedZIndex(placement.fixed),
+                    )
                 }
         }
     }
@@ -2011,61 +2114,110 @@ private fun <T> NativeDataTableSummaryRow(
     drawBottom: Boolean,
     horizontalScrollPx: Int,
     viewportWidthPx: Int,
+    shadowViewportWidthPx: Int,
     fixedMetrics: NativeDataTableFixedMetrics,
 ) {
     val cellMap = remember(summaryCells) { summaryCells.associateBy { it.key } }
     val density = LocalDensity.current
-    Row(
+    val totalWidth = columns.fold(0.dp) { acc, column -> acc + column.width }
+    Layout(
         modifier = Modifier
+            .width(totalWidth)
             .height(height)
             .background(tokens.summaryColor),
-    ) {
-        columns.forEachIndexed { index, resolved ->
-            val column = resolved.column
-            val cell = cellMap[column.key]
-            val startPx = with(density) {
-                columns.take(index).fold(0.dp) { acc, item -> acc + item.width }.roundToPx()
-            }
-            NativeDataTableCell(
-                columnKey = column.key,
-                columnType = column.type,
-                width = resolved.width,
-                height = height,
-                tokens = tokens,
-                size = size,
-                align = cell?.align ?: column.align,
-                background = Color.Transparent,
-                fixed = column.fixed,
-                horizontalScrollPx = horizontalScrollPx,
-                viewportWidthPx = viewportWidthPx,
-                startPx = startPx,
-                fixedMetrics = fixedMetrics,
-                isLast = index == columns.lastIndex,
-                singleLine = singleLine,
-                drawBottom = drawBottom,
-            ) {
-                if (cell?.content != null) {
-                    cell.content.invoke()
-                } else {
-                    NativeDataTableText(
-                        modifier = Modifier.fillMaxWidth(),
-                        text = cell?.text.orEmpty(),
-                        color = tokens.thTextColor,
-                        fontSize = tokens.fontSize(size),
-                        lineHeight = tokens.lineHeight,
-                        align = cell?.align ?: column.align,
-                        ellipsis = column.ellipsis,
-                        fontWeight = FontWeight(tokens.thFontWeight),
-                    )
+        content = {
+            columns.forEachIndexed { index, resolved ->
+                val column = resolved.column
+                val cell = cellMap[column.key]
+                NativeDataTableCell(
+                    columnType = column.type,
+                    width = resolved.width,
+                    height = height,
+                    tokens = tokens,
+                    size = size,
+                    align = cell?.align ?: column.align,
+                    background = tokens.summaryColor,
+                    fixedShadow = nativeDataTableFixedShadow(
+                        columns = columns,
+                        index = index,
+                        horizontalScrollPx = horizontalScrollPx,
+                        viewportWidthPx = shadowViewportWidthPx,
+                        fixedMetrics = fixedMetrics,
+                    ),
+                    isLast = index == columns.lastIndex,
+                    singleLine = singleLine,
+                    drawBottom = drawBottom,
+                ) {
+                    if (cell?.content != null) {
+                        cell.content.invoke()
+                    } else {
+                        NativeDataTableText(
+                            modifier = Modifier.fillMaxWidth(),
+                            text = cell?.text.orEmpty(),
+                            color = tokens.thTextColor,
+                            fontSize = tokens.fontSize(size),
+                            lineHeight = tokens.lineHeight,
+                            align = cell?.align ?: column.align,
+                            ellipsis = column.ellipsis,
+                            ellipsisTooltip = column.ellipsisTooltip,
+                            // 固定列被父 Layout 单独 place；跨 fixed/normal 层级注册 SelectionContainer 会触发 Compose Desktop common-ancestor 崩溃。
+                            selectable = column.fixed == null,
+                            fontWeight = FontWeight(tokens.thFontWeight),
+                        )
+                    }
                 }
             }
+        },
+    ) { measurables, _ ->
+        val placements = mutableListOf<NativeDataTableCellPlacement>()
+        val placeables = measurables.mapIndexed { index, measurable ->
+            val resolved = columns[index]
+            val column = resolved.column
+            val widthPx = with(density) { resolved.width.roundToPx() }
+            val x = with(density) {
+                columns.take(index).fold(0.dp) { acc, item -> acc + item.width }.roundToPx()
+            }
+            placements += NativeDataTableCellPlacement(
+                columnKey = column.key,
+                x = x,
+                width = widthPx,
+                fixed = column.fixed,
+            )
+            measurable.measure(
+                Constraints.fixed(
+                    width = widthPx.coerceAtLeast(0),
+                    height = with(density) { height.roundToPx() }.coerceAtLeast(0),
+                ),
+            )
+        }
+        layout(
+            width = with(density) { totalWidth.roundToPx() },
+            height = with(density) { height.roundToPx() },
+        ) {
+            placeables.indices
+                .sortedBy { index -> nativeDataTableFixedZIndex(placements[index].fixed) }
+                .forEach { index ->
+                    val placement = placements[index]
+                    placeables[index].placeRelative(
+                        nativeDataTableFixedPlacedX(
+                            fixed = placement.fixed,
+                            columnKey = placement.columnKey,
+                            originalX = placement.x,
+                            horizontalScrollPx = horizontalScrollPx,
+                            viewportWidthPx = viewportWidthPx,
+                            widthPx = placement.width,
+                            fixedMetrics = fixedMetrics,
+                        ),
+                        0,
+                        zIndex = nativeDataTableFixedZIndex(placement.fixed),
+                    )
+                }
         }
     }
 }
 
 @Composable
 private fun NativeDataTableCell(
-    columnKey: Any,
     columnType: NativeDataTableColumnType,
     width: Dp,
     height: Dp,
@@ -2073,32 +2225,24 @@ private fun NativeDataTableCell(
     size: NativeSize,
     align: NativeDataTableAlign,
     background: Color,
-    textColor: Color? = null,
-    fontWeight: FontWeight? = null,
-    fixed: NativeDataTableFixed? = null,
-    horizontalScrollPx: Int = 0,
-    viewportWidthPx: Int = 0,
-    startPx: Int = 0,
-    fixedMetrics: NativeDataTableFixedMetrics = NativeDataTableFixedMetrics(),
+    fixedShadow: NativeDataTableFixedShadow?,
     isLast: Boolean,
     singleLine: Boolean,
     drawBottom: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val density = LocalDensity.current
-    val widthPx = with(density) { width.roundToPx() }
     Box(
         modifier = modifier
             .width(width)
             .height(height)
-            .then(nativeDataTableFixedModifier(fixed, columnKey, horizontalScrollPx, viewportWidthPx, startPx, widthPx, fixedMetrics))
             .background(background)
             .drawNativeTableCellBorder(
                 color = tokens.borderColor,
                 drawBottom = drawBottom,
                 drawRight = !singleLine && !isLast,
             )
+            .drawNativeDataTableFixedShadow(fixedShadow, tokens.fixedColumnShadow)
             .padding(horizontal = if (columnType == NativeDataTableColumnType.Selection || columnType == NativeDataTableColumnType.Expand) 0.dp else tokens.tdPadding(size)),
         contentAlignment = if (columnType == NativeDataTableColumnType.Selection || columnType == NativeDataTableColumnType.Expand) {
             Alignment.Center
@@ -2209,36 +2353,66 @@ private fun NativeDataTableText(
     lineHeight: TextUnit,
     align: NativeDataTableAlign,
     ellipsis: Boolean,
+    ellipsisTooltip: Boolean,
+    selectable: Boolean,
     fontWeight: FontWeight? = null,
 ) {
     Box(
         modifier = modifier,
         contentAlignment = align.toAlignment(),
     ) {
-        SelectionContainer {
-            if (ellipsis) {
-                NativeEllipsis(
-                    text = text,
-                    color = color,
-                    fontSize = fontSize,
-                    lineHeight = lineHeight,
-                    fontWeight = fontWeight,
-                    style = TextStyle(textAlign = align.toTextAlign()),
-                    tooltip = false,
-                )
-            } else {
-                Text(
-                    text = text,
-                    color = color,
-                    fontSize = fontSize,
-                    lineHeight = lineHeight,
-                    fontWeight = fontWeight,
-                    textAlign = align.toTextAlign(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        val content: @Composable () -> Unit = {
+            NativeDataTableTextContent(
+                text = text,
+                color = color,
+                fontSize = fontSize,
+                lineHeight = lineHeight,
+                align = align,
+                ellipsis = ellipsis,
+                ellipsisTooltip = ellipsisTooltip,
+                fontWeight = fontWeight,
+            )
         }
+        if (selectable) {
+            SelectionContainer(content = content)
+        } else {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun NativeDataTableTextContent(
+    text: String,
+    color: Color,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    align: NativeDataTableAlign,
+    ellipsis: Boolean,
+    ellipsisTooltip: Boolean,
+    fontWeight: FontWeight?,
+) {
+    if (ellipsis) {
+        NativeEllipsis(
+            text = text,
+            color = color,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            fontWeight = fontWeight,
+            style = TextStyle(textAlign = align.toTextAlign()),
+            tooltip = ellipsisTooltip,
+        )
+    } else {
+        Text(
+            text = text,
+            color = color,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+            fontWeight = fontWeight,
+            textAlign = align.toTextAlign(),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -2265,11 +2439,21 @@ private fun <T> NativeDataTableFilterTrigger(
             },
         contentAlignment = Alignment.Center,
     ) {
-        NativeDataTableFilterIcon(
-            active = values.isNotEmpty(),
-            size = tokens.filterSize,
-            color = if (values.isEmpty()) tokens.thIconColor else tokens.thIconColorActive,
-        )
+        if (column.renderFilterIcon != null) {
+            column.renderFilterIcon(
+                NativeDataTableFilterIconScope(
+                    column = column,
+                    active = values.isNotEmpty(),
+                    show = open,
+                ),
+            )
+        } else {
+            NativeDataTableFilterIcon(
+                active = values.isNotEmpty(),
+                size = tokens.filterSize,
+                color = if (values.isEmpty()) tokens.thIconColor else tokens.thIconColorActive,
+            )
+        }
         if (open) {
             val positionProvider: PopupPositionProvider = remember {
                 NativeFollowerPositionProvider(
@@ -2284,24 +2468,42 @@ private fun <T> NativeDataTableFilterTrigger(
                 hiddenScale = 0.85f,
                 onDismissRequest = { open = false },
             ) { motion ->
-                NativeDataTableFilterPanel(
-                    column = column,
-                    initialValues = values,
-                    tokens = tokens,
-                    modifier = Modifier.nativeOverlayScaleLayer(
-                        motion = motion,
-                        transformOrigin = TransformOrigin(1f, 0f),
-                        shadowElevation = 6.dp,
-                        shape = RoundedCornerShape(3.dp),
-                        clip = true,
-                        fadeSurface = true,
-                    ),
-                    onCancel = { open = false },
-                    onSubmit = { next ->
-                        onFilterChange(column.key, next)
-                        open = false
-                    },
+                val panelModifier = Modifier.nativeOverlayScaleLayer(
+                    motion = motion,
+                    transformOrigin = TransformOrigin(1f, 0f),
+                    shadowElevation = 6.dp,
+                    shape = RoundedCornerShape(3.dp),
+                    clip = true,
+                    fadeSurface = true,
                 )
+                if (column.renderFilterMenu != null) {
+                    Box(
+                        modifier = panelModifier
+                            .background(NativeThemeDefaults.semantic.dropdown.menuBackground)
+                            .border(1.dp, NativeThemeDefaults.semantic.dropdown.menuBorder, RoundedCornerShape(3.dp)),
+                    ) {
+                        column.renderFilterMenu(
+                            NativeDataTableFilterMenuScope(
+                                column = column,
+                                values = values,
+                                setValues = { next -> onFilterChange(column.key, next) },
+                                hide = { open = false },
+                            ),
+                        )
+                    }
+                } else {
+                    NativeDataTableFilterPanel(
+                        column = column,
+                        initialValues = values,
+                        tokens = tokens,
+                        modifier = panelModifier,
+                        onCancel = { open = false },
+                        onSubmit = { next ->
+                            onFilterChange(column.key, next)
+                            open = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -2532,38 +2734,169 @@ internal fun <T> nativeDataTableResolveColumns(
     resizedWidths: Map<Any, Dp> = emptyMap(),
 ): List<NativeDataTableResolvedColumn<T>> {
     if (columns.isEmpty()) return emptyList()
+    val resizedWidthByKey = columns.associate { column ->
+        val resizedWidth = resizedWidths[column.key].nativeDataTableSpecifiedWidthOrNull()
+        column.key to resizedWidth?.let {
+            nativeDataTableLimitColumnWidth(
+                width = it,
+                minWidth = column.minWidth,
+                maxWidth = column.maxWidth,
+            )
+        }
+    }
     val explicitWidths = columns.map { column ->
-        resizedWidths[column.key].nativeDataTableSpecifiedWidthOrNull()
+        resizedWidthByKey[column.key]
             ?: column.width.nativeDataTableSpecifiedWidthOrNull()
             ?: if (column.type == NativeDataTableColumnType.Default) null else column.resolvedActionColumnWidth()
     }
     val baseWidths = columns.map { it.resolvedBaseWidth() }
-    val minimumWidth = columns.indices.fold(0.dp) { acc, index ->
-        acc + (explicitWidths[index] ?: baseWidths[index])
+    val minWidths = columns.map { column ->
+        resizedWidthByKey[column.key] ?: column.resolvedMinWidthConstraint()
+    }
+    val maxWidths = columns.map { column ->
+        resizedWidthByKey[column.key] ?: column.maxWidth.nativeDataTableSpecifiedWidthOrNull()
     }
     val explicitAvailableWidth = availableWidth?.takeIf { it.value.isFinite() && it > 0.dp }
     val minimumViewportWidth = minAvailableWidth?.takeIf { it.value.isFinite() && it > 0.dp }
-    val targetWidth = when {
+    val resizedIndices = columns.indices.filter { index -> resizedWidthByKey[columns[index].key] != null }
+    val constrainedWidths = if (resizedIndices.isEmpty()) {
+        val targetWidth = nativeDataTableTargetWidth(
+            explicitWidths = explicitWidths,
+            baseWidths = baseWidths,
+            explicitAvailableWidth = explicitAvailableWidth,
+            minimumViewportWidth = minimumViewportWidth,
+        )
+        val resolvedWidths = nativeTableResolveColumnWidths(
+            explicitWidths = explicitWidths,
+            intrinsicWidths = baseWidths,
+            availableWidth = targetWidth,
+            density = density,
+        )
+        nativeDataTableConstrainAndFillColumnWidths(
+            widths = resolvedWidths,
+            minWidths = minWidths,
+            maxWidths = maxWidths,
+            explicitWidths = explicitWidths,
+            targetWidth = targetWidth,
+        )
+    } else {
+        val originalExplicitWidths = columns.map { column ->
+            column.width.nativeDataTableSpecifiedWidthOrNull()
+                ?: if (column.type == NativeDataTableColumnType.Default) null else column.resolvedActionColumnWidth()
+        }
+        val originalMinWidths = columns.map { column -> column.resolvedMinWidthConstraint() }
+        val originalMaxWidths = columns.map { column -> column.maxWidth.nativeDataTableSpecifiedWidthOrNull() }
+        val originalTargetWidth = nativeDataTableTargetWidth(
+            explicitWidths = originalExplicitWidths,
+            baseWidths = baseWidths,
+            explicitAvailableWidth = explicitAvailableWidth,
+            minimumViewportWidth = minimumViewportWidth,
+        )
+        val originalWidths = nativeDataTableConstrainAndFillColumnWidths(
+            widths = nativeTableResolveColumnWidths(
+                explicitWidths = originalExplicitWidths,
+                intrinsicWidths = baseWidths,
+                availableWidth = originalTargetWidth,
+                density = density,
+            ),
+            minWidths = originalMinWidths,
+            maxWidths = originalMaxWidths,
+            explicitWidths = originalExplicitWidths,
+            targetWidth = originalTargetWidth,
+        )
+        // 拖拽列宽时只写回被拖拽列；不做隐藏补宽，避免相邻列在拖动后跟着变化。
+        val widthsWithResized = originalWidths.mapIndexed { index, width ->
+            resizedWidthByKey[columns[index].key] ?: width
+        }
+        widthsWithResized
+    }
+    return columns.mapIndexed { index, column ->
+        val resizedWidth = resizedWidthByKey[column.key]
+        val minWidth = resizedWidth ?: column.resolvedMinWidthConstraint()
+        val maxWidth = resizedWidth ?: column.maxWidth
+        NativeDataTableResolvedColumn(
+            column = column,
+            width = nativeDataTableLimitColumnWidth(
+                constrainedWidths.getOrElse(index) { column.width.nativeDataTableSpecifiedWidthOrNull() ?: column.resolvedBaseWidth() },
+                minWidth,
+                maxWidth,
+            ),
+        )
+    }
+}
+
+private fun nativeDataTableTargetWidth(
+    explicitWidths: List<Dp?>,
+    baseWidths: List<Dp>,
+    explicitAvailableWidth: Dp?,
+    minimumViewportWidth: Dp?,
+): Dp {
+    val minimumWidth = baseWidths.indices.fold(0.dp) { acc, index ->
+        acc + (explicitWidths.getOrNull(index) ?: baseWidths[index])
+    }
+    return when {
         explicitAvailableWidth != null -> maxOf(explicitAvailableWidth, minimumViewportWidth ?: 0.dp, minimumWidth)
         minimumViewportWidth != null -> maxOf(minimumViewportWidth, minimumWidth)
         else -> minimumWidth
     }
-    val resolvedWidths = nativeTableResolveColumnWidths(
-        explicitWidths = explicitWidths,
-        intrinsicWidths = baseWidths,
-        availableWidth = targetWidth,
-        density = density,
-    )
-    return columns.mapIndexed { index, column ->
-        NativeDataTableResolvedColumn(
-            column = column,
-            width = nativeDataTableLimitColumnWidth(
-                resolvedWidths.getOrElse(index) { column.width.nativeDataTableSpecifiedWidthOrNull() ?: column.resolvedBaseWidth() },
-                column.resolvedMinWidthConstraint(),
-                column.maxWidth,
-            ),
+}
+
+internal fun nativeDataTableConstrainAndFillColumnWidths(
+    widths: List<Dp>,
+    minWidths: List<Dp?>,
+    maxWidths: List<Dp?>,
+    explicitWidths: List<Dp?>,
+    targetWidth: Dp,
+): List<Dp> {
+    if (widths.isEmpty()) return emptyList()
+    val constrained = widths.mapIndexed { index, width ->
+        nativeDataTableLimitColumnWidth(
+            width = width,
+            minWidth = minWidths.getOrNull(index),
+            maxWidth = maxWidths.getOrNull(index),
         )
+    }.toMutableList()
+
+    fun totalWidth(): Dp = constrained.fold(0.dp) { acc, width -> acc + width }
+    var remaining = targetWidth - totalWidth()
+    if (remaining <= 0.dp) return constrained
+
+    fun expandableColumns(preferFlexible: Boolean): List<Int> {
+        return constrained.indices.filter { index ->
+            (!preferFlexible || explicitWidths.getOrNull(index) == null) &&
+                maxWidths.getOrNull(index)?.let { constrained[index] < it } != false
+        }
     }
+
+    var columns = expandableColumns(preferFlexible = true).ifEmpty {
+        expandableColumns(preferFlexible = false)
+    }
+    while (remaining > 0.01.dp && columns.isNotEmpty()) {
+        val weightSum = columns.sumOf { constrained[it].value.coerceAtLeast(1f).toDouble() }
+        var assigned = 0.dp
+        val nextColumns = mutableListOf<Int>()
+        columns.forEachIndexed { position, index ->
+            val share = if (position == columns.lastIndex) {
+                remaining - assigned
+            } else {
+                (remaining.value * (constrained[index].value.coerceAtLeast(1f) / weightSum.toFloat())).dp
+            }
+            val maxWidth = maxWidths.getOrNull(index)
+            val allowed = maxWidth?.let { maxOf(0.dp, it - constrained[index]) } ?: share
+            val addition = minOf(share, allowed)
+            if (addition > 0.dp) {
+                constrained[index] += addition
+                assigned += addition
+            }
+            if (maxWidth == null || constrained[index] < maxWidth) {
+                nextColumns += index
+            }
+        }
+        if (assigned <= 0.dp) break
+        remaining -= assigned
+        columns = nextColumns
+    }
+    return constrained
 }
 
 private fun <T> NativeDataTableColumn<T>.resolvedBaseWidth(): Dp {
@@ -2713,7 +3046,11 @@ internal fun <T> nativeDataTableApplyFilters(
             val column = leafColumns.firstOrNull { it.key == columnKey } ?: return@all true
             val matches: (Any) -> Boolean = { value ->
                 column.filter?.invoke(value, row)
-                    ?: (column.value(row) == value || column.value(row)?.toString()?.contains(value.toString()) == true)
+                    ?: if (column.filterOptions.isEmpty() && column.filter == null) {
+                        column.value(row)?.toString() == value.toString()
+                    } else {
+                        column.value(row) == value || column.value(row)?.toString()?.contains(value.toString()) == true
+                    }
             }
             when (column.filterMode) {
                 NativeDataTableFilterMode.Or -> values.any(matches)
@@ -2808,7 +3145,7 @@ internal fun <T> nativeDataTableAllKeys(
     return keys
 }
 
-private fun <T> nativeDataTableSelectionKeysAfterToggle(
+internal fun <T> nativeDataTableSelectionKeysAfterToggle(
     row: T,
     rowKey: Any,
     rowKeyOf: (T) -> Any,
@@ -2818,9 +3155,11 @@ private fun <T> nativeDataTableSelectionKeysAfterToggle(
     children: (T) -> List<T>,
     cascade: Boolean,
     allowCheckingNotLoaded: Boolean,
+    loading: Boolean = false,
 ): Set<Any> {
     @Suppress("UNUSED_VARIABLE")
     val composeHasNoUnloadedMarker = allowCheckingNotLoaded
+    if (loading) return checkedKeys
     if (selectionMode == NativeDataTableSelectionMode.Single) {
         return if (checked) setOf(rowKey) else emptySet()
     }
@@ -2860,6 +3199,7 @@ private fun <T> nativeDataTableSpanOccupancy(
     rows: List<NativeDataTableDisplayRow<T>>,
     allowRowSpan: Boolean,
 ): List<List<NativeDataTableSpanPlacement>> {
+    // Row/Column 排版无法表达 table span；这里先占用坐标网格，再由父 Layout 按列坐标放置。
     val occupancy = MutableList(rows.size) { MutableList<NativeDataTableSpanPlacement?>(columns.size) { null } }
     rows.forEachIndexed { rowOrdinal, displayRow ->
         val row = displayRow.row
@@ -2924,25 +3264,103 @@ internal fun nativeDataTableLimitColumnWidth(
     }
 }
 
-internal fun nativeDataTableFixedOffsetPx(
+internal fun nativeDataTableFixedPlacedX(
     fixed: NativeDataTableFixed?,
     columnKey: Any,
+    originalX: Int,
     horizontalScrollPx: Int,
     viewportWidthPx: Int,
-    startPx: Int,
     widthPx: Int,
     fixedMetrics: NativeDataTableFixedMetrics,
 ): Int {
     return when (fixed) {
-        null -> 0
+        null -> originalX
         NativeDataTableFixed.Left -> {
             val leftOffset = fixedMetrics.leftOffsetsPx[columnKey] ?: 0
-            horizontalScrollPx + leftOffset - startPx
+            horizontalScrollPx + leftOffset
         }
         NativeDataTableFixed.Right -> {
-            if (viewportWidthPx >= fixedMetrics.contentWidthPx) return 0
+            if (viewportWidthPx >= fixedMetrics.contentWidthPx) return originalX
             val rightOffset = fixedMetrics.rightOffsetsPx[columnKey] ?: 0
-            horizontalScrollPx + viewportWidthPx - widthPx - rightOffset - startPx
+            horizontalScrollPx + viewportWidthPx - widthPx - rightOffset
+        }
+    }
+}
+
+internal fun nativeDataTableFixedZIndex(fixed: NativeDataTableFixed?): Float {
+    return when (fixed) {
+        NativeDataTableFixed.Left -> 2f
+        NativeDataTableFixed.Right -> 1f
+        null -> 0f
+    }
+}
+
+internal fun <T> nativeDataTableFixedShadow(
+    columns: List<NativeDataTableResolvedColumn<T>>,
+    index: Int,
+    horizontalScrollPx: Int,
+    viewportWidthPx: Int,
+    fixedMetrics: NativeDataTableFixedMetrics,
+): NativeDataTableFixedShadow? {
+    val fixed = columns.getOrNull(index)?.column?.fixed ?: return null
+    return when (fixed) {
+        NativeDataTableFixed.Left -> {
+            if (horizontalScrollPx <= 0 || columns.getOrNull(index + 1)?.column?.fixed == NativeDataTableFixed.Left) {
+                null
+            } else {
+                NativeDataTableFixedShadow.LeftEnd
+            }
+        }
+        NativeDataTableFixed.Right -> {
+            val maxScrollPx = (fixedMetrics.contentWidthPx - viewportWidthPx).coerceAtLeast(0)
+            if (horizontalScrollPx >= maxScrollPx || columns.getOrNull(index - 1)?.column?.fixed == NativeDataTableFixed.Right) {
+                null
+            } else {
+                NativeDataTableFixedShadow.RightStart
+            }
+        }
+    }
+}
+
+private fun Modifier.drawNativeDataTableFixedShadow(
+    fixedShadow: NativeDataTableFixedShadow?,
+    color: Color,
+): Modifier {
+    if (fixedShadow == null) return this
+    return drawWithContent {
+        drawContent()
+        val widthPx = 36.dp.toPx()
+        val shadowPx = 12.dp.toPx()
+        when (fixedShadow) {
+            NativeDataTableFixedShadow.LeftEnd -> {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to color,
+                            (shadowPx / widthPx).coerceIn(0f, 1f) to Color.Transparent,
+                        ),
+                        startX = size.width,
+                        endX = size.width + widthPx,
+                    ),
+                    topLeft = Offset(size.width, 0f),
+                    size = Size(widthPx, size.height),
+                )
+            }
+            NativeDataTableFixedShadow.RightStart -> {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            ((widthPx - shadowPx) / widthPx).coerceIn(0f, 1f) to Color.Transparent,
+                            1f to color,
+                        ),
+                        startX = -widthPx,
+                        endX = 0f,
+                    ),
+                    topLeft = Offset(-widthPx, 0f),
+                    size = Size(widthPx, size.height),
+                )
+            }
         }
     }
 }
@@ -2958,38 +3376,6 @@ internal fun nativeDataTableFixedViewportWidthPx(
         (viewportWidthPx - verticalScrollbarWidthPx).coerceAtLeast(0)
     } else {
         viewportWidthPx
-    }
-}
-
-private fun nativeDataTableFixedModifier(
-    fixed: NativeDataTableFixed?,
-    columnKey: Any,
-    horizontalScrollPx: Int,
-    viewportWidthPx: Int,
-    startPx: Int,
-    widthPx: Int,
-    fixedMetrics: NativeDataTableFixedMetrics,
-): Modifier {
-    if (fixed == null) return Modifier
-    return when (fixed) {
-        // Compose 没有 CSS sticky；这里按横向滚动量把固定列反向平移到视口边缘。
-        NativeDataTableFixed.Left -> Modifier
-            .offset {
-                IntOffset(
-                    nativeDataTableFixedOffsetPx(fixed, columnKey, horizontalScrollPx, viewportWidthPx, startPx, widthPx, fixedMetrics),
-                    0,
-                )
-            }
-            .zIndex(2f)
-
-        NativeDataTableFixed.Right -> Modifier
-            .offset {
-                IntOffset(
-                    nativeDataTableFixedOffsetPx(fixed, columnKey, horizontalScrollPx, viewportWidthPx, startPx, widthPx, fixedMetrics),
-                    0,
-                )
-            }
-            .zIndex(2f)
     }
 }
 

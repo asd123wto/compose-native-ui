@@ -5467,13 +5467,17 @@
             "title": "Expand",
             "description": "Use an expand column to render expanded row content."
           },
-          "fixedVirtual": {
-            "title": "Fixed Header, Fixed Columns and Large Data",
-            "description": "maxHeight fixes the header, scrollX works with fixed columns for horizontal scrolling, and virtualScroll handles large row sets."
-          },
           "columnDraggable": {
             "title": "Resizable Columns",
-            "description": "resizable columns can be dragged in the header, while minWidth and maxWidth constrain the result."
+            "description": "Resizable columns can be dragged from the header, with minWidth and maxWidth constraining the width."
+          },
+          "fixedHeaderColumn": {
+            "title": "Fixed Header and Columns",
+            "description": "Note: when fixed columns are configured, scrollX should be configured as well."
+          },
+          "virtual": {
+            "title": "Large Data",
+            "description": "virtualScroll handles large row sets. Like Naive UI, rowSpan is not active when it is enabled."
           },
           "pagination": {
             "title": "Pagination",
@@ -5514,6 +5518,82 @@
           "theme": {
             "title": "Theme Overrides",
             "description": "Override header, border, hover and loading colors with NativeComponentThemeOverrides.dataTable."
+          },
+          "border": {
+            "title": "No Border, No Column Border and No Row Border",
+            "description": "Shows no outer border, visible column lines and hidden row separators as separate combinations."
+          },
+          "size": {
+            "title": "Size",
+            "description": "Small, Medium and Large sizes are aligned with Naive UI."
+          },
+          "selectSingle": {
+            "title": "Selection (Single)",
+            "description": "When selectionMode=Single, the selection column renders radio buttons."
+          },
+          "controlledPage": {
+            "title": "Controlled Page",
+            "description": "Pagination page and pageSize can be controlled by external state."
+          },
+          "controlledFilter": {
+            "title": "Controlled Filter",
+            "description": "Column filterValues and onUpdateFilters combine into controlled filters."
+          },
+          "fixedHeader": {
+            "title": "Fixed Header",
+            "description": "After maxHeight is set, the header stays fixed while the body scrolls independently."
+          },
+          "ellipsis": {
+            "title": "Ellipsis",
+            "description": "column.ellipsis renders cell text with NativeEllipsis."
+          },
+          "ellipsisTooltip": {
+            "title": "Ellipsis with Tooltip",
+            "description": "ellipsisTooltip displays a tooltip when text overflows."
+          },
+          "renderHeader": {
+            "title": "Custom Header",
+            "description": "renderHeader can compose Tooltip, icons or custom title content."
+          },
+          "customStyle": {
+            "title": "Custom Style",
+            "description": "rowProps and cellStyle can express row backgrounds and cell text styles."
+          },
+          "ajaxUsage": {
+            "title": "Ajax",
+            "description": "With remote=true, pagination, filtering and sorting are driven by external data requests."
+          },
+          "virtualX": {
+            "title": "Large Data (Rows and Columns)",
+            "description": "Compose keeps the virtualScrollX parameter, but horizontal virtual columns are currently rendered in full."
+          },
+          "customFilterMenu": {
+            "title": "Custom Icons",
+            "description": "Filter icons, filter menus, sorter icons and expand icons can be customized."
+          },
+          "flexHeight": {
+            "title": "Flex Height",
+            "description": "Compose expresses a fixed-header table in a flexible area with Modifier.weight and maxHeight."
+          },
+          "striped": {
+            "title": "Striped",
+            "description": "When striped=true, table body rows use zebra striping."
+          },
+          "simpleEditable": {
+            "title": "Simple Editable Table",
+            "description": "Compose NativeTextField in render to build editable cells."
+          },
+          "switchableEditable": {
+            "title": "Switchable Editable Table",
+            "description": "Switch between display and editing states, then write edits back to the row data."
+          },
+          "asyncExpand": {
+            "title": "Async Expand Tree Data",
+            "description": "onLoad can populate child nodes when a row is expanded."
+          },
+          "exportCsv": {
+            "title": "Export CSV",
+            "description": "controller.downloadCsv() returns a CSV string on Compose Desktop for the caller to save."
           }
         },
         "apiSections": {
@@ -5543,11 +5623,14 @@
             "cascade": "Whether tree selection cascades to descendants.",
             "paginationBehaviorOnFilter": "Page behavior after filtering: keep the current page and clamp to the last page, or return to the first page.",
             "checkedRowKeys": "Controlled selected row keys.",
+            "selectionMode": "Selection-column mode. Multiple renders checkboxes, Single renders radio buttons.",
             "expandedRowKeys": "Controlled expanded row keys.",
             "summary": "Build a summary row from currently displayed rows.",
             "summaryPlacement": "Place the summary row above or below the body.",
+            "empty": "Custom empty-state content. NativeEmpty is used by default.",
             "renderCell": "Global cell renderer; column-level render takes priority.",
             "rowProps": "Compose row-props replacement with row Modifier, background, click and context-menu callbacks.",
+            "rowModifier": "Append a Modifier per row, useful for test tags, semantics or layout decoration.",
             "controller": "Imperative controller for clearing filters/sorters, paging, sorting, scrolling, replacing filters and generating CSV.",
             "getCsvCell": "Customize CSV cells and headers generated by controller.downloadCsv().",
             "onUpdateSorter": "Called when sorter state changes.",
@@ -5558,7 +5641,20 @@
             "onUpdateExpandedRowKeys": "Called when expanded rows change.",
             "onScroll": "Called when the table body scrolls.",
             "onUnstableColumnResize": "Called when a resizable column drag finishes.",
-            "onRowClick": "Called when a data row is clicked."
+            "onRowClick": "Called when a data row is clicked.",
+            "virtualScrollX": "Horizontal virtual-scroll compatibility parameter. Compose currently keeps the API, but still renders the actual column collection.",
+            "virtualScrollHeader": "Horizontal virtual header compatibility parameter used with the virtualScrollX demo; header columns are not clipped yet.",
+            "headerHeight": "Custom header row height. When unset, it follows the current size row height.",
+            "minRowHeight": "Sets the minimum data-row height. When unset, it follows the current size row height.",
+            "heightForRow": "Returns row height per row; the final height never drops below minRowHeight or the default row height.",
+            "paginateSinglePage": "Whether the pager is shown when there is only one page.",
+            "defaultCheckedRowKeys": "Default checked row keys in uncontrolled mode.",
+            "defaultExpandedRowKeys": "Default expanded row keys in uncontrolled mode.",
+            "defaultExpandAll": "Whether to expand all existing tree nodes by default; controlled state is recommended for async expand.",
+            "stickyExpandedRows": "Whether expanded row content keeps an independent layer during horizontal scrolling.",
+            "loadingContent": "Custom content for the loading overlay.",
+            "renderExpandIcon": "Custom expand icon renderer.",
+            "onLoad": "Triggered when asynchronously expanding a tree node; Compose writes child nodes back through external state."
           },
           "usage": {
             "columnType": "Column type. Selection renders checkbox/radio controls, and Expand renders an expand button.",
@@ -5571,6 +5667,7 @@
             "columnDisabled": "Disables a selection row; disabled rows are excluded from current-page select all.",
             "selectionOptions": "Selection column header menu; built-in All/None applies to the whole table, while custom onSelect receives current page data.",
             "sorter": "Local sorter comparator, default order and multi-sort priority. Priorities greater than 0 participate in multi-column sorting.",
+            "loadingGuard": "Aligned with Naive: while loading, selection, select-all, selection-menu and expand actions do not update state; only the overlay is shown.",
             "customNextSortOrder": "Customizes the order cycle when clicking a sortable header.",
             "sortOrderControlled": "Marks a column as controlled for sorting, representing Naive sortOrder=false as cleared but still controlled.",
             "filter": "Filter menu options and local filter predicate; filterMultiple controls single or multiple selection, and filterMode controls OR / AND matching within one column.",
@@ -5578,7 +5675,13 @@
             "controller": "Imperative controller; also exposes filters, sorter, sorters and page, can scroll the body, and returns CSV text.",
             "slots": "Maps to Naive empty and loading slots.",
             "theme": "Override header, cell, border, font, padding, hover, loading and pagination spacing tokens.",
-            "differences": "DOM class/style, real browser file download and PopoverProps are not kept. Use rowProps/cellModifier/cellStyle, controller.downloadCsv() and Compose popup composition instead."
+            "differences": "DOM class/style, real browser file download and PopoverProps are not kept. Use rowProps/cellModifier/cellStyle, controller.downloadCsv() and Compose popup composition instead.",
+            "ellipsisTooltip": "Cell ellipsis and overflow tooltip. Compose exposes them as two Boolean parameters.",
+            "customFilterHooks": "Custom filter icon, filter menu and sorter icon hooks, matching the Naive custom icon demo.",
+            "remote": "When enabled, pagination, sorting and filtering are handled by the caller; the table only syncs state and renders passed data.",
+            "virtualXDifference": "Naive clips horizontal columns; the current Compose version keeps the parameter and demo but renders all columns.",
+            "flexHeightDifference": "Naive flex-height relies on CSS height. Compose expresses it with a fixed outer height, Modifier.weight and maxHeight.",
+            "csvDownload": "Naive triggers a browser download. Compose Desktop returns a CSV string for the caller to save or display."
           }
         },
         "samples": {
@@ -5638,7 +5741,19 @@
           "summaryTop": "Summary on top",
           "summaryBottom": "Summary on bottom",
           "missing": "Not filled",
-          "note": "Note"
+          "note": "Note",
+          "value1": "Value1",
+          "value2": "Value2",
+          "expandContent": "Expand content",
+          "filterBy1": "Filter by 1",
+          "filterBy2": "Filter by 2",
+          "loading": "Loading",
+          "exportOriginalCsv": "Export CSV (original data)",
+          "exportDisplayCsv": "Export CSV (displayed data)",
+          "csvReady": "Ready to export",
+          "filterLondon": "Filter London",
+          "clearAddressFilters": "Clear Address Filters",
+          "tooltipContent": "Tooltip Content"
         }
       },
       "table": {

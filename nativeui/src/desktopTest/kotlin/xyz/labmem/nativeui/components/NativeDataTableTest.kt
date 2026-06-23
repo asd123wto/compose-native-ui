@@ -498,6 +498,76 @@ class NativeDataTableTest {
     }
 
     @Test
+    fun resizedColumnsOnlyChangeTheDraggedColumnWidth() {
+        val resolved = nativeDataTableResolveColumns(
+            columns = listOf(
+                NativeDataTableColumn<Row>(
+                    key = "no",
+                    title = "No",
+                    width = 50.dp,
+                ),
+                NativeDataTableColumn<Row>(
+                    key = "title",
+                    title = "Title",
+                    minWidth = 120.dp,
+                ),
+                NativeDataTableColumn<Row>(
+                    key = "length",
+                    title = "Length",
+                    minWidth = 100.dp,
+                    maxWidth = 180.dp,
+                ),
+                NativeDataTableColumn<Row>(
+                    key = "actions",
+                    title = "Actions",
+                    minWidth = 80.dp,
+                ),
+            ),
+            availableWidth = 520.dp,
+            density = Density(1f),
+            resizedWidths = mapOf("length" to 100.dp),
+        )
+
+        assertEquals(50.dp, resolved.single { it.column.key == "no" }.width)
+        assertEquals(188.dp, resolved.single { it.column.key == "title" }.width)
+        assertEquals(100.dp, resolved.single { it.column.key == "length" }.width)
+        assertEquals(126.dp, resolved.single { it.column.key == "actions" }.width)
+        assertEquals(464.dp, resolved.fold(0.dp) { acc, column -> acc + column.width })
+    }
+
+    @Test
+    fun maxWidthClampedColumnsDoNotLeaveUnusedViewportSpace() {
+        val resolved = nativeDataTableResolveColumns(
+            columns = listOf(
+                NativeDataTableColumn<Row>(
+                    key = "title",
+                    title = "Title",
+                    minWidth = 120.dp,
+                ),
+                NativeDataTableColumn<Row>(
+                    key = "album",
+                    title = "Album",
+                    minWidth = 120.dp,
+                    maxWidth = 180.dp,
+                ),
+                NativeDataTableColumn<Row>(
+                    key = "year",
+                    title = "Year",
+                    width = 80.dp,
+                ),
+            ),
+            availableWidth = null,
+            minAvailableWidth = 520.dp,
+            density = Density(1f),
+        )
+
+        assertEquals(260.dp, resolved.single { it.column.key == "title" }.width)
+        assertEquals(180.dp, resolved.single { it.column.key == "album" }.width)
+        assertEquals(80.dp, resolved.single { it.column.key == "year" }.width)
+        assertEquals(520.dp, resolved.fold(0.dp) { acc, column -> acc + column.width })
+    }
+
+    @Test
     fun fixedMetricsAccumulateLeftAndRightOffsets() {
         val resolved = listOf(
             NativeDataTableResolvedColumn(
@@ -529,7 +599,7 @@ class NativeDataTableTest {
     }
 
     @Test
-    fun fixedOffsetUsesOriginalColumnStart() {
+    fun fixedPlacementUsesViewportAnchors() {
         val metrics = NativeDataTableFixedMetrics(
             leftOffsetsPx = mapOf("selection" to 0, "name" to 48),
             rightOffsetsPx = mapOf("actions" to 0, "score" to 112),
@@ -538,61 +608,156 @@ class NativeDataTableTest {
 
         assertEquals(
             120,
-            nativeDataTableFixedOffsetPx(
+            nativeDataTableFixedPlacedX(
                 fixed = NativeDataTableFixed.Left,
                 columnKey = "selection",
+                originalX = 0,
                 horizontalScrollPx = 120,
                 viewportWidthPx = 360,
-                startPx = 0,
                 widthPx = 48,
                 fixedMetrics = metrics,
             ),
         )
         assertEquals(
-            120,
-            nativeDataTableFixedOffsetPx(
+            168,
+            nativeDataTableFixedPlacedX(
                 fixed = NativeDataTableFixed.Left,
                 columnKey = "name",
+                originalX = 48,
                 horizontalScrollPx = 120,
                 viewportWidthPx = 360,
-                startPx = 48,
                 widthPx = 160,
                 fixedMetrics = metrics,
             ),
         )
         assertEquals(
-            -56,
-            nativeDataTableFixedOffsetPx(
+            368,
+            nativeDataTableFixedPlacedX(
                 fixed = NativeDataTableFixed.Right,
                 columnKey = "actions",
+                originalX = 424,
                 horizontalScrollPx = 120,
                 viewportWidthPx = 360,
-                startPx = 424,
                 widthPx = 112,
                 fixedMetrics = metrics,
             ),
         )
         assertEquals(
-            -56,
-            nativeDataTableFixedOffsetPx(
+            272,
+            nativeDataTableFixedPlacedX(
                 fixed = NativeDataTableFixed.Right,
                 columnKey = "score",
+                originalX = 328,
                 horizontalScrollPx = 120,
                 viewportWidthPx = 360,
-                startPx = 328,
                 widthPx = 96,
                 fixedMetrics = metrics,
             ),
         )
         assertEquals(
-            0,
-            nativeDataTableFixedOffsetPx(
+            424,
+            nativeDataTableFixedPlacedX(
                 fixed = NativeDataTableFixed.Right,
                 columnKey = "actions",
+                originalX = 424,
                 horizontalScrollPx = 0,
                 viewportWidthPx = 600,
-                startPx = 424,
                 widthPx = 112,
+                fixedMetrics = metrics,
+            ),
+        )
+    }
+
+    @Test
+    fun fixedZIndexKeepsLeftColumnsAboveRightAndNormalColumns() {
+        assertEquals(2f, nativeDataTableFixedZIndex(NativeDataTableFixed.Left))
+        assertEquals(1f, nativeDataTableFixedZIndex(NativeDataTableFixed.Right))
+        assertEquals(0f, nativeDataTableFixedZIndex(null))
+    }
+
+    @Test
+    fun fixedShadowOnlyAppearsOnActiveFixedBoundaries() {
+        val resolved = listOf(
+            NativeDataTableResolvedColumn(
+                NativeDataTableColumn<Row>(key = "selection", fixed = NativeDataTableFixed.Left, width = 48.dp),
+                width = 48.dp,
+            ),
+            NativeDataTableResolvedColumn(
+                NativeDataTableColumn<Row>(key = "name", fixed = NativeDataTableFixed.Left, width = 160.dp),
+                width = 160.dp,
+            ),
+            NativeDataTableResolvedColumn(
+                NativeDataTableColumn<Row>(key = "status", width = 120.dp),
+                width = 120.dp,
+            ),
+            NativeDataTableResolvedColumn(
+                NativeDataTableColumn<Row>(key = "score", fixed = NativeDataTableFixed.Right, width = 96.dp),
+                width = 96.dp,
+            ),
+            NativeDataTableResolvedColumn(
+                NativeDataTableColumn<Row>(key = "actions", fixed = NativeDataTableFixed.Right, width = 112.dp),
+                width = 112.dp,
+            ),
+        )
+        val metrics = nativeDataTableFixedMetrics(resolved, Density(1f))
+
+        assertEquals(
+            null,
+            nativeDataTableFixedShadow(
+                columns = resolved,
+                index = 0,
+                horizontalScrollPx = 120,
+                viewportWidthPx = 360,
+                fixedMetrics = metrics,
+            ),
+        )
+        assertEquals(
+            NativeDataTableFixedShadow.LeftEnd,
+            nativeDataTableFixedShadow(
+                columns = resolved,
+                index = 1,
+                horizontalScrollPx = 120,
+                viewportWidthPx = 360,
+                fixedMetrics = metrics,
+            ),
+        )
+        assertEquals(
+            null,
+            nativeDataTableFixedShadow(
+                columns = resolved,
+                index = 1,
+                horizontalScrollPx = 0,
+                viewportWidthPx = 360,
+                fixedMetrics = metrics,
+            ),
+        )
+        assertEquals(
+            NativeDataTableFixedShadow.RightStart,
+            nativeDataTableFixedShadow(
+                columns = resolved,
+                index = 3,
+                horizontalScrollPx = 120,
+                viewportWidthPx = 360,
+                fixedMetrics = metrics,
+            ),
+        )
+        assertEquals(
+            null,
+            nativeDataTableFixedShadow(
+                columns = resolved,
+                index = 4,
+                horizontalScrollPx = 120,
+                viewportWidthPx = 360,
+                fixedMetrics = metrics,
+            ),
+        )
+        assertEquals(
+            null,
+            nativeDataTableFixedShadow(
+                columns = resolved,
+                index = 3,
+                horizontalScrollPx = 176,
+                viewportWidthPx = 360,
                 fixedMetrics = metrics,
             ),
         )
@@ -647,14 +812,61 @@ class NativeDataTableTest {
         )
 
         assertEquals(
-            -68,
-            nativeDataTableFixedOffsetPx(
+            356,
+            nativeDataTableFixedPlacedX(
                 fixed = NativeDataTableFixed.Right,
                 columnKey = "actions",
+                originalX = 424,
                 horizontalScrollPx = 120,
                 viewportWidthPx = effectiveViewport,
-                startPx = 424,
                 widthPx = 112,
+                fixedMetrics = metrics,
+            ),
+        )
+    }
+
+    @Test
+    fun rightFixedShadowUsesScrollViewportInsteadOfEffectiveStickyViewport() {
+        val resolved = listOf(
+            NativeDataTableResolvedColumn(
+                NativeDataTableColumn<Row>(key = "name", width = 160.dp),
+                width = 160.dp,
+            ),
+            NativeDataTableResolvedColumn(
+                NativeDataTableColumn<Row>(key = "status", width = 264.dp),
+                width = 264.dp,
+            ),
+            NativeDataTableResolvedColumn(
+                NativeDataTableColumn<Row>(key = "actions", fixed = NativeDataTableFixed.Right, width = 112.dp),
+                width = 112.dp,
+            ),
+        )
+        val metrics = nativeDataTableFixedMetrics(resolved, Density(1f))
+        val effectiveViewport = nativeDataTableFixedViewportWidthPx(
+            viewportWidthPx = 360,
+            contentWidthPx = 536,
+            bodyContentHeightPx = 1000,
+            maxBodyHeightPx = 320,
+            verticalScrollbarWidthPx = 12,
+        )
+
+        assertEquals(
+            NativeDataTableFixedShadow.RightStart,
+            nativeDataTableFixedShadow(
+                columns = resolved,
+                index = 2,
+                horizontalScrollPx = 176,
+                viewportWidthPx = effectiveViewport,
+                fixedMetrics = metrics,
+            ),
+        )
+        assertEquals(
+            null,
+            nativeDataTableFixedShadow(
+                columns = resolved,
+                index = 2,
+                horizontalScrollPx = 176,
+                viewportWidthPx = 360,
                 fixedMetrics = metrics,
             ),
         )
@@ -689,6 +901,50 @@ class NativeDataTableTest {
         assertEquals(listOf(1, 2), collapsed.map { it.key })
         assertEquals(listOf(1, 11, 12, 2), expanded.map { it.key })
         assertEquals(listOf(0, 1, 1, 0), expanded.map { it.depth })
+    }
+
+    @Test
+    fun selectionToggleCascadesChildrenAndIgnoresLoadingState() {
+        val parent = Row(
+            id = 1,
+            name = "Parent",
+            status = "open",
+            score = 10,
+            children = listOf(
+                Row(11, "Child", "open", 11),
+                Row(12, "Child 2", "closed", 12),
+            ),
+        )
+
+        assertEquals(
+            setOf(1, 11, 12),
+            nativeDataTableSelectionKeysAfterToggle(
+                row = parent,
+                rowKey = parent.id,
+                rowKeyOf = { it.id },
+                checkedKeys = emptySet(),
+                checked = true,
+                selectionMode = NativeDataTableSelectionMode.Multiple,
+                children = { it.children },
+                cascade = true,
+                allowCheckingNotLoaded = false,
+            ),
+        )
+        assertEquals(
+            setOf(99),
+            nativeDataTableSelectionKeysAfterToggle(
+                row = parent,
+                rowKey = parent.id,
+                rowKeyOf = { it.id },
+                checkedKeys = setOf(99),
+                checked = true,
+                selectionMode = NativeDataTableSelectionMode.Multiple,
+                children = { it.children },
+                cascade = true,
+                allowCheckingNotLoaded = false,
+                loading = true,
+            ),
+        )
     }
 
     @Test

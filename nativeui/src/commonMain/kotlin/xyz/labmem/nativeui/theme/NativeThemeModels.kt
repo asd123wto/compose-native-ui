@@ -760,6 +760,7 @@ data class NativeDataTableTokens(
     val tdColorSorting: Color,
     val tdTextColor: Color,
     val summaryColor: Color,
+    val fixedColumnShadow: Color,
     val fontSizeSmall: TextUnit,
     val fontSizeMedium: TextUnit,
     val fontSizeLarge: TextUnit,

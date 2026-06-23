@@ -1431,6 +1431,14 @@
             "title": "空与加载",
             "description": "空数据使用 Empty，loading 会在表格内容上方显示遮罩。"
           },
+          "border": {
+            "title": "无边框 & 无列分隔 & 无行分隔",
+            "description": "分别展示无外框、有列线和隐藏行分隔线的组合。"
+          },
+          "size": {
+            "title": "尺寸",
+            "description": "Small、Medium、Large 三种尺寸对齐 Naive UI。"
+          },
           "borderSize": {
             "title": "边框、尺寸与斑马纹",
             "description": "对齐 Naive 的 bordered、singleLine、singleColumn、striped 和 size。"
@@ -1455,6 +1463,22 @@
             "title": "自定义排序",
             "description": "customNextSortOrder 可以定制排序状态切换顺序。"
           },
+          "columnDraggable": {
+            "title": "列宽拖拽",
+            "description": "resizable 列可以在表头拖动，minWidth 和 maxWidth 会限制宽度。"
+          },
+          "selectSingle": {
+            "title": "选中行（单选）",
+            "description": "selectionMode=Single 时选择列渲染单选按钮。"
+          },
+          "controlledPage": {
+            "title": "受控的分页",
+            "description": "分页 page 和 pageSize 可以由外部状态接管。"
+          },
+          "controlledFilter": {
+            "title": "受控的过滤器",
+            "description": "列 filterValues 与 onUpdateFilters 可以组合成受控过滤器。"
+          },
           "controlledSorter": {
             "title": "受控排序",
             "description": "sortOrderControlled 与 onUpdateSorter 组成受控排序，外部状态负责切换和清空。"
@@ -1462,6 +1486,10 @@
           "controlledMultipleSorter": {
             "title": "受控多列排序",
             "description": "多个受控排序列可以通过 onUpdateSorters 同步外部状态。"
+          },
+          "fixedHeader": {
+            "title": "固定头部",
+            "description": "设置 maxHeight 后表头固定，表体独立滚动。"
           },
           "controller": {
             "title": "命令式控制",
@@ -1483,13 +1511,13 @@
             "title": "展开行",
             "description": "使用 expand 列渲染展开内容。"
           },
-          "fixedVirtual": {
-            "title": "固定头、固定列与大量数据",
-            "description": "maxHeight 固定表头，scrollX 与 fixed 列配合横向滚动；virtualScroll 处理大量行。"
+          "fixedHeaderColumn": {
+            "title": "固定头部和列",
+            "description": "注意：如果设定了固定的列，你需要同时设定 scrollX。"
           },
-          "columnDraggable": {
-            "title": "列宽拖拽",
-            "description": "resizable 列可以在表头拖动，minWidth 和 maxWidth 会限制宽度。"
+          "virtual": {
+            "title": "大量数据",
+            "description": "virtualScroll 用于大量行；与 Naive 一样，开启后 rowSpan 不生效。"
           },
           "pagination": {
             "title": "分页",
@@ -1498,6 +1526,14 @@
           "paginationBehavior": {
             "title": "过滤后页面状态",
             "description": "paginationBehaviorOnFilter 可控制筛选后回首页或保留当前页并夹到最后一页。"
+          },
+          "ellipsis": {
+            "title": "省略",
+            "description": "column.ellipsis 会在单元格内使用 NativeEllipsis。"
+          },
+          "ellipsisTooltip": {
+            "title": "带提示的省略",
+            "description": "ellipsisTooltip 会在内容溢出时显示 tooltip。"
           },
           "controlledPageFilter": {
             "title": "受控分页与筛选",
@@ -1511,13 +1547,49 @@
             "title": "自定义单元格",
             "description": "renderCell 可统一处理没有列级 render 的空值展示。"
           },
+          "renderHeader": {
+            "title": "自定义表头",
+            "description": "renderHeader 可组合 Tooltip、图标或自定义标题内容。"
+          },
+          "customStyle": {
+            "title": "自定义样式",
+            "description": "rowProps 与 cellStyle 可以表达行背景和单元格文本样式。"
+          },
           "renderHeaderStyle": {
             "title": "自定义表头与样式",
             "description": "renderHeader、cellStyle 和 rowProps 可以组合表达列头与行列样式。"
           },
+          "ajaxUsage": {
+            "title": "异步",
+            "description": "remote=true 时分页、筛选、排序由外部数据请求驱动。"
+          },
+          "virtualX": {
+            "title": "大量数据（行和列）",
+            "description": "Compose 侧保留 virtualScrollX 参数，但横向虚拟列当前仍全量渲染。"
+          },
+          "customFilterMenu": {
+            "title": "自定义图标",
+            "description": "可自定义筛选图标、筛选菜单、排序图标和展开图标。"
+          },
           "tree": {
             "title": "树型数据",
             "description": "children 函数和 tree 列可以展示层级数据，defaultExpandAll 默认展开。"
+          },
+          "flexHeight": {
+            "title": "弹性高度",
+            "description": "Compose 侧用 Modifier.weight 与 maxHeight 表达弹性区域中的固定头列表格。"
+          },
+          "striped": {
+            "title": "条纹",
+            "description": "striped=true 时表体使用斑马纹。"
+          },
+          "simpleEditable": {
+            "title": "简单的可编辑表格",
+            "description": "render 中组合 NativeTextField 即可构建可编辑单元格。"
+          },
+          "switchableEditable": {
+            "title": "可切换的可编辑表格",
+            "description": "在展示和编辑状态间切换，编辑完成后写回行数据。"
           },
           "editable": {
             "title": "可编辑表格",
@@ -1526,6 +1598,14 @@
           "contextMenu": {
             "title": "右键菜单",
             "description": "rowProps 的 onContextMenu 可与 NativeDropdown 手动定位模式组合。"
+          },
+          "asyncExpand": {
+            "title": "异步展开树形数据",
+            "description": "onLoad 可以在展开时填充子节点数据。"
+          },
+          "exportCsv": {
+            "title": "导出 CSV",
+            "description": "controller.downloadCsv() 在 Compose Desktop 返回 CSV 字符串，由调用方保存。"
           },
           "theme": {
             "title": "主题覆盖",
@@ -1559,11 +1639,14 @@
             "cascade": "树型选择时是否级联子节点。",
             "paginationBehaviorOnFilter": "筛选后分页停留策略：保留当前页并夹到最后一页，或回到第一页。",
             "checkedRowKeys": "受控选中行 key。",
+            "selectionMode": "选择列模式；Multiple 渲染复选框，Single 渲染单选按钮。",
             "expandedRowKeys": "受控展开行 key。",
             "summary": "根据当前展示数据生成汇总行。",
             "summaryPlacement": "汇总行显示在表头下方或表体下方。",
+            "empty": "自定义空状态内容；默认使用 NativeEmpty。",
             "renderCell": "全局单元格渲染；列级 render 优先。",
             "rowProps": "Compose 版 row-props，提供行 Modifier、背景、点击和右键菜单回调。",
+            "rowModifier": "按行追加 Modifier，适合补充测试 tag、语义或布局修饰。",
             "controller": "命令式控制器，支持清理筛选/排序、跳页、排序、滚动、替换筛选和生成 CSV。",
             "getCsvCell": "自定义 controller.downloadCsv() 生成的 CSV 单元格和表头文本。",
             "onUpdateSorter": "排序状态变化时触发。",
@@ -1574,7 +1657,20 @@
             "onUpdateExpandedRowKeys": "展开变化时触发。",
             "onScroll": "表体滚动时触发。",
             "onUnstableColumnResize": "拖拽列宽结束时触发。",
-            "onRowClick": "点击数据行时触发。"
+            "onRowClick": "点击数据行时触发。",
+            "virtualScrollX": "横向虚拟滚动兼容参数；Compose 当前保留 API，但列仍按实际列集合渲染。",
+            "virtualScrollHeader": "横向虚拟表头兼容参数，配合 virtualScrollX 示例展示；当前不裁剪表头列。",
+            "headerHeight": "自定义表头行高；未设置时跟随当前 size 的行高。",
+            "minRowHeight": "设置数据行最小高度；未设置时跟随当前 size 的行高。",
+            "heightForRow": "按行返回高度；最终高度不会低于 minRowHeight 或默认行高。",
+            "paginateSinglePage": "只有一页时是否仍显示分页条。",
+            "defaultCheckedRowKeys": "非受控模式下默认选中的行 key。",
+            "defaultExpandedRowKeys": "非受控模式下默认展开的行 key。",
+            "defaultExpandAll": "是否默认展开全部已有树节点；异步展开时建议受控管理。",
+            "stickyExpandedRows": "展开行内容是否在横向滚动时保持独立层级。",
+            "loadingContent": "自定义加载遮罩内容。",
+            "renderExpandIcon": "自定义展开按钮图标。",
+            "onLoad": "异步展开树节点时触发；Compose 侧通过外部状态写回子节点。"
           },
           "usage": {
             "columnType": "列类型；选择列渲染复选框/单选框，展开列渲染展开按钮。",
@@ -1587,6 +1683,7 @@
             "columnDisabled": "选择列禁用单行选择，禁用行不参与当前页全选。",
             "selectionOptions": "选择列头部下拉菜单；内置 All/None 作用于整张表，自定义 onSelect 接收当前页数据。",
             "sorter": "本地排序比较器、默认排序和多列排序优先级；priority 大于 0 时参与多列排序。",
+            "loadingGuard": "对齐 Naive，loading 时选择、全选、选择菜单和展开操作不更新状态，只显示加载遮罩。",
             "customNextSortOrder": "自定义点击表头时排序状态的切换顺序。",
             "sortOrderControlled": "把列标记为受控排序列，用来表达 Naive sortOrder=false 的清空但受控状态。",
             "filter": "筛选菜单选项与本地筛选函数；filterMultiple 控制单选或多选，filterMode 控制同列多选为或/与。",
@@ -1594,7 +1691,13 @@
             "controller": "命令式控制器，同时可读取 filters、sorter、sorters 和 page，可滚动表体并返回 CSV 字符串。",
             "slots": "对应 Naive 的 empty 和 loading slots。",
             "theme": "可覆盖表头、单元格、边框、字体、padding、hover、loading 和分页间距 token。",
-            "differences": "DOM class/style、真实浏览器文件下载和 PopoverProps 不保留；使用 rowProps/cellModifier/cellStyle、controller.downloadCsv() 和 Compose 弹层组合替代。"
+            "differences": "DOM class/style、真实浏览器文件下载和 PopoverProps 不保留；使用 rowProps/cellModifier/cellStyle、controller.downloadCsv() 和 Compose 弹层组合替代。",
+            "ellipsisTooltip": "单元格文本省略和溢出 tooltip；Compose 侧拆成两个布尔参数。",
+            "customFilterHooks": "自定义筛选图标、筛选菜单和排序图标，对应 Naive 的自定义图标 demo。",
+            "remote": "开启后分页、排序和筛选都由调用方处理，组件只同步状态和渲染传入数据。",
+            "virtualXDifference": "Naive 会裁剪横向列；当前 Compose 版保留参数与示例，但仍全量渲染列。",
+            "flexHeightDifference": "Naive 的 flex-height 用 CSS 高度；Compose 侧用外层固定高度、Modifier.weight 和 maxHeight 组合表达。",
+            "csvDownload": "Naive 会触发浏览器下载；Compose Desktop 返回 CSV 字符串，由调用方保存或展示。"
           }
         },
         "samples": {
@@ -1654,7 +1757,19 @@
           "summaryTop": "合计在上",
           "summaryBottom": "合计在下",
           "missing": "未填写",
-          "note": "记录"
+          "note": "记录",
+          "value1": "Value1",
+          "value2": "Value2",
+          "expandContent": "展开内容",
+          "filterBy1": "Filter by 1",
+          "filterBy2": "Filter by 2",
+          "loading": "加载中",
+          "exportOriginalCsv": "导出 CSV（原始数据）",
+          "exportDisplayCsv": "导出 CSV（展示的数据）",
+          "csvReady": "等待导出",
+          "filterLondon": "筛选 London",
+          "clearAddressFilters": "清空地址筛选",
+          "tooltipContent": "Tooltip Content"
         }
       },
       "table": {

@@ -1,8 +1,7 @@
 package xyz.labmem.nativeui.demo
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -10,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.nativeui.components.*
 import xyz.labmem.nativeui.core.NativeSize
@@ -199,6 +199,65 @@ private val DataTableMergeRows = listOf(
 )
 
 @Composable
+private fun mergeRowColumns(
+    includeActions: Boolean = false,
+): List<NativeDataTableColumn<DataTableMergeRow>> {
+    val base = listOf(
+        NativeDataTableColumn<DataTableMergeRow>(
+            key = "name",
+            title = "Name",
+            minWidth = 150.dp,
+            value = { it.name },
+        ),
+        NativeDataTableColumn(
+            key = "age",
+            title = "Age",
+            width = 80.dp,
+            align = NativeDataTableAlign.Right,
+            value = { it.age },
+        ),
+        NativeDataTableColumn(
+            key = "address",
+            title = "Address",
+            minWidth = 220.dp,
+            value = { it.address },
+        ),
+        NativeDataTableColumn(
+            key = "tags",
+            title = "Tags",
+            minWidth = 170.dp,
+            value = { it.tags.joinToString(", ") },
+            render = {
+                NativeSpace {
+                    row.tags.forEach { tag ->
+                        NativeTag(type = NativeTagType.Info, bordered = false, size = NativeSize.Small) {
+                            NativeTagText(tag)
+                        }
+                    }
+                }
+            },
+        ),
+    )
+    return if (!includeActions) {
+        base
+    } else {
+        base + NativeDataTableColumn(
+            key = "actions",
+            title = "Action",
+            width = 118.dp,
+            align = NativeDataTableAlign.Center,
+            render = {
+                NativeButton(
+                    text = dataTableMessage("samples.sendEmail", "发送邮件"),
+                    size = NativeSize.Small,
+                    onClick = {},
+                )
+            },
+        )
+    }
+}
+
+@Composable
 fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
     DocPageHeader(
         title = "数据表格 Data Table",
@@ -211,11 +270,14 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
                 dataTableCard("basic", "基础用法", "使用列定义和数据直接渲染表格。", dataTableBasicCode()) {
                     DataTableBasicDemo()
                 },
-                dataTableCard("empty", "空与加载", "空数据使用 Empty，loading 会在表格内容上方显示遮罩。", dataTableEmptyCode()) {
+                dataTableCard("empty", "空表格", "空数据使用 Empty，loading 会在表格内容上方显示遮罩。", dataTableEmptyCode()) {
                     DataTableEmptyDemo()
                 },
-                dataTableCard("borderSize", "边框、尺寸与斑马纹", "对齐 Naive 的 bordered、singleLine、singleColumn、striped 和 size。", dataTableBorderSizeCode()) {
-                    DataTableBorderSizeDemo()
+                dataTableCard("border", "无边框 & 无列分隔 & 无行分隔", "分别展示无外框、有列线和隐藏行分隔线的组合。", dataTableBorderCode()) {
+                    DataTableBorderDemo()
+                },
+                dataTableCard("size", "尺寸", "Small、Medium、Large 三种尺寸对齐 Naive UI。", dataTableSizeCode()) {
+                    DataTableSizeDemo()
                 },
                 dataTableCard("rowProps", "自定义行属性", "rowProps 在 Compose 中映射为行 Modifier、点击和右键回调。", dataTableRowPropsCode()) {
                     DataTableRowPropsDemo(onPushMessage)
@@ -226,11 +288,35 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
                 dataTableCard("filterSorter", "筛选与排序", "本地数据默认在组件内部完成筛选和排序；remote=true 时只发出状态。", dataTableFilterSorterCode()) {
                     DataTableFilterSorterDemo()
                 },
+                dataTableCard("paginationBehavior", "过滤后页面状态", "paginationBehaviorOnFilter 可控制筛选后回首页或保留当前页并夹到最后一页。", dataTablePaginationBehaviorCode()) {
+                    DataTablePaginationBehaviorDemo()
+                },
                 dataTableCard("multipleSorter", "多列排序", "sorterPriority 支持多列排序，优先级越高越先比较。", dataTableMultipleSorterCode()) {
                     DataTableMultipleSorterDemo()
                 },
                 dataTableCard("customSorter", "自定义排序", "customNextSortOrder 可以定制排序状态切换顺序。", dataTableCustomSorterCode()) {
                     DataTableCustomSorterDemo()
+                },
+                dataTableCard("columnDraggable", "列宽拖拽", "resizable 列可以在表头拖动，minWidth 和 maxWidth 会限制宽度。", dataTableColumnDraggableCode()) {
+                    DataTableColumnDraggableDemo(onPushMessage)
+                },
+                dataTableCard("selection", "选中行", "支持多选和受控 checkedRowKeys，禁用行不参与全选。", dataTableSelectionCode()) {
+                    DataTableSelectionDemo(onPushMessage)
+                },
+                dataTableCard("selectSingle", "选中行（单选）", "selectionMode=Single 时选择列渲染单选按钮。", dataTableSelectSingleCode()) {
+                    DataTableSelectSingleDemo()
+                },
+                dataTableCard("customSelect", "自定义选择项菜单", "选择列可以配置头部下拉菜单，快速选中当前页特定行。", dataTableCustomSelectCode()) {
+                    DataTableCustomSelectDemo()
+                },
+                dataTableCard("groupHeader", "表头分组", "children 列会渲染为多层表头，父级表头按叶子列宽度跨列。", dataTableGroupHeaderCode()) {
+                    DataTableGroupHeaderDemo()
+                },
+                dataTableCard("controlledPage", "受控的分页", "分页 page 和 pageSize 可以由外部状态接管。", dataTableControlledPageCode()) {
+                    DataTableControlledPageDemo()
+                },
+                dataTableCard("controlledFilter", "受控的过滤器", "列 filterValues 与 onUpdateFilters 可以组合成受控过滤器。", dataTableControlledFilterCode()) {
+                    DataTableControlledFilterDemo()
                 },
                 dataTableCard("controlledSorter", "受控排序", "sortOrderControlled 与 onUpdateSorter 组成受控排序，外部状态负责切换和清空。", dataTableControlledSorterCode()) {
                     DataTableControlledSorterDemo()
@@ -238,53 +324,71 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
                 dataTableCard("controlledMultipleSorter", "受控多列排序", "多个受控排序列可以通过 onUpdateSorters 同步外部状态。", dataTableControlledMultipleSorterCode()) {
                     DataTableControlledMultipleSorterDemo()
                 },
-                dataTableCard("controller", "命令式控制", "controller 暴露 filter、sort、page 和 downloadCsv，适合工具栏控制。", dataTableControllerCode()) {
-                    DataTableControllerDemo(onPushMessage)
+                dataTableCard("fixedHeader", "固定头部", "设置 maxHeight 后表头固定，表体独立滚动。", dataTableFixedHeaderCode()) {
+                    DataTableFixedHeaderDemo()
                 },
-                dataTableCard("groupHeader", "表头分组", "children 列会渲染为多层表头，父级表头按叶子列宽度跨列。", dataTableGroupHeaderCode()) {
-                    DataTableGroupHeaderDemo()
+                dataTableCard("fixedHeaderColumn", "固定头部和列", "如果设定了固定列，需要同时设置 scrollX。", dataTableFixedHeaderColumnCode()) {
+                    DataTableFixedHeaderColumnDemo()
                 },
-                dataTableCard("selection", "选择", "支持多选、单选和受控 checkedRowKeys。", dataTableSelectionCode()) {
-                    DataTableSelectionDemo(onPushMessage)
-                },
-                dataTableCard("customSelect", "自定义选择项", "选择列可以配置头部下拉菜单，快速选中当前页特定行。", dataTableCustomSelectCode()) {
-                    DataTableCustomSelectDemo()
-                },
-                dataTableCard("expand", "展开行", "使用 expand 列渲染展开内容。", dataTableExpandCode()) {
-                    DataTableExpandDemo()
-                },
-                dataTableCard("fixedVirtual", "固定头、固定列与大量数据", "maxHeight 固定表头，scrollX 与 fixed 列配合横向滚动；virtualScroll 处理大量行。", dataTableFixedVirtualCode()) {
-                    DataTableFixedVirtualDemo()
-                },
-                dataTableCard("columnDraggable", "列宽拖拽", "resizable 列可以在表头拖动，minWidth 和 maxWidth 会限制宽度。", dataTableColumnDraggableCode()) {
-                    DataTableColumnDraggableDemo()
-                },
-                dataTableCard("pagination", "分页", "Data Table 的分页条复用 NativePagination，分页状态仍通过 NativeDataTablePagination 配置。", dataTablePaginationCode()) {
-                    DataTablePaginationDemo()
-                },
-                dataTableCard("paginationBehavior", "过滤后页面状态", "paginationBehaviorOnFilter 可控制筛选后回首页或保留当前页并夹到最后一页。", dataTablePaginationBehaviorCode()) {
-                    DataTablePaginationBehaviorDemo()
-                },
-                dataTableCard("controlledPageFilter", "受控分页与筛选", "分页 page 和列 filterValues 都可以由外部状态接管。", dataTableControlledPageFilterCode()) {
-                    DataTableControlledPageFilterDemo()
-                },
-                dataTableCard("summary", "合计行", "summary 根据当前展示数据生成底部汇总行。", dataTableSummaryCode()) {
+                dataTableCard("summary", "总结栏", "summary 根据当前展示数据生成汇总行。", dataTableSummaryCode()) {
                     DataTableSummaryDemo()
                 },
-                dataTableCard("renderCell", "自定义单元格", "renderCell 可统一处理没有列级 render 的空值展示。", dataTableRenderCellCode()) {
-                    DataTableRenderCellDemo()
+                dataTableCard("ellipsis", "省略", "column.ellipsis 会在单元格内使用 NativeEllipsis。", dataTableEllipsisCode()) {
+                    DataTableEllipsisDemo()
                 },
-                dataTableCard("renderHeaderStyle", "自定义表头与样式", "renderHeader、cellStyle 和 rowProps 可以组合表达列头与行列样式。", dataTableRenderHeaderStyleCode()) {
-                    DataTableRenderHeaderStyleDemo()
+                dataTableCard("ellipsisTooltip", "带提示的省略", "ellipsisTooltip 会在内容溢出时显示 tooltip。", dataTableEllipsisTooltipCode()) {
+                    DataTableEllipsisTooltipDemo()
+                },
+                dataTableCard("expand", "可展开", "使用 expand 列渲染展开内容。", dataTableExpandCode()) {
+                    DataTableExpandDemo()
+                },
+                dataTableCard("renderHeader", "自定义表头", "renderHeader 可组合 Tooltip、图标或自定义标题内容。", dataTableRenderHeaderCode()) {
+                    DataTableRenderHeaderDemo()
+                },
+                dataTableCard("customStyle", "自定义样式", "rowProps 与 cellStyle 可以表达行背景和单元格文本样式。", dataTableCustomStyleCode()) {
+                    DataTableCustomStyleDemo()
+                },
+                dataTableCard("ajaxUsage", "异步", "remote=true 时分页、筛选、排序由外部数据请求驱动。", dataTableAjaxUsageCode()) {
+                    DataTableAjaxUsageDemo()
+                },
+                dataTableCard("virtual", "大量数据", "virtualScroll 用于大量行；与 Naive 一样，开启后 rowSpan 不生效。", dataTableVirtualCode()) {
+                    DataTableVirtualDemo()
+                },
+                dataTableCard("virtualX", "大量数据（行和列）", "Compose 侧保留 virtualScrollX 参数，但横向虚拟列当前仍全量渲染。", dataTableVirtualXCode()) {
+                    DataTableVirtualXDemo()
+                },
+                dataTableCard("customFilterMenu", "自定义图标", "可自定义筛选图标、筛选菜单、排序图标和展开图标。", dataTableCustomFilterMenuCode()) {
+                    DataTableCustomFilterMenuDemo()
                 },
                 dataTableCard("tree", "树型数据", "children 函数和 tree 列可以展示层级数据，defaultExpandAll 默认展开。", dataTableTreeCode()) {
                     DataTableTreeDemo()
                 },
-                dataTableCard("editable", "可编辑表格", "render 中组合 NativeTextField 即可构建可编辑单元格。", dataTableEditableCode()) {
+                dataTableCard("flexHeight", "弹性高度", "Compose 侧用 Modifier.weight 与 maxHeight 表达弹性区域中的固定头列表格。", dataTableFlexHeightCode()) {
+                    DataTableFlexHeightDemo()
+                },
+                dataTableCard("striped", "条纹", "striped=true 时表体使用斑马纹。", dataTableStripedCode()) {
+                    DataTableStripedDemo()
+                },
+                dataTableCard("simpleEditable", "简单的可编辑表格", "render 中组合 NativeTextField 即可构建可编辑单元格。", dataTableEditableCode()) {
                     DataTableEditableDemo()
+                },
+                dataTableCard("switchableEditable", "可切换的可编辑表格", "在展示和编辑状态间切换，编辑完成后写回行数据。", dataTableSwitchableEditableCode()) {
+                    DataTableSwitchableEditableDemo()
                 },
                 dataTableCard("contextMenu", "右键菜单", "rowProps 的 onContextMenu 可与 NativeDropdown 手动定位模式组合。", dataTableContextMenuCode()) {
                     DataTableContextMenuDemo(onPushMessage)
+                },
+                dataTableCard("asyncExpand", "异步展开树形数据", "onLoad 可以在展开时填充子节点数据。", dataTableAsyncExpandCode()) {
+                    DataTableAsyncExpandDemo()
+                },
+                dataTableCard("renderCell", "自定义单元格", "renderCell 可统一处理没有列级 render 的空值展示。", dataTableRenderCellCode()) {
+                    DataTableRenderCellDemo()
+                },
+                dataTableCard("exportCsv", "导出 CSV", "controller.downloadCsv() 在 Compose Desktop 返回 CSV 字符串，由调用方保存。", dataTableExportCsvCode()) {
+                    DataTableExportCsvDemo(onPushMessage)
+                },
+                dataTableCard("controller", "命令式控制", "controller 暴露 filter、sort、page、scrollTo 和 downloadCsv，适合工具栏控制。", dataTableControllerCode()) {
+                    DataTableControllerDemo(onPushMessage)
                 },
                 dataTableCard("theme", "主题覆盖", "通过 NativeComponentThemeOverrides.dataTable 覆盖表头、边框、hover 与加载色。", dataTableThemeCode()) {
                     DataTableThemeDemo()
@@ -312,17 +416,32 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             dataTableApiRow("props", "maxHeight", "maxHeight", "Dp?", "null", "限制表体最大高度，超出后垂直滚动。"),
             dataTableApiRow("props", "scrollX", "scrollX", "Dp?", "null", "横向滚动内容宽度；固定列或很多列时建议设置。"),
             dataTableApiRow("props", "virtualScroll", "virtualScroll", "Boolean", "false", "使用 LazyColumn 渲染大量行；与 Naive 一样不建议和 rowSpan 同时使用。"),
+            dataTableApiRow("props", "virtualScrollX", "virtualScrollX", "Boolean", "false", "横向虚拟滚动兼容参数；Compose 当前保留 API，但列仍按实际列集合渲染。"),
+            dataTableApiRow("props", "virtualScrollHeader", "virtualScrollHeader", "Boolean", "false", "横向虚拟表头兼容参数，配合 virtualScrollX 示例展示；当前不裁剪表头列。"),
+            dataTableApiRow("props", "headerHeight", "headerHeight", "Dp?", "null", "自定义表头行高；未设置时跟随当前 size 的行高。"),
+            dataTableApiRow("props", "minRowHeight", "minRowHeight", "Dp?", "null", "设置数据行最小高度；未设置时跟随当前 size 的行高。"),
+            dataTableApiRow("props", "heightForRow", "heightForRow", "((T, Int) -> Dp)?", "null", "按行返回高度；最终高度不会低于 minRowHeight 或默认行高。"),
             dataTableApiRow("props", "pagination", "pagination", "NativeDataTablePagination?", "null", "分页配置；null 表示不分页。"),
+            dataTableApiRow("props", "paginateSinglePage", "paginateSinglePage", "Boolean", "true", "只有一页时是否仍显示分页条。"),
             dataTableApiRow("props", "children", "children", "(T) -> List<T>", "emptyList", "树型数据的子节点读取函数。"),
             dataTableApiRow("props", "indent", "indent", "Dp", "16.dp", "树型数据每一层缩进。"),
             dataTableApiRow("props", "cascade", "cascade", "Boolean", "true", "树型选择时是否级联子节点。"),
             dataTableApiRow("props", "paginationBehaviorOnFilter", "paginationBehaviorOnFilter", "NativeDataTablePaginationBehaviorOnFilter", "Current", "筛选后分页停留策略：保留当前页并夹到最后一页，或回到第一页。"),
             dataTableApiRow("props", "checkedRowKeys", "checkedRowKeys", "Set<Any>?", "null", "受控选中行 key。"),
+            dataTableApiRow("props", "defaultCheckedRowKeys", "defaultCheckedRowKeys", "Set<Any>", "emptySet", "非受控模式下默认选中的行 key。"),
+            dataTableApiRow("props", "selectionMode", "selectionMode", "NativeDataTableSelectionMode", "Multiple", "选择列模式；Multiple 渲染复选框，Single 渲染单选按钮。"),
             dataTableApiRow("props", "expandedRowKeys", "expandedRowKeys", "Set<Any>?", "null", "受控展开行 key。"),
+            dataTableApiRow("props", "defaultExpandedRowKeys", "defaultExpandedRowKeys", "Set<Any>", "emptySet", "非受控模式下默认展开的行 key。"),
+            dataTableApiRow("props", "defaultExpandAll", "defaultExpandAll", "Boolean", "false", "是否默认展开全部已有树节点；异步展开时建议受控管理。"),
+            dataTableApiRow("props", "stickyExpandedRows", "stickyExpandedRows", "Boolean", "false", "展开行内容是否在横向滚动时保持独立层级。"),
             dataTableApiRow("props", "summary", "summary", "(List<T>) -> List<NativeDataTableSummaryCell>", "null", "根据当前展示数据生成汇总行。"),
             dataTableApiRow("props", "summaryPlacement", "summaryPlacement", "NativeDataTableSummaryPlacement", "Bottom", "汇总行显示在表头下方或表体下方。"),
+            dataTableApiRow("props", "empty", "empty", "@Composable () -> Unit", "null", "自定义空状态内容；默认使用 NativeEmpty。"),
             dataTableApiRow("props", "renderCell", "renderCell", "@Composable NativeDataTableCellScope<T>.() -> Unit", "null", "全局单元格渲染；列级 render 优先。"),
+            dataTableApiRow("props", "loadingContent", "loadingContent", "@Composable () -> Unit", "null", "自定义加载遮罩内容。"),
+            dataTableApiRow("props", "renderExpandIcon", "renderExpandIcon", "@Composable NativeDataTableExpandIconScope<T>.() -> Unit", "null", "自定义展开按钮图标。"),
             dataTableApiRow("props", "rowProps", "rowProps", "(T, Int) -> NativeDataTableRowProps<T>", "null", "Compose 版 row-props，提供行 Modifier、点击和右键菜单回调。"),
+            dataTableApiRow("props", "rowModifier", "rowModifier", "(T, Int) -> Modifier", "null", "按行追加 Modifier，适合补充测试 tag、语义或布局修饰。"),
             dataTableApiRow("props", "controller", "controller", "NativeDataTableController?", "null", "命令式控制器，支持清理筛选/排序、跳页、排序、滚动、替换筛选和生成 CSV。"),
             dataTableApiRow("props", "getCsvCell", "getCsvCell / getCsvHeader", "lambda", "null", "自定义 controller.downloadCsv() 生成的 CSV 单元格和表头文本。"),
         ),
@@ -335,6 +454,7 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             dataTableApiRow("props", "onUpdateExpandedRowKeys", "onUpdateExpandedRowKeys", "(Set<Any>, List<T>) -> Unit", "null", "展开变化时触发。"),
             dataTableApiRow("props", "onScroll", "onScroll", "(horizontal: Int, vertical: Int) -> Unit", "null", "表体滚动时触发。"),
             dataTableApiRow("props", "onUnstableColumnResize", "onUnstableColumnResize", "(column, width) -> Unit", "null", "拖拽列宽结束时触发。"),
+            dataTableApiRow("props", "onLoad", "onLoad", "(T) -> Unit", "null", "异步展开树节点时触发；Compose 侧通过外部状态写回子节点。"),
             dataTableApiRow("props", "onRowClick", "onRowClick", "(T) -> Unit", "null", "点击数据行时触发。"),
         ),
     )
@@ -346,18 +466,25 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             dataTableApiRow("usage", "columnType", "NativeDataTableColumn.type", "Default / Selection / Expand", "Default", "列类型；选择列渲染复选框/单选框，展开列渲染展开按钮。"),
             dataTableApiRow("usage", "columnValue", "NativeDataTableColumn.value", "(T) -> Any?", "{ null }", "默认文本值，也用于内置筛选的等值判断。"),
             dataTableApiRow("usage", "columnRender", "render / renderHeader / renderExpand", "@Composable scope.() -> Unit", "null", "对应 Naive 的 render、render-header 和 render-expand。"),
+            dataTableApiRow("usage", "ellipsisTooltip", "ellipsis / ellipsisTooltip", "Boolean", "false", "单元格文本省略和溢出 tooltip；Compose 侧拆成两个布尔参数。"),
             dataTableApiRow("usage", "columnChildren", "children", "List<NativeDataTableColumn<T>>", "empty", "用于表头分组；叶子列参与数据渲染。"),
             dataTableApiRow("usage", "columnLayout", "width / minWidth / maxWidth / fixed / resizable", "Dp / Boolean", "-", "列宽、固定列和可拖拽宽度配置；固定列需要配合 scrollX。"),
             dataTableApiRow("usage", "columnMerge", "titleColSpan / colSpan / rowSpan", "Int / lambda", "1", "表头和单元格合并；virtualScroll 下 rowSpan 不生效。"),
             dataTableApiRow("usage", "columnStyle", "cellModifier / cellStyle", "lambda", "null", "Compose 版 className/cellProps，用 Modifier 和 NativeDataTableCellStyle 表达。"),
             dataTableApiRow("usage", "columnDisabled", "disabled", "(T) -> Boolean", "null", "选择列禁用单行选择，禁用行不参与当前页全选。"),
             dataTableApiRow("usage", "selectionOptions", "selectionOptions", "List<NativeDataTableSelectionOption<T>>", "empty", "选择列头部下拉菜单；内置 All/None 作用于整张表，自定义 onSelect 接收当前页数据。"),
+            dataTableApiRow("usage", "loadingGuard", "loading", "Boolean", "false", "对齐 Naive，loading 时选择、全选、选择菜单和展开操作不更新状态，只显示加载遮罩。"),
             dataTableApiRow("usage", "sorter", "sorter / defaultSortOrder / sorterPriority", "Comparator<T>? / order / Int?", "null", "本地排序比较器、默认排序和多列排序优先级；priority 大于 0 时参与多列排序。"),
             dataTableApiRow("usage", "customNextSortOrder", "customNextSortOrder", "(NativeDataTableSortOrder?) -> NativeDataTableSortOrder?", "null", "自定义点击表头时排序状态的切换顺序。"),
             dataTableApiRow("usage", "sortOrderControlled", "sortOrderControlled", "Boolean", "false", "把列标记为受控排序列，用来表达 Naive sortOrder=false 的清空但受控状态。"),
             dataTableApiRow("usage", "filter", "filterOptions / filter / filterMode", "List / ((Any, T) -> Boolean)? / Or|And", "empty / null / Or", "筛选菜单选项与本地筛选函数；filterMultiple 控制单选或多选，filterMode 控制同列多选为或/与。"),
+            dataTableApiRow("usage", "customFilterHooks", "renderFilterIcon / renderFilterMenu / renderSorterIcon", "@Composable lambda", "null", "自定义筛选图标、筛选菜单和排序图标，对应 Naive 的自定义图标 demo。"),
             dataTableApiRow("usage", "pagination", "NativeDataTablePagination", "page/pageSize/defaultPageSize/showSizePicker", "-", "Data Table 内部复用 NativePagination；DataTable 只保留与数据切片有关的轻量配置。"),
             dataTableApiRow("usage", "controller", "NativeDataTableController", "clearFilters / filters / clearSorter / page / sort / scrollTo / downloadCsv", "-", "命令式控制器，同时可读取 filters、sorter、sorters 和 page，可滚动表体并返回 CSV 字符串。"),
+            dataTableApiRow("usage", "remote", "remote", "Boolean", "false", "开启后分页、排序和筛选都由调用方处理，组件只同步状态和渲染传入数据。"),
+            dataTableApiRow("usage", "virtualXDifference", "virtualScrollX", "Boolean", "false", "Naive 会裁剪横向列；当前 Compose 版保留参数与示例，但仍全量渲染列。"),
+            dataTableApiRow("usage", "flexHeightDifference", "flexHeight", "Compose layout", "-", "Naive 的 flex-height 用 CSS 高度；Compose 侧用外层固定高度、Modifier.weight 和 maxHeight 组合表达。"),
+            dataTableApiRow("usage", "csvDownload", "downloadCsv", "String", "-", "Naive 会触发浏览器下载；Compose Desktop 返回 CSV 字符串，由调用方保存或展示。"),
             dataTableApiRow("usage", "slots", "empty / loadingContent", "@Composable () -> Unit", "null", "对应 Naive 的 empty 和 loading slots。"),
             dataTableApiRow("usage", "theme", "NativeComponentThemeOverrides.dataTable", "((NativeDataTableTokens) -> NativeDataTableTokens)?", "null", "可覆盖表头、单元格、边框、字体、padding、hover、loading 和分页间距 token。"),
             dataTableApiRow("usage", "differences", "Compose differences", "-", "-", "DOM class/style、真实浏览器文件下载和 PopoverProps 不保留；使用 rowProps/cellModifier/cellStyle、controller.downloadCsv() 和 Compose 弹层组合替代。"),
@@ -455,6 +582,56 @@ private fun DataTableBorderSizeDemo() {
             singleLine = false,
             singleColumn = true,
             scrollX = 720.dp,
+        )
+    }
+}
+
+@Composable
+private fun DataTableBorderDemo() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NativeDataTable(
+            columns = mergeRowColumns(includeActions = true),
+            data = DataTableMergeRows,
+            rowKey = { it.key },
+            bordered = false,
+            singleLine = false,
+            pagination = NativeDataTablePagination(defaultPageSize = 10),
+        )
+        NativeDataTable(
+            columns = mergeRowColumns(includeActions = true),
+            data = DataTableMergeRows,
+            rowKey = { it.key },
+            bordered = false,
+            pagination = NativeDataTablePagination(defaultPageSize = 10),
+        )
+        NativeDataTable(
+            columns = mergeRowColumns(includeActions = true),
+            data = DataTableMergeRows,
+            rowKey = { it.key },
+            bordered = false,
+            singleLine = false,
+            singleColumn = true,
+            pagination = NativeDataTablePagination(defaultPageSize = 10),
+        )
+    }
+}
+
+@Composable
+private fun DataTableSizeDemo() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NativeDataTable(
+            columns = mergeRowColumns(includeActions = true),
+            data = DataTableMergeRows,
+            rowKey = { it.key },
+            size = NativeSize.Small,
+            pagination = NativeDataTablePagination(defaultPageSize = 10),
+        )
+        NativeDataTable(
+            columns = mergeRowColumns(includeActions = true),
+            data = DataTableMergeRows,
+            rowKey = { it.key },
+            size = NativeSize.Large,
+            pagination = NativeDataTablePagination(defaultPageSize = 10),
         )
     }
 }
@@ -954,20 +1131,47 @@ private fun DataTableSelectionDemo(onPushMessage: (NativeMessageItem) -> Unit) {
                 )
             },
         )
-        NativeDivider()
-        NativeDataTable(
-            columns = listOf(
-                NativeDataTableColumn<DataTableSong>(
-                    key = "selection",
-                    type = NativeDataTableColumnType.Selection,
-                    width = 48.dp,
-                ),
-            ) + songColumns(),
-            data = DataTableSongs.take(4),
-            rowKey = { it.id },
-            selectionMode = NativeDataTableSelectionMode.Single,
-        )
     }
+}
+
+@Composable
+private fun DataTableSelectSingleDemo() {
+    var checkedKeys by remember { mutableStateOf(setOf<Any>(4)) }
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableFixedRow>(
+                key = "selection",
+                type = NativeDataTableColumnType.Selection,
+                width = 48.dp,
+                disabled = { it.name == "Edward King 3" },
+            ),
+            NativeDataTableColumn(
+                key = "name",
+                title = "Name",
+                minWidth = 180.dp,
+                value = { it.name },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 90.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                minWidth = 220.dp,
+                value = { it.address },
+            ),
+        ),
+        data = DataTableFixedRows,
+        rowKey = { it.key },
+        checkedRowKeys = checkedKeys,
+        selectionMode = NativeDataTableSelectionMode.Single,
+        onUpdateCheckedRowKeys = { keys, _ -> checkedKeys = keys },
+        pagination = NativeDataTablePagination(defaultPageSize = 6),
+    )
 }
 
 @Composable
@@ -1008,25 +1212,39 @@ private fun DataTableCustomSelectDemo() {
     )
 }
 
-@Composable
-private fun DataTableFixedVirtualDemo() {
-    data class FixedRow(
-        val key: Int,
-        val name: String,
-        val age: Int,
-        val address: String,
+private data class DataTableFixedRow(
+    val key: Int,
+    val name: String,
+    val age: Int,
+    val address: String,
+)
+
+private data class DataTableResizeSong(
+    val no: Int,
+    val title: String,
+    val length: String,
+)
+
+private val DataTableFixedRows = List(46) { index ->
+    DataTableFixedRow(
+        key = index,
+        name = "Edward King $index",
+        age = 32,
+        address = "London, Park Lane no. $index",
     )
-    val data = List(46) { index ->
-        FixedRow(
-            key = index,
-            name = "Edward King $index",
-            age = 32,
-            address = "London, Park Lane no. $index",
-        )
-    }
-    val wideColumns = buildList {
+}
+
+private val DataTableResizeSongs = listOf(
+    DataTableResizeSong(3, "Wonderwall", "4:18"),
+    DataTableResizeSong(4, "Don't Look Back in Anger", "4:48"),
+    DataTableResizeSong(12, "Champagne Supernova", "7:27"),
+)
+
+@Composable
+private fun dataTableFixedColumns(): List<NativeDataTableColumn<DataTableFixedRow>> {
+    return buildList {
         add(
-            NativeDataTableColumn<FixedRow>(
+            NativeDataTableColumn<DataTableFixedRow>(
                 key = "selection",
                 type = NativeDataTableColumnType.Selection,
                 width = 48.dp,
@@ -1034,7 +1252,7 @@ private fun DataTableFixedVirtualDemo() {
             ),
         )
         add(
-            NativeDataTableColumn<FixedRow>(
+            NativeDataTableColumn<DataTableFixedRow>(
                 key = "name",
                 title = "Name",
                 width = 200.dp,
@@ -1043,7 +1261,7 @@ private fun DataTableFixedVirtualDemo() {
             ),
         )
         add(
-            NativeDataTableColumn<FixedRow>(
+            NativeDataTableColumn<DataTableFixedRow>(
                 key = "age",
                 title = "Age",
                 width = 100.dp,
@@ -1053,7 +1271,7 @@ private fun DataTableFixedVirtualDemo() {
             ),
         )
         add(
-            NativeDataTableColumn<FixedRow>(
+            NativeDataTableColumn<DataTableFixedRow>(
                 key = "row",
                 title = "Row",
                 minWidth = 220.dp,
@@ -1061,7 +1279,7 @@ private fun DataTableFixedVirtualDemo() {
             ),
         )
         add(
-            NativeDataTableColumn<FixedRow>(
+            NativeDataTableColumn<DataTableFixedRow>(
                 key = "row1",
                 title = "Row1",
                 minWidth = 220.dp,
@@ -1069,7 +1287,7 @@ private fun DataTableFixedVirtualDemo() {
             ),
         )
         add(
-            NativeDataTableColumn<FixedRow>(
+            NativeDataTableColumn<DataTableFixedRow>(
                 key = "row2",
                 title = "Row2",
                 width = 100.dp,
@@ -1078,7 +1296,7 @@ private fun DataTableFixedVirtualDemo() {
             ),
         )
         add(
-            NativeDataTableColumn<FixedRow>(
+            NativeDataTableColumn<DataTableFixedRow>(
                 key = "address",
                 title = "Address",
                 width = 200.dp,
@@ -1087,60 +1305,358 @@ private fun DataTableFixedVirtualDemo() {
             ),
         )
     }
+}
+
+@Composable
+private fun DataTableFixedHeaderColumnDemo() {
     NativeDataTable(
-        columns = wideColumns,
-        data = data,
+        columns = dataTableFixedColumns(),
+        data = DataTableFixedRows,
         rowKey = { it.key },
-        maxHeight = 260.dp,
+        maxHeight = 250.dp,
+        scrollX = 1800.dp,
+        pagination = NativeDataTablePagination(defaultPageSize = 10),
+    )
+}
+
+@Composable
+private fun DataTableFixedHeaderDemo() {
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableFixedRow>(
+                key = "name",
+                title = "Name",
+                minWidth = 180.dp,
+                value = { it.name },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 90.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                minWidth = 240.dp,
+                value = { it.address },
+            ),
+        ),
+        data = DataTableFixedRows,
+        rowKey = { it.key },
+        maxHeight = 250.dp,
+        pagination = NativeDataTablePagination(defaultPageSize = 15),
+    )
+}
+
+@Composable
+private fun DataTableVirtualDemo() {
+    NativeDataTable(
+        columns = dataTableFixedColumns(),
+        data = List(5000) { index ->
+            DataTableFixedRow(
+                key = index,
+                name = "Edward King $index",
+                age = 32,
+                address = "London, Park Lane no. $index",
+            )
+        },
+        rowKey = { it.key },
+        maxHeight = 250.dp,
         scrollX = 1800.dp,
         virtualScroll = true,
     )
 }
 
+private data class DataTableRemoteRow(
+    val column1: Int,
+    val column2: Int,
+    val column3: String,
+)
+
 @Composable
-private fun DataTableColumnDraggableDemo() {
-    var lastResizeText by remember { mutableStateOf("") }
+private fun DataTableAjaxUsageDemo() {
+    val allData = remember {
+        List(987) { index ->
+            DataTableRemoteRow(
+                column1 = index,
+                column2 = (index % 2) + 1,
+                column3 = "a$index",
+            )
+        }
+    }
+    var page by remember { mutableStateOf(1) }
+    var pageSize by remember { mutableStateOf(10) }
+    var order by remember { mutableStateOf<NativeDataTableSortOrder?>(NativeDataTableSortOrder.Ascend) }
+    var filterValues by remember { mutableStateOf<List<Any>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var rows by remember { mutableStateOf(emptyList<DataTableRemoteRow>()) }
+    var itemCount by remember { mutableStateOf(0) }
+    LaunchedEffect(page, pageSize, order, filterValues, allData) {
+        loading = true
+        delay(300)
+        val ordered = when (order) {
+            NativeDataTableSortOrder.Descend -> allData.asReversed()
+            else -> allData
+        }
+        val filtered = if (filterValues.isEmpty()) {
+            ordered
+        } else {
+            ordered.filter { row -> row.column2 in filterValues }
+        }
+        itemCount = filtered.size
+        rows = filtered.drop((page - 1) * pageSize).take(pageSize)
+        loading = false
+    }
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableRemoteRow>(
+                key = "column1",
+                title = "column1",
+                width = 120.dp,
+                value = { it.column1 },
+                sortable = true,
+                sortOrder = order,
+                sortOrderControlled = true,
+            ),
+            NativeDataTableColumn(
+                key = "column2",
+                title = "column2",
+                width = 120.dp,
+                value = { it.column2 },
+                filterValues = filterValues,
+                filterOptions = listOf(
+                    NativeDataTableFilterOption(dataTableMessage("samples.value1", "Value1"), 1),
+                    NativeDataTableFilterOption(dataTableMessage("samples.value2", "Value2"), 2),
+                ),
+            ),
+            NativeDataTableColumn(
+                key = "column3",
+                title = "Column3",
+                minWidth = 160.dp,
+                value = { it.column3 },
+            ),
+        ),
+        data = rows,
+        rowKey = { it.column1 },
+        remote = true,
+        loading = loading,
+        pagination = NativeDataTablePagination(
+            page = page,
+            pageSize = pageSize,
+            itemCount = itemCount,
+            showSizePicker = true,
+            pageSizes = listOf(10, 20, 30),
+            onUpdatePage = { page = it },
+            onUpdatePageSize = { next ->
+                pageSize = next
+                page = 1
+            },
+        ),
+        onUpdateSorter = { sorter ->
+            order = sorter?.order
+        },
+        onUpdateFilters = { filters ->
+            filterValues = filters["column2"].orEmpty()
+            page = 1
+        },
+    )
+}
+
+@Composable
+private fun DataTableVirtualXDemo() {
+    val columns = remember {
+        List(48) { index ->
+            NativeDataTableColumn<DataTableFixedRow>(
+                key = "col-$index",
+                title = "Col $index",
+                width = 100.dp,
+                fixed = when {
+                    index <= 1 -> NativeDataTableFixed.Left
+                    index >= 46 -> NativeDataTableFixed.Right
+                    else -> null
+                },
+                value = { row -> "$index-${row.key}" },
+            )
+        }
+    }
+    NativeDataTable(
+        columns = columns,
+        data = DataTableFixedRows.take(120),
+        rowKey = { it.key },
+        maxHeight = 250.dp,
+        virtualScroll = true,
+        virtualScrollX = true,
+        virtualScrollHeader = true,
+        scrollX = 4800.dp,
+        minRowHeight = 48.dp,
+        heightForRow = { _, _ -> 48.dp },
+        headerHeight = 48.dp,
+    )
+}
+
+@Composable
+private fun DataTableCustomFilterMenuDemo() {
+    var filterValues by remember { mutableStateOf<List<Any>>(emptyList()) }
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "expand",
+                type = NativeDataTableColumnType.Expand,
+                width = 48.dp,
+                renderExpand = {
+                    Text(dataTableMessage("samples.expandContent", "展开内容"), color = NativeThemeDefaults.palette.textMuted)
+                },
+            ),
+            NativeDataTableColumn(
+                key = "left",
+                title = "Left",
+                width = 120.dp,
+                value = { it.key + 1 },
+                sorter = compareBy { it.key },
+                renderSorterIcon = {
+                    val key = when (order) {
+                        NativeDataTableSortOrder.Ascend -> "ionicons5:ArrowDownOutline"
+                        NativeDataTableSortOrder.Descend -> "ionicons5:ArrowUpOutline"
+                        null -> "ionicons5:SwapVerticalOutline"
+                    }
+                    DemoXIcon(key, size = 14.dp, tint = NativeThemeDefaults.semantic.dataTable.thIconColorActive)
+                },
+            ),
+            NativeDataTableColumn(
+                key = "right",
+                title = "Right",
+                width = 120.dp,
+                value = { it.key + 1 },
+                filterValues = filterValues,
+                renderFilterIcon = {
+                    DemoXIcon(
+                        key = "ionicons5:SearchOutline",
+                        size = 14.dp,
+                        tint = if (active) NativeThemeDefaults.semantic.dataTable.thIconColorActive else NativeThemeDefaults.semantic.dataTable.thIconColor,
+                    )
+                },
+                renderFilterMenu = {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        NativeButton(
+                            text = dataTableMessage("samples.filterBy1", "Filter by 1"),
+                            size = NativeSize.Small,
+                            type = if (values == listOf(1)) NativeButtonType.Primary else NativeButtonType.Default,
+                            onClick = { setValues(listOf(1)) },
+                        )
+                        NativeButton(
+                            text = dataTableMessage("samples.filterBy2", "Filter by 2"),
+                            size = NativeSize.Small,
+                            type = if (values == listOf(2)) NativeButtonType.Primary else NativeButtonType.Default,
+                            onClick = { setValues(listOf(2)) },
+                        )
+                        NativeButton(
+                            text = dataTableMessage("samples.clear", "清空"),
+                            size = NativeSize.Small,
+                            onClick = {
+                                setValues(emptyList())
+                                hide()
+                            },
+                        )
+                    }
+                },
+            ),
+        ),
+        data = DataTableMergeRows.take(2),
+        rowKey = { it.key },
+        renderExpandIcon = {
+            DemoXIcon(
+                key = "ionicons5:PawOutline",
+                size = 16.dp,
+                tint = if (expanded) NativeThemeDefaults.palette.primary else NativeThemeDefaults.semantic.dataTable.thIconColor,
+            )
+        },
+        onUpdateFilters = { filters -> filterValues = filters["right"].orEmpty() },
+    )
+}
+
+@Composable
+private fun DataTableFlexHeightDemo() {
+    var height by remember { mutableStateOf(300f) }
+    Column(
+        modifier = Modifier.height(height.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        NativeSlider(
+            value = NativeSliderSingleValue(height),
+            onUpdateValue = { next -> height = (next as NativeSliderSingleValue).value },
+            min = 200f,
+            max = 500f,
+            step = NativeSliderStep.Fixed(100f),
+            modifier = Modifier.width(180.dp),
+        )
+        NativeDataTable(
+            modifier = Modifier.weight(1f),
+            columns = dataTableFixedColumns(),
+            data = DataTableFixedRows,
+            rowKey = { it.key },
+            scrollX = 1800.dp,
+            maxHeight = height.dp - 72.dp,
+            pagination = NativeDataTablePagination(defaultPageSize = 10),
+        )
+    }
+}
+
+@Composable
+private fun DataTableColumnDraggableDemo(onPushMessage: (NativeMessageItem) -> Unit) {
+    val playText = dataTableMessage("samples.play", "播放")
     val columns = listOf(
-        NativeDataTableColumn<DataTableSong>(
+        NativeDataTableColumn<DataTableResizeSong>(
+            key = "no",
+            title = "No",
+            width = 50.dp,
+            value = { it.no },
+        ),
+        NativeDataTableColumn<DataTableResizeSong>(
             key = "title",
-            title = dataTableMessage("samples.song", "歌曲"),
-            minWidth = 150.dp,
+            title = "Title",
             resizable = true,
             value = { it.title },
         ),
-        NativeDataTableColumn<DataTableSong>(
-            key = "album",
-            title = dataTableMessage("samples.album", "专辑"),
-            minWidth = 150.dp,
-            maxWidth = 280.dp,
+        NativeDataTableColumn<DataTableResizeSong>(
+            key = "length",
+            title = "Length (minWidth: 100, maxWidth: 500)",
+            minWidth = 100.dp,
+            maxWidth = 500.dp,
             resizable = true,
-            value = { it.album },
+            value = { it.length },
         ),
-        NativeDataTableColumn<DataTableSong>(
-            key = "year",
-            title = dataTableMessage("samples.year", "年份"),
-            width = 96.dp,
-            align = NativeDataTableAlign.Right,
-            value = { it.year },
+        NativeDataTableColumn<DataTableResizeSong>(
+            key = "actions",
+            title = "Action",
+            render = {
+                NativeButton(
+                    text = playText,
+                    strong = true,
+                    tertiary = true,
+                    size = NativeSize.Small,
+                    onClick = {
+                        onPushMessage(
+                            NativeMessageItem(
+                                content = "Play ${row.title}",
+                                type = NativeMessageType.Info,
+                            ),
+                        )
+                    },
+                )
+            },
         ),
     )
     NativeDataTable(
         columns = columns,
-        data = DataTableSongs.take(5),
-        rowKey = { it.id },
-        singleLine = false,
-        onUnstableColumnResize = { column, width ->
-            lastResizeText = "${column.title}: ${width.value.toInt()}dp"
-        },
+        data = DataTableResizeSongs,
+        rowKey = { it.no },
+        bordered = false,
     )
-    if (lastResizeText.isNotEmpty()) {
-        Text(
-            text = lastResizeText,
-            color = NativeThemeDefaults.palette.textMuted,
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-        )
-    }
 }
 
 @Composable
@@ -1197,6 +1713,276 @@ private fun DataTableEditableDemo() {
         ),
         data = data,
         rowKey = { it.id },
+    )
+}
+
+@Composable
+private fun DataTableStripedDemo() {
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "selection",
+                type = NativeDataTableColumnType.Selection,
+                width = 48.dp,
+            ),
+        ) + mergeRowColumns(),
+        data = DataTableMergeRows,
+        rowKey = { it.key },
+        striped = true,
+    )
+}
+
+@Composable
+private fun DataTableSwitchableEditableDemo() {
+    var data by remember {
+        mutableStateOf(
+            List(12) { index ->
+                DataTableMergeRow(
+                    key = index,
+                    name = "John Brown $index",
+                    age = 24 + index,
+                    address = "New York No. $index Lake Park",
+                    tags = emptyList(),
+                )
+            },
+        )
+    }
+    var editingCell by remember { mutableStateOf<Pair<Int, String>?>(null) }
+
+    @Composable
+    fun EditableCell(
+        row: DataTableMergeRow,
+        columnKey: String,
+        value: String,
+        onCommit: (String) -> Unit,
+    ) {
+        if (editingCell == (row.key to columnKey)) {
+            var draft by remember(row.key, columnKey, value) { mutableStateOf(value) }
+            val inputController = rememberNativeInputController()
+            var committed by remember(row.key, columnKey) { mutableStateOf(false) }
+            fun commit() {
+                if (committed) return
+                committed = true
+                onCommit(draft)
+                editingCell = null
+            }
+            LaunchedEffect(row.key, columnKey) {
+                inputController.focus()
+            }
+            NativeTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                controller = inputController,
+                onBlur = { commit() },
+                onChange = { commit() },
+                onEnter = { commit() },
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { editingCell = row.key to columnKey }
+                    .padding(vertical = 3.dp),
+            ) {
+                Text(value, color = NativeThemeDefaults.palette.text)
+            }
+        }
+    }
+
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "name",
+                title = "Name",
+                width = 150.dp,
+                render = {
+                    EditableCell(row, "name", row.name) { next ->
+                        data = data.map { if (it.key == row.key) it.copy(name = next) else it }
+                    }
+                },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 100.dp,
+                render = {
+                    EditableCell(row, "age", row.age.toString()) { next ->
+                        data = data.map { if (it.key == row.key) it.copy(age = next.toIntOrNull() ?: row.age) else it }
+                    }
+                },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                minWidth = 240.dp,
+                render = {
+                    EditableCell(row, "address", row.address) { next ->
+                        data = data.map { if (it.key == row.key) it.copy(address = next) else it }
+                    }
+                },
+            ),
+        ),
+        data = data,
+        rowKey = { it.key },
+        pagination = NativeDataTablePagination(defaultPageSize = 6),
+    )
+}
+
+private data class DataTableAsyncRow(
+    val key: String,
+    val example: String,
+    val children: List<DataTableAsyncRow> = emptyList(),
+)
+
+@Composable
+private fun DataTableAsyncExpandDemo() {
+    val scope = rememberCoroutineScope()
+    var expandedKeys by remember { mutableStateOf(emptySet<Any>()) }
+    var loadingKeys by remember { mutableStateOf(emptySet<String>()) }
+    val loadingText = dataTableMessage("samples.loading", "加载中")
+    var rows by remember {
+        mutableStateOf(
+            listOf(
+                DataTableAsyncRow("p1", "p1"),
+                DataTableAsyncRow("p2", "p2"),
+                DataTableAsyncRow("p3", "p3"),
+            ),
+        )
+    }
+    fun load(row: DataTableAsyncRow) {
+        if (row.children.isNotEmpty() || row.key in loadingKeys) return
+        loadingKeys += row.key
+        scope.launch {
+            delay(400)
+            rows = rows.map {
+                if (it.key == row.key) {
+                    it.copy(children = listOf(DataTableAsyncRow("${row.key}-1", "${row.key}-1")))
+                } else {
+                    it
+                }
+            }
+            loadingKeys -= row.key
+        }
+    }
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableAsyncRow>(
+                key = "selection",
+                type = NativeDataTableColumnType.Selection,
+                width = 48.dp,
+            ),
+            NativeDataTableColumn(
+                key = "example",
+                title = "Example",
+                tree = true,
+                minWidth = 180.dp,
+                value = {
+                    if (it.key in loadingKeys) {
+                        "${it.example} ($loadingText)"
+                    } else {
+                        it.example
+                    }
+                },
+                expandable = { true },
+            ),
+        ),
+        data = rows,
+        rowKey = { it.key },
+        children = { it.children },
+        cascade = false,
+        allowCheckingNotLoaded = true,
+        expandedRowKeys = expandedKeys,
+        onUpdateExpandedRowKeys = { keys, _ -> expandedKeys = keys },
+        onLoad = ::load,
+    )
+}
+
+@Composable
+private fun DataTableExportCsvDemo(onPushMessage: (NativeMessageItem) -> Unit) {
+    val controller = rememberNativeDataTableController()
+    val originalLabel = dataTableMessage("samples.exportOriginalCsv", "导出 CSV（原始数据）")
+    val displayLabel = dataTableMessage("samples.exportDisplayCsv", "导出 CSV（展示的数据）")
+    val csvRowsText = dataTableMessage("samples.csvRows", "CSV 行数")
+    val csvReadyText = dataTableMessage("samples.csvReady", "等待导出")
+    var csvPreview by remember(csvReadyText) { mutableStateOf(csvReadyText) }
+    fun publish(csv: String) {
+        csvPreview = csv.lineSequence().take(3).joinToString("\n")
+        onPushMessage(
+            NativeMessageItem(
+                content = "$csvRowsText: ${csv.lines().size}",
+                type = NativeMessageType.Success,
+            ),
+        )
+    }
+    NativeSpace {
+        NativeButton(
+            text = originalLabel,
+            size = NativeSize.Small,
+            icon = { DemoXIcon("ionicons5:DownloadOutline", size = 16.dp) },
+            onClick = {
+                publish(controller.downloadCsv(NativeDataTableCsvOptions(fileName = "data-table", keepOriginalData = true)))
+            },
+        )
+        NativeButton(
+            text = displayLabel,
+            size = NativeSize.Small,
+            icon = { DemoXIcon("ionicons5:SaveOutline", size = 16.dp) },
+            onClick = {
+                publish(controller.downloadCsv(NativeDataTableCsvOptions(fileName = "sorter-filter", keepOriginalData = false)))
+            },
+        )
+    }
+    Text(
+        text = csvPreview,
+        color = NativeThemeDefaults.palette.textMuted,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
+    )
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "name",
+                title = "Name",
+                minWidth = 150.dp,
+                value = { it.name },
+                sorter = compareBy { it.name },
+                render = {
+                    Text(row.name, color = NativeThemeDefaults.palette.primary)
+                },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 90.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+                sorter = compareBy { it.age },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                minWidth = 220.dp,
+                value = { it.address },
+                filterOptions = listOf(
+                    NativeDataTableFilterOption("London", "London"),
+                    NativeDataTableFilterOption("New York", "New York"),
+                ),
+                filter = { value, row -> row.address.contains(value.toString()) },
+            ),
+        ),
+        data = DataTableMergeRows,
+        rowKey = { it.key },
+        controller = controller,
+        bordered = false,
+        getCsvCell = { value, _, column ->
+            if (column.key == "age") "$value years old" else value?.toString().orEmpty()
+        },
+        getCsvHeader = { column ->
+            when (column.key) {
+                "age" -> "Age"
+                else -> column.title.ifEmpty { column.key.toString() }
+            }
+        },
     )
 }
 
@@ -1323,6 +2109,84 @@ private fun DataTablePaginationBehaviorDemo() {
 }
 
 @Composable
+private fun DataTableEllipsisDemo() {
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "name",
+                title = "Name",
+                minWidth = 140.dp,
+                value = { it.name },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 80.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                width = 110.dp,
+                ellipsis = true,
+                value = { it.address },
+            ),
+            NativeDataTableColumn(
+                key = "anotherAddress",
+                title = "Another Address",
+                width = 120.dp,
+                ellipsis = true,
+                value = { "${it.address}, another room" },
+            ),
+        ),
+        data = DataTableMergeRows,
+        rowKey = { it.key },
+        pagination = NativeDataTablePagination(defaultPageSize = 10),
+    )
+}
+
+@Composable
+private fun DataTableEllipsisTooltipDemo() {
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "name",
+                title = "Name",
+                minWidth = 140.dp,
+                value = { it.name },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 80.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                width = 110.dp,
+                ellipsis = true,
+                ellipsisTooltip = true,
+                value = { it.address },
+            ),
+            NativeDataTableColumn(
+                key = "anotherAddress",
+                title = "Another Address",
+                width = 120.dp,
+                ellipsis = true,
+                ellipsisTooltip = true,
+                value = { "${it.address}, another room" },
+            ),
+        ),
+        data = DataTableMergeRows,
+        rowKey = { it.key },
+        pagination = NativeDataTablePagination(defaultPageSize = 10),
+    )
+}
+
+@Composable
 private fun DataTableControlledPageFilterDemo() {
     var page by remember { mutableStateOf(2) }
     var statusFilter by remember { mutableStateOf<List<Any>>(listOf("published")) }
@@ -1359,6 +2223,104 @@ private fun DataTableControlledPageFilterDemo() {
         onUpdateFilters = { filters ->
             statusFilter = filters["status"].orEmpty()
             page = 1
+        },
+    )
+}
+
+@Composable
+private fun DataTableControlledPageDemo() {
+    var page by remember { mutableStateOf(2) }
+    var pageSize by remember { mutableStateOf(5) }
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableFixedRow>(
+                key = "name",
+                title = "Name",
+                minWidth = 180.dp,
+                value = { it.name },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 90.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                minWidth = 220.dp,
+                value = { it.address },
+            ),
+        ),
+        data = DataTableFixedRows,
+        rowKey = { it.key },
+        pagination = NativeDataTablePagination(
+            page = page,
+            pageSize = pageSize,
+            showSizePicker = true,
+            pageSizes = listOf(3, 5, 7),
+            onUpdatePage = { page = it },
+            onUpdatePageSize = { next ->
+                pageSize = next
+                page = 1
+            },
+        ),
+    )
+}
+
+@Composable
+private fun DataTableControlledFilterDemo() {
+    var addressFilter by remember { mutableStateOf<List<Any>>(emptyList()) }
+    NativeSpace {
+        NativeButton(
+            text = dataTableMessage("samples.filterLondon", "筛选 London"),
+            size = NativeSize.Small,
+            type = if ("London" in addressFilter) NativeButtonType.Primary else NativeButtonType.Default,
+            onClick = { addressFilter = listOf("London") },
+        )
+        NativeButton(
+            text = dataTableMessage("samples.clearAddressFilters", "清空地址筛选"),
+            size = NativeSize.Small,
+            onClick = { addressFilter = emptyList() },
+        )
+    }
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "name",
+                title = "Name",
+                minWidth = 150.dp,
+                value = { it.name },
+                sorter = compareBy { it.name.length },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 80.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+                sorter = compareBy { it.age },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                minWidth = 240.dp,
+                value = { it.address },
+                filterMultiple = false,
+                filterValues = addressFilter,
+                filterOptions = listOf(
+                    NativeDataTableFilterOption("London", "London"),
+                    NativeDataTableFilterOption("New York", "New York"),
+                ),
+                filter = { value, row -> row.address.contains(value.toString()) },
+            ),
+        ),
+        data = DataTableMergeRows,
+        rowKey = { it.key },
+        pagination = NativeDataTablePagination(defaultPageSize = 5),
+        onUpdateFilters = { filters ->
+            addressFilter = filters["address"].orEmpty()
         },
     )
 }
@@ -1479,6 +2441,104 @@ private fun DataTableRenderHeaderStyleDemo() {
 }
 
 @Composable
+private fun DataTableRenderHeaderDemo() {
+    val palette = NativeThemeDefaults.palette
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "name",
+                title = "Name",
+                minWidth = 150.dp,
+                value = { it.name },
+                renderHeader = {
+                    NativeTooltip(tooltip = dataTableMessage("samples.tooltipContent", "Tooltip Content")) {
+                        Text(
+                            text = "Name",
+                            color = palette.error,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 90.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+                renderHeader = {
+                    Text(
+                        text = "Age",
+                        color = palette.info,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                minWidth = 220.dp,
+                value = { it.address },
+                renderHeader = {
+                    Text(
+                        text = "Address",
+                        color = palette.warning,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+            ),
+        ),
+        data = DataTableMergeRows,
+        rowKey = { it.key },
+        pagination = NativeDataTablePagination(defaultPageSize = 10),
+    )
+}
+
+@Composable
+private fun DataTableCustomStyleDemo() {
+    val palette = NativeThemeDefaults.palette
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<DataTableMergeRow>(
+                key = "name",
+                title = "Name",
+                minWidth = 150.dp,
+                value = { it.name },
+            ),
+            NativeDataTableColumn(
+                key = "age",
+                title = "Age",
+                width = 90.dp,
+                align = NativeDataTableAlign.Right,
+                value = { it.age },
+                cellStyle = { row, _ ->
+                    NativeDataTableCellStyle(
+                        textColor = if (row.age > 32) palette.info else palette.success,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+            ),
+            NativeDataTableColumn(
+                key = "address",
+                title = "Address",
+                minWidth = 220.dp,
+                value = { it.address },
+            ),
+        ),
+        data = DataTableMergeRows,
+        rowKey = { it.key },
+        rowProps = { row, _ ->
+            NativeDataTableRowProps(
+                backgroundColor = if (row.age > 32) palette.error.copy(alpha = 0.06f) else null,
+            )
+        },
+    )
+}
+
+@Composable
 private fun DataTableThemeDemo() {
     val palette = NativeThemeDefaults.palette
     NativeConfigProvider(
@@ -1549,10 +2609,15 @@ private fun dataTableEmptyCode(): String = """
     )
 """.trimIndent()
 
-private fun dataTableBorderSizeCode(): String = """
+private fun dataTableBorderCode(): String = """
     NativeDataTable(columns = columns, data = data, bordered = false, singleLine = false)
     NativeDataTable(columns = columns, data = data, bordered = false)
     NativeDataTable(columns = columns, data = data, bordered = false, singleLine = false, singleColumn = true)
+""".trimIndent()
+
+private fun dataTableSizeCode(): String = """
+    NativeDataTable(columns = columns, data = data, size = NativeSize.Small)
+    NativeDataTable(columns = columns, data = data, size = NativeSize.Large)
 """.trimIndent()
 
 private fun dataTableRowPropsCode(): String = """
@@ -1845,6 +2910,26 @@ private fun dataTableSelectionCode(): String = """
     )
 """.trimIndent()
 
+private fun dataTableSelectSingleCode(): String = """
+    var checkedKeys by remember { mutableStateOf(setOf<Any>(4)) }
+
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(
+                key = "selection",
+                type = NativeDataTableColumnType.Selection,
+                disabled = { it.name == "Edward King 3" }
+            )
+        ) + columns,
+        data = data,
+        rowKey = { it.key },
+        checkedRowKeys = checkedKeys,
+        selectionMode = NativeDataTableSelectionMode.Single,
+        onUpdateCheckedRowKeys = { keys, _ -> checkedKeys = keys },
+        pagination = NativeDataTablePagination(defaultPageSize = 6)
+    )
+""".trimIndent()
+
 private fun dataTableCustomSelectCode(): String = """
     var checkedKeys by remember { mutableStateOf(emptySet<Any>()) }
 
@@ -1897,15 +2982,75 @@ private fun dataTableExpandCode(): String = """
     )
 """.trimIndent()
 
-private fun dataTableFixedVirtualCode(): String = """
+private fun dataTableFixedHeaderColumnCode(): String = """
+    val columnsWithFixedColumns = listOf(
+        NativeDataTableColumn<Row>(key = "selection", type = NativeDataTableColumnType.Selection, fixed = NativeDataTableFixed.Left, width = 48.dp),
+        NativeDataTableColumn<Row>(key = "name", title = "Name", fixed = NativeDataTableFixed.Left, width = 200.dp, value = { it.name }),
+        NativeDataTableColumn<Row>(key = "age", title = "Age", fixed = NativeDataTableFixed.Left, width = 100.dp, value = { it.age }),
+        NativeDataTableColumn<Row>(key = "row", title = "Row", minWidth = 220.dp, value = { "row ${'$'}{it.key}" }),
+        NativeDataTableColumn<Row>(key = "row1", title = "Row1", minWidth = 220.dp, value = { "row ${'$'}{it.key}" }),
+        NativeDataTableColumn<Row>(key = "row2", title = "Row2", fixed = NativeDataTableFixed.Right, width = 100.dp, value = { "row ${'$'}{it.key}" }),
+        NativeDataTableColumn<Row>(key = "address", title = "Address", fixed = NativeDataTableFixed.Right, width = 200.dp, value = { it.address })
+    )
+
     NativeDataTable(
         columns = columnsWithFixedColumns,
         data = hugeData,
-        rowKey = { it.id },
-        maxHeight = 260.dp,
+        rowKey = { it.key },
+        maxHeight = 250.dp,
         scrollX = 1800.dp,
+        pagination = NativeDataTablePagination(defaultPageSize = 10)
+    )
+""".trimIndent()
+
+private fun dataTableFixedHeaderCode(): String = """
+    NativeDataTable(
+        columns = columns,
+        data = data,
+        rowKey = { it.key },
+        maxHeight = 250.dp,
+        pagination = NativeDataTablePagination(defaultPageSize = 15)
+    )
+""".trimIndent()
+
+private fun dataTableVirtualCode(): String = """
+    NativeDataTable(
+        columns = columnsWithFixedColumns,
+        data = hugeData,
+        rowKey = { it.key },
+        maxHeight = 250.dp,
+        scrollX = 1800.dp,
+        virtualScroll = true
+    )
+""".trimIndent()
+
+private fun dataTableVirtualXCode(): String = """
+    val columns = List(48) { index ->
+        NativeDataTableColumn<Row>(
+            key = "col-${'$'}index",
+            title = "Col ${'$'}index",
+            width = 100.dp,
+            fixed = when {
+                index <= 1 -> NativeDataTableFixed.Left
+                index >= 46 -> NativeDataTableFixed.Right
+                else -> null
+            },
+            value = { row -> "${'$'}index-${'$'}{row.key}" }
+        )
+    }
+
+    NativeDataTable(
+        columns = columns,
+        data = data,
+        maxHeight = 250.dp,
         virtualScroll = true,
-        singleLine = false
+        // Compose 当前保留 virtualScrollX / virtualScrollHeader 兼容参数，横向列仍按完整列集合渲染。
+        virtualScrollX = true,
+        virtualScrollHeader = true,
+        scrollX = 4800.dp,
+        minRowHeight = 48.dp,
+        heightForRow = { _, _ -> 48.dp },
+        headerHeight = 48.dp
     )
 """.trimIndent()
 
@@ -1913,26 +3058,35 @@ private fun dataTableColumnDraggableCode(): String = """
     NativeDataTable(
         columns = listOf(
             NativeDataTableColumn<Song>(
+                key = "no",
+                title = "No",
+                width = 50.dp,
+                value = { it.no }
+            ),
+            NativeDataTableColumn<Song>(
                 key = "title",
-                title = "歌曲",
-                minWidth = 150.dp,
+                title = "Title",
                 resizable = true,
                 value = { it.title }
             ),
             NativeDataTableColumn<Song>(
-                key = "album",
-                title = "专辑",
-                minWidth = 150.dp,
-                maxWidth = 280.dp,
+                key = "length",
+                title = "Length (minWidth: 100, maxWidth: 500)",
+                minWidth = 100.dp,
+                maxWidth = 500.dp,
                 resizable = true,
-                value = { it.album }
+                value = { it.length }
+            ),
+            NativeDataTableColumn<Song>(
+                key = "actions",
+                title = "Action",
+                render = {
+                    NativeButton(text = "Play", strong = true, tertiary = true, size = NativeSize.Small, onClick = {})
+                }
             )
         ),
         data = data,
-        singleLine = false,
-        onUnstableColumnResize = { column, width ->
-            println("${'$'}{column.title}: ${'$'}width")
-        }
+        bordered = false
     )
 """.trimIndent()
 
@@ -1975,6 +3129,46 @@ private fun dataTableControlledPageFilterCode(): String = """
         onUpdateFilters = { filters ->
             statusFilter = filters["status"].orEmpty()
             page = 1
+        }
+    )
+""".trimIndent()
+
+private fun dataTableControlledPageCode(): String = """
+    var page by remember { mutableStateOf(2) }
+    var pageSize by remember { mutableStateOf(5) }
+
+    NativeDataTable(
+        columns = columns,
+        data = data,
+        pagination = NativeDataTablePagination(
+            page = page,
+            pageSize = pageSize,
+            showSizePicker = true,
+            pageSizes = listOf(3, 5, 7),
+            onUpdatePage = { page = it },
+            onUpdatePageSize = {
+                pageSize = it
+                page = 1
+            }
+        )
+    )
+""".trimIndent()
+
+private fun dataTableControlledFilterCode(): String = """
+    var addressFilter by remember { mutableStateOf<List<Any>>(emptyList()) }
+
+    NativeButton(text = "Filter Address(Use Value 'London')") {
+        addressFilter = listOf("London")
+    }
+
+    NativeDataTable(
+        columns = columns.map { column ->
+            if (column.key == "address") column.copy(filterValues = addressFilter)
+            else column
+        },
+        data = data,
+        onUpdateFilters = { filters ->
+            addressFilter = filters["address"].orEmpty()
         }
     )
 """.trimIndent()
@@ -2041,6 +3235,139 @@ private fun dataTableRenderHeaderStyleCode(): String = """
     )
 """.trimIndent()
 
+private fun dataTableEllipsisCode(): String = """
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(key = "address", title = "Address", width = 110.dp, ellipsis = true, value = { it.address }),
+            NativeDataTableColumn<Row>(key = "anotherAddress", title = "Another Address", width = 120.dp, ellipsis = true, value = { it.anotherAddress })
+        ),
+        data = data
+    )
+""".trimIndent()
+
+private fun dataTableEllipsisTooltipCode(): String = """
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(
+                key = "address",
+                title = "Address",
+                width = 110.dp,
+                ellipsis = true,
+                ellipsisTooltip = true,
+                value = { it.address }
+            )
+        ),
+        data = data
+    )
+""".trimIndent()
+
+private fun dataTableRenderHeaderCode(): String = """
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(
+                key = "name",
+                title = "Name",
+                renderHeader = {
+                    NativeTooltip(tooltip = "Tooltip Content") {
+                        Text("Name", fontWeight = FontWeight.SemiBold)
+                    }
+                },
+                value = { it.name }
+            )
+        ),
+        data = data
+    )
+""".trimIndent()
+
+private fun dataTableCustomStyleCode(): String = """
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(
+                key = "age",
+                title = "Age",
+                value = { it.age },
+                cellStyle = { row, _ ->
+                    NativeDataTableCellStyle(
+                        textColor = if (row.age > 32) palette.info else palette.success
+                    )
+                }
+            )
+        ),
+        data = data,
+        rowProps = { row, _ ->
+            NativeDataTableRowProps(
+                backgroundColor = if (row.age > 32) palette.error.copy(alpha = 0.06f) else null
+            )
+        }
+    )
+""".trimIndent()
+
+private fun dataTableAjaxUsageCode(): String = """
+    var page by remember { mutableStateOf(1) }
+    var pageSize by remember { mutableStateOf(10) }
+    var order by remember { mutableStateOf<NativeDataTableSortOrder?>(NativeDataTableSortOrder.Ascend) }
+    var filters by remember { mutableStateOf<List<Any>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var rows by remember { mutableStateOf(emptyList<Row>()) }
+    var itemCount by remember { mutableStateOf(0) }
+
+    LaunchedEffect(page, pageSize, order, filters) {
+        loading = true
+        rows = query(page, pageSize, order, filters)
+        itemCount = queryTotal(filters)
+        loading = false
+    }
+
+    NativeDataTable(
+        columns = columns,
+        data = rows,
+        remote = true,
+        loading = loading,
+        pagination = NativeDataTablePagination(
+            page = page,
+            pageSize = pageSize,
+            itemCount = itemCount,
+            onUpdatePage = { page = it },
+            onUpdatePageSize = { pageSize = it; page = 1 }
+        ),
+        onUpdateSorter = { order = it?.order },
+        onUpdateFilters = { filters = it["column2"].orEmpty(); page = 1 }
+    )
+""".trimIndent()
+
+private fun dataTableCustomFilterMenuCode(): String = """
+    var filterValues by remember { mutableStateOf<List<Any>>(emptyList()) }
+
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(
+                key = "left",
+                title = "Left",
+                sorter = compareBy { it.left },
+                renderSorterIcon = {
+                    DemoXIcon(if (order == NativeDataTableSortOrder.Ascend) "ionicons5:ArrowDownOutline" else "ionicons5:SwapVerticalOutline")
+                }
+            ),
+            NativeDataTableColumn<Row>(
+                key = "right",
+                title = "Right",
+                filterValues = filterValues,
+                renderFilterIcon = { DemoXIcon("ionicons5:SearchOutline") },
+                renderFilterMenu = {
+                    Column(Modifier.padding(12.dp)) {
+                        NativeButton(text = "Filter by 1") { setValues(listOf(1)) }
+                        NativeButton(text = "Filter by 2") { setValues(listOf(2)) }
+                        NativeButton(text = "clear") { setValues(emptyList()); hide() }
+                    }
+                }
+            )
+        ),
+        data = data,
+        renderExpandIcon = { DemoXIcon("ionicons5:PawOutline") },
+        onUpdateFilters = { filterValues = it["right"].orEmpty() }
+    )
+""".trimIndent()
+
 private fun dataTableTreeCode(): String = """
     NativeDataTable(
         columns = listOf(
@@ -2078,6 +3405,98 @@ private fun dataTableEditableCode(): String = """
     )
 """.trimIndent()
 
+private fun dataTableFlexHeightCode(): String = """
+    var height by remember { mutableStateOf(300f) }
+
+    Column(Modifier.height(height.dp)) {
+        NativeSlider(
+            value = NativeSliderSingleValue(height),
+            onUpdateValue = { height = (it as NativeSliderSingleValue).value },
+            min = 200f,
+            max = 500f,
+            step = NativeSliderStep.Fixed(100f)
+        )
+        NativeDataTable(
+            modifier = Modifier.weight(1f),
+            columns = columns,
+            data = data,
+            scrollX = 1800.dp,
+            // Compose 用外层高度和 weight 表达 Naive flex-height 的使用场景。
+            maxHeight = height.dp - 72.dp
+        )
+    }
+""".trimIndent()
+
+private fun dataTableStripedCode(): String = """
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(key = "selection", type = NativeDataTableColumnType.Selection)
+        ) + columns,
+        data = data,
+        striped = true
+    )
+""".trimIndent()
+
+private fun dataTableSwitchableEditableCode(): String = """
+    var editingCell by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    var data by remember { mutableStateOf(createData()) }
+
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(
+                key = "name",
+                title = "Name",
+                render = {
+                    if (editingCell == (row.key to "name")) {
+                        var draft by remember(row.key) { mutableStateOf(row.name) }
+                        val controller = rememberNativeInputController()
+                        var committed by remember(row.key) { mutableStateOf(false) }
+                        fun commit() {
+                            if (committed) return
+                            committed = true
+                            data = data.map { if (it.key == row.key) it.copy(name = draft) else it }
+                            editingCell = null
+                        }
+                        LaunchedEffect(row.key) { controller.focus() }
+                        NativeTextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            controller = controller,
+                            onBlur = { commit() },
+                            onChange = { commit() },
+                            onEnter = { commit() }
+                        )
+                    } else {
+                        Text(row.name, modifier = Modifier.clickable { editingCell = row.key to "name" })
+                    }
+                }
+            )
+        ),
+        data = data
+    )
+""".trimIndent()
+
+private fun dataTableAsyncExpandCode(): String = """
+    var rows by remember { mutableStateOf(listOf(Row("p1"), Row("p2"), Row("p3"))) }
+
+    NativeDataTable(
+        columns = listOf(
+            NativeDataTableColumn<Row>(key = "selection", type = NativeDataTableColumnType.Selection),
+            NativeDataTableColumn<Row>(key = "example", title = "Example", tree = true, value = { it.example }, expandable = { true })
+        ),
+        data = rows,
+        children = { it.children },
+        cascade = false,
+        allowCheckingNotLoaded = true,
+        onLoad = { row ->
+            rows = rows.map {
+                if (it.key == row.key) it.copy(children = listOf(Row("${'$'}{row.key}-1")))
+                else it
+            }
+        }
+    )
+""".trimIndent()
+
 private fun dataTableContextMenuCode(): String = """
     NativeDataTable(
         columns = columns,
@@ -2093,6 +3512,36 @@ private fun dataTableContextMenuCode(): String = """
     )
 
     NativeDropdown(trigger = NativeDropdownTrigger.Manual, x = x, y = y, show = true, options = options)
+""".trimIndent()
+
+private fun dataTableExportCsvCode(): String = """
+    val controller = rememberNativeDataTableController()
+
+    NativeSpace {
+        NativeButton(text = "导出 CSV（原始数据）") {
+            // Compose Desktop 返回 CSV 字符串，保存文件交给调用方决定。
+            val csv = controller.downloadCsv(
+                NativeDataTableCsvOptions(fileName = "data-table", keepOriginalData = true)
+            )
+        }
+        NativeButton(text = "导出 CSV（展示的数据）") {
+            // keepOriginalData=false 时导出当前排序、筛选后的展示数据。
+            val csv = controller.downloadCsv(
+                NativeDataTableCsvOptions(fileName = "sorter-filter", keepOriginalData = false)
+            )
+        }
+    }
+
+    NativeDataTable(
+        columns = columns,
+        data = data,
+        controller = controller,
+        bordered = false,
+        getCsvCell = { value, _, column ->
+            if (column.key == "age") "${'$'}value years old" else value?.toString().orEmpty()
+        },
+        getCsvHeader = { column -> column.title.ifEmpty { column.key.toString() } }
+    )
 """.trimIndent()
 
 private fun dataTableThemeCode(): String = """
