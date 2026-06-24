@@ -514,13 +514,14 @@ private fun NativePaginationItem(
         hovered -> tokens.itemBorderColorHover
         else -> tokens.itemBorderColor
     }
+    val disabledBackgroundIdle = tokens.itemColorDisabled.copy(alpha = 0f)
     val targetBackground = when {
         disabled && (active || button) -> tokens.itemColorDisabled
-        active && hovered -> tokens.itemColorActiveHover
-        active -> tokens.itemColorActive
-        button && pressed -> tokens.buttonColorPressed
-        button && hovered -> tokens.buttonColorHover
-        button -> tokens.buttonColor
+        active && hovered -> tokens.itemColorActiveHover.nativePaginationTransparentEndpoint(disabledBackgroundIdle)
+        active -> tokens.itemColorActive.nativePaginationTransparentEndpoint(disabledBackgroundIdle)
+        button && pressed -> tokens.buttonColorPressed.nativePaginationTransparentEndpoint(disabledBackgroundIdle)
+        button && hovered -> tokens.buttonColorHover.nativePaginationTransparentEndpoint(disabledBackgroundIdle)
+        button -> tokens.buttonColor.nativePaginationTransparentEndpoint(disabledBackgroundIdle)
         pressed -> tokens.itemColorPressed
         hovered -> tokens.itemColorHover
         else -> tokens.itemColor
@@ -936,6 +937,10 @@ private fun NativeSize.smallerNativePaginationSize(): NativeSize {
         NativeSize.Small,
         NativeSize.Tiny -> NativeSize.Tiny
     }
+}
+
+private fun Color.nativePaginationTransparentEndpoint(endpoint: Color): Color {
+    return if (alpha <= 0f) endpoint else this
 }
 
 private fun DrawScope.nativePaginationForwardIconPath(): Path = nativePaginationIconPath {

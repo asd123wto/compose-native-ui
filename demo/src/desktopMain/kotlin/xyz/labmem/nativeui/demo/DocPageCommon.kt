@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -431,8 +432,12 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = spec.content,
-        )
+        ) {
+            val columnScope = this
+            CompositionLocalProvider(LocalContentColor provides palette.text) {
+                spec.content(columnScope)
+            }
+        }
         NativeCollapseTransition(show = showCode) {
             val codeText = remember(spec) { spec.code() }
             SelectionContainer {

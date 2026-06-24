@@ -1,31 +1,11 @@
 ﻿package xyz.labmem.nativeui.demo
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -35,14 +15,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import xyz.labmem.nativeui.components.NativeButton
-import xyz.labmem.nativeui.components.NativeButtonType
-import xyz.labmem.nativeui.components.NativeIcon
-import xyz.labmem.nativeui.components.NativeIconWrapper
-import xyz.labmem.nativeui.components.NativeSection
-import xyz.labmem.nativeui.components.NativeSelect
-import xyz.labmem.nativeui.components.NativeSelectOption
-import xyz.labmem.nativeui.components.NativeTextField
+import xyz.labmem.nativeui.components.*
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.nativexicons.NativeXIcon
 import xyz.labmem.nativexicons.NativeXIconRef
@@ -253,14 +226,16 @@ private fun IconPickerDemo() {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .background(palette.card, RoundedCornerShape(10.dp))
-                        .border(1.dp, palette.border, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NativeXIcon(icon = icon, size = 36.dp)
+                androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides palette.text) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .background(palette.card, RoundedCornerShape(10.dp))
+                            .border(1.dp, palette.border, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        NativeXIcon(icon = icon, size = 36.dp)
+                    }
                 }
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -300,11 +275,13 @@ private fun IconPickerDemo() {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 visibleIcons.forEach { icon ->
-                    IconPickerItem(
-                        icon = icon,
-                        selected = selectedIcon?.key == icon.key,
-                        onClick = { selectedIcon = icon },
-                    )
+                    androidx.compose.runtime.CompositionLocalProvider(LocalContentColor provides palette.text) {
+                        IconPickerItem(
+                            icon = icon,
+                            selected = selectedIcon?.key == icon.key,
+                            onClick = { selectedIcon = icon },
+                        )
+                    }
                 }
             }
         }
