@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -259,144 +260,175 @@ private fun mergeRowColumns(
 
 @Composable
 fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
-    DocPageHeader(
-        title = "数据表格 Data Table",
-        subtitle = "表格不只是把内容排成行列，还要能排序、筛选、选择和分页。",
+    val demoCards = listOf(
+        dataTableCard("basic", "基础用法", "使用列定义和数据直接渲染表格。", dataTableBasicCode()) {
+            DataTableBasicDemo()
+        },
+        dataTableCard("empty", "空表格", "空数据使用 Empty，loading 会在表格内容上方显示遮罩。", dataTableEmptyCode()) {
+            DataTableEmptyDemo()
+        },
+        dataTableCard("border", "无边框 & 无列分隔 & 无行分隔", "分别展示无外框、有列线和隐藏行分隔线的组合。", dataTableBorderCode()) {
+            DataTableBorderDemo()
+        },
+        dataTableCard("size", "尺寸", "Small、Medium、Large 三种尺寸对齐 Naive UI。", dataTableSizeCode()) {
+            DataTableSizeDemo()
+        },
+        dataTableCard("rowProps", "自定义行属性", "rowProps 在 Compose 中映射为行 Modifier、点击和右键回调。", dataTableRowPropsCode()) {
+            DataTableRowPropsDemo(onPushMessage)
+        },
+        dataTableCard("mergeCell", "合并单元格", "通过 titleColSpan、colSpan 和 rowSpan 控制表头与单元格合并。", dataTableMergeCellCode()) {
+            DataTableMergeCellDemo()
+        },
+        dataTableCard("filterSorter", "筛选与排序", "本地数据默认在组件内部完成筛选和排序；remote=true 时只发出状态。", dataTableFilterSorterCode()) {
+            DataTableFilterSorterDemo()
+        },
+        dataTableCard("paginationBehavior", "过滤后页面状态", "paginationBehaviorOnFilter 可控制筛选后回首页或保留当前页并夹到最后一页。", dataTablePaginationBehaviorCode()) {
+            DataTablePaginationBehaviorDemo()
+        },
+        dataTableCard("multipleSorter", "多列排序", "sorterPriority 支持多列排序，优先级越高越先比较。", dataTableMultipleSorterCode()) {
+            DataTableMultipleSorterDemo()
+        },
+        dataTableCard("customSorter", "自定义排序", "customNextSortOrder 可以定制排序状态切换顺序。", dataTableCustomSorterCode()) {
+            DataTableCustomSorterDemo()
+        },
+        dataTableCard("columnDraggable", "列宽拖拽", "resizable 列可以在表头拖动，minWidth 和 maxWidth 会限制宽度。", dataTableColumnDraggableCode()) {
+            DataTableColumnDraggableDemo(onPushMessage)
+        },
+        dataTableCard("selection", "选中行", "支持多选和受控 checkedRowKeys，禁用行不参与全选。", dataTableSelectionCode()) {
+            DataTableSelectionDemo(onPushMessage)
+        },
+        dataTableCard("selectSingle", "选中行（单选）", "selectionMode=Single 时选择列渲染单选按钮。", dataTableSelectSingleCode()) {
+            DataTableSelectSingleDemo()
+        },
+        dataTableCard("customSelect", "自定义选择项菜单", "选择列可以配置头部下拉菜单，快速选中当前页特定行。", dataTableCustomSelectCode()) {
+            DataTableCustomSelectDemo()
+        },
+        dataTableCard("groupHeader", "表头分组", "children 列会渲染为多层表头，父级表头按叶子列宽度跨列。", dataTableGroupHeaderCode()) {
+            DataTableGroupHeaderDemo()
+        },
+        dataTableCard("controlledPage", "受控的分页", "分页 page 和 pageSize 可以由外部状态接管。", dataTableControlledPageCode()) {
+            DataTableControlledPageDemo()
+        },
+        dataTableCard("controlledFilter", "受控的过滤器", "列 filterValues 与 onUpdateFilters 可以组合成受控过滤器。", dataTableControlledFilterCode()) {
+            DataTableControlledFilterDemo()
+        },
+        dataTableCard("controlledSorter", "受控排序", "sortOrderControlled 与 onUpdateSorter 组成受控排序，外部状态负责切换和清空。", dataTableControlledSorterCode()) {
+            DataTableControlledSorterDemo()
+        },
+        dataTableCard("controlledMultipleSorter", "受控多列排序", "多个受控排序列可以通过 onUpdateSorters 同步外部状态。", dataTableControlledMultipleSorterCode()) {
+            DataTableControlledMultipleSorterDemo()
+        },
+        dataTableCard("fixedHeader", "固定头部", "设置 maxHeight 后表头固定，表体独立滚动。", dataTableFixedHeaderCode()) {
+            DataTableFixedHeaderDemo()
+        },
+        dataTableCard("fixedHeaderColumn", "固定头部和列", "如果设定了固定列，需要同时设置 scrollX。", dataTableFixedHeaderColumnCode()) {
+            DataTableFixedHeaderColumnDemo()
+        },
+        dataTableCard("summary", "总结栏", "summary 根据当前展示数据生成汇总行。", dataTableSummaryCode()) {
+            DataTableSummaryDemo()
+        },
+        dataTableCard("ellipsis", "省略", "column.ellipsis 会在单元格内使用 NativeEllipsis。", dataTableEllipsisCode()) {
+            DataTableEllipsisDemo()
+        },
+        dataTableCard("ellipsisTooltip", "带提示的省略", "ellipsisTooltip 会在内容溢出时显示 tooltip。", dataTableEllipsisTooltipCode()) {
+            DataTableEllipsisTooltipDemo()
+        },
+        dataTableCard("expand", "可展开", "使用 expand 列渲染展开内容。", dataTableExpandCode()) {
+            DataTableExpandDemo()
+        },
+        dataTableCard("renderHeader", "自定义表头", "renderHeader 可组合 Tooltip、图标或自定义标题内容。", dataTableRenderHeaderCode()) {
+            DataTableRenderHeaderDemo()
+        },
+        dataTableCard("customStyle", "自定义样式", "rowProps 与 cellStyle 可以表达行背景和单元格文本样式。", dataTableCustomStyleCode()) {
+            DataTableCustomStyleDemo()
+        },
+        dataTableCard("ajaxUsage", "异步", "remote=true 时分页、筛选、排序由外部数据请求驱动。", dataTableAjaxUsageCode()) {
+            DataTableAjaxUsageDemo()
+        },
+        dataTableCard("virtual", "大量数据", "virtualScroll 用于大量行；与 Naive 一样，开启后 rowSpan 不生效。", dataTableVirtualCode()) {
+            DataTableVirtualDemo()
+        },
+        dataTableCard("virtualX", "大量数据（行和列）", "Compose 侧保留 virtualScrollX 参数，但横向虚拟列当前仍全量渲染。", dataTableVirtualXCode()) {
+            DataTableVirtualXDemo()
+        },
+        dataTableCard("customFilterMenu", "自定义图标", "可自定义筛选图标、筛选菜单、排序图标和展开图标。", dataTableCustomFilterMenuCode()) {
+            DataTableCustomFilterMenuDemo()
+        },
+        dataTableCard("tree", "树型数据", "children 函数和 tree 列可以展示层级数据，defaultExpandAll 默认展开。", dataTableTreeCode()) {
+            DataTableTreeDemo()
+        },
+        dataTableCard("flexHeight", "弹性高度", "Compose 侧用 Modifier.weight 与 maxHeight 表达弹性区域中的固定头列表格。", dataTableFlexHeightCode()) {
+            DataTableFlexHeightDemo()
+        },
+        dataTableCard("striped", "条纹", "striped=true 时表体使用斑马纹。", dataTableStripedCode()) {
+            DataTableStripedDemo()
+        },
+        dataTableCard("simpleEditable", "简单的可编辑表格", "render 中组合 NativeTextField 即可构建可编辑单元格。", dataTableEditableCode()) {
+            DataTableEditableDemo()
+        },
+        dataTableCard("switchableEditable", "可切换的可编辑表格", "在展示和编辑状态间切换，编辑完成后写回行数据。", dataTableSwitchableEditableCode()) {
+            DataTableSwitchableEditableDemo()
+        },
+        dataTableCard("contextMenu", "右键菜单", "rowProps 的 onContextMenu 可与 NativeDropdown 手动定位模式组合。", dataTableContextMenuCode()) {
+            DataTableContextMenuDemo(onPushMessage)
+        },
+        dataTableCard("asyncExpand", "异步展开树形数据", "onLoad 可以在展开时填充子节点数据。", dataTableAsyncExpandCode()) {
+            DataTableAsyncExpandDemo()
+        },
+        dataTableCard("renderCell", "自定义单元格", "renderCell 可统一处理没有列级 render 的空值展示。", dataTableRenderCellCode()) {
+            DataTableRenderCellDemo()
+        },
+        dataTableCard("exportCsv", "导出 CSV", "controller.downloadCsv() 在 Compose Desktop 返回 CSV 字符串，由调用方保存。", dataTableExportCsvCode()) {
+            DataTableExportCsvDemo(onPushMessage)
+        },
+        dataTableCard("controller", "命令式控制", "controller 暴露 filter、sort、page、scrollTo 和 downloadCsv，适合工具栏控制。", dataTableControllerCode()) {
+            DataTableControllerDemo(onPushMessage)
+        },
+        dataTableCard("theme", "主题覆盖", "通过 NativeComponentThemeOverrides.dataTable 覆盖表头、边框、hover 与加载色。", dataTableThemeCode()) {
+            DataTableThemeDemo()
+        },
     )
 
-    DocSection(title = "演示") {
-        DocCardColumn(initial = 2, chunkSize = 1, frameDelay = 4) {
-            listOf(
-                dataTableCard("basic", "基础用法", "使用列定义和数据直接渲染表格。", dataTableBasicCode()) {
-                    DataTableBasicDemo()
-                },
-                dataTableCard("empty", "空表格", "空数据使用 Empty，loading 会在表格内容上方显示遮罩。", dataTableEmptyCode()) {
-                    DataTableEmptyDemo()
-                },
-                dataTableCard("border", "无边框 & 无列分隔 & 无行分隔", "分别展示无外框、有列线和隐藏行分隔线的组合。", dataTableBorderCode()) {
-                    DataTableBorderDemo()
-                },
-                dataTableCard("size", "尺寸", "Small、Medium、Large 三种尺寸对齐 Naive UI。", dataTableSizeCode()) {
-                    DataTableSizeDemo()
-                },
-                dataTableCard("rowProps", "自定义行属性", "rowProps 在 Compose 中映射为行 Modifier、点击和右键回调。", dataTableRowPropsCode()) {
-                    DataTableRowPropsDemo(onPushMessage)
-                },
-                dataTableCard("mergeCell", "合并单元格", "通过 titleColSpan、colSpan 和 rowSpan 控制表头与单元格合并。", dataTableMergeCellCode()) {
-                    DataTableMergeCellDemo()
-                },
-                dataTableCard("filterSorter", "筛选与排序", "本地数据默认在组件内部完成筛选和排序；remote=true 时只发出状态。", dataTableFilterSorterCode()) {
-                    DataTableFilterSorterDemo()
-                },
-                dataTableCard("paginationBehavior", "过滤后页面状态", "paginationBehaviorOnFilter 可控制筛选后回首页或保留当前页并夹到最后一页。", dataTablePaginationBehaviorCode()) {
-                    DataTablePaginationBehaviorDemo()
-                },
-                dataTableCard("multipleSorter", "多列排序", "sorterPriority 支持多列排序，优先级越高越先比较。", dataTableMultipleSorterCode()) {
-                    DataTableMultipleSorterDemo()
-                },
-                dataTableCard("customSorter", "自定义排序", "customNextSortOrder 可以定制排序状态切换顺序。", dataTableCustomSorterCode()) {
-                    DataTableCustomSorterDemo()
-                },
-                dataTableCard("columnDraggable", "列宽拖拽", "resizable 列可以在表头拖动，minWidth 和 maxWidth 会限制宽度。", dataTableColumnDraggableCode()) {
-                    DataTableColumnDraggableDemo(onPushMessage)
-                },
-                dataTableCard("selection", "选中行", "支持多选和受控 checkedRowKeys，禁用行不参与全选。", dataTableSelectionCode()) {
-                    DataTableSelectionDemo(onPushMessage)
-                },
-                dataTableCard("selectSingle", "选中行（单选）", "selectionMode=Single 时选择列渲染单选按钮。", dataTableSelectSingleCode()) {
-                    DataTableSelectSingleDemo()
-                },
-                dataTableCard("customSelect", "自定义选择项菜单", "选择列可以配置头部下拉菜单，快速选中当前页特定行。", dataTableCustomSelectCode()) {
-                    DataTableCustomSelectDemo()
-                },
-                dataTableCard("groupHeader", "表头分组", "children 列会渲染为多层表头，父级表头按叶子列宽度跨列。", dataTableGroupHeaderCode()) {
-                    DataTableGroupHeaderDemo()
-                },
-                dataTableCard("controlledPage", "受控的分页", "分页 page 和 pageSize 可以由外部状态接管。", dataTableControlledPageCode()) {
-                    DataTableControlledPageDemo()
-                },
-                dataTableCard("controlledFilter", "受控的过滤器", "列 filterValues 与 onUpdateFilters 可以组合成受控过滤器。", dataTableControlledFilterCode()) {
-                    DataTableControlledFilterDemo()
-                },
-                dataTableCard("controlledSorter", "受控排序", "sortOrderControlled 与 onUpdateSorter 组成受控排序，外部状态负责切换和清空。", dataTableControlledSorterCode()) {
-                    DataTableControlledSorterDemo()
-                },
-                dataTableCard("controlledMultipleSorter", "受控多列排序", "多个受控排序列可以通过 onUpdateSorters 同步外部状态。", dataTableControlledMultipleSorterCode()) {
-                    DataTableControlledMultipleSorterDemo()
-                },
-                dataTableCard("fixedHeader", "固定头部", "设置 maxHeight 后表头固定，表体独立滚动。", dataTableFixedHeaderCode()) {
-                    DataTableFixedHeaderDemo()
-                },
-                dataTableCard("fixedHeaderColumn", "固定头部和列", "如果设定了固定列，需要同时设置 scrollX。", dataTableFixedHeaderColumnCode()) {
-                    DataTableFixedHeaderColumnDemo()
-                },
-                dataTableCard("summary", "总结栏", "summary 根据当前展示数据生成汇总行。", dataTableSummaryCode()) {
-                    DataTableSummaryDemo()
-                },
-                dataTableCard("ellipsis", "省略", "column.ellipsis 会在单元格内使用 NativeEllipsis。", dataTableEllipsisCode()) {
-                    DataTableEllipsisDemo()
-                },
-                dataTableCard("ellipsisTooltip", "带提示的省略", "ellipsisTooltip 会在内容溢出时显示 tooltip。", dataTableEllipsisTooltipCode()) {
-                    DataTableEllipsisTooltipDemo()
-                },
-                dataTableCard("expand", "可展开", "使用 expand 列渲染展开内容。", dataTableExpandCode()) {
-                    DataTableExpandDemo()
-                },
-                dataTableCard("renderHeader", "自定义表头", "renderHeader 可组合 Tooltip、图标或自定义标题内容。", dataTableRenderHeaderCode()) {
-                    DataTableRenderHeaderDemo()
-                },
-                dataTableCard("customStyle", "自定义样式", "rowProps 与 cellStyle 可以表达行背景和单元格文本样式。", dataTableCustomStyleCode()) {
-                    DataTableCustomStyleDemo()
-                },
-                dataTableCard("ajaxUsage", "异步", "remote=true 时分页、筛选、排序由外部数据请求驱动。", dataTableAjaxUsageCode()) {
-                    DataTableAjaxUsageDemo()
-                },
-                dataTableCard("virtual", "大量数据", "virtualScroll 用于大量行；与 Naive 一样，开启后 rowSpan 不生效。", dataTableVirtualCode()) {
-                    DataTableVirtualDemo()
-                },
-                dataTableCard("virtualX", "大量数据（行和列）", "Compose 侧保留 virtualScrollX 参数，但横向虚拟列当前仍全量渲染。", dataTableVirtualXCode()) {
-                    DataTableVirtualXDemo()
-                },
-                dataTableCard("customFilterMenu", "自定义图标", "可自定义筛选图标、筛选菜单、排序图标和展开图标。", dataTableCustomFilterMenuCode()) {
-                    DataTableCustomFilterMenuDemo()
-                },
-                dataTableCard("tree", "树型数据", "children 函数和 tree 列可以展示层级数据，defaultExpandAll 默认展开。", dataTableTreeCode()) {
-                    DataTableTreeDemo()
-                },
-                dataTableCard("flexHeight", "弹性高度", "Compose 侧用 Modifier.weight 与 maxHeight 表达弹性区域中的固定头列表格。", dataTableFlexHeightCode()) {
-                    DataTableFlexHeightDemo()
-                },
-                dataTableCard("striped", "条纹", "striped=true 时表体使用斑马纹。", dataTableStripedCode()) {
-                    DataTableStripedDemo()
-                },
-                dataTableCard("simpleEditable", "简单的可编辑表格", "render 中组合 NativeTextField 即可构建可编辑单元格。", dataTableEditableCode()) {
-                    DataTableEditableDemo()
-                },
-                dataTableCard("switchableEditable", "可切换的可编辑表格", "在展示和编辑状态间切换，编辑完成后写回行数据。", dataTableSwitchableEditableCode()) {
-                    DataTableSwitchableEditableDemo()
-                },
-                dataTableCard("contextMenu", "右键菜单", "rowProps 的 onContextMenu 可与 NativeDropdown 手动定位模式组合。", dataTableContextMenuCode()) {
-                    DataTableContextMenuDemo(onPushMessage)
-                },
-                dataTableCard("asyncExpand", "异步展开树形数据", "onLoad 可以在展开时填充子节点数据。", dataTableAsyncExpandCode()) {
-                    DataTableAsyncExpandDemo()
-                },
-                dataTableCard("renderCell", "自定义单元格", "renderCell 可统一处理没有列级 render 的空值展示。", dataTableRenderCellCode()) {
-                    DataTableRenderCellDemo()
-                },
-                dataTableCard("exportCsv", "导出 CSV", "controller.downloadCsv() 在 Compose Desktop 返回 CSV 字符串，由调用方保存。", dataTableExportCsvCode()) {
-                    DataTableExportCsvDemo(onPushMessage)
-                },
-                dataTableCard("controller", "命令式控制", "controller 暴露 filter、sort、page、scrollTo 和 downloadCsv，适合工具栏控制。", dataTableControllerCode()) {
-                    DataTableControllerDemo(onPushMessage)
-                },
-                dataTableCard("theme", "主题覆盖", "通过 NativeComponentThemeOverrides.dataTable 覆盖表头、边框、hover 与加载色。", dataTableThemeCode()) {
-                    DataTableThemeDemo()
-                },
+    DocLazyPage(
+        estimatedItemSize = 620.dp,
+        estimatedItemSizeForContentType = { contentType ->
+            when (contentType) {
+                "page-header" -> 104.dp
+                "demo-card-section-header" -> 56.dp
+                "demo-card" -> 660.dp
+                "api-section-large" -> 2800.dp
+                "api-section-medium" -> 1600.dp
+                else -> Dp.Unspecified
+            }
+        },
+        lazyCacheAhead = 1800.dp,
+        lazyCacheBehind = 900.dp,
+    ) {
+        item(key = "data-table.header", contentType = "page-header") {
+            DocPageHeader(
+                title = "数据表格 Data Table",
+                subtitle = "表格不只是把内容排成行列，还要能排序、筛选、选择和分页。",
             )
         }
-    }
 
+        demoCardsSection(
+            key = "data-table.demos",
+            title = "演示",
+            cards = demoCards,
+        )
+
+        item(key = "data-table.props", contentType = "api-section-large") {
+            DataTablePropsApiSection()
+        }
+
+        item(key = "data-table.usage", contentType = "api-section-medium") {
+            DataTableUsageApiSection()
+        }
+    }
+}
+
+@Composable
+private fun DataTablePropsApiSection() {
     DocApiSection(
         title = "DataTable Props",
         titleKey = dataTableApiSectionKey("props"),
@@ -458,7 +490,10 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             dataTableApiRow("props", "onRowClick", "onRowClick", "(T) -> Unit", "null", "点击数据行时触发。"),
         ),
     )
+}
 
+@Composable
+private fun DataTableUsageApiSection() {
     DocApiSection(
         title = "Column / Pagination / Methods / Differences",
         titleKey = dataTableApiSectionKey("usage"),

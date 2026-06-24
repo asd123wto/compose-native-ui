@@ -1,26 +1,12 @@
 package xyz.labmem.nativeui.demo
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,31 +18,8 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.demo.generated.resources.Res
 import try_compose_desktop.demo.generated.resources.dropdown_render_avatar
-import xyz.labmem.nativeui.components.NativeButton
-import xyz.labmem.nativeui.components.NativeButtonLevel
-import xyz.labmem.nativeui.components.NativeButtonType
-import xyz.labmem.nativeui.components.NativeCollapseTransition
-import xyz.labmem.nativeui.components.NativeDiscreteHost
-import xyz.labmem.nativeui.components.NativeElement
-import xyz.labmem.nativeui.components.NativeGlobalStyle
-import xyz.labmem.nativeui.components.NativeScrollbar
-import xyz.labmem.nativeui.components.NativeScrollbarTrigger
-import xyz.labmem.nativeui.components.NativeScrollbarXPlacement
-import xyz.labmem.nativeui.components.NativeScrollbarYPlacement
-import xyz.labmem.nativeui.components.NativeSpace
-import xyz.labmem.nativeui.components.NativeSwitch
-import xyz.labmem.nativeui.components.NativeVirtualList
-import xyz.labmem.nativeui.components.rememberNativeDiscreteApi
-import xyz.labmem.nativeui.components.rememberNativeVirtualListState
-import xyz.labmem.nativeui.theme.NativeConfig
-import xyz.labmem.nativeui.theme.NativeComponentThemeOverrides
-import xyz.labmem.nativeui.theme.NativeConfigProvider
-import xyz.labmem.nativeui.theme.NativeDarkPalette
-import xyz.labmem.nativeui.theme.NativeMetricsOverrides
-import xyz.labmem.nativeui.theme.NativeLightPalette
-import xyz.labmem.nativeui.theme.NativePaletteOverrides
-import xyz.labmem.nativeui.theme.NativeThemeDefaults
-import xyz.labmem.nativeui.theme.NativeThemeOverrides
+import xyz.labmem.nativeui.components.*
+import xyz.labmem.nativeui.theme.*
 
 @Composable
 fun ElementPageAdvanced() {
@@ -975,6 +938,11 @@ fun ScrollbarPageAdvanced() {
                     DocApiRow("onScroll", "((top: Int, left: Int) -> Unit)?", "null", "滚动的回调"),
                     DocApiRow("state.scrollTo", "(top: Int?, left: Int?) -> Unit", "-", "滚动内容"),
                     DocApiRow("state.scrollBy", "(top: Int, left: Int) -> Unit", "-", "滚动特定距离"),
+                    DocApiRow("NativeLazyScrollbar", "Composable", "-", "LazyColumn 版本的滚动容器，用于重型文档页和虚拟内容。"),
+                    DocApiRow("estimatedItemSize", "Dp", "Dp.Unspecified", "Lazy 版本的稳定项目高度估算；动态高度页面可传入它来避免滚动条长度随可见项变化。"),
+                    DocApiRow("estimatedItemSizeForContentType", "(Any?) -> Dp", "Dp.Unspecified", "按 Lazy item contentType 提供高度估算；适合文档页这种 header、demo 卡片、API 区块高度差异很大的列表。"),
+                    DocApiRow("itemContentType", "(index: Int) -> Any?", "null", "为未测量的 Lazy item 提供 contentType，让滚动条在首屏就能更接近完整内容高度。"),
+                    DocApiRow("liveScrollOnThumbDrag", "Boolean", "true", "是否在拖动 Lazy 滚动条拇指时实时滚动内容；重型文档页可关闭，拖动更顺滑，释放时再定位。"),
                 ),
             )
         }

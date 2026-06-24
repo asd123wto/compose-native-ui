@@ -1,9 +1,12 @@
 package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
@@ -62,36 +65,101 @@ class DocLazyPageScope {
         contentType: Any? = null,
         content: @Composable () -> Unit,
     ) {
-        items += DocLazyPageItem(key = key, content = content)
+        items += DocLazyPageItem(key = key, contentType = contentType, content = content)
     }
 }
 
 internal data class DocLazyPageItem(
     val key: Any?,
+    val contentType: Any?,
     val content: @Composable () -> Unit,
 )
 
 @Composable
-fun DocLazyPage(content: DocLazyPageScope.() -> Unit) {
+@OptIn(ExperimentalFoundationApi::class)
+fun DocLazyPage(
+    estimatedItemSize: Dp = Dp.Unspecified,
+    estimatedItemSizeForContentType: (Any?) -> Dp = { Dp.Unspecified },
+    lazyCacheAhead: Dp = 0.dp,
+    lazyCacheBehind: Dp = 0.dp,
+    liveScrollOnThumbDrag: Boolean = false,
+    content: DocLazyPageScope.() -> Unit,
+) {
     val pageItems = DocLazyPageScope().apply(content).items
-    NativeScrollbar(
+    val listState = if (lazyCacheAhead > 0.dp || lazyCacheBehind > 0.dp) {
+        rememberLazyListState(
+            cacheWindow = LazyLayoutCacheWindow(
+                ahead = lazyCacheAhead.coerceAtLeast(0.dp),
+                behind = lazyCacheBehind.coerceAtLeast(0.dp),
+            ),
+        )
+    } else {
+        rememberLazyListState()
+    }
+    NativeLazyScrollbar(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        estimatedItemSize = estimatedItemSize,
+        estimatedItemSizeForContentType = estimatedItemSizeForContentType,
+        itemContentType = { index -> pageItems[index].contentType ?: "doc-lazy-page-item" },
+        liveScrollOnThumbDrag = liveScrollOnThumbDrag,
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            pageItems.forEach { item ->
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-                    if (item.key != null) {
-                        androidx.compose.runtime.key(item.key) {
-                            item.content()
-                        }
-                    } else {
-                        item.content()
-                    }
+        items(
+            count = pageItems.size,
+            key = { index -> pageItems[index].key ?: "doc-lazy-page-item-$index" },
+            contentType = { index -> pageItems[index].contentType ?: "doc-lazy-page-item" },
+        ) { index ->
+            val item = pageItems[index]
+            if (item.key != null) {
+                androidx.compose.runtime.key(item.key) {
+                    item.content()
                 }
+            } else {
+                item.content()
             }
+        }
+    }
+}
+
+fun DocLazyPageScope.demoCardsSection(
+    key: Any,
+    title: String,
+    subtitle: String? = null,
+    cards: List<DocDemoCardSpec>,
+) {
+    item(key = "$key.header", contentType = "demo-card-section-header") {
+        DocLazySectionHeader(title = title, subtitle = subtitle)
+    }
+    cards.forEachIndexed { index, spec ->
+        item(
+            key = "$key.card.${spec.titleKey ?: spec.title}.$index",
+            contentType = "demo-card",
+        ) {
+            DocDemoCard(spec)
+        }
+    }
+}
+
+@Composable
+private fun DocLazySectionHeader(title: String, subtitle: String?) {
+    val palette = NativeThemeDefaults.palette
+    NativeSurface(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = demoText(title),
+            color = palette.text,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        if (subtitle != null) {
+            Text(
+                text = demoText(subtitle),
+                color = palette.textMuted,
+                fontSize = 13.sp,
+                lineHeight = 21.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }

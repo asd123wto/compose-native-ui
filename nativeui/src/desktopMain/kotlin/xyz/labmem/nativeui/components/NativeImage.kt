@@ -2,52 +2,19 @@
 
 package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.*
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,26 +23,11 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.onPointerEvent
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -83,13 +35,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,22 +43,11 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.skia.Data
-import org.jetbrains.skia.Image as SkiaImage
-import org.jetbrains.skia.Rect as SkiaRect
 import org.jetbrains.skia.Surface
 import org.jetbrains.skia.svg.SVGDOM
 import org.jetbrains.skia.svg.SVGLength
 import org.jetbrains.skia.svg.SVGLengthUnit
-import try_compose_desktop.generated.resources.Res
-import try_compose_desktop.generated.resources.image_toolbar_close
-import try_compose_desktop.generated.resources.image_toolbar_download
-import try_compose_desktop.generated.resources.image_toolbar_next
-import try_compose_desktop.generated.resources.image_toolbar_prev
-import try_compose_desktop.generated.resources.image_toolbar_resize_small
-import try_compose_desktop.generated.resources.image_toolbar_rotate_clockwise
-import try_compose_desktop.generated.resources.image_toolbar_rotate_counterclockwise
-import try_compose_desktop.generated.resources.image_toolbar_zoom_in
-import try_compose_desktop.generated.resources.image_toolbar_zoom_out
+import try_compose_desktop.generated.resources.*
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import java.awt.Cursor
 import java.awt.FileDialog
@@ -126,6 +61,9 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.math.min
 import kotlin.math.roundToInt
+import androidx.compose.ui.geometry.Rect as ComposeRect
+import org.jetbrains.skia.Image as SkiaImage
+import org.jetbrains.skia.Rect as SkiaRect
 
 private val NativeImageEaseInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private val NativeImageEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
@@ -196,7 +134,13 @@ private data class NativeImageGroupContext(
 private val LocalNativeImageGroupContext = staticCompositionLocalOf<NativeImageGroupContext?> { null }
 
 internal val LocalNativeLazyViewportBounds = staticCompositionLocalOf<ComposeRect?> { null }
-internal val LocalNativeLazyScrollSignal = staticCompositionLocalOf { 0 }
+
+@Stable
+internal class NativeLazyScrollSignalHolder(initialValue: Int = 0) {
+    var value by mutableIntStateOf(initialValue)
+}
+
+internal val LocalNativeLazyScrollSignal = staticCompositionLocalOf { NativeLazyScrollSignalHolder() }
 
 @Composable
 fun NativeImage(
@@ -310,7 +254,7 @@ private fun NativeImageImpl(
         )
     }
     val lazyViewportBounds = LocalNativeLazyViewportBounds.current ?: windowBounds
-    val lazyScrollSignal = LocalNativeLazyScrollSignal.current
+    val lazyScrollSignal = LocalNativeLazyScrollSignal.current.value
     val imageId = remember { "native-image-${NativeImageIdCounter.incrementAndGet()}" }
     var showPreview by remember { mutableStateOf(false) }
     var lazyReady by remember(src, lazy) { mutableStateOf(!lazy) }

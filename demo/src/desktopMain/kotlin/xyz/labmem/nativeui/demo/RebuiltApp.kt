@@ -979,7 +979,8 @@ private fun isLazyDocPage(pageKey: String): Boolean {
             pageKey == PAGE_TREE_SELECT ||
             pageKey == PAGE_UPLOAD ||
             pageKey == PAGE_DYNAMIC_INPUT ||
-            pageKey == PAGE_INPUT_OTP
+            pageKey == PAGE_INPUT_OTP ||
+            pageKey == PAGE_DATA_TABLE
 }
 
 @Composable
