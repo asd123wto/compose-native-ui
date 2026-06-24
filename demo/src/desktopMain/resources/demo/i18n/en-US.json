@@ -4455,6 +4455,137 @@
         "marqueeContent": "The test environment is down again."
       }
     },
+    "popover": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "trigger": {
+          "title": "Trigger",
+          "description": "Supports hover, click, focus and manual triggers."
+        },
+        "delay": {
+          "title": "Delay",
+          "description": "delayMillis and durationMillis only affect hover trigger."
+        },
+        "noArrow": {
+          "title": "No Arrow",
+          "description": "showArrow = false hides the arrow and uses a smaller gap."
+        },
+        "event": {
+          "title": "Event",
+          "description": "onUpdateShow fires when visibility changes."
+        },
+        "placement": {
+          "title": "Placement",
+          "description": "Twelve placements plus overlap over the trigger."
+        },
+        "raw": {
+          "title": "Raw Content",
+          "description": "raw mode does not add default background, radius or padding."
+        },
+        "style": {
+          "title": "Style",
+          "description": "Width, max width, max height, scrolling and padding can be combined."
+        },
+        "triggerWidth": {
+          "title": "Trigger Width",
+          "description": "widthMode = Trigger makes the panel match the trigger width."
+        },
+        "manualPosition": {
+          "title": "Manual Position",
+          "description": "When x and y are both set, window coordinates are used with trigger = Manual."
+        },
+        "slots": {
+          "title": "Slots",
+          "description": "header and footer automatically render divider lines."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Override Popover tokens through NativeComponentThemeOverrides.popover."
+        }
+      },
+      "apiSections": {
+        "props": "NativePopover Props",
+        "usage": "Slots / Methods / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "String convenience overload; use the popover slot for complex content.",
+          "show": "Controlled visibility. null uses internal state.",
+          "defaultShow": "Initial visibility in uncontrolled mode.",
+          "trigger": "Hover / Click / Focus / Manual.",
+          "placement": "Supports top / right / bottom / left and start/end, twelve placements in total.",
+          "showArrow": "Whether to show the arrow; overlap=true hides it automatically.",
+          "raw": "Does not add default background, radius, text style or padding.",
+          "overlap": "Makes the panel overlap the trigger and hides the arrow.",
+          "arrowPointToCenter": "For start/end placements, approximately points the arrow to the trigger center.",
+          "delayMillis": "Hover open delay in milliseconds.",
+          "durationMillis": "Hover close delay in milliseconds.",
+          "keepAliveOnHover": "Keeps the panel visible when the pointer enters it in hover mode.",
+          "flip": "Whether to flip to the opposite side when there is not enough space.",
+          "animated": "Whether to use fade + scale popup animation.",
+          "width": "Explicit panel width.",
+          "widthMode": "Trigger makes the panel match the trigger width.",
+          "minMax": "Panel size constraints; scrollable defaults to a 240.dp max height.",
+          "padding": "Overrides the default 8.dp x 14.dp padding, corresponding to content/header/footer style.",
+          "scrollable": "Uses NativeScrollbar for content scrolling.",
+          "manualPosition": "When both are set, window pixel coordinates are used for manual positioning.",
+          "disabled": "Disables triggering and hides the panel.",
+          "modifier": "Layout modifier on the trigger wrapper."
+        },
+        "events": {
+          "onUpdateShow": "Visibility update callback, corresponding to on-update:show.",
+          "onClickOutside": "Called when clicking outside; Click trigger closes on outside click by default."
+        },
+        "usage": {
+          "triggerSlot": "Trigger content, corresponding to Naive UI trigger slot.",
+          "defaultSlot": "Default popup content.",
+          "headerFooter": "Panel header and footer; divider lines are rendered automatically.",
+          "controller": "setShow only updates uncontrolled internal state; syncPosition requests position refresh.",
+          "tokens": "Override color, text color, divider, radius, font size, padding, spacing and arrow size.",
+          "dom": "Naive class/style/to/z-index/displayDirective map to Compose modifier, size parameters, Popup layer and theme overrides; same-name fake props are not exposed.",
+          "placement": "Compose calculates position with PopupPositionProvider; manual positioning uses window pixels instead of browser clientX/clientY."
+        }
+      },
+      "samples": {
+        "garden": "Maybe you don't want to know what your garden looks like",
+        "hover": "Hover",
+        "hoverIgnoreBody": "Hover (ignore body)",
+        "click": "Click",
+        "focus": "Focus",
+        "manual": "Manual",
+        "california": "I wish they all could be California girls",
+        "californiaZh": "I wish they all could be California girls",
+        "delayContent": "Lately did you ever feel the pain In the morning rain as it soaks it to the bone",
+        "delayButton": "Delay 500ms, duration 500ms",
+        "noArrowContent": "No arrow makes it a rectangle.",
+        "overlap": "Overlap trigger",
+        "ah": "Ah!",
+        "rawContent": "Who kicks a hole in the sky so the heaven cry over me.",
+        "longStrip": "It looks like a long strip.",
+        "width500": "Width 500px",
+        "maxWidthContent": "When content length is uncertain, a max width often looks better.",
+        "maxWidth100": "Max width 100px",
+        "maxHeight240": "Max height 240px",
+        "scrollNoPadding": "Scrollable & no padding",
+        "headerNoPadding": "Header & no padding",
+        "noPadding": "No padding",
+        "anything": "You can put anything here.",
+        "dividerBelow": "The divider is below",
+        "dividerAbove": "The divider is above",
+        "longPoem": "Unemployed actors, stolen cables\nShared prosperity, shared fear\nPajamas from the East flood the streets\nNoisy streets, public silence\nEmergency cable replacement, circular wanted order\nEmergency cable replacement, circular wanted order\nMy forehead burns with a strange fever\nI drift between light and dark\nDangerous messages, nature hides away\nThere is a forest in the west suburbs\nThere is a forest in the west suburbs",
+        "triggerWidthContent": "This old town don't smell too pretty and I can feel the warning signs running around my mind",
+        "leaveCity": "I would like to leave this city",
+        "awesome": "Awesome!",
+        "content": "Content",
+        "slotButton": "This API exists because divider lines are hard to write",
+        "customTheme": "Custom Theme",
+        "themeContent": "Popover tokens follow the local ConfigProvider.",
+        "themeButton": "Open Popover"
+      }
+    },
     "collapse": {
       "demos": {
         "basic": {
@@ -5916,6 +6047,10 @@
           "suffix": "Ends at item {endIndex}",
           "perPage": "per page"
         }
+      },
+      "popover": {
+        "title": "Popover",
+        "subtitle": "Popover displays hidden information around content. Prefer Tooltip for basic text-only tips."
       }
     },
     "overview": {

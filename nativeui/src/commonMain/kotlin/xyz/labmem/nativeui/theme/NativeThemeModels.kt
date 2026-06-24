@@ -396,6 +396,23 @@ data class NativeDialogTokens(
 )
 
 @Immutable
+data class NativePopoverTokens(
+    val color: Color,
+    val textColor: Color,
+    val dividerColor: Color,
+    val boxShadow: Color,
+    val borderRadius: Dp,
+    val fontSize: TextUnit,
+    val paddingHorizontal: Dp,
+    val paddingVertical: Dp,
+    val space: Dp,
+    val spaceArrow: Dp,
+    val arrowHeight: Dp,
+    val arrowOffset: Dp,
+    val arrowOffsetVertical: Dp,
+)
+
+@Immutable
 data class NativeSplitTokens(
     val resizeTriggerColor: Color,
     val resizeTriggerColorHover: Color,
@@ -957,6 +974,7 @@ data class NativeSemanticTokens(
     val message: NativeMessageTokens,
     val notification: NativeNotificationTokens,
     val dialog: NativeDialogTokens,
+    val popover: NativePopoverTokens,
     val split: NativeSplitTokens,
     val tree: NativeTreeTokens,
     val transfer: NativeTransferTokens,

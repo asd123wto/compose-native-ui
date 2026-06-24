@@ -673,6 +673,24 @@ internal fun buildDialogTokens(palette: NativePalette): NativeDialogTokens {
     )
 }
 
+internal fun buildPopoverTokens(palette: NativePalette): NativePopoverTokens {
+    return NativePopoverTokens(
+        color = if (palette.isDark) Color(0xFF48484E) else Color(0xFFFFFFFF),
+        textColor = palette.textMuted,
+        dividerColor = if (palette.isDark) Color(0x2BFFFFFF) else Color(0xFFEFEFF5),
+        boxShadow = Color.Black.copy(alpha = if (palette.isDark) 0.56f else 0.34f),
+        borderRadius = 3.dp,
+        fontSize = 14.sp,
+        paddingHorizontal = 14.dp,
+        paddingVertical = 8.dp,
+        space = 6.dp,
+        spaceArrow = 10.dp,
+        arrowHeight = 6.dp,
+        arrowOffset = 10.dp,
+        arrowOffsetVertical = 10.dp,
+    )
+}
+
 internal fun buildSplitTokens(palette: NativePalette): NativeSplitTokens {
     return NativeSplitTokens(
         resizeTriggerColor = if (palette.isDark) {
@@ -1314,6 +1332,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         message = buildMessageTokens(palette),
         notification = buildNotificationTokens(palette),
         dialog = buildDialogTokens(palette),
+        popover = buildPopoverTokens(palette),
         split = buildSplitTokens(palette),
         tree = buildTreeTokens(palette),
         transfer = buildTransferTokens(palette),

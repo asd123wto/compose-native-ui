@@ -1,13 +1,7 @@
 package xyz.labmem.nativeui.components
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.unit.IntOffset
@@ -49,6 +43,23 @@ internal fun nativePopupTransformOrigin(placement: NativePopupPlacement): Transf
         NativePopupPlacement.LeftStart -> TransformOrigin(1f, 0f)
         NativePopupPlacement.Left -> TransformOrigin(1f, 0.5f)
         NativePopupPlacement.LeftEnd -> TransformOrigin(1f, 1f)
+    }
+}
+
+internal fun nativePopupOverlapTransformOrigin(placement: NativePopupPlacement): TransformOrigin {
+    return when (placement) {
+        NativePopupPlacement.BottomStart -> TransformOrigin(0f, 1f)
+        NativePopupPlacement.Bottom -> TransformOrigin(0.5f, 1f)
+        NativePopupPlacement.BottomEnd -> TransformOrigin(1f, 1f)
+        NativePopupPlacement.TopStart -> TransformOrigin(0f, 0f)
+        NativePopupPlacement.Top -> TransformOrigin(0.5f, 0f)
+        NativePopupPlacement.TopEnd -> TransformOrigin(1f, 0f)
+        NativePopupPlacement.RightStart -> TransformOrigin(1f, 0f)
+        NativePopupPlacement.Right -> TransformOrigin(1f, 0.5f)
+        NativePopupPlacement.RightEnd -> TransformOrigin(1f, 1f)
+        NativePopupPlacement.LeftStart -> TransformOrigin(0f, 0f)
+        NativePopupPlacement.Left -> TransformOrigin(0f, 0.5f)
+        NativePopupPlacement.LeftEnd -> TransformOrigin(0f, 1f)
     }
 }
 
@@ -113,6 +124,9 @@ internal class NativeFollowerPositionProvider(
     private val anchorRect: IntRect? = null,
     private val absoluteAnchorBounds: IntRect? = null,
     private val visualStartOffsetPx: Int = 0,
+    private val contentInsetPx: Int = 0,
+    private val overlap: Boolean = false,
+    private val flip: Boolean = true,
     private val onResolvedPlacement: ((NativePopupPlacement) -> Unit)? = null,
 ) : PopupPositionProvider {
     override fun calculatePosition(
@@ -130,44 +144,67 @@ internal class NativeFollowerPositionProvider(
             )
         } ?: anchorBounds
 
+        val visualContentSize = IntSize(
+            width = (popupContentSize.width - contentInsetPx * 2).coerceAtLeast(1),
+            height = (popupContentSize.height - contentInsetPx * 2).coerceAtLeast(1),
+        )
+        val effectiveFlip = flip && !overlap
         val preferredX = when (placement) {
             NativePopupPlacement.TopStart,
             NativePopupPlacement.BottomStart -> baseAnchor.left + visualStartOffsetPx
             NativePopupPlacement.Top,
-            NativePopupPlacement.Bottom -> baseAnchor.left + (baseAnchor.width - popupContentSize.width) / 2
+            NativePopupPlacement.Bottom -> baseAnchor.left + (baseAnchor.width - visualContentSize.width) / 2
             NativePopupPlacement.TopEnd,
-            NativePopupPlacement.BottomEnd -> baseAnchor.right - popupContentSize.width - visualStartOffsetPx
+            NativePopupPlacement.BottomEnd -> baseAnchor.right - visualContentSize.width - visualStartOffsetPx
             NativePopupPlacement.RightStart,
             NativePopupPlacement.Right,
-            NativePopupPlacement.RightEnd -> baseAnchor.right + gapPx
+            NativePopupPlacement.RightEnd -> if (overlap) {
+                baseAnchor.right - visualContentSize.width
+            } else {
+                baseAnchor.right + gapPx
+            }
             NativePopupPlacement.LeftStart,
             NativePopupPlacement.Left,
-            NativePopupPlacement.LeftEnd -> baseAnchor.left - popupContentSize.width - gapPx
-        } + offset.xPx
+            NativePopupPlacement.LeftEnd -> if (overlap) {
+                baseAnchor.left
+            } else {
+                baseAnchor.left - visualContentSize.width - gapPx
+            }
+        } + offset.xPx - contentInsetPx
 
         val preferredY = when (placement) {
             NativePopupPlacement.TopStart,
             NativePopupPlacement.Top,
-            NativePopupPlacement.TopEnd -> baseAnchor.top - popupContentSize.height - gapPx
+            NativePopupPlacement.TopEnd -> if (overlap) {
+                baseAnchor.top
+            } else {
+                baseAnchor.top - visualContentSize.height - gapPx
+            }
             NativePopupPlacement.BottomStart,
             NativePopupPlacement.Bottom,
-            NativePopupPlacement.BottomEnd -> baseAnchor.bottom + gapPx
+            NativePopupPlacement.BottomEnd -> if (overlap) {
+                baseAnchor.bottom - visualContentSize.height
+            } else {
+                baseAnchor.bottom + gapPx
+            }
             NativePopupPlacement.LeftStart,
             NativePopupPlacement.RightStart -> baseAnchor.top
             NativePopupPlacement.Left,
-            NativePopupPlacement.Right -> baseAnchor.top + (baseAnchor.height - popupContentSize.height) / 2
+            NativePopupPlacement.Right -> baseAnchor.top + (baseAnchor.height - visualContentSize.height) / 2
             NativePopupPlacement.LeftEnd,
-            NativePopupPlacement.RightEnd -> baseAnchor.bottom - popupContentSize.height
-        } + offset.yPx
+            NativePopupPlacement.RightEnd -> baseAnchor.bottom - visualContentSize.height
+        } + offset.yPx - contentInsetPx
 
         val flippedX = when {
-            nativePopupPlacementIsLeft(placement) -> baseAnchor.right + gapPx + offset.xPx
-            nativePopupPlacementIsRight(placement) -> baseAnchor.left - popupContentSize.width - gapPx + offset.xPx
+            nativePopupPlacementIsLeft(placement) -> baseAnchor.right + gapPx + offset.xPx - contentInsetPx
+            nativePopupPlacementIsRight(placement) ->
+                baseAnchor.left - visualContentSize.width - gapPx + offset.xPx - contentInsetPx
             else -> preferredX
         }
         val flippedY = when {
-            nativePopupPlacementIsTop(placement) -> baseAnchor.bottom + gapPx + offset.yPx
-            nativePopupPlacementIsBottom(placement) -> baseAnchor.top - popupContentSize.height - gapPx + offset.yPx
+            nativePopupPlacementIsTop(placement) -> baseAnchor.bottom + gapPx + offset.yPx - contentInsetPx
+            nativePopupPlacementIsBottom(placement) ->
+                baseAnchor.top - visualContentSize.height - gapPx + offset.yPx - contentInsetPx
             else -> preferredY
         }
 
@@ -175,12 +212,12 @@ internal class NativeFollowerPositionProvider(
             preferredX + popupContentSize.width <= windowSize.width - marginPx
         val verticalFits = preferredY >= marginPx &&
             preferredY + popupContentSize.height <= windowSize.height - marginPx
-        val x = if (horizontalFits) preferredX else flippedX
-        val y = if (verticalFits) preferredY else flippedY
+        val x = if (effectiveFlip && !horizontalFits) flippedX else preferredX
+        val y = if (effectiveFlip && !verticalFits) flippedY else preferredY
         val resolvedPlacement = when {
-            (nativePopupPlacementIsLeft(placement) || nativePopupPlacementIsRight(placement)) && !horizontalFits ->
+            effectiveFlip && (nativePopupPlacementIsLeft(placement) || nativePopupPlacementIsRight(placement)) && !horizontalFits ->
                 nativePopupPlacementFlippedHorizontally(placement)
-            (nativePopupPlacementIsTop(placement) || nativePopupPlacementIsBottom(placement)) && !verticalFits ->
+            effectiveFlip && (nativePopupPlacementIsTop(placement) || nativePopupPlacementIsBottom(placement)) && !verticalFits ->
                 nativePopupPlacementFlippedVertically(placement)
             else -> placement
         }

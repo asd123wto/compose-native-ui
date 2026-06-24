@@ -466,6 +466,137 @@
         "marqueeContent": "测试环境又挂了。"
       }
     },
+    "popover": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "trigger": {
+          "title": "触发方式",
+          "description": "支持 hover、click、focus 与 manual。"
+        },
+        "delay": {
+          "title": "延迟",
+          "description": "delayMillis 与 durationMillis 只影响 hover 触发方式。"
+        },
+        "noArrow": {
+          "title": "不要箭头",
+          "description": "showArrow = false 会隐藏箭头并使用较小间距。"
+        },
+        "event": {
+          "title": "事件",
+          "description": "onUpdateShow 在显隐状态变化时触发。"
+        },
+        "placement": {
+          "title": "位置",
+          "description": "12 个方向与 overlap 覆盖触发元素。"
+        },
+        "raw": {
+          "title": "不用基础样式",
+          "description": "raw 模式不添加默认背景、圆角与 padding。"
+        },
+        "style": {
+          "title": "样式",
+          "description": "宽度、最大宽度、最大高度、滚动与 padding 可组合使用。"
+        },
+        "triggerWidth": {
+          "title": "使用触发元素的宽度",
+          "description": "widthMode = Trigger 让弹层宽度跟随触发元素。"
+        },
+        "manualPosition": {
+          "title": "手动定位",
+          "description": "x 与 y 同时设置时使用窗口坐标定位，通常配合 trigger = Manual。"
+        },
+        "slots": {
+          "title": "插槽",
+          "description": "header 与 footer 会自动带分割线。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.popover 覆盖 Popover token。"
+        }
+      },
+      "apiSections": {
+        "props": "NativePopover 属性",
+        "usage": "Slots / Methods / 主题 / 差异"
+      },
+      "api": {
+        "props": {
+          "text": "字符串便利用法；复杂内容使用 popover slot。",
+          "show": "受控显示状态；null 时使用内部状态。",
+          "defaultShow": "非受控模式下的初始显示状态。",
+          "trigger": "Hover / Click / Focus / Manual。",
+          "placement": "支持 top / right / bottom / left 及 start/end 12 个方向。",
+          "showArrow": "是否显示箭头；overlap=true 时会自动隐藏。",
+          "raw": "不添加默认背景、圆角、文本样式和 padding。",
+          "overlap": "弹层覆盖触发元素；同时隐藏箭头。",
+          "arrowPointToCenter": "start/end 方向时让箭头近似指向触发元素中心。",
+          "delayMillis": "hover 打开延迟，单位毫秒。",
+          "durationMillis": "hover 离开后关闭延迟，单位毫秒。",
+          "keepAliveOnHover": "hover 模式下鼠标移入弹层是否保持显示。",
+          "flip": "空间不足时是否翻转到相反方向。",
+          "animated": "是否启用 fade + scale 弹出动画。",
+          "width": "显式弹层宽度。",
+          "widthMode": "Trigger 时弹层宽度跟随触发元素。",
+          "minMax": "弹层尺寸约束；scrollable 默认最大高度 240.dp。",
+          "padding": "覆盖默认 8.dp x 14.dp padding，对应 content/header/footer style。",
+          "scrollable": "内容使用 NativeScrollbar 滚动。",
+          "manualPosition": "同时设置时使用窗口像素坐标手动定位。",
+          "disabled": "禁用触发并隐藏弹层。",
+          "modifier": "触发器外层布局修饰符。"
+        },
+        "events": {
+          "onUpdateShow": "显示状态变化回调，对应 on-update:show。",
+          "onClickOutside": "点击外部时触发；Click trigger 默认点击外部关闭。"
+        },
+        "usage": {
+          "triggerSlot": "触发弹出信息的内容，对应 Naive trigger slot。",
+          "defaultSlot": "弹出的默认内容。",
+          "headerFooter": "弹层头部与底部内容，会自动渲染分割线。",
+          "controller": "setShow 只更新非受控内部状态；syncPosition 触发定位刷新。",
+          "tokens": "可覆盖颜色、文字色、分割线、圆角、字号、padding、间距与箭头尺寸。",
+          "dom": "Naive 的 class/style/to/z-index/displayDirective 由 Compose 的 modifier、尺寸参数、Popup 层和主题覆盖替代，不暴露同名假参数。",
+          "placement": "Compose 侧基于 PopupPositionProvider 计算位置；手动定位使用窗口像素坐标而非浏览器 clientX/clientY。"
+        }
+      },
+      "samples": {
+        "garden": "或许不想知道你的花园长得咋样",
+        "hover": "悬浮",
+        "hoverIgnoreBody": "悬浮（忽略主体）",
+        "click": "点击",
+        "focus": "聚焦",
+        "manual": "手动",
+        "california": "I wish they all could be California girls",
+        "californiaZh": "我希望她们都是加州女孩",
+        "delayContent": "Lately did you ever feel the pain In the morning rain as it soaks it to the bone",
+        "delayButton": "延迟 500ms, 持续 500ms",
+        "noArrowContent": "没有箭头就是矩形了",
+        "overlap": "覆盖触发元素",
+        "ah": "啊！",
+        "rawContent": "Who kicks a hole in the sky so the heaven cry over me.",
+        "longStrip": "长得像根条一样",
+        "width500": "宽度 500px",
+        "maxWidthContent": "内容长度不确定的时候，设置最大宽度可能更好看",
+        "maxWidth100": "最大宽度 100px",
+        "maxHeight240": "最大高度 240px",
+        "scrollNoPadding": "可滚动 & 无 padding",
+        "headerNoPadding": "有 header & 无 padding",
+        "noPadding": "没有 padding",
+        "anything": "你可以随便放点什么",
+        "dividerBelow": "下面就是分割线",
+        "dividerAbove": "上面就是分割线",
+        "longPoem": "演员失业 电缆失窃\n共享富裕 共享恐惧\n东方睡衣 涌上街头\n街头嘈杂 公共聋哑\n紧急换电缆 循环追捕令\n紧急换电缆 循环追捕令\n我有迷魂 额头滚烫\n我有迷魂 人间明暗\n危险消息 自然躲避\n西郊有密林 助君出重围\n西郊有密林 助君出重围",
+        "triggerWidthContent": "This old town don't smell too pretty and I can feel the warning signs running around my mind",
+        "leaveCity": "I would like to leave this city",
+        "awesome": "厉害！",
+        "content": "内容",
+        "slotButton": "提供这个接口是因为分割线不好写",
+        "customTheme": "自定义主题",
+        "themeContent": "Popover token 会跟随局部 ConfigProvider。",
+        "themeButton": "打开 Popover"
+      }
+    },
     "collapse": {
       "demos": {
         "basic": {
@@ -1927,6 +2058,10 @@
           "suffix": "从第 {endIndex} 项结束",
           "perPage": "每页"
         }
+      },
+      "popover": {
+        "title": "弹出信息 Popover",
+        "subtitle": "Popover 在内容周围弹出一些隐藏的信息。基本文本提示请优先使用 Tooltip。"
       }
     },
     "overview": {
