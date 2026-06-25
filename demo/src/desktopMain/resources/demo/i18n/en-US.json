@@ -5180,6 +5180,88 @@
         "after": "After"
       }
     },
+    "popselect": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Click the button to open a selection menu."
+        },
+        "cancelable": {
+          "title": "Cancelable",
+          "description": "Single-value popselect can clear the current value."
+        },
+        "size": {
+          "title": "Size",
+          "description": "Popselect reuses Select menu sizes."
+        },
+        "scrollable": {
+          "title": "Scrollable",
+          "description": "Large option sets are height-limited and show a scrollbar."
+        },
+        "multiple": {
+          "title": "Multiple",
+          "description": "Multiple selection only toggles values and keeps the panel open."
+        },
+        "typed": {
+          "title": "Custom Render",
+          "description": "Use numeric values, custom labels and row props."
+        },
+        "slot": {
+          "title": "Slots",
+          "description": "Use header, empty and action to customize the panel."
+        }
+      },
+      "apiSections": {
+        "props": "Popselect Props",
+        "usage": "Slots / Methods / Differences"
+      },
+      "api": {
+        "props": {
+          "options": "Option list; shares NativeSelectOption and NativeSelectGroupOption.",
+          "value": "Single value and update callback; matches Naive's value and on-update:value.",
+          "values": "Multiple values and update callback.",
+          "multiple": "Whether to enable multiple selection.",
+          "cancelable": "Clicking the current item again clears the value and keeps the panel open in single mode.",
+          "size": "Menu item size; currently uses NativeUI Tiny / Small / Medium / Large sizing.",
+          "trigger": "Trigger mode, reusing Popover's Hover / Click / Focus / Manual.",
+          "placement": "Popup placement, aligned with Naive Popselect's bottom default.",
+          "show": "Controlled visibility; defaultShow is the uncontrolled initial state.",
+          "disabled": "Disables the trigger and hides the panel.",
+          "showCheckmark": "Whether to show the selected checkmark on the right.",
+          "scrollable": "Whether to enable the height limit and NativeUI scrollbar; plain menus expand to their natural content height when disabled.",
+          "virtualScroll": "Virtual scrolling is enabled by default label rendering; custom labels or slots fall back to normal scrolling.",
+          "renderLabel": "Custom option label content.",
+          "nodeProps": "Adds modifier, click and secondary-click hooks to each option row.",
+          "timing": "Forwards Popover hover delay, leave delay, hover keep-alive, flip and animation flags."
+        },
+        "events": {
+          "onValueChangeWithOption": "Returns the option together with the single-value update; null on cancel.",
+          "onValuesChangeWithOptions": "Returns the current options together with a multiple-value update.",
+          "onUpdateShow": "Visibility change callback.",
+          "onClickOutside": "Called when clicking outside the panel."
+        },
+        "usage": {
+          "trigger": "Trigger content, corresponding to Naive's default slot.",
+          "header": "Panel header area.",
+          "action": "Panel action area at the bottom.",
+          "empty": "Empty state area when there are no options.",
+          "controller": "setShow only updates uncontrolled internal state; syncPosition requests a positioning refresh.",
+          "optionTypes": "Shares the Select option model; Compose uses String values.",
+          "typed": "Use the typed entry when you need Naive's string / number raw value semantics.",
+          "popoverBase": "Popselect reuses Popover positioning, trigger, delay, flip and animation; showArrow follows the Popover default.",
+          "dom": "Naive browser / overlay extension props such as class, style, to, z-index, displayDirective, scrollbarProps and on-change are not mirrored verbatim; use modifier, default scrollbar behavior and onValueChangeWithOption instead."
+        }
+      },
+      "samples": {
+        "choose": "Popselect",
+        "emptySelection": "Nothing left",
+        "slotHeader": "Song candidates",
+        "slotEmpty": "No candidates yet",
+        "slotAction": "Got it",
+        "openEmpty": "Open empty menu",
+        "lastTouched": "Last clicked: "
+      }
+    },
     "pages": {
       "overview": {
         "title": "Overview",
@@ -6051,6 +6133,10 @@
       "popover": {
         "title": "Popover",
         "subtitle": "Popover displays hidden information around content. Prefer Tooltip for basic text-only tips."
+      },
+      "popselect": {
+        "title": "Popselect",
+        "subtitle": "If you want to pick some values without showing a picker, use Popselect."
       }
     },
     "overview": {

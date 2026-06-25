@@ -1191,6 +1191,88 @@
         "after": "后置内容"
       }
     },
+    "popselect": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "点击按钮弹出选择菜单。"
+        },
+        "cancelable": {
+          "title": "可取消",
+          "description": "单值的弹出选择可以取消选中值。"
+        },
+        "size": {
+          "title": "尺寸",
+          "description": "Popselect 复用 Select 菜单的尺寸。"
+        },
+        "scrollable": {
+          "title": "可滚动",
+          "description": "大量选项时菜单区域会限制高度并显示滚动条。"
+        },
+        "multiple": {
+          "title": "多选",
+          "description": "多选时点击选项只切换值，不会关闭弹层。"
+        },
+        "typed": {
+          "title": "自定义渲染",
+          "description": "使用数字值、自定义标签和行属性。"
+        },
+        "slot": {
+          "title": "插槽",
+          "description": "header、empty 与 action 可以定制菜单上下区域和空状态。"
+        }
+      },
+      "apiSections": {
+        "props": "Popselect 属性",
+        "usage": "插槽 / 方法 / 差异"
+      },
+      "api": {
+        "props": {
+          "options": "选项列表，复用 NativeSelectOption 和 NativeSelectGroupOption。",
+          "value": "单选值与更新回调；对应 Naive 的 value 与 on-update:value。",
+          "values": "多选值与更新回调。",
+          "multiple": "是否启用多选。",
+          "cancelable": "单选时再次点击当前选项会清空值，并保持弹层打开。",
+          "size": "菜单项尺寸；当前使用 NativeUI 的 Tiny / Small / Medium / Large 尺寸体系。",
+          "trigger": "触发方式，复用 Popover 的 Hover / Click / Focus / Manual。",
+          "placement": "弹出位置，默认与 Naive Popselect 的 bottom 对齐。",
+          "show": "受控显示状态；defaultShow 是非受控初始显示状态。",
+          "disabled": "禁用触发器并隐藏弹层。",
+          "showCheckmark": "是否在菜单右侧显示选中勾选标记。",
+          "scrollable": "是否启用高度限制和 NativeUI 滚动条；未开启时普通菜单按内容自然展开。",
+          "virtualScroll": "默认标签渲染下可启用虚拟滚动；自定义 label 或插槽时自动退回普通滚动。",
+          "renderLabel": "自定义选项标签内容。",
+          "nodeProps": "为选项行追加 modifier、点击和右键回调。",
+          "timing": "透传 Popover 的 hover 延迟、离开延迟、悬浮保持、翻转和动画开关。"
+        },
+        "events": {
+          "onValueChangeWithOption": "单选更新时同时返回 option；取消时返回 null。",
+          "onValuesChangeWithOptions": "多选更新时同时返回当前 options。",
+          "onUpdateShow": "弹层显示状态变化回调。",
+          "onClickOutside": "点击弹层外部时触发。"
+        },
+        "usage": {
+          "trigger": "触发弹出选择的内容，对应 Naive default slot。",
+          "header": "菜单头部区域。",
+          "action": "菜单底部操作区域。",
+          "empty": "无选项时的空状态区域。",
+          "controller": "setShow 只更新非受控内部状态；syncPosition 请求定位刷新。",
+          "optionTypes": "与 Select 共享选项模型；Compose 侧使用 String value。",
+          "typed": "需要 Naive 的 string / number 原始值语义时使用 typed 入口。",
+          "popoverBase": "Popselect 复用 Popover 定位、触发、延迟、翻转和动画；showArrow 固定按 Popover 默认显示。",
+          "dom": "Naive 的 class/style/to/z-index/displayDirective/scrollbarProps/on-change 等浏览器或浮层扩展能力不伪造同名参数；使用 modifier、滚动条默认行为和 onValueChangeWithOption 替代。"
+        }
+      },
+      "samples": {
+        "choose": "弹出选择",
+        "emptySelection": "没了",
+        "slotHeader": "歌曲候选",
+        "slotEmpty": "暂无候选项",
+        "slotAction": "知道了",
+        "openEmpty": "打开空菜单",
+        "lastTouched": "最近点击："
+      }
+    },
     "pages": {
       "overview": {
         "title": "概览",
@@ -2062,6 +2144,10 @@
       "popover": {
         "title": "弹出信息 Popover",
         "subtitle": "Popover 在内容周围弹出一些隐藏的信息。基本文本提示请优先使用 Tooltip。"
+      },
+      "popselect": {
+        "title": "弹出选择 Popselect",
+        "subtitle": "如果你想选择一些数据，还不想看到那个框子，可以使用 Popselect。"
       }
     },
     "overview": {
