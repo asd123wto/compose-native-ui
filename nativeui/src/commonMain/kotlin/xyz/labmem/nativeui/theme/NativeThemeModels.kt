@@ -854,6 +854,43 @@ data class NativeBadgeTokens(
 )
 
 @Immutable
+data class NativeProgressTokens(
+    val fontSize: TextUnit,
+    val fontSizeCircle: TextUnit,
+    val lineInsideFontSize: TextUnit,
+    val fontWeightCircle: Int,
+    val railColor: Color,
+    val railHeight: Dp,
+    val lineInsideHeight: Dp,
+    val lineBorderRadius: Dp,
+    val lineInsideBorderRadius: Dp,
+    val lineIndicatorGap: Dp,
+    val lineInsideIndicatorPaddingHorizontal: Dp,
+    val lineOuterTextWidth: Dp,
+    val lineOuterTextPaddingStart: Dp,
+    val lineOuterIconWidth: Dp,
+    val circleSize: Dp,
+    val multipleCircleSize: Dp,
+    val iconSizeCircle: Dp,
+    val iconSizeLine: Dp,
+    val iconColor: Color,
+    val iconColorInfo: Color,
+    val iconColorSuccess: Color,
+    val iconColorWarning: Color,
+    val iconColorError: Color,
+    val fillColor: Color,
+    val fillColorInfo: Color,
+    val fillColorSuccess: Color,
+    val fillColorWarning: Color,
+    val fillColorError: Color,
+    val textColorCircle: Color,
+    val textColorLineInner: Color,
+    val textColorLineOuter: Color,
+    val lineProcessingFrom: Color,
+    val lineProcessingTo: Color,
+)
+
+@Immutable
 data class NativeAlertToneTokens(
     val color: Color,
     val borderColor: Color,
@@ -998,6 +1035,7 @@ data class NativeSemanticTokens(
     val collapse: NativeCollapseTokens,
     val list: NativeListTokens,
     val badge: NativeBadgeTokens,
+    val progress: NativeProgressTokens,
     val alert: NativeAlertTokens,
     val typography: NativeTypographyTokens,
 )

@@ -96,6 +96,7 @@ private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
 private const val PAGE_POPOVER = "popover"
 private const val PAGE_POPSELECT = "popselect"
+private const val PAGE_PROGRESS = "progress"
 private const val PAGE_SKELETON = "skeleton"
 private const val PAGE_SPIN = "spin"
 private const val PAGE_TREE = "tree"
@@ -214,7 +215,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("popconfirm", "弹出确认 Popconfirm", available = false),
             sidebarMenuItem(PAGE_POPOVER, "弹出信息 Popover"),
             sidebarMenuItem(PAGE_POPSELECT, "弹出选择 Popselect"),
-            sidebarMenuItem("progress", "进度 Progress", available = false),
+            sidebarMenuItem(PAGE_PROGRESS, "进度 Progress"),
             sidebarMenuItem("result", "结果页 Result", available = false),
             sidebarMenuItem(PAGE_SKELETON, "骨架屏 Skeleton"),
             sidebarMenuItem(PAGE_SPIN, "加载 Spin"),
@@ -1078,6 +1079,7 @@ private fun RenderDocPage(
             PAGE_DIALOG -> DialogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_POPOVER -> PopoverPageAdvanced(onPushMessage = onPushMessage)
             PAGE_POPSELECT -> PopselectPageAdvanced()
+            PAGE_PROGRESS -> ProgressPageAdvanced()
             PAGE_SKELETON -> SkeletonPageAdvanced()
             PAGE_SPIN -> SpinPageAdvanced()
             PAGE_TREE -> TreePageAdvanced(onPushMessage = onPushMessage)

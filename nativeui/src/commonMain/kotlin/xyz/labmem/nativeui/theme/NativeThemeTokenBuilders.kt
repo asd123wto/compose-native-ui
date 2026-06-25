@@ -1253,6 +1253,46 @@ internal fun buildBadgeTokens(palette: NativePalette): NativeBadgeTokens {
     )
 }
 
+internal fun buildProgressTokens(palette: NativePalette): NativeProgressTokens {
+    val railColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFE0E0E6)
+    val lineTextInner = if (palette.isDark) Color.Black else Color.White
+    return NativeProgressTokens(
+        fontSize = 14.sp,
+        fontSizeCircle = 28.sp,
+        lineInsideFontSize = 12.sp,
+        fontWeightCircle = 400,
+        railColor = railColor,
+        railHeight = 8.dp,
+        lineInsideHeight = 16.dp,
+        lineBorderRadius = 5.dp,
+        lineInsideBorderRadius = 10.dp,
+        lineIndicatorGap = 14.dp,
+        lineInsideIndicatorPaddingHorizontal = 14.dp,
+        lineOuterTextWidth = 40.dp,
+        lineOuterTextPaddingStart = 4.dp,
+        lineOuterIconWidth = 30.dp,
+        circleSize = 120.dp,
+        multipleCircleSize = 200.dp,
+        iconSizeCircle = 36.dp,
+        iconSizeLine = 18.dp,
+        iconColor = palette.info,
+        iconColorInfo = palette.info,
+        iconColorSuccess = palette.success,
+        iconColorWarning = palette.warning,
+        iconColorError = palette.error,
+        fillColor = palette.info,
+        fillColorInfo = palette.info,
+        fillColorSuccess = palette.success,
+        fillColorWarning = palette.warning,
+        fillColorError = palette.error,
+        textColorCircle = palette.textMuted,
+        textColorLineInner = lineTextInner,
+        textColorLineOuter = palette.textMuted,
+        lineProcessingFrom = Color.White.copy(alpha = 0.30f),
+        lineProcessingTo = Color.White.copy(alpha = 0.50f),
+    )
+}
+
 private fun alertTone(
     palette: NativePalette,
     accent: Color,
@@ -1356,6 +1396,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),
+        progress = buildProgressTokens(palette),
         alert = buildAlertTokens(palette),
         typography = buildTypographyTokens(palette),
     )

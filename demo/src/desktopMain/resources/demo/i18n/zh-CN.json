@@ -2148,6 +2148,10 @@
       "popselect": {
         "title": "弹出选择 Popselect",
         "subtitle": "如果你想选择一些数据，还不想看到那个框子，可以使用 Popselect。"
+      },
+      "progress": {
+        "title": "进度 Progress",
+        "subtitle": "展示操作当前进度。"
       }
     },
     "overview": {
@@ -6210,6 +6214,104 @@
         "top": "滚动到顶部",
         "topSilent": "滚动到顶部（无事件）",
         "addData": "添加数据"
+      }
+    },
+    "progress": {
+      "demos": {
+        "circle": {
+          "title": "圆形",
+          "description": "进度可以是圆形，也可以处于不同状态。"
+        },
+        "line": {
+          "title": "线形",
+          "description": "线形进度条支持外部、内部和隐藏指示标。"
+        },
+        "circleOffset": {
+          "title": "圆形偏移",
+          "description": "offsetDegree 可以调整圆形进度的起点。"
+        },
+        "multipleCircle": {
+          "title": "多个圆形",
+          "description": "multiple-circle 使用同心圆展示多组百分比。"
+        },
+        "dashboard": {
+          "title": "仪表盘",
+          "description": "dashboard 默认带 75 度缺口，也可以调整缺口角度和位置。"
+        },
+        "customIndicator": {
+          "title": "自定义指示标",
+          "description": "默认 slot 会替换百分比或状态图标。"
+        },
+        "color": {
+          "title": "颜色",
+          "description": "可以自定义填充色、轨道色和指示标文字颜色。"
+        },
+        "noIndicator": {
+          "title": "没有指示标",
+          "description": "showIndicator = false 隐藏指示标。"
+        },
+        "height": {
+          "title": "高度",
+          "description": "线形进度条可以设置高度和圆角。"
+        },
+        "processing": {
+          "title": "处理中",
+          "description": "processing 会在线形进度条上显示扫光动画。"
+        },
+        "gradient": {
+          "title": "渐变",
+          "description": "线形、圆形和多环都支持两端渐变。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeProgress 属性",
+        "usage": "Slots / 主题 / 差异"
+      },
+      "api": {
+        "props": {
+          "type": "Line / Circle / MultipleCircle / Dashboard。",
+          "percentage": "单进度百分比；渲染时会限制在 0 到 100。",
+          "percentages": "MultipleCircle 的多组百分比；为空时使用 percentage。",
+          "status": "Default / Info / Success / Warning / Error。非 Default 且无自定义 indicator 时显示状态图标。",
+          "processing": "Line 类型处理中动画。",
+          "showIndicator": "是否显示指示标。MultipleCircle 只有提供 indicator slot 时才显示中心内容。",
+          "indicatorPlacement": "Line 类型指示标位置：Outside / Inside。",
+          "indicatorTextColor": "指示标文本颜色。",
+          "unit": "默认百分比单位。",
+          "color": "单进度填充色；Compose 使用 Color 而不是 CSS 字符串。",
+          "colors": "MultipleCircle 每一圈的填充色；优先级高于 color。",
+          "gradient": "两端渐变，等价于 Naive 的 { stops: [...] } 主要语义。",
+          "gradients": "MultipleCircle 每一圈的渐变；优先级高于 colors、gradient 和 color。",
+          "railColor": "单进度轨道颜色。",
+          "railColors": "MultipleCircle 每一圈轨道颜色；未提供时回退 railColor 或主题轨道色。",
+          "height": "Line 类型高度；未设置时按 Naive 默认外部 8dp、内部 16dp。",
+          "radius": "Line 类型轨道圆角和填充圆角；未设置时根据高度推导。",
+          "strokeWidth": "Circle / Dashboard / MultipleCircle 线宽，按 viewBoxWidth 比例换算到实际像素。",
+          "viewBoxWidth": "圆形绘制的虚拟 viewBox 宽度。",
+          "offsetDegree": "Circle 类型填充起点偏移。",
+          "gap": "Dashboard 缺口角度和位置；gapDegree 为空时 Dashboard 默认 75 度，其他类型默认 0。",
+          "circleGap": "MultipleCircle 圈与圈之间的距离，按 viewBoxWidth 语义换算。",
+          "modifier": "Compose 布局修饰符。",
+          "shape": "Line 类型复杂圆角；用于表达 Naive 的多值 border-radius。"
+        },
+        "usage": {
+          "indicator": "默认指示标 slot；会替代百分比文本或状态图标。",
+          "tokens": "可覆盖字号、轨道、状态色、圆形尺寸、线形高度和 processing 渐变。",
+          "indicatorPosition": "Naive 的 indicator-position 是 indicator-placement 旧别名；Compose 侧只暴露 indicatorPlacement。",
+          "railStyle": "Naive 的 rail-style 是 CSS/DOM 语义；Compose 侧使用 railColor / railColors、modifier 和主题 token 表达。",
+          "cssValues": "Naive 的 color、rail-color、border-radius 支持 CSS 字符串；Compose 侧对应 Color、NativeProgressGradient 和 Dp。",
+          "events": "Progress 没有事件回调；进度值由调用方状态控制。",
+          "methods": "Progress 没有命令式方法，进度由外部状态驱动。",
+          "semantics": "Line / Circle / Dashboard 暴露 progressbar 语义；MultipleCircle 与 Naive 一样不伪造成单一进度条。"
+        }
+      },
+      "samples": {
+        "multipleCenter": "圈圈赛跑！",
+        "small": "20% 很小",
+        "longContent": "别在这里写太长的内容，不然线会很短",
+        "art": "一种艺术",
+        "minus10": "减 10%",
+        "add10": "加 10%"
       }
     }
   }

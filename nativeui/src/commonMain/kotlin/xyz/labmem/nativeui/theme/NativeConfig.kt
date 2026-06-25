@@ -94,6 +94,7 @@ data class NativeComponentThemeOverrides(
     val collapse: ((NativeCollapseTokens) -> NativeCollapseTokens)? = null,
     val list: ((NativeListTokens) -> NativeListTokens)? = null,
     val badge: ((NativeBadgeTokens) -> NativeBadgeTokens)? = null,
+    val progress: ((NativeProgressTokens) -> NativeProgressTokens)? = null,
     val alert: ((NativeAlertTokens) -> NativeAlertTokens)? = null,
     val typography: ((NativeTypographyTokens) -> NativeTypographyTokens)? = null,
 )
@@ -547,6 +548,7 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         collapse = chainOverrides(collapse, other.collapse),
         list = chainOverrides(list, other.list),
         badge = chainOverrides(badge, other.badge),
+        progress = chainOverrides(progress, other.progress),
         alert = chainOverrides(alert, other.alert),
         typography = chainOverrides(typography, other.typography),
     )
@@ -833,6 +835,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         collapse = overrides.collapse?.invoke(collapse) ?: collapse,
         list = overrides.list?.invoke(list) ?: list,
         badge = overrides.badge?.invoke(badge) ?: badge,
+        progress = overrides.progress?.invoke(progress) ?: progress,
         alert = overrides.alert?.invoke(alert) ?: alert,
         typography = overrides.typography?.invoke(typography) ?: typography,
     )

@@ -6137,6 +6137,10 @@
       "popselect": {
         "title": "Popselect",
         "subtitle": "If you want to pick some values without showing a picker, use Popselect."
+      },
+      "progress": {
+        "title": "Progress",
+        "subtitle": "Display the current progress of an operation."
       }
     },
     "overview": {
@@ -6747,6 +6751,104 @@
         "top": "Top",
         "topSilent": "Top silent",
         "addData": "Add data"
+      }
+    },
+    "progress": {
+      "demos": {
+        "circle": {
+          "title": "Circle",
+          "description": "Progress can be a circle and can use different statuses."
+        },
+        "line": {
+          "title": "Line",
+          "description": "Line progress supports outside, inside and hidden indicators."
+        },
+        "circleOffset": {
+          "title": "Circle Offset",
+          "description": "offsetDegree changes the start point of the circular progress."
+        },
+        "multipleCircle": {
+          "title": "Multiple Circle",
+          "description": "multiple-circle uses concentric rings for multiple percentages."
+        },
+        "dashboard": {
+          "title": "Dashboard",
+          "description": "Dashboard has a 75 degree gap by default; gap angle and position can be changed."
+        },
+        "customIndicator": {
+          "title": "Custom Indicator",
+          "description": "The default slot replaces the percentage text or status icon."
+        },
+        "color": {
+          "title": "Color",
+          "description": "Customize fill color, rail color and indicator text color."
+        },
+        "noIndicator": {
+          "title": "No Indicator",
+          "description": "Set showIndicator = false to hide the indicator."
+        },
+        "height": {
+          "title": "Height",
+          "description": "Line progress can set height and border radius."
+        },
+        "processing": {
+          "title": "Processing",
+          "description": "processing shows a sweeping highlight on line progress."
+        },
+        "gradient": {
+          "title": "Gradient",
+          "description": "Line, circle and multiple-circle all support two-stop gradients."
+        }
+      },
+      "apiSections": {
+        "props": "NativeProgress Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "type": "Line / Circle / MultipleCircle / Dashboard.",
+          "percentage": "Single progress percentage; clamped to 0 through 100 when rendered.",
+          "percentages": "Multiple percentages for MultipleCircle; when empty, percentage is used.",
+          "status": "Default / Info / Success / Warning / Error. Non-default status shows an icon when no custom indicator is provided.",
+          "processing": "Processing animation for Line type.",
+          "showIndicator": "Whether to show the indicator. MultipleCircle only shows center content when an indicator slot is provided.",
+          "indicatorPlacement": "Line indicator placement: Outside / Inside.",
+          "indicatorTextColor": "Indicator text color.",
+          "unit": "Default percentage unit.",
+          "color": "Single progress fill color; Compose uses Color instead of CSS strings.",
+          "colors": "Per-ring fill colors for MultipleCircle; takes precedence over color.",
+          "gradient": "Two-stop gradient, matching the main semantics of Naive's { stops: [...] }.",
+          "gradients": "Per-ring gradients for MultipleCircle; takes precedence over colors, gradient and color.",
+          "railColor": "Single progress rail color.",
+          "railColors": "Per-ring rail colors for MultipleCircle; falls back to railColor or the theme rail color when omitted.",
+          "height": "Line height; when unset, follows Naive defaults: outside 8dp and inside 16dp.",
+          "radius": "Line rail and fill radius; inferred from height when unset.",
+          "strokeWidth": "Circle / Dashboard / MultipleCircle stroke width, scaled by viewBoxWidth to real pixels.",
+          "viewBoxWidth": "Virtual viewBox width for circular drawing.",
+          "offsetDegree": "Fill start offset for Circle type.",
+          "gap": "Dashboard gap angle and position; when gapDegree is null, Dashboard defaults to 75 degrees and other types to 0.",
+          "circleGap": "Distance between MultipleCircle rings, scaled by viewBoxWidth.",
+          "modifier": "Compose layout modifier.",
+          "shape": "Complex line corner shape; maps Naive's multi-value border-radius to Compose Shape."
+        },
+        "usage": {
+          "indicator": "Default indicator slot; replaces percentage text or status icon.",
+          "tokens": "Override font size, rail, status colors, circular sizes, line heights and the processing gradient.",
+          "indicatorPosition": "Naive indicator-position is an old alias of indicator-placement; Compose exposes only indicatorPlacement.",
+          "railStyle": "Naive rail-style is CSS/DOM semantics; Compose uses railColor / railColors, modifier and theme tokens.",
+          "cssValues": "Naive color, rail-color and border-radius support CSS strings; Compose maps them to Color, NativeProgressGradient and Dp.",
+          "events": "Progress has no event callbacks; the caller owns the progress value state.",
+          "methods": "Progress has no imperative methods; progress is state-driven.",
+          "semantics": "Line / Circle / Dashboard expose progressbar semantics; MultipleCircle is not represented as a single progressbar, matching Naive."
+        }
+      },
+      "samples": {
+        "multipleCenter": "Circle racing!",
+        "small": "20% is small",
+        "longContent": "Don't put too much content here.",
+        "art": "A Kind of Art",
+        "minus10": "Minus 10%",
+        "add10": "Add 10%"
       }
     }
   }
