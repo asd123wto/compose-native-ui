@@ -6,13 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -105,45 +99,46 @@ private fun nativeSkeletonItemModifier(
     size: NativeSize?,
     sharp: Boolean?,
 ): Modifier {
-    val metrics = NativeThemeDefaults.metrics
+    val tokens = NativeThemeDefaults.semantic.skeleton
     val defaults = NativeThemeDefaults.componentDefaults.skeleton
     val resolvedSize = size ?: defaults?.size
     val resolvedSharp = sharp ?: defaults?.sharp ?: true
     val sizeHeight = when (resolvedSize) {
-        NativeSize.Small -> metrics.heightSmall
-        NativeSize.Medium -> metrics.heightMedium
-        NativeSize.Large -> metrics.heightLarge
-        NativeSize.Tiny -> metrics.heightSmall
+        NativeSize.Small -> tokens.heightSmall
+        NativeSize.Medium -> tokens.heightMedium
+        NativeSize.Large -> tokens.heightLarge
+        NativeSize.Tiny -> tokens.heightSmall
         null -> null
     }
     val resolvedHeight = when {
-        circle -> width ?: height ?: sizeHeight ?: metrics.heightMedium
+        circle -> width ?: height ?: sizeHeight
         height != null -> height
         sizeHeight != null -> sizeHeight
         text -> 16.dp
         else -> 16.dp
     }
     val resolvedWidth = when {
-        circle -> width ?: height ?: sizeHeight ?: metrics.heightMedium
+        circle -> width ?: height ?: sizeHeight
         else -> width
     }
     val shape = nativeSkeletonShape(circle = circle, round = round, sharp = resolvedSharp)
 
     return modifier
         .then(if (resolvedWidth == null) Modifier.fillMaxWidth() else Modifier.width(resolvedWidth))
-        .height(resolvedHeight)
+        .then(if (resolvedHeight == null) Modifier.height(16.dp) else Modifier.height(resolvedHeight))
+        .then(if (text) Modifier.offset(y = (-2).dp) else Modifier)
         .defaultMinSize(minHeight = 1.dp)
         .clip(shape)
 }
 
 @Composable
 private fun nativeSkeletonShape(circle: Boolean, round: Boolean, sharp: Boolean): Shape {
-    val metrics = NativeThemeDefaults.metrics
+    val tokens = NativeThemeDefaults.semantic.skeleton
     return when {
         circle -> CircleShape
         round -> RoundedCornerShape(4096.dp)
         sharp -> RoundedCornerShape(0.dp)
-        else -> RoundedCornerShape(metrics.radiusMedium)
+        else -> RoundedCornerShape(tokens.borderRadius)
     }
 }
 

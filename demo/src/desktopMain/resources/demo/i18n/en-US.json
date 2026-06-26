@@ -6141,6 +6141,10 @@
       "progress": {
         "title": "Progress",
         "subtitle": "Display the current progress of an operation."
+      },
+      "result": {
+        "title": "Result",
+        "subtitle": "Result is used to show operation outcomes. HTTP status artwork is bundled in nativeui component resources."
       }
     },
     "overview": {
@@ -6849,6 +6853,154 @@
         "art": "A Kind of Art",
         "minus10": "Minus 10%",
         "add10": "Add 10%"
+      }
+    },
+    "result": {
+      "demos": {
+        "s404": {
+          "title": "404",
+          "description": ""
+        },
+        "s403": {
+          "title": "403",
+          "description": ""
+        },
+        "s500": {
+          "title": "500",
+          "description": ""
+        },
+        "s418": {
+          "title": "418",
+          "description": ""
+        },
+        "info": {
+          "title": "Info",
+          "description": ""
+        },
+        "success": {
+          "title": "Success",
+          "description": ""
+        },
+        "warning": {
+          "title": "Warning",
+          "description": ""
+        },
+        "error": {
+          "title": "Error",
+          "description": ""
+        },
+        "size": {
+          "title": "Size",
+          "description": ""
+        },
+        "custom": {
+          "title": "Custom Icon",
+          "description": "You can put anything here, not necessarily an icon."
+        }
+      },
+      "apiSections": {
+        "props": "NativeResult Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "status": "Result status: Info / Success / Warning / Error / Status403 / Status404 / Status418 / Status500.",
+          "size": "Size: Small / Medium / Large / Huge.",
+          "title": "Title text.",
+          "description": "Description text.",
+          "modifier": "Outer layout modifier."
+        },
+        "usage": {
+          "content": "Default content slot, corresponding to Naive's default slot.",
+          "footer": "Footer content slot, usually used for buttons.",
+          "icon": "Custom icon area; it can contain any Compose content, not only icons.",
+          "tokens": "Override text color, title font sizes, icon colors, icon sizes and vertical spacing.",
+          "twemoji": "The 403 / 404 / 418 / 500 artwork copies only the SVGs needed by Result into nativeui, without depending on the full nativeTwemoji bundle.",
+          "dom": "Naive class/style/theme-class and other Web capabilities are not exposed as same-name props. Compose uses modifier and theme overrides.",
+          "events": "Result has no event callbacks.",
+          "methods": "Result has no imperative methods or controller."
+        }
+      },
+      "samples": {
+        "s404Title": "404 Not Found",
+        "s404Description": "Life is full of absurdity",
+        "s404Button": "Find some fun",
+        "s403Title": "403 Forbidden",
+        "s403Description": "Some doors are always closed to you",
+        "s403Button": "Take it easy",
+        "s500Title": "500 Server Error",
+        "s500Description": "A server error may mean it is time to hire more programmers",
+        "s500Button": "Spend money to avoid trouble",
+        "s418Title": "418 I'm a teapot",
+        "s418Description": "Everything is already said without words",
+        "s418Button": "Accept the truth",
+        "infoTitle": "Info",
+        "infoDescription": "In this age, information is money, and money is information.",
+        "infoButton": "I need information",
+        "successTitle": "Success",
+        "successDescription": "child of failure",
+        "successButton": "I like it",
+        "warningTitle": "Warning",
+        "warningDescription": "It is usually ignored before it becomes an error",
+        "warningButton": "Sounds a little sad, haha",
+        "errorTitle": "Error",
+        "errorDescription": "It's red",
+        "errorButton": "Better stay away from it",
+        "sizeTitle": "Big! Big! Ah",
+        "sizeDescription": "So big",
+        "sizeButton": "Oh",
+        "customTitle": "How to succeed",
+        "customDescription": "Write good reports, mess up projects, increase costs and reduce efficiency, make the cake bigger",
+        "customIcon": "The underlying logic is to break information barriers and create a new industry ecosystem. Top-level design focuses on the user perception track, reaching the tipping point through differentiation and granularity. Delivering value means taking reuse in vertical fields to achieve lasting returns. Attribution analysis is used as a lever to empower products, and experience metrics close the loop. Highlights are carriers, advantages are chains. Think through the whole lifecycle and improve logic while considering resource tilt. The methodology is a combination punch toward platform standards."
+      }
+    },
+    "skeleton": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Use text to set a text skeleton."
+        },
+        "box": {
+          "title": "Box",
+          "description": "Use it as a block placeholder."
+        },
+        "size": {
+          "title": "Size",
+          "description": "Use size to simulate other components."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override colors, radius and sizes with NativeComponentThemeOverrides.skeleton."
+        }
+      },
+      "apiSections": {
+        "props": "NativeSkeleton Props",
+        "usage": "Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "Text skeleton; visually approximates Naive inline-block / vertical-align behavior.",
+          "round": "Rounded skeleton.",
+          "circle": "Circular skeleton; when width, height or size is set it becomes a matching square.",
+          "height": "Skeleton height. Compose uses Dp instead of CSS string / number values.",
+          "width": "Skeleton width. You can also use modifier for percentage widths.",
+          "size": "Skeleton size: Small / Medium / Large. Tiny is treated as Small.",
+          "repeat": "Repeat count. Values below 1 are treated as 1.",
+          "animated": "Whether to enable the color shimmer animation; null can inherit NativeSkeletonDefaults.",
+          "sharp": "Whether to render sharp corners; false uses the theme border radius.",
+          "modifier": "Compose layout modifier; for a single skeleton it can override the default width and height."
+        },
+        "usage": {
+          "tokens": "Override start/end colors, border radius and small / medium / large heights.",
+          "defaults": "Use NativeConfig.componentDefaults.skeleton to set default size, animated and sharp.",
+          "cssValues": "Naive supports CSS strings and numbers. Compose uses Dp or modifier for fixed/proportional sizes.",
+          "slots": "Skeleton has no slots. Compose complex loading layouts by placing multiple NativeSkeletons.",
+          "events": "Skeleton has no event callbacks.",
+          "methods": "Skeleton has no imperative methods or controller."
+        }
+      },
+      "samples": {
+        "loading": "Loading"
       }
     }
   }

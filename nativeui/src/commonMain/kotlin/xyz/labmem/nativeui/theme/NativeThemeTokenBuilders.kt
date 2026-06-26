@@ -790,6 +790,10 @@ internal fun buildSkeletonTokens(palette: NativePalette): NativeSkeletonTokens {
     return NativeSkeletonTokens(
         color = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color(0xFFEEEEEE),
         colorEnd = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFDDDDDD),
+        borderRadius = 3.dp,
+        heightSmall = 28.dp,
+        heightMedium = 34.dp,
+        heightLarge = 40.dp,
     )
 }
 
@@ -1253,6 +1257,35 @@ internal fun buildBadgeTokens(palette: NativePalette): NativeBadgeTokens {
     )
 }
 
+internal fun buildResultTokens(palette: NativePalette): NativeResultTokens {
+    return NativeResultTokens(
+        textColor = palette.text,
+        titleTextColor = if (palette.isDark) Color(0xFFE5EAF3) else Color(0xFF1F2225),
+        titleFontWeight = 500,
+        lineHeight = 1.6.em,
+        iconColorInfo = palette.info,
+        iconColorSuccess = palette.success,
+        iconColorWarning = palette.warning,
+        iconColorError = palette.error,
+        titleFontSizeSmall = 26.sp,
+        titleFontSizeMedium = 32.sp,
+        titleFontSizeLarge = 40.sp,
+        titleFontSizeHuge = 48.sp,
+        fontSizeSmall = 14.sp,
+        fontSizeMedium = 14.sp,
+        fontSizeLarge = 15.sp,
+        fontSizeHuge = 16.sp,
+        iconSizeSmall = 64.dp,
+        iconSizeMedium = 80.dp,
+        iconSizeLarge = 100.dp,
+        iconSizeHuge = 125.dp,
+        titleMarginTop = 16.dp,
+        descriptionMarginTop = 4.dp,
+        contentMarginTop = 24.dp,
+        footerMarginTop = 24.dp,
+    )
+}
+
 internal fun buildProgressTokens(palette: NativePalette): NativeProgressTokens {
     val railColor = if (palette.isDark) Color.White.copy(alpha = 0.16f) else Color(0xFFE0E0E6)
     val lineTextInner = if (palette.isDark) Color.Black else Color.White
@@ -1396,6 +1429,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         collapse = buildCollapseTokens(palette),
         list = buildListTokens(palette),
         badge = buildBadgeTokens(palette),
+        result = buildResultTokens(palette),
         progress = buildProgressTokens(palette),
         alert = buildAlertTokens(palette),
         typography = buildTypographyTokens(palette),

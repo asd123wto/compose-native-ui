@@ -1,0 +1,9 @@
+Result HTTP status artwork is copied from /run/media/ltty/public/project/github/twemoji-master/assets/svg.
+Bundled SVG files:
+- 403: 1f91a.svg
+- 404: 1f914.svg
+- 418: 1f375.svg
+- 500: 1f635.svg
+
+The graphics are licensed under CC-BY 4.0 by Twitter, Inc. and other contributors:
+https://creativecommons.org/licenses/by/4.0/

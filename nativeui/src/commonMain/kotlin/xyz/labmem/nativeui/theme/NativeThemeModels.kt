@@ -495,6 +495,10 @@ data class NativeCardTokens(
 data class NativeSkeletonTokens(
     val color: Color,
     val colorEnd: Color,
+    val borderRadius: Dp,
+    val heightSmall: Dp,
+    val heightMedium: Dp,
+    val heightLarge: Dp,
 )
 
 @Immutable
@@ -854,6 +858,34 @@ data class NativeBadgeTokens(
 )
 
 @Immutable
+data class NativeResultTokens(
+    val textColor: Color,
+    val titleTextColor: Color,
+    val titleFontWeight: Int,
+    val lineHeight: TextUnit,
+    val iconColorInfo: Color,
+    val iconColorSuccess: Color,
+    val iconColorWarning: Color,
+    val iconColorError: Color,
+    val titleFontSizeSmall: TextUnit,
+    val titleFontSizeMedium: TextUnit,
+    val titleFontSizeLarge: TextUnit,
+    val titleFontSizeHuge: TextUnit,
+    val fontSizeSmall: TextUnit,
+    val fontSizeMedium: TextUnit,
+    val fontSizeLarge: TextUnit,
+    val fontSizeHuge: TextUnit,
+    val iconSizeSmall: Dp,
+    val iconSizeMedium: Dp,
+    val iconSizeLarge: Dp,
+    val iconSizeHuge: Dp,
+    val titleMarginTop: Dp,
+    val descriptionMarginTop: Dp,
+    val contentMarginTop: Dp,
+    val footerMarginTop: Dp,
+)
+
+@Immutable
 data class NativeProgressTokens(
     val fontSize: TextUnit,
     val fontSizeCircle: TextUnit,
@@ -1035,6 +1067,7 @@ data class NativeSemanticTokens(
     val collapse: NativeCollapseTokens,
     val list: NativeListTokens,
     val badge: NativeBadgeTokens,
+    val result: NativeResultTokens,
     val progress: NativeProgressTokens,
     val alert: NativeAlertTokens,
     val typography: NativeTypographyTokens,

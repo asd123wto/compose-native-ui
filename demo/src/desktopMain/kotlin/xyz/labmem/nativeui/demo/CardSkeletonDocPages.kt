@@ -1,46 +1,44 @@
 package xyz.labmem.nativeui.demo
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
 import try_compose_desktop.demo.generated.resources.Res
 import try_compose_desktop.demo.generated.resources.dropdown_render_avatar
-import xyz.labmem.nativeui.components.NativeButton
-import xyz.labmem.nativeui.components.NativeButtonLevel
-import xyz.labmem.nativeui.components.NativeCard
-import xyz.labmem.nativeui.components.NativeCardSegment
-import xyz.labmem.nativeui.components.NativeCardSegmented
-import xyz.labmem.nativeui.components.NativeSkeleton
-import xyz.labmem.nativeui.components.NativeSwitch
+import xyz.labmem.nativeui.components.*
 import xyz.labmem.nativeui.core.NativeCardSize
 import xyz.labmem.nativeui.core.NativeSize
-import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import xyz.labmem.nativeui.theme.*
+
+private fun skeletonDemoTitleKey(id: String): String = "demo.skeleton.demos.$id.title"
+
+private fun skeletonDemoDescriptionKey(id: String): String = "demo.skeleton.demos.$id.description"
+
+private fun skeletonApiSectionKey(id: String): String = "demo.skeleton.apiSections.$id"
+
+private fun skeletonSampleKey(id: String): String = "demo.skeleton.samples.$id"
+
+private fun skeletonApiRow(
+    section: String,
+    key: String,
+    name: String,
+    type: String,
+    defaultValue: String,
+    description: String,
+): DocApiRow = DocApiRow(
+    name = name,
+    type = type,
+    defaultValue = defaultValue,
+    description = description,
+    descriptionKey = "demo.skeleton.api.$section.$key",
+)
 
 @Composable
 fun CardPageAdvanced() {
@@ -338,99 +336,195 @@ fun SkeletonPageAdvanced() {
         subtitle = "可以闪的占位符。",
     )
 
-    DocSection(title = "组件示例") {
+    DocSection(title = "演示") {
         DocCardGrid {
             listOf(
-                DocDemoCardSpec(
-                    title = "基础用法",
-                    description = "使用 text 设定文本骨架。",
-                    code = """
+                skeletonCard("basic", "基础用法", "使用 text 设定文本骨架。", skeletonBasicCode()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         NativeSkeleton(text = true, repeat = 2)
-                        NativeSkeleton(text = true, width = 180.dp)
-                    """.trimIndent(),
-                ) {
-                    NativeSkeleton(text = true, repeat = 2)
-                    NativeSkeleton(text = true, width = 180.dp)
+                        NativeSkeleton(text = true, modifier = Modifier.fillMaxWidth(0.6f))
+                    }
                 },
-                DocDemoCardSpec(
-                    title = "盒子",
-                    description = "把它当成个块用。",
-                    code = """
-                        NativeSkeleton(height = 40.dp, width = 120.dp)
-                        NativeSkeleton(height = 40.dp, width = 220.dp, sharp = false)
+                skeletonCard("box", "盒子", "把它当成个块用。", skeletonBoxCode()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NativeSkeleton(height = 40.dp, modifier = Modifier.fillMaxWidth(0.33f))
+                        NativeSkeleton(height = 40.dp, sharp = false, modifier = Modifier.fillMaxWidth(0.66f))
                         NativeSkeleton(height = 40.dp, round = true)
                         NativeSkeleton(height = 40.dp, circle = true)
-                    """.trimIndent(),
-                ) {
-                    NativeSkeleton(height = 40.dp, width = 120.dp)
-                    NativeSkeleton(height = 40.dp, width = 220.dp, sharp = false)
-                    NativeSkeleton(height = 40.dp, round = true)
-                    NativeSkeleton(height = 40.dp, circle = true)
-                },
-                DocDemoCardSpec(
-                    title = "尺寸",
-                    description = "使用 size 装成其他组件。",
-                    code = """
-                        var loading by remember { mutableStateOf(true) }
-                        NativeSkeleton(width = 146.dp, sharp = false, size = NativeSize.Medium)
-                        NativeSkeleton(width = 132.dp, round = true, size = NativeSize.Medium)
-                        NativeSkeleton(circle = true, size = NativeSize.Medium)
-                    """.trimIndent(),
-                ) {
-                    var loading by remember { mutableStateOf(true) }
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            NativeSwitch(value = loading, onValueChange = { loading = it as Boolean })
-                            Text(demoText("加载"))
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (loading) NativeSkeleton(width = 146.dp, sharp = false, size = NativeSize.Medium) else NativeButton(text = demoStaticText("Won't you fly high")) {}
-                            if (loading) NativeSkeleton(width = 132.dp, round = true, size = NativeSize.Medium) else NativeButton(text = demoStaticText("free bird, yeah")) {}
-                            if (loading) NativeSkeleton(circle = true, size = NativeSize.Medium) else NativeButton(text = demoStaticText("?")) {}
-                        }
                     }
                 },
-                DocDemoCardSpec(
-                    title = "组合",
-                    description = "骨架屏常配合卡片构成占位内容。",
-                    code = """
-                        NativeCard(title = "加载中的卡片") {
-                            Row {
-                                NativeSkeleton(circle = true, size = NativeSize.Large)
-                                Column { NativeSkeleton(text = true); NativeSkeleton(text = true, width = 120.dp) }
-                            }
-                        }
-                    """.trimIndent(),
-                ) {
-                    NativeCard(title = demoText("加载中的卡片")) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            NativeSkeleton(circle = true, size = NativeSize.Large)
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                NativeSkeleton(text = true)
-                                NativeSkeleton(text = true, width = 160.dp)
-                            }
-                        }
-                    }
+                skeletonCard("size", "尺寸", "使用 size 装成其他组件。", skeletonSizeCode()) {
+                    SkeletonSizeDemo()
+                },
+                skeletonCard("theme", "主题覆盖", "通过 NativeComponentThemeOverrides.skeleton 覆盖颜色、圆角和尺寸。", skeletonThemeCode()) {
+                    SkeletonThemeDemo()
                 },
             )
         }
     }
 
     DocApiSection(
-        title = "Skeleton API",
+        title = "NativeSkeleton Props",
+        titleKey = skeletonApiSectionKey("props"),
         rows = listOf(
-            DocApiRow("text", "Boolean", "false", "文本骨架"),
-            DocApiRow("round", "Boolean", "false", "圆角骨架"),
-            DocApiRow("circle", "Boolean", "false", "圆形骨架"),
-            DocApiRow("height", "Dp?", "null", "骨架高度"),
-            DocApiRow("width", "Dp?", "null", "骨架宽度"),
-            DocApiRow("size", "NativeSize?", "null", "骨架大小"),
-            DocApiRow("repeat", "Int", "1", "重复次数"),
-            DocApiRow("animated", "Boolean?", "true", "是否启用动画"),
-            DocApiRow("sharp", "Boolean?", "true", "是否显示为直角骨架"),
+            skeletonApiRow("props", "text", "text", "Boolean", "false", "文本骨架；视觉上按 Naive 的 inline-block / vertical-align 近似处理。"),
+            skeletonApiRow("props", "round", "round", "Boolean", "false", "圆角骨架。"),
+            skeletonApiRow("props", "circle", "circle", "Boolean", "false", "圆形骨架；设置 width、height 或 size 时会变成对应正方形。"),
+            skeletonApiRow("props", "height", "height", "Dp?", "null", "骨架高度；Compose 使用 Dp 而不是 CSS string / number。"),
+            skeletonApiRow("props", "width", "width", "Dp?", "null", "骨架宽度；也可以用 modifier 覆盖百分比宽度。"),
+            skeletonApiRow("props", "size", "size", "NativeSize?", "null", "骨架大小：Small / Medium / Large；Tiny 按 Small 处理。"),
+            skeletonApiRow("props", "repeat", "repeat", "Int", "1", "重复次数；小于 1 时按 1 处理。"),
+            skeletonApiRow("props", "animated", "animated", "Boolean?", "true", "是否启用颜色闪烁动画；null 时可继承 NativeSkeletonDefaults。"),
+            skeletonApiRow("props", "sharp", "sharp", "Boolean?", "true", "是否显示为直角骨架；false 时使用主题圆角。"),
+            skeletonApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符；单个骨架时可以覆盖默认宽高。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "Theme / Differences",
+        titleKey = skeletonApiSectionKey("usage"),
+        rows = listOf(
+            skeletonApiRow("usage", "tokens", "NativeComponentThemeOverrides.skeleton", "((NativeSkeletonTokens) -> NativeSkeletonTokens)?", "null", "可覆盖起止颜色、圆角和 small / medium / large 高度。"),
+            skeletonApiRow("usage", "defaults", "NativeSkeletonDefaults", "size / animated / sharp", "null", "可通过 NativeConfig.componentDefaults.skeleton 设置默认 size、animated 和 sharp。"),
+            skeletonApiRow("usage", "cssValues", "width / height", "Dp / Modifier", "-", "Naive 支持 CSS 字符串和数字；Compose 侧用 Dp 或 modifier 表达固定/比例尺寸。"),
+            skeletonApiRow("usage", "slots", "Slots", "-", "-", "Skeleton 没有 slots；需要复杂加载布局时直接组合多个 NativeSkeleton。"),
+            skeletonApiRow("usage", "events", "Events", "-", "-", "Skeleton 没有事件回调。"),
+            skeletonApiRow("usage", "methods", "Methods", "-", "-", "Skeleton 没有命令式方法或 controller。"),
         ),
     )
 }
+
+@Composable
+private fun SkeletonSizeDemo() {
+    var loading by remember { mutableStateOf(true) }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NativeSwitch(value = loading, onValueChange = { loading = it == true })
+            Text(
+                text = NativeThemeDefaults.locale.demoMessage(skeletonSampleKey("loading"), fallback = "加载"),
+                color = NativeThemeDefaults.palette.text,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (loading) {
+                NativeSkeleton(width = 146.dp, sharp = false, size = NativeSize.Medium)
+            } else {
+                NativeButton(text = demoStaticText("Won't you fly high")) {}
+            }
+            if (loading) {
+                NativeSkeleton(width = 132.dp, round = true, size = NativeSize.Medium)
+            } else {
+                NativeButton(text = demoStaticText("free bird, yeah"), round = true) {}
+            }
+            if (loading) {
+                NativeSkeleton(circle = true, size = NativeSize.Medium)
+            } else {
+                NativeButton(text = demoStaticText("?"), circle = true) {}
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkeletonThemeDemo() {
+    NativeConfigProvider(
+        config = NativeConfig(
+            themeOverrides = NativeThemeOverrides(
+                componentThemeOverrides = NativeComponentThemeOverrides(
+                    skeleton = { tokens ->
+                        tokens.copy(
+                            color = Color(0xFFD7EEF8),
+                            colorEnd = Color(0xFFB5DAE8),
+                            borderRadius = 8.dp,
+                            heightMedium = 38.dp,
+                        )
+                    },
+                ),
+            ),
+        ),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            NativeSkeleton(text = true, repeat = 2)
+            NativeSkeleton(sharp = false, modifier = Modifier.fillMaxWidth(0.72f))
+            NativeSkeleton(width = 120.dp, round = true, size = NativeSize.Medium, animated = false)
+        }
+    }
+}
+
+private fun skeletonCard(
+    id: String,
+    title: String,
+    description: String,
+    code: String,
+    content: @Composable ColumnScope.() -> Unit,
+): DocDemoCardSpec = DocDemoCardSpec(
+    title = title,
+    description = description,
+    code = { code },
+    titleKey = skeletonDemoTitleKey(id),
+    descriptionKey = skeletonDemoDescriptionKey(id),
+    content = content,
+)
+
+private fun skeletonBasicCode(): String = """
+Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    NativeSkeleton(text = true, repeat = 2)
+    NativeSkeleton(text = true, modifier = Modifier.fillMaxWidth(0.6f))
+}
+""".trimIndent()
+
+private fun skeletonBoxCode(): String = """
+Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    NativeSkeleton(height = 40.dp, modifier = Modifier.fillMaxWidth(0.33f))
+    NativeSkeleton(height = 40.dp, sharp = false, modifier = Modifier.fillMaxWidth(0.66f))
+    NativeSkeleton(height = 40.dp, round = true)
+    NativeSkeleton(height = 40.dp, circle = true)
+}
+""".trimIndent()
+
+private fun skeletonSizeCode(): String = """
+var loading by remember { mutableStateOf(true) }
+
+Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        NativeSwitch(value = loading, onValueChange = { loading = it == true })
+        Text("Loading")
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (loading) NativeSkeleton(width = 146.dp, sharp = false, size = NativeSize.Medium)
+        else NativeButton(text = "Won't you fly high") {}
+
+        if (loading) NativeSkeleton(width = 132.dp, round = true, size = NativeSize.Medium)
+        else NativeButton(text = "free bird, yeah", round = true) {}
+
+        if (loading) NativeSkeleton(circle = true, size = NativeSize.Medium)
+        else NativeButton(text = "?", circle = true) {}
+    }
+}
+""".trimIndent()
+
+private fun skeletonThemeCode(): String = """
+NativeConfigProvider(
+    config = NativeConfig(
+        themeOverrides = NativeThemeOverrides(
+            componentThemeOverrides = NativeComponentThemeOverrides(
+                skeleton = { tokens ->
+                    tokens.copy(
+                        color = Color(0xFFD7EEF8),
+                        colorEnd = Color(0xFFB5DAE8),
+                        borderRadius = 8.dp,
+                        heightMedium = 38.dp
+                    )
+                }
+            )
+        )
+    )
+) {
+    NativeSkeleton(text = true, repeat = 2)
+    NativeSkeleton(sharp = false, modifier = Modifier.fillMaxWidth(0.72f))
+    NativeSkeleton(width = 120.dp, round = true, size = NativeSize.Medium, animated = false)
+}
+""".trimIndent()

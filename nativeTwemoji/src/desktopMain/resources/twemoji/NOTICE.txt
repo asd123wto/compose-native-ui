@@ -1,0 +1,4 @@
+Twemoji graphics are sourced from /run/media/ltty/public/project/github/twemoji-master/assets/svg.
+The graphics are licensed under CC-BY 4.0 by Twitter, Inc. and other contributors:
+https://creativecommons.org/licenses/by/4.0/
+The source repository also contains MIT-licensed software files; this module bundles the SVG graphics assets.

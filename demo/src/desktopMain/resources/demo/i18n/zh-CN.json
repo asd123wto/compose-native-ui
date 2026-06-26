@@ -2152,6 +2152,10 @@
       "progress": {
         "title": "进度 Progress",
         "subtitle": "展示操作当前进度。"
+      },
+      "result": {
+        "title": "结果页 Result",
+        "subtitle": "结果页用来展示操作结果，HTTP 状态插画内置于 nativeui 组件资源中。"
       }
     },
     "overview": {
@@ -6312,6 +6316,154 @@
         "art": "一种艺术",
         "minus10": "减 10%",
         "add10": "加 10%"
+      }
+    },
+    "result": {
+      "demos": {
+        "s404": {
+          "title": "404",
+          "description": ""
+        },
+        "s403": {
+          "title": "403",
+          "description": ""
+        },
+        "s500": {
+          "title": "500",
+          "description": ""
+        },
+        "s418": {
+          "title": "418",
+          "description": ""
+        },
+        "info": {
+          "title": "信息",
+          "description": ""
+        },
+        "success": {
+          "title": "成功",
+          "description": ""
+        },
+        "warning": {
+          "title": "警告",
+          "description": ""
+        },
+        "error": {
+          "title": "错误",
+          "description": ""
+        },
+        "size": {
+          "title": "尺寸",
+          "description": ""
+        },
+        "custom": {
+          "title": "自定义图标",
+          "description": "可以随便放一些东西，不一定是图标。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeResult Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "status": "结果状态：Info / Success / Warning / Error / Status403 / Status404 / Status418 / Status500。",
+          "size": "尺寸：Small / Medium / Large / Huge。",
+          "title": "标题文本。",
+          "description": "描述文本。",
+          "modifier": "外层布局修饰符。"
+        },
+        "usage": {
+          "content": "默认内容 slot，对应 Naive 的 default slot。",
+          "footer": "底部内容 slot，通常放置按钮。",
+          "icon": "自定义图标区域；可以放任意 Compose 内容，不限于图标。",
+          "tokens": "可覆盖文本色、标题字号、图标色、图标尺寸和上下间距。",
+          "twemoji": "403 / 404 / 418 / 500 只把 Result 需要的 twemoji SVG 复制进 nativeui，不依赖 nativeTwemoji 全量资源包。",
+          "dom": "Naive 的 class/style/theme-class 等 Web 能力不暴露同名参数；Compose 使用 modifier 和主题覆盖。",
+          "events": "Result 没有事件回调。",
+          "methods": "Result 没有命令式方法或 controller。"
+        }
+      },
+      "samples": {
+        "s404Title": "404 资源不存在",
+        "s404Description": "生活总归带点荒谬",
+        "s404Button": "找点乐子吧",
+        "s403Title": "403 禁止访问",
+        "s403Description": "总有些门是对你关闭的",
+        "s403Button": "放轻松",
+        "s500Title": "500 服务器错误",
+        "s500Description": "服务器出错可能说明该雇更多程序员了",
+        "s500Button": "散财消灾",
+        "s418Title": "418 我是个杯具",
+        "s418Description": "一切尽在不言中",
+        "s418Button": "接受真相就是这么简单",
+        "infoTitle": "信息",
+        "infoDescription": "在这个年代，信息就是金钱，金钱就是信息。",
+        "infoButton": "我需要信息",
+        "successTitle": "成功",
+        "successDescription": "失败的孩子",
+        "successButton": "我喜欢",
+        "warningTitle": "警告",
+        "warningDescription": "在它变成错误以前一般不会有人管它",
+        "warningButton": "听起来有那么点悲伤，哈哈哈",
+        "errorTitle": "错误",
+        "errorDescription": "它是红的",
+        "errorButton": "还是离它远点吧",
+        "sizeTitle": "大！大！啊",
+        "sizeDescription": "这么大",
+        "sizeButton": "哦",
+        "customTitle": "如何成功",
+        "customDescription": "写好报告，搞乱项目，增本降效，做大蛋糕",
+        "customIcon": "底层逻辑是打通信息屏障，创建行业新生态。顶层设计时聚焦用户感知赛道，通过差异化和颗粒度达到引爆点。交付价值是在垂直领域采取复用大发达成持久收益。抽离透传归因分析作为抓手为产品赋能，体验度量作为闭环的评判标准。亮点是载体，优势是链路。思考整个生命周期，完善逻辑考虑资源倾斜。方法论是组合拳达到平台化标准。"
+      }
+    },
+    "skeleton": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "使用 text 设定文本骨架。"
+        },
+        "box": {
+          "title": "盒子",
+          "description": "把它当成个块用。"
+        },
+        "size": {
+          "title": "尺寸",
+          "description": "使用 size 装成其他组件。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.skeleton 覆盖颜色、圆角和尺寸。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeSkeleton Props",
+        "usage": "Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "文本骨架；视觉上按 Naive 的 inline-block / vertical-align 近似处理。",
+          "round": "圆角骨架。",
+          "circle": "圆形骨架；设置 width、height 或 size 时会变成对应正方形。",
+          "height": "骨架高度；Compose 使用 Dp 而不是 CSS string / number。",
+          "width": "骨架宽度；也可以用 modifier 覆盖百分比宽度。",
+          "size": "骨架大小：Small / Medium / Large；Tiny 按 Small 处理。",
+          "repeat": "重复次数；小于 1 时按 1 处理。",
+          "animated": "是否启用颜色闪烁动画；null 时可继承 NativeSkeletonDefaults。",
+          "sharp": "是否显示为直角骨架；false 时使用主题圆角。",
+          "modifier": "Compose 布局修饰符；单个骨架时可以覆盖默认宽高。"
+        },
+        "usage": {
+          "tokens": "可覆盖起止颜色、圆角和 small / medium / large 高度。",
+          "defaults": "可通过 NativeConfig.componentDefaults.skeleton 设置默认 size、animated 和 sharp。",
+          "cssValues": "Naive 支持 CSS 字符串和数字；Compose 侧用 Dp 或 modifier 表达固定/比例尺寸。",
+          "slots": "Skeleton 没有 slots；需要复杂加载布局时直接组合多个 NativeSkeleton。",
+          "events": "Skeleton 没有事件回调。",
+          "methods": "Skeleton 没有命令式方法或 controller。"
+        }
+      },
+      "samples": {
+        "loading": "加载"
       }
     }
   }
