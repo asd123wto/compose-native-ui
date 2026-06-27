@@ -797,6 +797,23 @@ internal fun buildSkeletonTokens(palette: NativePalette): NativeSkeletonTokens {
     )
 }
 
+internal fun buildCarouselTokens(palette: NativePalette): NativeCarouselTokens {
+    return NativeCarouselTokens(
+        dotColor = Color.White.copy(alpha = 0.30f),
+        dotColorActive = Color.White,
+        dotColorFocus = Color.White.copy(alpha = 0.50f),
+        dotSize = 8.dp,
+        dotLineWidth = 16.dp,
+        dotLineWidthActive = 24.dp,
+        arrowColor = Color(0xFFEEEEEE),
+        arrowBackground = Color.White.copy(alpha = 0.20f),
+        arrowBackgroundHover = Color.White.copy(alpha = 0.30f),
+        arrowSize = 28.dp,
+        arrowIconSize = 18.dp,
+        arrowBorderRadius = 8.dp,
+    )
+}
+
 internal fun buildAvatarTokens(palette: NativePalette): NativeAvatarTokens {
     return NativeAvatarTokens(
         color = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFE0E0E6),
@@ -1413,6 +1430,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         scrollbar = buildScrollbarTokens(palette),
         card = buildCardTokens(palette),
         skeleton = buildSkeletonTokens(palette),
+        carousel = buildCarouselTokens(palette),
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),
         thing = buildThingTokens(palette),

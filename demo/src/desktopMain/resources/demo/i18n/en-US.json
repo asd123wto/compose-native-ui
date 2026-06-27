@@ -1014,7 +1014,7 @@
       "1263bd5f": "<n-alert title=\"Warning\" type=\"warning\" :bordered=\"false\">",
       "127115e8": "Naive UI pixel-value: min/max/default-size use pixel values.",
       "1274e971": "Vertical layout",
-      "12ada019": "Layout Components(6)",
+      "12ada019": "Layout Components(5)",
       "12cb957a": "Only allows values greater than 0.",
       "12e055e9": "Yiheyuan Road",
       "12f2d22c": "If something is to be telled to somebody.",
@@ -1643,7 +1643,6 @@
       "4cd9b67e": "Preview it.",
       "4cf137d1": "Hobby ${index + 1}",
       "4d072fa1": "Hoverwhetherpause",
-      "4d085736": "Legacy Grid",
       "4d3f4701": "Checkbox Group useoption.",
       "4d491f93": "Siderright side, width transform mode.",
       "4d65011f": "Offset",
@@ -4277,7 +4276,7 @@
         "display": "Data Display Components(21)",
         "navigation": "Navigation Components(9)",
         "feedback": "Feedback Components(16)",
-        "layout": "Layout Components(6)",
+        "layout": "Layout Components(5)",
         "utility": "Utility Components(4)",
         "config": "Config Components(3)"
       },
@@ -4367,7 +4366,6 @@
         "tooltip": "Tooltip",
         "flex": "Flex",
         "layout": "Layout",
-        "legacy-grid": "Legacy Grid",
         "grid": "Grid",
         "space": "Space",
         "split": "Split",
@@ -7001,6 +6999,134 @@
       },
       "samples": {
         "loading": "Loading"
+      }
+    },
+    "carousel": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "arrow": {
+          "title": "Arrow",
+          "description": "Set showArrow to display arrows."
+        },
+        "autoplay": {
+          "title": "Autoplay",
+          "description": "Set autoplay and the carousel moves on its own."
+        },
+        "dots": {
+          "title": "Dots",
+          "description": "Change the indicator type, placement and direction."
+        },
+        "vertical": {
+          "title": "Vertical",
+          "description": ""
+        },
+        "spaceBetween": {
+          "title": "Space Between",
+          "description": ""
+        },
+        "slidesPerView": {
+          "title": "Slides Per View",
+          "description": "The demo disables loop when customizing slides per view."
+        },
+        "slidesPerViewAuto": {
+          "title": "Auto Slides Per View",
+          "description": "Use item widthFraction to approximate Naive slides-per-view=\"auto\"."
+        },
+        "centered": {
+          "title": "Centered",
+          "description": "centeredSlides keeps the active slide centered."
+        },
+        "effect": {
+          "title": "Effect",
+          "description": "Supports slide, fade, card and custom-like effects."
+        },
+        "transitionName": {
+          "title": "Custom Transition",
+          "description": "Compose uses effect = Custom and transitionDurationMillis for common custom transitions."
+        },
+        "hover": {
+          "title": "Hover Trigger",
+          "description": "With trigger = Hover, hovering a dot switches slides."
+        },
+        "keyboard": {
+          "title": "Keyboard",
+          "description": "When keyboard is enabled, focused dots respond to arrow keys."
+        },
+        "mousewheel": {
+          "title": "Mousewheel",
+          "description": ""
+        },
+        "simulateDrag": {
+          "title": "Simulated Drag",
+          "description": "Enable draggable to switch slides with mouse drag."
+        },
+        "customArrowAndDots": {
+          "title": "Custom Arrows and Dots",
+          "description": ""
+        },
+        "customCard": {
+          "title": "Custom Card Effect",
+          "description": "Use prevSlideScale and nextSlideScale to tune adjacent cards."
+        },
+        "customDots": {
+          "title": "Custom Dots",
+          "description": ""
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Override arrow and dot tokens through NativeComponentThemeOverrides.carousel."
+        }
+      },
+      "apiSections": {
+        "props": "NativeCarousel Props",
+        "usage": "Events / Slots / Methods / Differences"
+      },
+      "api": {
+        "props": {
+          "defaultIndex": "Default visible page.",
+          "currentIndex": "Controlled current page; null uses internal state.",
+          "showArrow": "Whether to show arrow buttons.",
+          "dotType": "Indicator type: Dot / Line.",
+          "dotPlacement": "Indicator placement: Top / Bottom / Left / Right.",
+          "slidesPerView": "Slides shown per view; null lays out by item size.",
+          "spaceBetween": "Space between slides.",
+          "centeredSlides": "Whether to center the active slide.",
+          "direction": "Display direction: Horizontal / Vertical.",
+          "autoplay": "Whether to autoplay.",
+          "intervalMillis": "Autoplay interval in milliseconds.",
+          "loop": "Whether playback loops.",
+          "effect": "Transition effect: Slide / Fade / Card / Custom.",
+          "showDots": "Whether to show indicators.",
+          "trigger": "Indicator trigger: Click / Hover.",
+          "transitionDurationMillis": "Transition animation duration.",
+          "draggable": "Whether mouse drag switches slides.",
+          "touchable": "Whether pointer drag is enabled; on desktop this maps to Compose pointer gestures.",
+          "mousewheel": "Whether mouse wheel switches slides.",
+          "keyboard": "Whether focused dots respond to keyboard navigation.",
+          "prevNextScale": "Scale for adjacent slides in card effect.",
+          "controller": "Imperative controller.",
+          "modifier": "Outer container modifier; usually set an explicit height."
+        },
+        "usage": {
+          "onUpdateCurrentIndex": "Called when current page changes, with new and old index.",
+          "content": "Default content; add slides with item(...).",
+          "arrow": "Custom arrow slot.",
+          "dots": "Custom dots slot.",
+          "itemScope": "Slide content can read index / isPrev / isNext / isActive.",
+          "methods": "Matches Naive CarouselInst methods.",
+          "tokens": "Overrides dot, line-dot and arrow colors, sizes and radius.",
+          "transitionProps": "Naive Vue TransitionProps and CSS strings are not exposed; Compose uses effect and transitionDurationMillis.",
+          "cssStyle": "Naive accepts CSS strings; Compose uses prevSlideScale / nextSlideScale and slide content modifiers.",
+          "auto": "Use slidesPerView = null plus item widthFraction / heightFraction for automatic sizing.",
+          "browserTouch": "Desktop has no browser TouchEvent; touchable and draggable both map to Compose pointer drag."
+        }
+      },
+      "samples": {
+        "showArrow": "Show arrow",
+        "noArrow": "No arrow"
       }
     }
   }

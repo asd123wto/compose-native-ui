@@ -44,6 +44,7 @@ private const val PAGE_ALERT = "alert"
 private const val PAGE_MARQUEE = "marquee"
 private const val PAGE_BUTTON = "button"
 private const val PAGE_CARD = "card"
+private const val PAGE_CAROUSEL = "carousel"
 private const val PAGE_COLLAPSE = "collapse"
 private const val PAGE_DIVIDER = "divider"
 private const val PAGE_TAG = "tag"
@@ -118,7 +119,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_AVATAR, "头像 Avatar"),
             sidebarMenuItem(PAGE_BUTTON, "按钮 Button"),
             sidebarMenuItem(PAGE_CARD, "卡片 Card"),
-            sidebarMenuItem("carousel", "轮播图 Carousel", available = false),
+            sidebarMenuItem(PAGE_CAROUSEL, "轮播图 Carousel"),
             sidebarMenuItem(PAGE_COLLAPSE, "折叠面板 Collapse"),
             sidebarMenuItem(PAGE_DIVIDER, "分割线 Divider"),
             sidebarMenuItem(PAGE_DROPDOWN, "下拉菜单 Dropdown"),
@@ -225,11 +226,10 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-layout",
-        label = "布局组件(6)",
+        label = "布局组件(5)",
         children = listOf(
             sidebarMenuItem(PAGE_FLEX, "弹性布局 Flex"),
             sidebarMenuItem(PAGE_LAYOUT, "布局 Layout"),
-            sidebarMenuItem("legacy-grid", "旧版栅格 Legacy Grid", available = false),
             sidebarMenuItem(PAGE_GRID, "栅格 Grid"),
             sidebarMenuItem(PAGE_SPACE, "间距 Space"),
             sidebarMenuItem(PAGE_SPLIT, "面板分割 Split"),
@@ -1013,6 +1013,7 @@ private fun RenderDocPage(
             PAGE_MARQUEE -> MarqueePageAdvanced()
             PAGE_BUTTON -> ButtonPageAdvanced()
             PAGE_CARD -> CardPageAdvanced()
+            PAGE_CAROUSEL -> CarouselPageAdvanced()
             PAGE_COLLAPSE -> CollapsePageAdvanced(onPushMessage = onPushMessage)
             PAGE_DIVIDER -> DividerPageAdvanced()
             PAGE_TAG -> TagPageAdvanced(onPushMessage = onPushMessage)

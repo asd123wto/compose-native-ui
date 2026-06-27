@@ -288,7 +288,7 @@
         "display": "数据展示组件(21)",
         "navigation": "导航组件(9)",
         "feedback": "反馈组件(16)",
-        "layout": "布局组件(6)",
+        "layout": "布局组件(5)",
         "utility": "工具组件(4)",
         "config": "配置组件(3)"
       },
@@ -378,7 +378,6 @@
         "tooltip": "文字提示 Tooltip",
         "flex": "弹性布局 Flex",
         "layout": "布局 Layout",
-        "legacy-grid": "旧版栅格 Legacy Grid",
         "grid": "栅格 Grid",
         "space": "间距 Space",
         "split": "面板分割 Split",
@@ -2825,7 +2824,7 @@
       "125eaa25": "选中行",
       "127115e8": "对应 Naive UI pixel-value：min/max/default-size 使用像素值。",
       "1274e971": "垂直布局（vertical）",
-      "12ada019": "布局组件(6)",
+      "12ada019": "布局组件(5)",
       "12cb957a": "仅允许大于 0 的值。",
       "12e055e9": "颐和园路",
       "12f2d22c": "通知某人。",
@@ -3335,7 +3334,6 @@
       "4caa5e5c": "点击清除按钮时触发。",
       "4cf137d1": "爱好 ${index + 1}",
       "4d072fa1": "悬浮时是否暂停倒计时",
-      "4d085736": "旧版栅格 Legacy Grid",
       "4d3f4701": "在 Checkbox Group 中使用的选项值。",
       "4d491f93": "侧边栏放在右侧，分别演示 width 与 transform 模式。",
       "4d65011f": "偏移",
@@ -6464,6 +6462,134 @@
       },
       "samples": {
         "loading": "加载"
+      }
+    },
+    "carousel": {
+      "demos": {
+        "basic": {
+          "title": "基础",
+          "description": ""
+        },
+        "arrow": {
+          "title": "箭头",
+          "description": "设定 showArrow 来显示箭头。"
+        },
+        "autoplay": {
+          "title": "自动播放",
+          "description": "设定 autoplay 然后它就能自己动了。"
+        },
+        "dots": {
+          "title": "指示点",
+          "description": "可以调整指示点样式、位置和方向。"
+        },
+        "vertical": {
+          "title": "垂直",
+          "description": ""
+        },
+        "spaceBetween": {
+          "title": "相邻间距",
+          "description": ""
+        },
+        "slidesPerView": {
+          "title": "每屏显示数量",
+          "description": "自定义每屏显示数量时，示例关闭 loop。"
+        },
+        "slidesPerViewAuto": {
+          "title": "自动每屏显示数量",
+          "description": "使用 item 的 widthFraction 来模拟 Naive 的 slides-per-view=\"auto\"。"
+        },
+        "centered": {
+          "title": "居中",
+          "description": "centeredSlides 会将当前 slide 居中显示。"
+        },
+        "effect": {
+          "title": "过渡效果",
+          "description": "支持 slide、fade、card 和 custom 近似效果。"
+        },
+        "transitionName": {
+          "title": "自定义过渡效果",
+          "description": "Compose 侧使用 effect = Custom 和 transitionDurationMillis 表达常见过渡。"
+        },
+        "hover": {
+          "title": "鼠标经过指示点切换轮播图",
+          "description": "trigger = Hover 时鼠标经过指示点会切换。"
+        },
+        "keyboard": {
+          "title": "按键控制",
+          "description": "keyboard 开启后，焦点在 Dots 上时可以用方向键切换。"
+        },
+        "mousewheel": {
+          "title": "鼠标滚轮控制",
+          "description": ""
+        },
+        "simulateDrag": {
+          "title": "模拟拖拽",
+          "description": "draggable 开启后可以通过鼠标拖拽切换。"
+        },
+        "customArrowAndDots": {
+          "title": "自定义箭头以及控制点",
+          "description": ""
+        },
+        "customCard": {
+          "title": "自定义卡片效果",
+          "description": "使用 prevSlideScale 和 nextSlideScale 调整前后卡片。"
+        },
+        "customDots": {
+          "title": "自定义指示点",
+          "description": ""
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.carousel 覆盖箭头和指示点。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeCarousel Props",
+        "usage": "Events / Slots / Methods / Differences"
+      },
+      "api": {
+        "props": {
+          "defaultIndex": "默认显示页。",
+          "currentIndex": "受控当前页；为 null 时使用内部状态。",
+          "showArrow": "是否显示箭头按钮。",
+          "dotType": "指示点样式：Dot / Line。",
+          "dotPlacement": "指示点位置：Top / Bottom / Left / Right。",
+          "slidesPerView": "每屏显示数量；null 时按 item 尺寸自动布局。",
+          "spaceBetween": "slide 之间的间距。",
+          "centeredSlides": "是否居中显示当前页。",
+          "direction": "显示方向：Horizontal / Vertical。",
+          "autoplay": "是否自动播放。",
+          "intervalMillis": "自动播放间隔毫秒。",
+          "loop": "是否循环播放。",
+          "effect": "切换效果：Slide / Fade / Card / Custom。",
+          "showDots": "是否展示指示点。",
+          "trigger": "指示点触发方式：Click / Hover。",
+          "transitionDurationMillis": "过渡动画时长。",
+          "draggable": "是否通过鼠标拖拽切换。",
+          "touchable": "是否启用拖拽手势入口；桌面端同样由 pointer 手势处理。",
+          "mousewheel": "是否通过鼠标滚轮切换。",
+          "keyboard": "是否在 dots 获得焦点时响应键盘。",
+          "prevNextScale": "card 效果中前后 slide 的缩放。",
+          "controller": "命令式控制器。",
+          "modifier": "外层容器修饰符；通常需要设置高度。"
+        },
+        "usage": {
+          "onUpdateCurrentIndex": "当前页变化时回调，参数为新页和旧页。",
+          "content": "默认内容；用 item(...) 添加 slide。",
+          "arrow": "自定义箭头 slot。",
+          "dots": "自定义指示点 slot。",
+          "itemScope": "slide 内容可读取 index / isPrev / isNext / isActive。",
+          "methods": "对应 Naive CarouselInst 方法。",
+          "tokens": "可覆盖 dot、line dot、arrow 的颜色、尺寸和圆角。",
+          "transitionProps": "Naive 的 Vue TransitionProps 和 CSS 字符串不暴露同名参数；Compose 使用 effect 与 transitionDurationMillis。",
+          "cssStyle": "Naive 接受 CSS 字符串；Compose 侧用 prevSlideScale / nextSlideScale 和 slide 内容 modifier 表达。",
+          "auto": "Compose 侧用 slidesPerView = null 加 item widthFraction / heightFraction 表达自动宽度。",
+          "browserTouch": "桌面端没有浏览器 TouchEvent；touchable 与 draggable 都映射到 Compose pointer drag。"
+        }
+      },
+      "samples": {
+        "showArrow": "Show arrow",
+        "noArrow": "No arrow"
       }
     }
   }

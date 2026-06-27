@@ -502,6 +502,22 @@ data class NativeSkeletonTokens(
 )
 
 @Immutable
+data class NativeCarouselTokens(
+    val dotColor: Color,
+    val dotColorActive: Color,
+    val dotColorFocus: Color,
+    val dotSize: Dp,
+    val dotLineWidth: Dp,
+    val dotLineWidthActive: Dp,
+    val arrowColor: Color,
+    val arrowBackground: Color,
+    val arrowBackgroundHover: Color,
+    val arrowSize: Dp,
+    val arrowIconSize: Dp,
+    val arrowBorderRadius: Dp,
+)
+
+@Immutable
 data class NativeAvatarTokens(
     val color: Color,
     val colorModal: Color,
@@ -1051,6 +1067,7 @@ data class NativeSemanticTokens(
     val scrollbar: NativeScrollbarTokens,
     val card: NativeCardTokens,
     val skeleton: NativeSkeletonTokens,
+    val carousel: NativeCarouselTokens,
     val avatar: NativeAvatarTokens,
     val divider: NativeDividerTokens,
     val thing: NativeThingTokens,
