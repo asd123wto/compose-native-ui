@@ -38,6 +38,9 @@ import xyz.labmem.nativeui.theme.NativeThemeDefaults
 import kotlin.math.*
 
 private val NativeCarouselEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+// Compose Desktop reports ordinary wheel notches around 1f; browser WheelEvent deltas are much larger.
+private const val NativeCarouselWheelResponseStep = 1f
+private const val NativeCarouselWheelMinCooldownMillis = 120L
 
 enum class NativeCarouselDotType {
     Dot, Line
@@ -154,8 +157,11 @@ fun NativeCarousel(
     val total = safeSlides.size
     val safeSlidesPerView = slidesPerView?.takeIf { it > 0f }
     var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    var dragStartedAtMillis by remember { mutableLongStateOf(0L) }
     var viewportMainPx by remember { mutableIntStateOf(0) }
     var wheelDeltaAccumulator by remember { mutableFloatStateOf(0f) }
+    var lastWheelSwitchAtMillis by remember { mutableLongStateOf(0L) }
     val density = LocalDensity.current
     val spacePx = with(density) { spaceBetween.toPx() }
     val displayTotal = nativeCarouselDisplayTotal(
@@ -174,6 +180,8 @@ fun NativeCarousel(
     val mergedIndex = (currentIndex ?: uncontrolledIndex).coerceIn(0, (displayTotal - 1).coerceAtLeast(0))
     val latestOnUpdate by rememberUpdatedState(onUpdateCurrentIndex)
     val latestIndex by rememberUpdatedState(mergedIndex)
+    // Compose can place each slide only once per layout pass, so continuous loop uses visual coordinates
+    // instead of Naive's duplicated DOM nodes.
     val canLoop = loop && total > 1 && displayTotal > 1 && safeSlidesPerView == 1f && effect == NativeCarouselEffect.Slide && !centeredSlides
     var visualIndexTarget by remember(displayTotal, canLoop) {
         mutableFloatStateOf(mergedIndex.toFloat())
@@ -274,6 +282,15 @@ fun NativeCarousel(
         animationSpec = tween(transitionDurationMillis.coerceAtLeast(0), easing = NativeCarouselEasing),
         label = "native-carousel-index",
     )
+    val animatedDragOffsetPx by animateFloatAsState(
+        targetValue = dragOffsetPx,
+        animationSpec = tween(
+            durationMillis = if (dragging) 0 else transitionDurationMillis.coerceAtLeast(0),
+            easing = NativeCarouselEasing,
+        ),
+        label = "native-carousel-drag-offset",
+    )
+    // Naive's touchable gates browser TouchEvent handlers; desktop mouse drag stays controlled by draggable.
     val effectiveDraggable = draggable
 
     Box(
@@ -285,12 +302,27 @@ fun NativeCarousel(
                 if (mousewheel) {
                     Modifier.onPointerEvent(PointerEventType.Scroll, pass = PointerEventPass.Initial) { event ->
                         val delta = event.changes.firstOrNull()?.scrollDelta ?: return@onPointerEvent
-                        val relevant = if (direction == NativeCarouselDirection.Vertical) delta.y else delta.x.takeIf { it != 0f } ?: delta.y
+                        val relevant = if (direction == NativeCarouselDirection.Vertical) {
+                            delta.y
+                        } else if (abs(delta.x) > abs(delta.y)) {
+                            delta.x
+                        } else {
+                            delta.y
+                        }
                         event.changes.forEach { it.consume() }
                         wheelDeltaAccumulator += relevant
-                        if (abs(wheelDeltaAccumulator) >= 10f) {
+                        val now = System.currentTimeMillis()
+                        val cooldown = max(
+                            NativeCarouselWheelMinCooldownMillis,
+                            transitionDurationMillis.coerceAtLeast(0).toLong(),
+                        )
+                        if (
+                            abs(wheelDeltaAccumulator) >= NativeCarouselWheelResponseStep
+                            && now - lastWheelSwitchAtMillis >= cooldown
+                        ) {
                             if (wheelDeltaAccumulator > 0f) next() else prev()
                             wheelDeltaAccumulator = 0f
+                            lastWheelSwitchAtMillis = now
                         }
                     }
                 } else {
@@ -301,15 +333,27 @@ fun NativeCarousel(
                 if (effectiveDraggable) {
                     Modifier.pointerInput(direction, mergedIndex, displayTotal, loop) {
                         detectDragGestures(
+                            onDragStart = {
+                                dragging = true
+                                dragStartedAtMillis = System.currentTimeMillis()
+                            },
                             onDragEnd = {
-                                val threshold = viewportMainPx * 0.18f
+                                val elapsed = (System.currentTimeMillis() - dragStartedAtMillis).coerceAtLeast(1L)
+                                val velocity = dragOffsetPx / elapsed.toFloat()
+                                val threshold = viewportMainPx * 0.5f
                                 when {
-                                    dragOffsetPx > threshold -> prev()
-                                    dragOffsetPx < -threshold -> next()
+                                    dragOffsetPx > threshold || velocity > 0.4f -> prev()
+                                    dragOffsetPx < -threshold || velocity < -0.4f -> next()
                                 }
+                                dragging = false
+                                dragStartedAtMillis = 0L
                                 dragOffsetPx = 0f
                             },
-                            onDragCancel = { dragOffsetPx = 0f },
+                            onDragCancel = {
+                                dragging = false
+                                dragStartedAtMillis = 0L
+                                dragOffsetPx = 0f
+                            },
                             onDrag = { change, dragAmount ->
                                 dragOffsetPx += if (direction == NativeCarouselDirection.Vertical) dragAmount.y else dragAmount.x
                                 val maxOffset = viewportMainPx.toFloat().coerceAtLeast(1f)
@@ -333,7 +377,7 @@ fun NativeCarousel(
             slidesPerView = safeSlidesPerView,
             centeredSlides = centeredSlides,
             spaceBetween = spaceBetween,
-            dragOffsetPx = dragOffsetPx,
+            dragOffsetPx = if (effect == NativeCarouselEffect.Slide) animatedDragOffsetPx else 0f,
             loop = loop,
             slideLoop = canLoop,
             autoSlides = safeSlidesPerView == null && !centeredSlides,
@@ -344,6 +388,8 @@ fun NativeCarousel(
             },
             prevSlideScale = prevSlideScale,
             nextSlideScale = nextSlideScale,
+            transitionDurationMillis = transitionDurationMillis,
+            viewportMainPx = viewportMainPx,
             onSlideClick = { slideIndex ->
                 updateIndex(slideIndex)
             },
@@ -482,6 +528,8 @@ private fun NativeCarouselSlides(
     loopDirection: Float,
     prevSlideScale: Float,
     nextSlideScale: Float,
+    transitionDurationMillis: Int,
+    viewportMainPx: Int,
     onSlideClick: (Int) -> Unit,
     onViewportMainSize: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -500,25 +548,46 @@ private fun NativeCarouselSlides(
                         isActive = slideIndex == index,
                     )
                 }
-                val relative = nativeCarouselRelativeOffset(
-                    slideIndex = slideIndex,
-                    displayIndex = displayIndex,
-                    total = slides.size,
-                    loop = loop,
-                )
+                val isCardSide = slideIndex == prev || slideIndex == next
+                val targetAlpha = when (effect) {
+                    NativeCarouselEffect.Fade, NativeCarouselEffect.Custom -> if (slideIndex == index) 1f else 0f
+                    NativeCarouselEffect.Card -> when {
+                        slideIndex == index -> 1f
+                        isCardSide -> 0.4f
+                        else -> 0f
+                    }
+
+                    NativeCarouselEffect.Slide -> 1f
+                }
                 val alpha by animateFloatAsState(
+                    targetValue = targetAlpha,
+                    animationSpec = tween(transitionDurationMillis.coerceAtLeast(0), easing = NativeCarouselEasing),
+                    label = "native-carousel-slide-alpha",
+                )
+                val cardOffsetUnit by animateFloatAsState(
+                    targetValue = when {
+                        effect != NativeCarouselEffect.Card -> 0f
+                        slideIndex == prev -> -1f
+                        slideIndex == next -> 1f
+                        else -> 0f
+                    },
+                    animationSpec = tween(transitionDurationMillis.coerceAtLeast(0), easing = NativeCarouselEasing),
+                    label = "native-carousel-card-offset",
+                )
+                val scale by animateFloatAsState(
                     targetValue = when (effect) {
-                        NativeCarouselEffect.Fade, NativeCarouselEffect.Custom -> if (slideIndex == index) 1f else 0f
+                        NativeCarouselEffect.Custom -> if (slideIndex == index) 1f else 0.8f
                         NativeCarouselEffect.Card -> when {
                             slideIndex == index -> 1f
-                            slideIndex == prev || slideIndex == next -> 0.4f
-                            else -> 0f
+                            slideIndex == prev -> prevSlideScale
+                            slideIndex == next -> nextSlideScale
+                            else -> min(prevSlideScale, nextSlideScale) * 0.78f
                         }
 
-                        NativeCarouselEffect.Slide -> 1f
+                        NativeCarouselEffect.Fade, NativeCarouselEffect.Slide -> 1f
                     },
-                    animationSpec = tween(300, easing = NativeCarouselEasing),
-                    label = "native-carousel-slide-alpha",
+                    animationSpec = tween(transitionDurationMillis.coerceAtLeast(0), easing = NativeCarouselEasing),
+                    label = "native-carousel-slide-scale",
                 )
                 val clickInteraction = remember { MutableInteractionSource() }
                 Box(
@@ -526,28 +595,30 @@ private fun NativeCarouselSlides(
                         .fillMaxSize()
                         .graphicsLayer {
                             this.alpha = alpha
-                            if (effect == NativeCarouselEffect.Custom) {
-                                scaleX = if (slideIndex == index) 1f else 0.8f
-                                scaleY = if (slideIndex == index) 1f else 0.8f
-                            } else if (effect == NativeCarouselEffect.Card) {
-                                val scale = when {
-                                    slideIndex == index -> 1f
-                                    relative < 0f -> prevSlideScale
-                                    else -> nextSlideScale
-                                }
+                            if (effect == NativeCarouselEffect.Custom || effect == NativeCarouselEffect.Card) {
                                 scaleX = scale
                                 scaleY = scale
+                            }
+                            if (effect == NativeCarouselEffect.Card) {
+                                // Naive adds translateZ for card depth; Compose approximates it with scale and own-size offset.
+                                val slideMainPx = (viewportMainPx.toFloat() * slide.mainSizeFraction(direction)).coerceAtLeast(1f)
+                                val offsetPx = cardOffsetUnit * slideMainPx / 2f
+                                if (direction == NativeCarouselDirection.Horizontal) {
+                                    translationX = offsetPx
+                                } else {
+                                    translationY = offsetPx
+                                }
                             }
                         }
                         .zIndex(
                             when {
                                 slideIndex == index -> 2f
-                                slideIndex == prev || slideIndex == next -> 1f
+                                isCardSide -> 1f
                                 else -> 0f
                             },
                         )
                         .then(
-                            if (effect == NativeCarouselEffect.Card && (slideIndex == prev || slideIndex == next)) {
+                            if (effect == NativeCarouselEffect.Card && isCardSide) {
                                 Modifier
                                     .pointerHoverIcon(nativeClickablePointerIcon(true))
                                     .clickable(
@@ -615,17 +686,15 @@ private fun NativeCarouselSlides(
                 )
 
                 NativeCarouselEffect.Fade, NativeCarouselEffect.Custom -> {
-                    measured.forEach { it.placeRelative(0, 0) }
+                    measured.forEach { placeable ->
+                        placeable.placeRelative((width - placeable.width) / 2, (height - placeable.height) / 2)
+                    }
                 }
 
-                NativeCarouselEffect.Card -> placeCardEffect(
+                NativeCarouselEffect.Card -> placeCenteredEffect(
                     placeables = measured,
-                    index = index,
-                    horizontal = horizontal,
                     width = width,
                     height = height,
-                    dragOffsetPx = dragOffsetPx,
-                    loop = loop,
                 )
             }
         }
@@ -830,31 +899,13 @@ private fun NativeCarouselSlide.mainSizeFraction(
     } ?: 1f
 }
 
-private fun Placeable.PlacementScope.placeCardEffect(
+private fun Placeable.PlacementScope.placeCenteredEffect(
     placeables: List<Placeable>,
-    index: Int,
-    horizontal: Boolean,
     width: Int,
     height: Int,
-    dragOffsetPx: Float,
-    loop: Boolean,
 ) {
-    val prev = nativeCarouselPrevIndex(index, placeables.size, loop)
-    val next = nativeCarouselNextIndex(index, placeables.size, loop)
-    placeables.forEachIndexed { slideIndex, placeable ->
-        val centerX = (width - placeable.width) / 2
-        val centerY = (height - placeable.height) / 2
-        val offset = when {
-            slideIndex == index -> 0f
-            slideIndex == prev -> -0.50f
-            slideIndex == next -> 0.50f
-            else -> 0f
-        }
-        if (horizontal) {
-            placeable.placeRelative(centerX + (offset * width + dragOffsetPx).roundToInt(), centerY)
-        } else {
-            placeable.placeRelative(centerX, centerY + (offset * height + dragOffsetPx).roundToInt())
-        }
+    placeables.forEach { placeable ->
+        placeable.placeRelative((width - placeable.width) / 2, (height - placeable.height) / 2)
     }
 }
 
@@ -869,12 +920,15 @@ private fun BoxScope.NativeCarouselDots(
     showArrow: Boolean,
 ) {
     val tokens = NativeThemeDefaults.semantic.carousel
+    val locale = NativeThemeDefaults.locale
     val verticalPlacement = placement == NativeCarouselDotPlacement.Left || placement == NativeCarouselDotPlacement.Right
     val arrangement = Arrangement.spacedBy(8.dp)
     val modifier = Modifier
         .align(placement.dotAlignment(showArrow))
         .padding(placement.dotPadding(showArrow))
-        .semantics { contentDescription = "Carousel dots" }
+        .semantics {
+            contentDescription = locale.t("carousel.dots", fallback = "Carousel dots")
+        }
     if (verticalPlacement) {
         Column(
             modifier = modifier,
@@ -890,7 +944,11 @@ private fun BoxScope.NativeCarouselDots(
                     trigger = trigger,
                     keyboard = keyboard,
                     direction = direction,
-                    contentDescription = "Carousel page ${dotIndex + 1}",
+                    contentDescription = locale.t(
+                        "carousel.page",
+                        args = mapOf("index" to dotIndex + 1),
+                        fallback = "Carousel page ${dotIndex + 1}",
+                    ),
                     onSelect = { state.to(dotIndex) },
                     onPrev = state::prev,
                     onNext = state::next,
@@ -912,7 +970,11 @@ private fun BoxScope.NativeCarouselDots(
                     trigger = trigger,
                     keyboard = keyboard,
                     direction = direction,
-                    contentDescription = "Carousel page ${dotIndex + 1}",
+                    contentDescription = locale.t(
+                        "carousel.page",
+                        args = mapOf("index" to dotIndex + 1),
+                        fallback = "Carousel page ${dotIndex + 1}",
+                    ),
                     onSelect = { state.to(dotIndex) },
                     onPrev = state::prev,
                     onNext = state::next,
@@ -1188,16 +1250,6 @@ private fun nativeCarouselNextIndex(index: Int, total: Int, loop: Boolean): Int 
         loop -> 0
         else -> -1
     }
-}
-
-private fun nativeCarouselRelativeOffset(
-    slideIndex: Int,
-    displayIndex: Float,
-    total: Int,
-    loop: Boolean,
-): Float {
-    if (!loop || total <= 1) return slideIndex - displayIndex
-    return nativeCarouselNearestLoopIndex(slideIndex, displayIndex, total) - displayIndex
 }
 
 private fun nativeCarouselNearestLoopIndex(

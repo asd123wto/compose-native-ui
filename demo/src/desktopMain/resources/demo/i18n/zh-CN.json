@@ -1285,6 +1285,10 @@
         "title": "卡片 Card",
         "subtitle": "放点东西进去。"
       },
+      "carousel": {
+        "title": "轮播图 Carousel",
+        "subtitle": "一般用来播放一些好消息。"
+      },
       "list": {
         "title": "列表 List",
         "subtitle": "想让列表看起来优雅真的挺难的。但是也不能不做这个组件啊。"
@@ -6468,7 +6472,7 @@
       "demos": {
         "basic": {
           "title": "基础",
-          "description": ""
+          "description": "最简单的轮播图，使用 item(...) 添加每一页。"
         },
         "arrow": {
           "title": "箭头",
@@ -6484,11 +6488,11 @@
         },
         "vertical": {
           "title": "垂直",
-          "description": ""
+          "description": "direction = Vertical 后，滑动方向和控制点方向都会变为竖向。"
         },
         "spaceBetween": {
           "title": "相邻间距",
-          "description": ""
+          "description": "spaceBetween 设置 slide 之间的间距，可搭配拖拽或多页显示。"
         },
         "slidesPerView": {
           "title": "每屏显示数量",
@@ -6520,7 +6524,7 @@
         },
         "mousewheel": {
           "title": "鼠标滚轮控制",
-          "description": ""
+          "description": "mousewheel 会在轮播区域内消费滚轮事件并切换页面。"
         },
         "simulateDrag": {
           "title": "模拟拖拽",
@@ -6528,7 +6532,7 @@
         },
         "customArrowAndDots": {
           "title": "自定义箭头以及控制点",
-          "description": ""
+          "description": "通过 arrow 与 dots slot 接管箭头和指示点渲染。"
         },
         "customCard": {
           "title": "自定义卡片效果",
@@ -6536,7 +6540,7 @@
         },
         "customDots": {
           "title": "自定义指示点",
-          "description": ""
+          "description": "dots slot 可以读取 currentIndex 和 total 渲染任意指示器。"
         },
         "theme": {
           "title": "主题覆盖",
@@ -6545,7 +6549,7 @@
       },
       "apiSections": {
         "props": "NativeCarousel Props",
-        "usage": "Events / Slots / Methods / Differences"
+        "usage": "Slots / Controller / Theme / Differences"
       },
       "api": {
         "props": {
@@ -6564,32 +6568,40 @@
           "effect": "切换效果：Slide / Fade / Card / Custom。",
           "showDots": "是否展示指示点。",
           "trigger": "指示点触发方式：Click / Hover。",
-          "transitionDurationMillis": "过渡动画时长。",
+          "transitionDurationMillis": "过渡动画时长，对应 Naive transition-style.transitionDuration。",
           "draggable": "是否通过鼠标拖拽切换。",
-          "touchable": "是否启用拖拽手势入口；桌面端同样由 pointer 手势处理。",
-          "mousewheel": "是否通过鼠标滚轮切换。",
+          "touchable": "浏览器触摸拖拽兼容参数；桌面端没有 TouchEvent，鼠标拖拽由 draggable 控制。",
+          "mousewheel": "是否通过鼠标滚轮切换；桌面端按 Compose 滚轮 delta 做了更灵敏的阈值。",
           "keyboard": "是否在 dots 获得焦点时响应键盘。",
-          "prevNextScale": "card 效果中前后 slide 的缩放。",
+          "prevSlideScale": "card 效果中上一张 slide 的缩放。",
+          "nextSlideScale": "card 效果中下一张 slide 的缩放。",
           "controller": "命令式控制器。",
           "modifier": "外层容器修饰符；通常需要设置高度。"
         },
+        "events": {
+          "onUpdateCurrentIndex": "当前页变化时回调，参数为新页和旧页，对应 on-update:current-index。"
+        },
         "usage": {
-          "onUpdateCurrentIndex": "当前页变化时回调，参数为新页和旧页。",
           "content": "默认内容；用 item(...) 添加 slide。",
+          "itemSizing": "单个 slide 的主轴尺寸比例；常用于 slidesPerView = null 的自动尺寸。",
           "arrow": "自定义箭头 slot。",
           "dots": "自定义指示点 slot。",
           "itemScope": "slide 内容可读取 index / isPrev / isNext / isActive。",
-          "methods": "对应 Naive CarouselInst 方法。",
+          "controllerTo": "滑动至某一页，对应 Naive CarouselInst.to。",
+          "controllerPrevNext": "滑动至前一页或后一页，对应 Naive CarouselInst.prev / next。",
+          "controllerGetCurrentIndex": "获取当前页，对应 Naive CarouselInst.getCurrentIndex。",
           "tokens": "可覆盖 dot、line dot、arrow 的颜色、尺寸和圆角。",
-          "transitionProps": "Naive 的 Vue TransitionProps 和 CSS 字符串不暴露同名参数；Compose 使用 effect 与 transitionDurationMillis。",
+          "transitionStyle": "Naive 的 transition-style 映射为 transitionDurationMillis；时间曲线使用组件内置 easing。",
+          "transitionProps": "Naive 的 Vue TransitionProps 不暴露同名参数；Compose 使用 effect = Custom 与内容 modifier 组合。",
           "cssStyle": "Naive 接受 CSS 字符串；Compose 侧用 prevSlideScale / nextSlideScale 和 slide 内容 modifier 表达。",
           "auto": "Compose 侧用 slidesPerView = null 加 item widthFraction / heightFraction 表达自动宽度。",
-          "browserTouch": "桌面端没有浏览器 TouchEvent；touchable 与 draggable 都映射到 Compose pointer drag。"
+          "browserTouch": "桌面端没有浏览器 TouchEvent；touchable 只保留兼容语义，桌面拖拽由 draggable 开启。",
+          "loopModel": "Naive slide 循环通过 DOM 副本实现；Compose 使用最近视觉坐标模拟单页 slide 连续循环。"
         }
       },
       "samples": {
-        "showArrow": "Show arrow",
-        "noArrow": "No arrow"
+        "showArrow": "显示箭头",
+        "noArrow": "隐藏箭头"
       }
     }
   }

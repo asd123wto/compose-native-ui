@@ -5273,6 +5273,10 @@
         "title": "Card",
         "subtitle": "Put something inside."
       },
+      "carousel": {
+        "title": "Carousel",
+        "subtitle": "Usually used to play some good news."
+      },
       "list": {
         "title": "List",
         "subtitle": "Making a list look elegant is surprisingly hard, but we still need one."
@@ -7005,7 +7009,7 @@
       "demos": {
         "basic": {
           "title": "Basic",
-          "description": ""
+          "description": "The simplest carousel: add each page with item(...)."
         },
         "arrow": {
           "title": "Arrow",
@@ -7021,11 +7025,11 @@
         },
         "vertical": {
           "title": "Vertical",
-          "description": ""
+          "description": "With direction = Vertical, slide movement and dot navigation become vertical."
         },
         "spaceBetween": {
           "title": "Space Between",
-          "description": ""
+          "description": "spaceBetween sets the gap between slides and works well with drag or multi-slide views."
         },
         "slidesPerView": {
           "title": "Slides Per View",
@@ -7057,7 +7061,7 @@
         },
         "mousewheel": {
           "title": "Mousewheel",
-          "description": ""
+          "description": "mousewheel consumes wheel events inside the carousel area and switches pages."
         },
         "simulateDrag": {
           "title": "Simulated Drag",
@@ -7065,7 +7069,7 @@
         },
         "customArrowAndDots": {
           "title": "Custom Arrows and Dots",
-          "description": ""
+          "description": "Use the arrow and dots slots to take over arrow and indicator rendering."
         },
         "customCard": {
           "title": "Custom Card Effect",
@@ -7073,7 +7077,7 @@
         },
         "customDots": {
           "title": "Custom Dots",
-          "description": ""
+          "description": "The dots slot can read currentIndex and total to render any indicator."
         },
         "theme": {
           "title": "Theme Override",
@@ -7082,7 +7086,7 @@
       },
       "apiSections": {
         "props": "NativeCarousel Props",
-        "usage": "Events / Slots / Methods / Differences"
+        "usage": "Slots / Controller / Theme / Differences"
       },
       "api": {
         "props": {
@@ -7101,27 +7105,35 @@
           "effect": "Transition effect: Slide / Fade / Card / Custom.",
           "showDots": "Whether to show indicators.",
           "trigger": "Indicator trigger: Click / Hover.",
-          "transitionDurationMillis": "Transition animation duration.",
+          "transitionDurationMillis": "Transition duration, corresponding to Naive transition-style.transitionDuration.",
           "draggable": "Whether mouse drag switches slides.",
-          "touchable": "Whether pointer drag is enabled; on desktop this maps to Compose pointer gestures.",
-          "mousewheel": "Whether mouse wheel switches slides.",
+          "touchable": "Browser touch-drag compatibility flag; desktop has no TouchEvent and mouse drag is controlled by draggable.",
+          "mousewheel": "Whether mouse wheel switches slides; desktop uses a more responsive threshold for Compose wheel deltas.",
           "keyboard": "Whether focused dots respond to keyboard navigation.",
-          "prevNextScale": "Scale for adjacent slides in card effect.",
+          "prevSlideScale": "Scale for the previous slide in card effect.",
+          "nextSlideScale": "Scale for the next slide in card effect.",
           "controller": "Imperative controller.",
           "modifier": "Outer container modifier; usually set an explicit height."
         },
+        "events": {
+          "onUpdateCurrentIndex": "Called when the current page changes, with new and old index, corresponding to on-update:current-index."
+        },
         "usage": {
-          "onUpdateCurrentIndex": "Called when current page changes, with new and old index.",
           "content": "Default content; add slides with item(...).",
+          "itemSizing": "Main-axis size fraction for one slide; commonly used with slidesPerView = null automatic sizing.",
           "arrow": "Custom arrow slot.",
           "dots": "Custom dots slot.",
           "itemScope": "Slide content can read index / isPrev / isNext / isActive.",
-          "methods": "Matches Naive CarouselInst methods.",
+          "controllerTo": "Slides to a specific page, corresponding to Naive CarouselInst.to.",
+          "controllerPrevNext": "Slides to the previous or next page, corresponding to Naive CarouselInst.prev / next.",
+          "controllerGetCurrentIndex": "Gets the current page, corresponding to Naive CarouselInst.getCurrentIndex.",
           "tokens": "Overrides dot, line-dot and arrow colors, sizes and radius.",
-          "transitionProps": "Naive Vue TransitionProps and CSS strings are not exposed; Compose uses effect and transitionDurationMillis.",
+          "transitionStyle": "Naive transition-style maps to transitionDurationMillis; the timing curve uses the component easing.",
+          "transitionProps": "Naive Vue TransitionProps is not exposed as the same prop; Compose uses effect = Custom and content modifiers.",
           "cssStyle": "Naive accepts CSS strings; Compose uses prevSlideScale / nextSlideScale and slide content modifiers.",
           "auto": "Use slidesPerView = null plus item widthFraction / heightFraction for automatic sizing.",
-          "browserTouch": "Desktop has no browser TouchEvent; touchable and draggable both map to Compose pointer drag."
+          "browserTouch": "Desktop has no browser TouchEvent; touchable keeps compatibility semantics and desktop drag is enabled by draggable.",
+          "loopModel": "Naive slide loop uses duplicated DOM nodes; Compose simulates continuous one-slide looping with nearest visual coordinates."
         }
       },
       "samples": {

@@ -56,12 +56,12 @@ fun CarouselPageAdvanced() {
     DocSection(title = "演示") {
         DocCardGrid {
             listOf(
-                carouselCard("basic", "基础", "", carouselBasicCode()) { CarouselBasicDemo() },
+                carouselCard("basic", "基础", "最简单的轮播图，使用 item(...) 添加每一页。", carouselBasicCode()) { CarouselBasicDemo() },
                 carouselCard("arrow", "箭头", "设定 showArrow 来显示箭头。", carouselArrowCode()) { CarouselArrowDemo() },
                 carouselCard("autoplay", "自动播放", "设定 autoplay 然后它就能自己动了。", carouselAutoplayCode()) { CarouselAutoplayDemo() },
                 carouselCard("dots", "指示点", "可以调整指示点样式、位置和方向。", carouselDotsCode()) { CarouselDotsDemo() },
-                carouselCard("vertical", "垂直", "", carouselVerticalCode()) { CarouselVerticalDemo() },
-                carouselCard("spaceBetween", "相邻间距", "", carouselSpaceBetweenCode()) { CarouselSpaceBetweenDemo() },
+                carouselCard("vertical", "垂直", "direction = Vertical 后，滑动方向和控制点方向都会变为竖向。", carouselVerticalCode()) { CarouselVerticalDemo() },
+                carouselCard("spaceBetween", "相邻间距", "spaceBetween 设置 slide 之间的间距，可搭配拖拽或多页显示。", carouselSpaceBetweenCode()) { CarouselSpaceBetweenDemo() },
                 carouselCard("slidesPerView", "每屏显示数量", "自定义每屏显示数量时，示例关闭 loop。", carouselSlidesPerViewCode()) { CarouselSlidesPerViewDemo() },
                 carouselCard("slidesPerViewAuto", "自动每屏显示数量", "使用 item 的 widthFraction 来模拟 Naive 的 slides-per-view=\"auto\"。", carouselSlidesPerViewAutoCode()) { CarouselSlidesPerViewAutoDemo() },
                 carouselCard("centered", "居中", "centeredSlides 会将当前 slide 居中显示。", carouselCenteredCode()) { CarouselCenteredDemo() },
@@ -69,11 +69,11 @@ fun CarouselPageAdvanced() {
                 carouselCard("transitionName", "自定义过渡效果", "Compose 侧使用 effect = Custom 和 transitionDurationMillis 表达常见过渡。", carouselTransitionNameCode()) { CarouselTransitionNameDemo() },
                 carouselCard("hover", "鼠标经过指示点切换轮播图", "trigger = Hover 时鼠标经过指示点会切换。", carouselHoverCode()) { CarouselHoverDemo() },
                 carouselCard("keyboard", "按键控制", "keyboard 开启后，焦点在 Dots 上时可以用方向键切换。", carouselKeyboardCode()) { CarouselKeyboardDemo() },
-                carouselCard("mousewheel", "鼠标滚轮控制", "", carouselMousewheelCode()) { CarouselMousewheelDemo() },
+                carouselCard("mousewheel", "鼠标滚轮控制", "mousewheel 会在轮播区域内消费滚轮事件并切换页面。", carouselMousewheelCode()) { CarouselMousewheelDemo() },
                 carouselCard("simulateDrag", "模拟拖拽", "draggable 开启后可以通过鼠标拖拽切换。", carouselSimulateDragCode()) { CarouselSimulateDragDemo() },
-                carouselCard("customArrowAndDots", "自定义箭头以及控制点", "", carouselCustomArrowAndDotsCode()) { CarouselCustomArrowAndDotsDemo() },
+                carouselCard("customArrowAndDots", "自定义箭头以及控制点", "通过 arrow 与 dots slot 接管箭头和指示点渲染。", carouselCustomArrowAndDotsCode()) { CarouselCustomArrowAndDotsDemo() },
                 carouselCard("customCard", "自定义卡片效果", "使用 prevSlideScale 和 nextSlideScale 调整前后卡片。", carouselCustomCardCode()) { CarouselCustomCardDemo() },
-                carouselCard("customDots", "自定义指示点", "", carouselCustomDotsCode()) { CarouselCustomDotsDemo() },
+                carouselCard("customDots", "自定义指示点", "dots slot 可以读取 currentIndex 和 total 渲染任意指示器。", carouselCustomDotsCode()) { CarouselCustomDotsDemo() },
                 carouselCard("theme", "主题覆盖", "通过 NativeComponentThemeOverrides.carousel 覆盖箭头和指示点。", carouselThemeCode()) { CarouselThemeDemo() },
             )
         }
@@ -93,37 +93,45 @@ fun CarouselPageAdvanced() {
             carouselApiRow("props", "centeredSlides", "centeredSlides", "Boolean", "false", "是否居中显示当前页。"),
             carouselApiRow("props", "direction", "direction", "NativeCarouselDirection", "Horizontal", "显示方向：Horizontal / Vertical。"),
             carouselApiRow("props", "autoplay", "autoplay", "Boolean", "false", "是否自动播放。"),
-            carouselApiRow("props", "intervalMillis", "intervalMillis", "Long", "5000", "自动播放间隔毫秒。"),
+            carouselApiRow("props", "intervalMillis", "intervalMillis", "Long", "5_000L", "自动播放间隔毫秒。"),
             carouselApiRow("props", "loop", "loop", "Boolean", "true", "是否循环播放。"),
             carouselApiRow("props", "effect", "effect", "NativeCarouselEffect", "Slide", "切换效果：Slide / Fade / Card / Custom。"),
             carouselApiRow("props", "showDots", "showDots", "Boolean", "true", "是否展示指示点。"),
             carouselApiRow("props", "trigger", "trigger", "NativeCarouselTrigger", "Click", "指示点触发方式：Click / Hover。"),
-            carouselApiRow("props", "transitionDurationMillis", "transitionDurationMillis", "Int", "300", "过渡动画时长。"),
+            carouselApiRow("props", "transitionDurationMillis", "transitionDurationMillis", "Int", "300", "过渡动画时长，对应 Naive transition-style.transitionDuration。"),
             carouselApiRow("props", "draggable", "draggable", "Boolean", "false", "是否通过鼠标拖拽切换。"),
-            carouselApiRow("props", "touchable", "touchable", "Boolean", "true", "是否启用拖拽手势入口；桌面端同样由 pointer 手势处理。"),
-            carouselApiRow("props", "mousewheel", "mousewheel", "Boolean", "false", "是否通过鼠标滚轮切换。"),
+            carouselApiRow("props", "touchable", "touchable", "Boolean", "true", "浏览器触摸拖拽兼容参数；桌面端没有 TouchEvent，鼠标拖拽由 draggable 控制。"),
+            carouselApiRow("props", "mousewheel", "mousewheel", "Boolean", "false", "是否通过鼠标滚轮切换；桌面端按 Compose 滚轮 delta 做了更灵敏的阈值。"),
             carouselApiRow("props", "keyboard", "keyboard", "Boolean", "false", "是否在 dots 获得焦点时响应键盘。"),
-            carouselApiRow("props", "prevNextScale", "prevSlideScale / nextSlideScale", "Float", "0.82f", "card 效果中前后 slide 的缩放。"),
+            carouselApiRow("props", "prevSlideScale", "prevSlideScale", "Float", "0.82f", "card 效果中上一张 slide 的缩放。"),
+            carouselApiRow("props", "nextSlideScale", "nextSlideScale", "Float", "0.82f", "card 效果中下一张 slide 的缩放。"),
             carouselApiRow("props", "controller", "controller", "NativeCarouselController", "rememberNativeCarouselController()", "命令式控制器。"),
             carouselApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层容器修饰符；通常需要设置高度。"),
+        ),
+        eventRows = listOf(
+            carouselApiRow("events", "onUpdateCurrentIndex", "onUpdateCurrentIndex", "(Int, Int) -> Unit", "null", "当前页变化时回调，参数为新页和旧页，对应 on-update:current-index。"),
         ),
     )
 
     DocApiSection(
-        title = "Events / Slots / Methods / Differences",
+        title = "Slots / Controller / Theme / Differences",
         titleKey = carouselApiSectionKey("usage"),
         rows = listOf(
-            carouselApiRow("usage", "onUpdateCurrentIndex", "onUpdateCurrentIndex", "(Int, Int) -> Unit", "null", "当前页变化时回调，参数为新页和旧页。"),
             carouselApiRow("usage", "content", "content", "NativeCarouselDslScope.() -> Unit", "-", "默认内容；用 item(...) 添加 slide。"),
+            carouselApiRow("usage", "itemSizing", "item(widthFraction / heightFraction)", "Float?", "null", "单个 slide 的主轴尺寸比例；常用于 slidesPerView = null 的自动尺寸。"),
             carouselApiRow("usage", "arrow", "arrow", "BoxScope.(NativeCarouselState) -> Unit", "null", "自定义箭头 slot。"),
             carouselApiRow("usage", "dots", "dots", "BoxScope.(NativeCarouselState) -> Unit", "null", "自定义指示点 slot。"),
             carouselApiRow("usage", "itemScope", "NativeCarouselItemScope", "scope", "-", "slide 内容可读取 index / isPrev / isNext / isActive。"),
-            carouselApiRow("usage", "methods", "controller.to / prev / next / getCurrentIndex", "functions", "-", "对应 Naive CarouselInst 方法。"),
+            carouselApiRow("usage", "controllerTo", "controller.to(index)", "(Int) -> Unit", "-", "滑动至某一页，对应 Naive CarouselInst.to。"),
+            carouselApiRow("usage", "controllerPrevNext", "controller.prev / next", "() -> Unit", "-", "滑动至前一页或后一页，对应 Naive CarouselInst.prev / next。"),
+            carouselApiRow("usage", "controllerGetCurrentIndex", "controller.getCurrentIndex", "() -> Int", "-", "获取当前页，对应 Naive CarouselInst.getCurrentIndex。"),
             carouselApiRow("usage", "tokens", "NativeComponentThemeOverrides.carousel", "((NativeCarouselTokens) -> NativeCarouselTokens)?", "null", "可覆盖 dot、line dot、arrow 的颜色、尺寸和圆角。"),
-            carouselApiRow("usage", "transitionProps", "transitionProps / transitionStyle", "-", "-", "Naive 的 Vue TransitionProps 和 CSS 字符串不暴露同名参数；Compose 使用 effect 与 transitionDurationMillis。"),
+            carouselApiRow("usage", "transitionStyle", "transition-style", "-", "-", "Naive 的 transition-style 映射为 transitionDurationMillis；时间曲线使用组件内置 easing。"),
+            carouselApiRow("usage", "transitionProps", "transition-props", "-", "-", "Naive 的 Vue TransitionProps 不暴露同名参数；Compose 使用 effect = Custom 与内容 modifier 组合。"),
             carouselApiRow("usage", "cssStyle", "prev-slide-style / next-slide-style", "-", "-", "Naive 接受 CSS 字符串；Compose 侧用 prevSlideScale / nextSlideScale 和 slide 内容 modifier 表达。"),
             carouselApiRow("usage", "auto", "slides-per-view=\"auto\"", "Float?", "null", "Compose 侧用 slidesPerView = null 加 item widthFraction / heightFraction 表达自动宽度。"),
-            carouselApiRow("usage", "browserTouch", "touch events", "-", "-", "桌面端没有浏览器 TouchEvent；touchable 与 draggable 都映射到 Compose pointer drag。"),
+            carouselApiRow("usage", "browserTouch", "touch events", "-", "-", "桌面端没有浏览器 TouchEvent；touchable 只保留兼容语义，桌面拖拽由 draggable 开启。"),
+            carouselApiRow("usage", "loopModel", "loop duplicate slides", "-", "-", "Naive slide 循环通过 DOM 副本实现；Compose 使用最近视觉坐标模拟单页 slide 连续循环。"),
         ),
     )
 }
@@ -208,7 +216,11 @@ private fun CarouselDotsDemo() {
         NativeSpace(align = xyz.labmem.nativeui.components.NativeSpaceAlign.Center) {
             NativeSwitch(value = showArrow, onValueChange = { showArrow = it == true })
             Text(
-                text = if (showArrow) carouselMessage("demo.carousel.samples.showArrow", "Show arrow") else carouselMessage("demo.carousel.samples.noArrow", "No arrow"),
+                text = if (showArrow) {
+                    carouselMessage("demo.carousel.samples.showArrow", "显示箭头")
+                } else {
+                    carouselMessage("demo.carousel.samples.noArrow", "隐藏箭头")
+                },
                 color = NativeThemeDefaults.palette.textMuted,
                 fontSize = 13.sp,
             )
@@ -592,7 +604,12 @@ private fun carouselBasicCode(): String = """
 NativeCarousel(modifier = Modifier.fillMaxWidth().height(240.dp)) {
     images.forEachIndexed { index, image ->
         item(key = index) {
-            Image(painter = painterResource(image), contentDescription = null)
+            Image(
+                painter = painterResource(image),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -625,6 +642,7 @@ private fun carouselDotsCode(): String = """
 var dotType by remember { mutableStateOf(NativeCarouselDotType.Dot) }
 var placement by remember { mutableStateOf(NativeCarouselDotPlacement.Bottom) }
 var direction by remember { mutableStateOf(NativeCarouselDirection.Horizontal) }
+var showArrow by remember { mutableStateOf(false) }
 
 NativeCarousel(
     modifier = Modifier.fillMaxWidth().height(240.dp),
@@ -754,6 +772,8 @@ NativeCarousel(
 """.trimIndent()
 
 private fun carouselKeyboardCode(): String = """
+var direction by remember { mutableStateOf(NativeCarouselDirection.Horizontal) }
+
 NativeCarousel(
     modifier = Modifier.fillMaxWidth().height(240.dp),
     keyboard = true,
@@ -799,8 +819,38 @@ NativeCarousel(
     modifier = Modifier.fillMaxWidth().height(240.dp),
     autoplay = true,
     showArrow = true,
-    arrow = { state -> CustomCarouselArrows(state) },
-    dots = { state -> CustomCarouselDots(state) },
+    arrow = { state ->
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 10.dp, bottom = 25.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            NativeButton(text = "‹", onClick = state::prev)
+            NativeButton(text = "›", onClick = state::next)
+        }
+    },
+    dots = { state ->
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 20.dp, bottom = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            repeat(state.total) { index ->
+                Box(
+                    modifier = Modifier
+                        .height(4.dp)
+                        .width(if (index == state.currentIndex) 40.dp else 12.dp)
+                        .background(
+                            Color.White.copy(alpha = if (index == state.currentIndex) 1f else 0.4f),
+                            RoundedCornerShape(4.dp),
+                        )
+                        .clickable { state.to(index) },
+                )
+            }
+        }
+    },
 ) {
     images.forEachIndexed { index, image ->
         item(key = index) { CarouselImage(image) }
@@ -828,7 +878,11 @@ NativeCarousel(
     modifier = Modifier.fillMaxWidth().height(240.dp),
     autoplay = true,
     dots = { state ->
-        Text("${'$'}{state.currentIndex + 1} / ${'$'}{state.total}")
+        Text(
+            text = "${'$'}{state.currentIndex + 1} / ${'$'}{state.total}",
+            color = Color.White,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     },
 ) {
     images.forEachIndexed { index, image ->
@@ -839,14 +893,16 @@ NativeCarousel(
 
 private fun carouselThemeCode(): String = """
 NativeConfigProvider(
-    themeOverrides = NativeThemeOverrides(
-        componentThemeOverrides = NativeComponentThemeOverrides(
-            carousel = { tokens ->
-                tokens.copy(
-                    dotColorActive = Color(0xFFFFD166),
-                    arrowBackground = Color(0xFF073B4C).copy(alpha = 0.74f),
-                )
-            },
+    config = NativeConfig(
+        themeOverrides = NativeThemeOverrides(
+            componentThemeOverrides = NativeComponentThemeOverrides(
+                carousel = { tokens ->
+                    tokens.copy(
+                        dotColorActive = Color(0xFFFFD166),
+                        arrowBackground = Color(0xFF073B4C).copy(alpha = 0.74f),
+                    )
+                },
+            ),
         ),
     ),
 ) {

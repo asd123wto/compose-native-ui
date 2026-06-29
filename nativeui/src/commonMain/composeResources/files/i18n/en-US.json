@@ -112,5 +112,9 @@
   "pagination": {
     "goto": "Goto",
     "selectionSuffix": "page"
+  },
+  "carousel": {
+    "dots": "Carousel dots",
+    "page": "Carousel page {index}"
   }
 }
