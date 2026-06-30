@@ -51,6 +51,7 @@ private const val PAGE_TAG = "tag"
 private const val PAGE_TYPOGRAPHY = "typography"
 private const val PAGE_GRADIENT_TEXT = "gradient-text"
 private const val PAGE_PAGE_HEADER = "page-header"
+private const val PAGE_WATERMARK = "watermark"
 private const val PAGE_EMPTY = "empty"
 private const val PAGE_ELLIPSIS = "ellipsis"
 private const val PAGE_TOOLTIP = "tooltip"
@@ -132,7 +133,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_PAGE_HEADER, "页头 PageHeader"),
             sidebarMenuItem(PAGE_TAG, "标签 Tag"),
             sidebarMenuItem(PAGE_TYPOGRAPHY, "排印 Typography"),
-            sidebarMenuItem("watermark", "水印 Watermark", available = false),
+            sidebarMenuItem(PAGE_WATERMARK, "水印 Watermark"),
             sidebarMenuItem("float-button", "悬浮按钮 Float Button", available = false),
         ),
     ),
@@ -392,160 +393,165 @@ fun RebuiltApp(
     }
 
     NativeRouterProvider(demoRouter) {
-        Box(
+        NativeWatermarkOverlayHost(
             modifier = Modifier
                 .fillMaxSize()
-                .background(palette.body)
-                .padding(16.dp)
-                .onPreviewKeyEvent { event ->
-                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    when {
-                        searchVisible && event.key == Key.Escape -> {
-                            closeComponentSearch()
-                            true
-                        }
-
-                        else -> false
-                    }
-                },
+                .background(palette.body),
         ) {
-            if (interactiveReady) {
-                NativeMessageViewport(
-                    messages = messageHostState.items,
-                    onDismiss = messageHostState::destroy,
-                    modifier = Modifier.fillMaxSize(),
-                    width = 720.dp,
-                    edgePadding = 12.dp,
-                    popupLayer = true,
-                )
-            }
-
-            if (!shellReady) {
-                RebuiltAppStartupShell(
-                    themeMode = themeMode,
-                    onThemeModeChange = onThemeModeChange,
-                )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    if (interactiveReady) {
-                        DocSidebar(
-                            options = localizedSidebarOptions,
-                            selectedKey = selectedKey,
-                            revealSelectedKey = sidebarRevealKey,
-                            onRevealConsumed = { sidebarRevealKey = null },
-                            onSelect = { demoRouter.navigate(NativeRouteTarget.Name(it)) },
-                            themeMode = themeMode,
-                            onThemeModeChange = onThemeModeChange,
-                            language = language,
-                            onLanguageChange = onLanguageChange,
-                        )
-                    } else {
-                        RebuiltSidebarSkeleton(themeMode = themeMode)
-                    }
-
-                    NativeSurface(modifier = Modifier.weight(1f), padded = false) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            if (interactiveReady && notificationHostState != null) {
-                                if (isLazyDocPage(renderedKey)) {
-                                    RenderDocPage(
-                                        pageKey = renderedKey,
-                                        onPushMessage = ::pushMessage,
-                                        messageHostState = messageHostState,
-                                        notificationHostState = notificationHostState,
-                                        notificationMaxHostState = notificationMaxHostState,
-                                        notificationPlacementHostState = notificationPlacementHostState,
-                                        onNotificationPlacementChange = { notificationPlacement = it },
-                                        componentLabels = menuItemLabelMap,
-                                    )
-                                } else {
-                                    NativeScrollbar(modifier = Modifier.fillMaxSize()) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 24.dp, vertical = 20.dp),
-                                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                                        ) {
-                                            RenderDocPage(
-                                                pageKey = renderedKey,
-                                                onPushMessage = ::pushMessage,
-                                                messageHostState = messageHostState,
-                                                notificationHostState = notificationHostState,
-                                                notificationMaxHostState = notificationMaxHostState,
-                                                notificationPlacementHostState = notificationPlacementHostState,
-                                                onNotificationPlacementChange = { notificationPlacement = it },
-                                                componentLabels = menuItemLabelMap,
-                                            )
-                                        }
-                                    }
-                                }
-                            } else {
-                                RebuiltContentSkeleton()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp)
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when {
+                            searchVisible && event.key == Key.Escape -> {
+                                closeComponentSearch()
+                                true
                             }
 
-                            NativeSpin(
+                            else -> false
+                        }
+                    },
+            ) {
+                if (interactiveReady) {
+                    NativeMessageViewport(
+                        messages = messageHostState.items,
+                        onDismiss = messageHostState::destroy,
+                        modifier = Modifier.fillMaxSize(),
+                        width = 720.dp,
+                        edgePadding = 12.dp,
+                        popupLayer = true,
+                    )
+                }
+
+                if (!shellReady) {
+                    RebuiltAppStartupShell(
+                        themeMode = themeMode,
+                        onThemeModeChange = onThemeModeChange,
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (interactiveReady) {
+                            DocSidebar(
+                                options = localizedSidebarOptions,
+                                selectedKey = selectedKey,
+                                revealSelectedKey = sidebarRevealKey,
+                                onRevealConsumed = { sidebarRevealKey = null },
+                                onSelect = { demoRouter.navigate(NativeRouteTarget.Name(it)) },
+                                themeMode = themeMode,
+                                onThemeModeChange = onThemeModeChange,
+                                language = language,
+                                onLanguageChange = onLanguageChange,
+                            )
+                        } else {
+                            RebuiltSidebarSkeleton(themeMode = themeMode)
+                        }
+
+                        NativeSurface(modifier = Modifier.weight(1f), padded = false) {
+                            Box(
                                 modifier = Modifier.fillMaxSize(),
-                                spinning = contentLoading || !interactiveReady,
-                                description = if (interactiveReady) {
-                                    locale.t("demo.loadingPage")
+                            ) {
+                                if (interactiveReady && notificationHostState != null) {
+                                    if (isLazyDocPage(renderedKey)) {
+                                        RenderDocPage(
+                                            pageKey = renderedKey,
+                                            onPushMessage = ::pushMessage,
+                                            messageHostState = messageHostState,
+                                            notificationHostState = notificationHostState,
+                                            notificationMaxHostState = notificationMaxHostState,
+                                            notificationPlacementHostState = notificationPlacementHostState,
+                                            onNotificationPlacementChange = { notificationPlacement = it },
+                                            componentLabels = menuItemLabelMap,
+                                        )
+                                    } else {
+                                        NativeScrollbar(modifier = Modifier.fillMaxSize()) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                                            ) {
+                                                RenderDocPage(
+                                                    pageKey = renderedKey,
+                                                    onPushMessage = ::pushMessage,
+                                                    messageHostState = messageHostState,
+                                                    notificationHostState = notificationHostState,
+                                                    notificationMaxHostState = notificationMaxHostState,
+                                                    notificationPlacementHostState = notificationPlacementHostState,
+                                                    onNotificationPlacementChange = { notificationPlacement = it },
+                                                    componentLabels = menuItemLabelMap,
+                                                )
+                                            }
+                                        }
+                                    }
                                 } else {
-                                    locale.t("demo.preparingUi")
-                                },
-                                size = 22.dp,
-                            ) {}
+                                    RebuiltContentSkeleton()
+                                }
+
+                                NativeSpin(
+                                    modifier = Modifier.fillMaxSize(),
+                                    spinning = contentLoading || !interactiveReady,
+                                    description = if (interactiveReady) {
+                                        locale.t("demo.loadingPage")
+                                    } else {
+                                        locale.t("demo.preparingUi")
+                                    },
+                                    size = 22.dp,
+                                ) {}
+                            }
                         }
                     }
                 }
-            }
 
-            if (interactiveReady) {
-                if (notificationHostState != null) {
-                    if (
-                        renderedKey == PAGE_NOTIFICATION &&
-                        notificationMaxHostState != null &&
-                        notificationPlacementHostState != null
-                    ) {
-                        NotificationDemoViewports(
-                            hostState = notificationHostState,
-                            maxHostState = notificationMaxHostState,
-                            placementHostState = notificationPlacementHostState,
-                            placement = notificationPlacement,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        NativeNotificationViewport(
-                            items = notificationHostState.items,
-                            onDismiss = { id -> notificationHostState.destroy(id) },
-                            modifier = Modifier.fillMaxSize(),
-                            width = 365.dp,
-                            max = 0,
-                            scrollable = true,
-                            placement = NativeNotificationPlacement.TopRight,
-                            edgePadding = 24.dp,
-                        )
+                if (interactiveReady) {
+                    if (notificationHostState != null) {
+                        if (
+                            renderedKey == PAGE_NOTIFICATION &&
+                            notificationMaxHostState != null &&
+                            notificationPlacementHostState != null
+                        ) {
+                            NotificationDemoViewports(
+                                hostState = notificationHostState,
+                                maxHostState = notificationMaxHostState,
+                                placementHostState = notificationPlacementHostState,
+                                placement = notificationPlacement,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            NativeNotificationViewport(
+                                items = notificationHostState.items,
+                                onDismiss = { id -> notificationHostState.destroy(id) },
+                                modifier = Modifier.fillMaxSize(),
+                                width = 365.dp,
+                                max = 0,
+                                scrollable = true,
+                                placement = NativeNotificationPlacement.TopRight,
+                                edgePadding = 24.dp,
+                            )
+                        }
                     }
                 }
-            }
 
-            if (searchVisible) {
-                ComponentSearchOverlay(
-                    query = searchQuery,
-                    results = searchResults,
-                    highlightedIndex = searchHighlightIndex,
-                    selectedKey = selectedKey,
-                    onQueryChange = {
-                        searchQuery = it
-                        searchHighlightIndex = 0
-                    },
-                    onHighlightChange = { searchHighlightIndex = it },
-                    onSelect = ::jumpToSearchEntry,
-                    onDismiss = ::closeComponentSearch,
-                    inputController = searchInputController,
-                )
+                if (searchVisible) {
+                    ComponentSearchOverlay(
+                        query = searchQuery,
+                        results = searchResults,
+                        highlightedIndex = searchHighlightIndex,
+                        selectedKey = selectedKey,
+                        onQueryChange = {
+                            searchQuery = it
+                            searchHighlightIndex = 0
+                        },
+                        onHighlightChange = { searchHighlightIndex = it },
+                        onSelect = ::jumpToSearchEntry,
+                        onDismiss = ::closeComponentSearch,
+                        inputController = searchInputController,
+                    )
+                }
             }
         }
     }
@@ -1030,6 +1036,7 @@ private fun RenderDocPage(
             PAGE_TYPOGRAPHY -> TypographyPageAdvanced(onPushMessage = onPushMessage)
             PAGE_GRADIENT_TEXT -> GradientTextPageAdvanced()
             PAGE_PAGE_HEADER -> PageHeaderPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_WATERMARK -> WatermarkPageAdvanced()
             PAGE_EMPTY -> EmptyPageAdvanced()
             PAGE_ELLIPSIS -> EllipsisPageAdvanced()
             PAGE_TOOLTIP -> TooltipPageAdvanced(onPushMessage = onPushMessage)

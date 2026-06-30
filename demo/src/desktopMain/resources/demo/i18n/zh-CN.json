@@ -1280,6 +1280,119 @@
         "externalCurrent": "Breadcrumb"
       }
     },
+    "watermark": {
+      "demos": {
+        "basic": {
+          "title": "基本用法",
+          "description": ""
+        },
+        "fullscreen": {
+          "title": "全屏幕",
+          "description": "可以打开全屏，这样显得很专业。"
+        },
+        "image": {
+          "title": "图片",
+          "description": "放点图。记得注意图像 URL 的跨域设置，这会影响图片是否能正常显示。"
+        },
+        "multiline": {
+          "title": "多行文本",
+          "description": "自 2.38.2 起，支持由 \\n 分割的多行文本。水印支持显示多行文本内容。"
+        },
+        "custom": {
+          "title": "自定义水印",
+          "description": "通过配置自定义参数来预览水印效果。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.watermark 覆盖默认文字颜色和字体。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeWatermark Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "content": "水印文本；支持用 \\n 分割多行文本。",
+          "image": "水印图片路径；支持 http/https、file URI 和本地文件路径。",
+          "cross": "是否绘制交错水印，第二组 tile 会偏移 width / 2 与 height / 2。",
+          "debug": "是否显示水印 tile 调试边框。",
+          "fullscreen": "无 contentSlot 且存在 NativeWatermarkOverlayHost 时覆盖当前窗口；否则填充当前组合区域。",
+          "width": "单个水印区域宽度。",
+          "height": "单个水印区域高度。",
+          "zIndex": "覆盖层 zIndex。",
+          "xGap": "水印区域之间的水平间隔。",
+          "yGap": "水印区域之间的垂直间隔。",
+          "xOffset": "水印内容在 tile 内的水平偏移。",
+          "yOffset": "水印内容在 tile 内的垂直偏移。",
+          "rotate": "单个水印内容的旋转角度。",
+          "globalRotate": "整个水印覆盖层的整体旋转角度。",
+          "textAlign": "多行文本对齐方式：Left / Center / Right。",
+          "selectable": "被水印覆盖的文本是否可选中；false 时用 DisableSelection 包裹 contentSlot。",
+          "fontSize": "水印文字大小。",
+          "fontFamily": "水印字体；为空时使用主题 token。",
+          "fontStyle": "文字风格：Normal / Italic / Oblique；Oblique 在 Compose 中近似为 Italic。",
+          "fontWeight": "文字字重。",
+          "fontColor": "文字颜色；为空时使用主题 token 的 rgba(128,128,128,.3) 近似值。",
+          "lineHeight": "多行文本行高。",
+          "imageWidth": "水印图片绘制宽度；只设宽度时按图片比例推导高度。",
+          "imageHeight": "水印图片绘制高度；只设高度时按图片比例推导宽度。",
+          "imageOpacity": "水印图片不透明度，范围会限制在 0 到 1。",
+          "modifier": "外层布局修饰符。"
+        },
+        "usage": {
+          "contentSlot": "默认内容 slot；水印层会覆盖在它上方。",
+          "overlayHost": "推荐放在应用根部，为 fullscreen 水印提供同窗口覆盖层。",
+          "overlayHostState": "需要外部管理覆盖层生命周期时传给 NativeWatermarkOverlayHost；普通用法可省略。",
+          "tokens": "可覆盖默认水印文字颜色和字体。",
+          "drawing": "Naive 用 canvas 生成 CSS 背景图；Compose 侧直接在 Canvas 中重复绘制 tile。",
+          "imageLoading": "桌面端直接读取图片字节，不模拟浏览器 canvas 的跨域污染行为；SVG 会以轻量方式栅格化。",
+          "cssFont": "Naive 的 font-variant、font-stretch 和 CSS 字符串字体能力未暴露；Compose 使用 FontFamily、FontStyle、FontWeight 表达。",
+          "fullscreenSlot": "全屏水印通过同窗口 overlay host 绘制，不使用 Popup，因此不会拦截底层控件点击。",
+          "events": "Watermark 没有事件回调。",
+          "methods": "Watermark 没有命令式方法或 controller。"
+        }
+      },
+      "samples": {
+        "secret": "核心机密",
+        "fullscreenText": "大家艰苦一下，一切都会有的",
+        "multilineContent": "Naive UI\n有点意思...",
+        "customContent": "水印\n自定义水印",
+        "customParagraph": "底层逻辑是打通信息屏障，创建行业新生态。顶层设计时聚焦用户感知赛道，通过差异化和颗粒度达到引爆点。交付价值是在垂直领域采取复用大发达成持久收益。抽离透传归因分析作为抓手为产品赋能，体验度量作为闭环的评判标准。亮点是载体，优势是链路。",
+        "contentLabel": "水印内容",
+        "contentPlaceholder": "请输入水印内容",
+        "fontSize": "字体大小",
+        "fontColor": "字体颜色",
+        "fontStyle": "字体风格",
+        "fontWeight": "字重",
+        "cross": "是否跨越边界",
+        "rotate": "旋转角度",
+        "globalRotate": "整体旋转",
+        "lineHeight": "行高",
+        "height": "高度",
+        "width": "宽度",
+        "xGap": "X轴间隔",
+        "yGap": "Y轴间隔",
+        "xOffset": "X轴偏移",
+        "yOffset": "Y轴偏移",
+        "zIndex": "Z轴高度",
+        "textAlign": "文本对齐",
+        "styleNormal": "正常",
+        "styleItalic": "斜体",
+        "styleOblique": "倾斜",
+        "alignLeft": "左对齐",
+        "alignCenter": "居中",
+        "alignRight": "右对齐",
+        "tableReview": "复盘",
+        "tableEmpower": "赋能",
+        "tableCollaborate": "协同",
+        "tableConnect": "串联",
+        "tableAlign": "拉通",
+        "tableEnable": "打通",
+        "tableEstablish": "树立",
+        "tableFulfill": "履约"
+      }
+    },
     "popselect": {
       "demos": {
         "basic": {
@@ -1386,6 +1499,10 @@
       "page-header": {
         "title": "页头 PageHeader",
         "subtitle": "我感觉你很可能用不上这个组件，因为根据你拿到的设计稿很可能是重写一个简单。"
+      },
+      "watermark": {
+        "title": "水印 Watermark",
+        "subtitle": "出现在钱上的时候比较可爱。"
       },
       "list": {
         "title": "列表 List",

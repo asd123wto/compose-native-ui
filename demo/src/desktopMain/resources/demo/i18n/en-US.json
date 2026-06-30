@@ -5268,6 +5268,119 @@
         "externalCurrent": "Breadcrumb"
       }
     },
+    "watermark": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "fullscreen": {
+          "title": "Fullscreen",
+          "description": "You can make it displayed in fullscreen mode."
+        },
+        "image": {
+          "title": "Image",
+          "description": "Put image here. Please note about cross origin setting of the image URL. It will influence whether the image can be displayed."
+        },
+        "multiline": {
+          "title": "Multiline Text",
+          "description": "Supports multiple lines text separated by `\\n` since 2.38.2. Watermark supports displaying multiline text content."
+        },
+        "custom": {
+          "title": "Custom Watermark",
+          "description": "Preview watermark effects by configuring custom parameters."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Override the default text color and font with NativeComponentThemeOverrides.watermark."
+        }
+      },
+      "apiSections": {
+        "props": "NativeWatermark Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "content": "Watermark text. Use \\n to split multiple lines.",
+          "image": "Watermark image path. Supports http/https, file URI and local file paths.",
+          "cross": "Whether to draw cross-positioned watermarks. The second tile group is offset by width / 2 and height / 2.",
+          "debug": "Whether to show the watermark tile debug border.",
+          "fullscreen": "Without contentSlot and with NativeWatermarkOverlayHost, covers the current window. Otherwise it fills the current composable area.",
+          "width": "Width of one watermark area.",
+          "height": "Height of one watermark area.",
+          "zIndex": "Overlay zIndex.",
+          "xGap": "Horizontal gap between watermark areas.",
+          "yGap": "Vertical gap between watermark areas.",
+          "xOffset": "Horizontal content offset inside the tile.",
+          "yOffset": "Vertical content offset inside the tile.",
+          "rotate": "Rotation angle of each watermark content tile.",
+          "globalRotate": "Global rotation angle of the whole watermark layer.",
+          "textAlign": "Alignment for multiline text: Left / Center / Right.",
+          "selectable": "Whether covered text can be selected. When false, contentSlot is wrapped in DisableSelection.",
+          "fontSize": "Watermark text size.",
+          "fontFamily": "Watermark font. Uses the theme token when null.",
+          "fontStyle": "Text style: Normal / Italic / Oblique. Oblique is approximated as Italic in Compose.",
+          "fontWeight": "Text font weight.",
+          "fontColor": "Text color. When null, uses the theme token approximating rgba(128,128,128,.3).",
+          "lineHeight": "Line height for multiline text.",
+          "imageWidth": "Rendered watermark image width. If only width is set, height is inferred from the image ratio.",
+          "imageHeight": "Rendered watermark image height. If only height is set, width is inferred from the image ratio.",
+          "imageOpacity": "Watermark image opacity, clamped between 0 and 1.",
+          "modifier": "Outer layout modifier."
+        },
+        "usage": {
+          "contentSlot": "Default content slot. The watermark layer is drawn above it.",
+          "overlayHost": "Recommended at the app root to provide a same-window overlay for fullscreen watermarks.",
+          "overlayHostState": "Pass to NativeWatermarkOverlayHost when external lifecycle management is needed. Regular usage can omit it.",
+          "tokens": "Overrides the default watermark text color and font.",
+          "drawing": "Naive generates a CSS background image from canvas. Compose draws repeated tiles directly on Canvas.",
+          "imageLoading": "Desktop reads image bytes directly and does not simulate browser canvas CORS tainting. SVG is rasterized through a lightweight path.",
+          "cssFont": "Naive font-variant, font-stretch and CSS string font capabilities are not exposed. Compose uses FontFamily, FontStyle and FontWeight.",
+          "fullscreenSlot": "Fullscreen watermarks are drawn through the same-window overlay host instead of Popup, so they do not intercept clicks on controls below.",
+          "events": "Watermark has no event callbacks.",
+          "methods": "Watermark has no imperative methods or controller."
+        }
+      },
+      "samples": {
+        "secret": "Watermark",
+        "fullscreenText": "All the roads we have to walk are winding",
+        "multilineContent": "Naive UI\nQuite Interesting...",
+        "customContent": "Watermark\nCustom Watermark",
+        "customParagraph": "The underlying logic is to break through information barriers and create a new industry ecosystem. The top-level design focuses on user perception tracks, reaching a tipping point through differentiation and granularity. Delivering value is to achieve lasting benefits by reusing major developments in vertical fields.",
+        "contentLabel": "Watermark Content",
+        "contentPlaceholder": "Please enter watermark content",
+        "fontSize": "Font Size",
+        "fontColor": "Font Color",
+        "fontStyle": "Font Style",
+        "fontWeight": "Font Weight",
+        "cross": "Cross Boundary",
+        "rotate": "Rotation Angle",
+        "globalRotate": "Global Rotation",
+        "lineHeight": "Line Height",
+        "height": "Height",
+        "width": "Width",
+        "xGap": "X-axis Gap",
+        "yGap": "Y-axis Gap",
+        "xOffset": "X-axis Offset",
+        "yOffset": "Y-axis Offset",
+        "zIndex": "Z-index",
+        "textAlign": "Text Align",
+        "styleNormal": "Normal",
+        "styleItalic": "Italic",
+        "styleOblique": "Oblique",
+        "alignLeft": "Left",
+        "alignCenter": "Center",
+        "alignRight": "Right",
+        "tableReview": "Review",
+        "tableEmpower": "Empower",
+        "tableCollaborate": "Collaborate",
+        "tableConnect": "Connect",
+        "tableAlign": "Align",
+        "tableEnable": "Breakthrough",
+        "tableEstablish": "Establish",
+        "tableFulfill": "Fulfill"
+      }
+    },
     "popselect": {
       "demos": {
         "basic": {
@@ -5374,6 +5487,10 @@
       "page-header": {
         "title": "PageHeader",
         "subtitle": "You may not need it often, because many designs rewrite the simple thing on top."
+      },
+      "watermark": {
+        "title": "Watermark",
+        "subtitle": "Watermark."
       },
       "list": {
         "title": "List",

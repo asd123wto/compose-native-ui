@@ -863,6 +863,13 @@ internal fun buildPageHeaderTokens(palette: NativePalette): NativePageHeaderToke
     )
 }
 
+internal fun buildWatermarkTokens(palette: NativePalette): NativeWatermarkTokens {
+    return NativeWatermarkTokens(
+        fontColor = Color(0xFF808080).copy(alpha = 0.30f),
+        fontFamily = null,
+    )
+}
+
 internal fun buildBreadcrumbTokens(palette: NativePalette): NativeBreadcrumbTokens {
     return NativeBreadcrumbTokens(
         itemTextColor = palette.textMuted,
@@ -1501,6 +1508,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         carousel = buildCarouselTokens(palette),
         gradientText = buildGradientTextTokens(palette),
         pageHeader = buildPageHeaderTokens(palette),
+        watermark = buildWatermarkTokens(palette),
         breadcrumb = buildBreadcrumbTokens(palette),
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),

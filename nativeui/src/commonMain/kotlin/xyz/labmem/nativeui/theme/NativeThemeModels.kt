@@ -2,6 +2,7 @@ package xyz.labmem.nativeui.theme
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -554,6 +555,12 @@ data class NativePageHeaderTokens(
     val backMarginEnd: Dp,
     val avatarMarginEnd: Dp,
     val titleMarginEnd: Dp,
+)
+
+@Immutable
+data class NativeWatermarkTokens(
+    val fontColor: Color,
+    val fontFamily: FontFamily?,
 )
 
 @Immutable
@@ -1127,6 +1134,7 @@ data class NativeSemanticTokens(
     val carousel: NativeCarouselTokens,
     val gradientText: NativeGradientTextTokens,
     val pageHeader: NativePageHeaderTokens,
+    val watermark: NativeWatermarkTokens,
     val breadcrumb: NativeBreadcrumbTokens,
     val avatar: NativeAvatarTokens,
     val divider: NativeDividerTokens,
