@@ -1,36 +1,23 @@
 ﻿package xyz.labmem.nativeui.demo
 
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
-import java.awt.Desktop
-import java.net.URI
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import xyz.labmem.nativeui.components.NativeButton
-import xyz.labmem.nativeui.components.NativeButtonAttrType
-import xyz.labmem.nativeui.components.NativeButtonGroup
-import xyz.labmem.nativeui.components.NativeButtonIconPlacement
-import xyz.labmem.nativeui.components.NativeButtonPreviewState
-import xyz.labmem.nativeui.components.NativeButtonSpinProps
-import xyz.labmem.nativeui.components.NativeButtonType
-import xyz.labmem.nativeui.components.LocalNativeButtonContentColor
-import xyz.labmem.nativeui.components.NativeSection
+import xyz.labmem.nativeui.components.*
+import xyz.labmem.nativeui.core.NativeDesktopLinks
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+
+private const val ButtonExternalLink = "https://www.naiveui.com/zh-CN/os-theme/components/button"
 
 @Composable
 fun ButtonPageAdvanced() {
     val palette = NativeThemeDefaults.palette
     val scope = rememberCoroutineScope()
-    val externalLink = remember { URI("https://www.naiveui.com/zh-CN/os-theme/components/button") }
 
     var clickCount by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(false) }
@@ -176,10 +163,8 @@ fun ButtonPageAdvanced() {
                             textMode = true,
                             icon = { SparkGlyph(palette.textMuted) },
                         ) {
-                            runCatching {
-                                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                                    Desktop.getDesktop().browse(externalLink)
-                                }
+                            scope.launch(Dispatchers.IO) {
+                                NativeDesktopLinks.openExternalLink("$ButtonExternalLink")
                             }
                         }
                     """.trimIndent() },
@@ -189,7 +174,11 @@ fun ButtonPageAdvanced() {
                             text = demoText("那车头依然吐着烟"),
                             textMode = true,
                             icon = { SparkGlyph(palette.textMuted) },
-                        ) {}
+                        ) {
+                            scope.launch(Dispatchers.IO) {
+                                NativeDesktopLinks.openExternalLink(ButtonExternalLink)
+                            }
+                        }
                     }
                 },
                 DocDemoCardSpec(
@@ -203,10 +192,8 @@ fun ButtonPageAdvanced() {
                             tagName = "a",
                             attrType = NativeButtonAttrType.Button,
                         ) {
-                            runCatching {
-                                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                                    Desktop.getDesktop().browse(externalLink)
-                                }
+                            scope.launch(Dispatchers.IO) {
+                                NativeDesktopLinks.openExternalLink("$ButtonExternalLink")
                             }
                         }
                     """.trimIndent() },
@@ -219,10 +206,8 @@ fun ButtonPageAdvanced() {
                             tagName = "a",
                             attrType = NativeButtonAttrType.Button,
                         ) {
-                            runCatching {
-                                if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                                    Desktop.getDesktop().browse(externalLink)
-                                }
+                            scope.launch(Dispatchers.IO) {
+                                NativeDesktopLinks.openExternalLink(ButtonExternalLink)
                             }
                         }
                         NativeButton(

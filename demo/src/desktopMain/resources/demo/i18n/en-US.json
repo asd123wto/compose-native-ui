@@ -5178,6 +5178,96 @@
         "after": "After"
       }
     },
+    "breadcrumb": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "custom": {
+          "title": "Dropdown",
+          "description": "Use it together with Dropdown."
+        },
+        "separator": {
+          "title": "Customize Separator",
+          "description": "Customize the separator with the separator prop."
+        },
+        "separatorPerItem": {
+          "title": "Custom Separator By Item",
+          "description": "Use the separator prop or separator slot to customize each item's separator. The separator slot takes priority when both are provided."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override text, separator and interaction background with NativeComponentThemeOverrides.breadcrumb."
+        },
+        "router": {
+          "title": "Compose Router",
+          "description": "Use NativeRouteTarget to show and navigate page paths on Compose Desktop."
+        },
+        "external": {
+          "title": "External Link",
+          "description": "href is only for external addresses opened in the system browser. Use to for in-app page paths."
+        }
+      },
+      "apiSections": {
+        "breadcrumbProps": "Breadcrumb Props",
+        "itemProps": "BreadcrumbItem Props",
+        "usage": "Slots / Events / Theme / Differences"
+      },
+      "api": {
+        "breadcrumbProps": {
+          "items": "List data entry; you can also use the NativeBreadcrumb { item(...) } DSL.",
+          "separator": "Global separator, corresponding to Naive Breadcrumb's separator.",
+          "modifier": "Outer layout modifier.",
+          "content": "DSL default content. Add breadcrumb items with item(...)."
+        },
+        "itemProps": {
+          "text": "String content convenience API; use the content slot for complex content.",
+          "separator": "Separator after the current item; falls back to Breadcrumb.separator when omitted.",
+          "href": "External-link compatibility entry. Clicking opens the system browser through NativeDesktopLinks; prefer to for page navigation.",
+          "clickable": "Whether to enable pointer cursor and hover/pressed background for non-last items, aligned with Naive clickable.",
+          "showSeparator": "Whether to show this item's separator; the last item always hides the separator.",
+          "onClick": "Called when the item is clicked.",
+          "icon": "Leading icon slot, 18dp by default.",
+          "content": "Default content slot; takes priority over text.",
+          "separatorContent": "Separator slot; takes priority over separator.",
+          "to": "Compose Router target. Clicks call navigate / replace on LocalNativeRouter and take priority over href.",
+          "replace": "Used with to. Replaces the current history entry instead of pushing a new one."
+        },
+        "usage": {
+          "defaultSlot": "Breadcrumb default slot declares BreadcrumbItems.",
+          "itemSlot": "BreadcrumbItem default content slot, useful for Dropdown, RouterLink or custom composition.",
+          "separatorSlot": "BreadcrumbItem separator slot, taking priority over the separator string.",
+          "tokens": "Override text colors, separator color, font size, active weight, radius, padding and hover/pressed background.",
+          "events": "BreadcrumbItem click event. It runs before to / href navigation.",
+          "methods": "Breadcrumb has no imperative methods or controller.",
+          "aria": "Naive sets aria-current from browser location. Compose Desktop expresses the current page with NativeRouter active state and the last item style.",
+          "router": "When to is set, NativeRouter.isActive drives active styling. Without RouterProvider, route items do not navigate.",
+          "priority": "Click order is onClick first; then to when RouterProvider exists; otherwise href is attempted as an external link."
+        }
+      },
+      "samples": {
+        "home": "Home",
+        "account": "Account",
+        "category": "Category",
+        "davidTao": "David Tao",
+        "blackTangerine": "黑色柳丁",
+        "townGirl": "小镇姑娘",
+        "ordinaryFriends": "普通朋友",
+        "themeHome": "Console",
+        "themeMiddle": "Workspace",
+        "themeCurrent": "Breadcrumb",
+        "action": "Current Page",
+        "routeRoot": "NativeUI",
+        "routeGeneral": "General",
+        "routeButton": "Button",
+        "routeCurrent": "Breadcrumb",
+        "currentRoute": "Current route",
+        "externalDocs": "Docs",
+        "externalWebsite": "Naive UI",
+        "externalCurrent": "Breadcrumb"
+      }
+    },
     "popselect": {
       "demos": {
         "basic": {
@@ -5277,6 +5367,14 @@
         "title": "Carousel",
         "subtitle": "Usually used to play some good news."
       },
+      "gradient-text": {
+        "title": "Gradient Text",
+        "subtitle": "It may look useless, and it mostly is."
+      },
+      "page-header": {
+        "title": "PageHeader",
+        "subtitle": "You may not need it often, because many designs rewrite the simple thing on top."
+      },
       "list": {
         "title": "List",
         "subtitle": "Making a list look elegant is surprisingly hard, but we still need one."
@@ -5304,6 +5402,10 @@
       "divider": {
         "title": "Divider",
         "subtitle": "Separate some content."
+      },
+      "breadcrumb": {
+        "title": "Breadcrumb",
+        "subtitle": "This thing doesn't look much like its name."
       },
       "tag": {
         "title": "Tag",
@@ -7003,6 +7105,148 @@
       },
       "samples": {
         "loading": "Loading"
+      }
+    },
+    "gradientText": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "It has different types."
+        },
+        "size": {
+          "title": "Size",
+          "description": "size overrides fontSize; when omitted, the current text style is inherited."
+        },
+        "custom": {
+          "title": "Custom",
+          "description": "Customize gradients with structured Linear or Custom(Brush)."
+        },
+        "slot": {
+          "title": "Default Slot",
+          "description": "The default slot inherits the gradient brush and font weight; compose complex layouts yourself."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override default color bands, angle and font weight with NativeComponentThemeOverrides.gradientText."
+        }
+      },
+      "apiSections": {
+        "props": "NativeGradientText Props",
+        "usage": "Slots / Gradient / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "String convenience API; use the content slot for complex content.",
+          "type": "Gradient text type: Primary / Info / Success / Warning / Error / Danger. Danger maps to Error for compatibility.",
+          "size": "Text size. It corresponds to Naive size and has higher priority than fontSize.",
+          "fontSize": "Compatible with the fontSize prop in Naive source; used when size is not specified.",
+          "gradient": "Text gradient configuration. Linear(from, to, degrees) maps to Naive's object form, while Custom(Brush) supports any Compose brush.",
+          "color": "Compatible Naive color alias. When both are set, color takes priority over gradient.",
+          "modifier": "Outer layout modifier."
+        },
+        "usage": {
+          "content": "Default content slot. Usually contains Text; the component injects the gradient brush through LocalTextStyle.",
+          "linear": "Structured linear gradient; maps to from, to and deg in Naive's object form.",
+          "customBrush": "Any Compose Brush. Use it instead of Naive's CSS gradient string.",
+          "colorPriority": "In Naive source, color takes priority over gradient. Compose keeps the same priority.",
+          "tokens": "Override the default angle, font weight and start/end colors for each type.",
+          "cssString": "Naive supports CSS gradient strings. Compose uses NativeGradientTextGradient.Custom(Brush) for arbitrary gradients.",
+          "nowrap": "The string convenience API is single-line by default. In custom content, wrapping is controlled by the inner Text.",
+          "events": "Gradient Text has no event callbacks.",
+          "methods": "Gradient Text has no imperative methods or controller."
+        }
+      },
+      "samples": {
+        "boom": "Boom!",
+        "emmm": "Emmm",
+        "oops": "Oops!",
+        "haha": "Haha!",
+        "customColor": "Custom Color",
+        "scribbledColor": "A Scribbled Color",
+        "slotPrefix": "Composed",
+        "slotHighlight": "Content",
+        "slotDescription": "The Text inside the slot controls wrapping, weight and layout."
+      }
+    },
+    "pageHeader": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "slots": {
+          "title": "Props and Slots",
+          "description": "String props fit simple cases; slots can take over title, subtitle, extra and the back icon."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override title, back button and section spacing with NativeComponentThemeOverrides.pageHeader."
+        }
+      },
+      "apiSections": {
+        "props": "NativePageHeader Props",
+        "usage": "Slots / Events / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "title": "Main title text. When non-empty, it takes priority over titleContent.",
+          "subtitle": "Subtitle text. When non-empty, it takes priority over subtitleContent.",
+          "extra": "Right-side extra text. When non-empty, it takes priority over extraContent.",
+          "onBack": "Called when the back area is clicked. The back area is rendered only when this is set.",
+          "modifier": "Outer layout modifier."
+        },
+        "usage": {
+          "header": "Top information slot, usually NativeBreadcrumb for in-app page paths. It gets a 20dp gap before the main row.",
+          "avatar": "Avatar area slot, usually NativeAvatar.",
+          "titleContent": "Title slot. Rendered when title is empty.",
+          "subtitleContent": "Subtitle slot. Rendered when subtitle is empty.",
+          "extraContent": "Right-side extra content slot. Rendered when extra is empty.",
+          "back": "Back icon slot. Rendered only when onBack is non-null.",
+          "content": "Default content slot.",
+          "footer": "Footer content slot.",
+          "tokens": "Override text colors, back colors, font sizes, font weight, line-height and section spacing.",
+          "priority": "Like Naive, non-empty title, subtitle and extra string props take priority over their slots.",
+          "router": "PageHeader does not own routing. Put NativeBreadcrumb in the header slot to show in-app page paths.",
+          "selection": "String props are selectable by default. For custom slots, wrap content with SelectionContainer when selection is needed.",
+          "links": "Compose Desktop has no browser anchor. Use NativeDesktopLinks.openExternalLink from slots such as titleContent for external links.",
+          "events": "PageHeader has one back event and no other interaction events.",
+          "methods": "PageHeader has no imperative methods or controller.",
+          "rtl": "Naive provides RTL CSS. Compose does not expose a component-level RTL prop; use the app layout direction."
+        }
+      },
+      "samples": {
+        "subtitle": "A podcast to improve designs",
+        "podcast": "Podcast",
+        "collection": "Best Collection",
+        "superCollection": "Ultimate Best Collection",
+        "anywayFm": "Anyway.FM",
+        "refresh": "Refresh",
+        "footerDate": "As of April 3, 2021",
+        "simpleTitle": "Work Details",
+        "simpleSubtitle": "Lightweight entry through string props",
+        "extraText": "Draft",
+        "simpleContent": "With only title, subtitle, extra and default content, PageHeader keeps the same layout rhythm.",
+        "backSlot": "Back",
+        "slotTitle": "Slot Title",
+        "slotSubtitle": "Rendered by subtitleContent",
+        "save": "Save",
+        "slotFooter": "The back slot is still rendered only when onBack exists.",
+        "themeTitle": "Themed Page",
+        "themeSubtitle": "The back button and title both come from PageHeader tokens",
+        "preview": "Preview",
+        "themeFooter": "The local ConfigProvider only affects this PageHeader.",
+        "episodes": "Episodes",
+        "episodesValue": "125",
+        "guests": "Guests",
+        "guestsValue": "22",
+        "apologies": "Apologies",
+        "apologiesValue": "36",
+        "topics": "Topics",
+        "topicsValue": "83",
+        "links": "Reference Links",
+        "linksValue": "2,346",
+        "moreEpisodes": "More episodes",
+        "openFailed": "Unable to open browser: "
       }
     },
     "carousel": {

@@ -814,6 +814,74 @@ internal fun buildCarouselTokens(palette: NativePalette): NativeCarouselTokens {
     )
 }
 
+private fun gradientTextTone(palette: NativePalette, accent: Color, darkEnd: Color? = null): NativeGradientTextToneTokens {
+    return if (palette.isDark) {
+        NativeGradientTextToneTokens(
+            colorStart = accent,
+            colorEnd = darkEnd ?: accent.copy(alpha = 0.64f).compositeOver(palette.card),
+        )
+    } else {
+        NativeGradientTextToneTokens(
+            colorStart = accent.copy(alpha = 0.6f),
+            colorEnd = accent,
+        )
+    }
+}
+
+internal fun buildGradientTextTokens(palette: NativePalette): NativeGradientTextTokens {
+    return NativeGradientTextTokens(
+        fontWeight = 500,
+        rotateDegrees = 252f,
+        primaryTone = gradientTextTone(palette, palette.primary, darkEnd = palette.primarySuppl),
+        infoTone = gradientTextTone(palette, palette.info),
+        successTone = gradientTextTone(palette, palette.success, darkEnd = palette.primarySuppl),
+        warningTone = gradientTextTone(palette, palette.warning),
+        errorTone = gradientTextTone(palette, palette.error),
+    )
+}
+
+internal fun buildPageHeaderTokens(palette: NativePalette): NativePageHeaderTokens {
+    return NativePageHeaderTokens(
+        textColor = palette.text,
+        titleTextColor = palette.text,
+        subtitleTextColor = palette.textMuted,
+        backColor = palette.text,
+        backColorHover = palette.primaryHover,
+        backColorPressed = palette.primaryPressed,
+        fontSize = 14.sp,
+        titleFontSize = 18.sp,
+        subtitleFontSize = 14.sp,
+        backFontSize = 22.sp,
+        titleFontWeight = 500,
+        lineHeightRatio = 1.5f,
+        backSize = 22.dp,
+        headerMarginBottom = 20.dp,
+        sectionMarginTop = 20.dp,
+        backMarginEnd = 16.dp,
+        avatarMarginEnd = 12.dp,
+        titleMarginEnd = 16.dp,
+    )
+}
+
+internal fun buildBreadcrumbTokens(palette: NativePalette): NativeBreadcrumbTokens {
+    return NativeBreadcrumbTokens(
+        itemTextColor = palette.textMuted,
+        itemTextColorHover = palette.text,
+        itemTextColorPressed = palette.text,
+        itemTextColorActive = palette.text,
+        separatorColor = palette.textMuted,
+        itemColorHover = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color(0x172E3338),
+        itemColorPressed = if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color(0x212E3338),
+        fontSize = 14.sp,
+        fontWeightActive = 400,
+        itemLineHeightRatio = 1.25f,
+        itemBorderRadius = 3.dp,
+        itemPadding = 4.dp,
+        separatorMarginHorizontal = 8.dp,
+        iconSize = 18.dp,
+    )
+}
+
 internal fun buildAvatarTokens(palette: NativePalette): NativeAvatarTokens {
     return NativeAvatarTokens(
         color = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFE0E0E6),
@@ -1431,6 +1499,9 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         card = buildCardTokens(palette),
         skeleton = buildSkeletonTokens(palette),
         carousel = buildCarouselTokens(palette),
+        gradientText = buildGradientTextTokens(palette),
+        pageHeader = buildPageHeaderTokens(palette),
+        breadcrumb = buildBreadcrumbTokens(palette),
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),
         thing = buildThingTokens(palette),

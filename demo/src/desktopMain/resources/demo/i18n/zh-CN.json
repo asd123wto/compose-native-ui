@@ -1190,6 +1190,96 @@
         "after": "后置内容"
       }
     },
+    "breadcrumb": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "custom": {
+          "title": "下拉菜单",
+          "description": "和下拉菜单一起使用。"
+        },
+        "separator": {
+          "title": "自定义分隔符",
+          "description": "使用 separator prop 自定义分隔符。"
+        },
+        "separatorPerItem": {
+          "title": "自定义每项分隔符",
+          "description": "使用 separator prop 或 separator slot 自定义每一项的分隔符。如果二者均提供，将优先使用 separator slot。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.breadcrumb 覆盖文字、分隔符和交互背景。"
+        },
+        "router": {
+          "title": "Compose Router",
+          "description": "Compose Desktop 中使用 NativeRouteTarget 展示和跳转页面路径。"
+        },
+        "external": {
+          "title": "外部链接",
+          "description": "href 只用于打开系统浏览器中的外部地址，应用内页面路径请使用 to。"
+        }
+      },
+      "apiSections": {
+        "breadcrumbProps": "Breadcrumb Props",
+        "itemProps": "BreadcrumbItem Props",
+        "usage": "Slots / Events / Theme / Differences"
+      },
+      "api": {
+        "breadcrumbProps": {
+          "items": "列表式数据入口；也可以使用 NativeBreadcrumb { item(...) } DSL。",
+          "separator": "全局分隔符，对应 Naive Breadcrumb 的 separator。",
+          "modifier": "外层布局修饰符。",
+          "content": "DSL 默认内容，用 item(...) 添加面包屑项。"
+        },
+        "itemProps": {
+          "text": "字符串内容便利用法；复杂内容使用 content slot。",
+          "separator": "当前项后方分隔符；未设置时使用 Breadcrumb.separator。",
+          "href": "外链兼容入口；点击后使用 NativeDesktopLinks 打开系统浏览器，页面导航优先使用 to。",
+          "clickable": "是否启用非最后项的手型和 hover/pressed 背景，对齐 Naive clickable。",
+          "showSeparator": "是否显示当前项分隔符；最后一项始终隐藏分隔符。",
+          "onClick": "点击当前项时触发。",
+          "icon": "前置图标 slot，尺寸默认 18dp。",
+          "content": "默认内容 slot；优先级高于 text。",
+          "separatorContent": "分隔符 slot；优先级高于 separator。",
+          "to": "Compose Router 路由目标；点击后调用 LocalNativeRouter 的 navigate / replace，优先级高于 href。",
+          "replace": "与 to 一起使用，是否替换当前 history 记录。"
+        },
+        "usage": {
+          "defaultSlot": "Breadcrumb 默认 slot 用于声明 BreadcrumbItem。",
+          "itemSlot": "BreadcrumbItem 默认内容 slot，适合放 Dropdown、RouterLink 或自定义组合。",
+          "separatorSlot": "BreadcrumbItem 分隔符 slot，优先于 separator 字符串。",
+          "tokens": "可覆盖文字色、分隔符色、字号、active 字重、圆角、padding 和 hover/pressed 背景。",
+          "events": "BreadcrumbItem 的点击事件，会先于 to / href 导航执行。",
+          "methods": "Breadcrumb 没有命令式方法或 controller。",
+          "aria": "Naive 在浏览器里按 location 自动设置 aria-current；Compose Desktop 使用 NativeRouter 当前路由和最后一项样式表达当前位置。",
+          "router": "有 to 时根据 NativeRouter.isActive 设置 active 样式；没有 RouterProvider 时点击路由项不会跳转。",
+          "priority": "点击时先触发 onClick；存在 to 且有 RouterProvider 时执行内部路由，否则才尝试 href 外链。"
+        }
+      },
+      "samples": {
+        "home": "北京总行",
+        "account": "天津分行",
+        "category": "平山道支行",
+        "davidTao": "David Tao",
+        "blackTangerine": "黑色柳丁",
+        "townGirl": "小镇姑娘",
+        "ordinaryFriends": "普通朋友",
+        "themeHome": "控制台",
+        "themeMiddle": "工作台",
+        "themeCurrent": "面包屑",
+        "action": "当前页面",
+        "routeRoot": "NativeUI",
+        "routeGeneral": "通用组件",
+        "routeButton": "按钮",
+        "routeCurrent": "面包屑",
+        "currentRoute": "当前路由",
+        "externalDocs": "文档",
+        "externalWebsite": "Naive UI",
+        "externalCurrent": "Breadcrumb"
+      }
+    },
     "popselect": {
       "demos": {
         "basic": {
@@ -1289,6 +1379,14 @@
         "title": "轮播图 Carousel",
         "subtitle": "一般用来播放一些好消息。"
       },
+      "gradient-text": {
+        "title": "渐变文字 Gradient Text",
+        "subtitle": "这个东西看起来没啥用，实际上确实没啥用。"
+      },
+      "page-header": {
+        "title": "页头 PageHeader",
+        "subtitle": "我感觉你很可能用不上这个组件，因为根据你拿到的设计稿很可能是重写一个简单。"
+      },
       "list": {
         "title": "列表 List",
         "subtitle": "想让列表看起来优雅真的挺难的。但是也不能不做这个组件啊。"
@@ -1316,6 +1414,10 @@
       "divider": {
         "title": "分割线 Divider",
         "subtitle": "分割一些内容。"
+      },
+      "breadcrumb": {
+        "title": "面包屑 Breadcrumb",
+        "subtitle": "这东西长得和它名字不怎么像。"
       },
       "tag": {
         "title": "标签 Tag",
@@ -6466,6 +6568,148 @@
       },
       "samples": {
         "loading": "加载"
+      }
+    },
+    "gradientText": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "它有不同的类型。"
+        },
+        "size": {
+          "title": "尺寸",
+          "description": "size 会覆盖 fontSize，未设置时继承当前文本样式。"
+        },
+        "custom": {
+          "title": "定制",
+          "description": "使用结构化 Linear 或 Custom(Brush) 定制渐变。"
+        },
+        "slot": {
+          "title": "默认插槽",
+          "description": "默认 slot 会继承渐变 brush 和字重，复杂布局可以自己组合。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.gradientText 覆盖默认色带、角度和字重。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeGradientText Props",
+        "usage": "Slots / Gradient / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "字符串便利用法；复杂内容使用 content slot。",
+          "type": "渐变文字类型：Primary / Info / Success / Warning / Error / Danger；Danger 兼容映射为 Error。",
+          "size": "文字大小；对应 Naive size，优先级高于 fontSize。",
+          "fontSize": "兼容 Naive 源码中的 fontSize；size 未指定时生效。",
+          "gradient": "文字渐变色参数；Linear(from, to, degrees) 对应 Naive 对象写法，Custom(Brush) 表达任意 Compose brush。",
+          "color": "兼容 Naive color 别名；同时设置时优先于 gradient。",
+          "modifier": "外层布局修饰符。"
+        },
+        "usage": {
+          "content": "默认内容 slot；通常放 Text，组件会通过 LocalTextStyle 注入渐变 brush。",
+          "linear": "结构化线性渐变；对应 Naive 对象写法中的 from、to 和 deg。",
+          "customBrush": "任意 Compose Brush；用于替代 Naive 的 CSS gradient 字符串。",
+          "colorPriority": "Naive 源码中 color 优先于 gradient；Compose 侧保持同样优先级。",
+          "tokens": "可覆盖默认角度、字重以及各 type 的起止颜色。",
+          "cssString": "Naive 支持 CSS 字符串；Compose 侧用 NativeGradientTextGradient.Custom(Brush) 表达任意渐变。",
+          "nowrap": "字符串便利用法默认单行不换行；自定义 content slot 的换行行为由内部 Text 自行控制。",
+          "events": "Gradient Text 没有事件回调。",
+          "methods": "Gradient Text 没有命令式方法或 controller。"
+        }
+      },
+      "samples": {
+        "boom": "炸了",
+        "emmm": "噢",
+        "oops": "注意",
+        "haha": "成了",
+        "customColor": "定制颜色",
+        "scribbledColor": "瞎写的颜色",
+        "slotPrefix": "组合",
+        "slotHighlight": "内容",
+        "slotDescription": "slot 内部 Text 自己决定换行、粗细和布局。"
+      }
+    },
+    "pageHeader": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "slots": {
+          "title": "Props 与 Slots",
+          "description": "字符串 props 适合简单场景；slots 可以接管标题、副标题、额外区域和返回图标。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.pageHeader 覆盖标题、返回按钮和区域间距。"
+        }
+      },
+      "apiSections": {
+        "props": "NativePageHeader Props",
+        "usage": "Slots / Events / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "title": "主标题文本；非空时优先于 titleContent slot。",
+          "subtitle": "副标题文本；非空时优先于 subtitleContent slot。",
+          "extra": "右侧额外文本；非空时优先于 extraContent slot。",
+          "onBack": "点击返回区域时触发；只有设置后才渲染返回区域。",
+          "modifier": "外层布局修饰符。"
+        },
+        "usage": {
+          "header": "顶部信息 slot，通常放 NativeBreadcrumb 展示应用内部页面路径；存在后与主行间隔 20dp。",
+          "avatar": "头像区域 slot，通常放 NativeAvatar。",
+          "titleContent": "标题 slot；当 title 为空时渲染。",
+          "subtitleContent": "副标题 slot；当 subtitle 为空时渲染。",
+          "extraContent": "右侧额外内容 slot；当 extra 为空时渲染。",
+          "back": "返回图标 slot；只有 onBack 非空时渲染。",
+          "content": "默认内容 slot。",
+          "footer": "底部内容 slot。",
+          "tokens": "可覆盖文字色、返回按钮颜色、字号、字重、行高和各区域间距。",
+          "priority": "与 Naive 一致，title、subtitle、extra 字符串非空时优先于对应 slot。",
+          "router": "PageHeader 不持有路由；header slot 可放 NativeBreadcrumb 展示应用内部页面路径。",
+          "selection": "字符串 props 内置可选中文本；自定义 slot 的可选中能力由调用方按需包 SelectionContainer。",
+          "links": "Compose Desktop 没有浏览器锚点；外链应在 titleContent 等 slot 中调用 NativeDesktopLinks.openExternalLink。",
+          "events": "PageHeader 只有一个返回事件；没有其他交互事件。",
+          "methods": "PageHeader 没有命令式方法或 controller。",
+          "rtl": "Naive 提供 RTL CSS；当前 Compose 侧不暴露组件级 RTL 参数，按应用布局方向组合。"
+        }
+      },
+      "samples": {
+        "subtitle": "让你的听觉更懂视觉",
+        "podcast": "播客",
+        "collection": "精选",
+        "superCollection": "超级精选",
+        "anywayFm": "Anyway.FM",
+        "refresh": "催更",
+        "footerDate": "截止到 2021 年 4 月 3 日",
+        "simpleTitle": "作品详情",
+        "simpleSubtitle": "字符串 props 的轻量入口",
+        "extraText": "草稿",
+        "simpleContent": "只有 title、subtitle、extra 和默认内容时，PageHeader 仍保持同一套排版节奏。",
+        "backSlot": "返回",
+        "slotTitle": "Slot 标题",
+        "slotSubtitle": "由 subtitleContent 渲染",
+        "save": "保存",
+        "slotFooter": "back slot 仍然只在 onBack 存在时显示。",
+        "themeTitle": "主题化页面",
+        "themeSubtitle": "返回按钮和标题都来自 PageHeader token",
+        "preview": "预览",
+        "themeFooter": "局部 ConfigProvider 只影响这个 PageHeader。",
+        "episodes": "正片",
+        "episodesValue": "125 集",
+        "guests": "嘉宾",
+        "guestsValue": "22 位",
+        "apologies": "道歉",
+        "apologiesValue": "36 次",
+        "topics": "话题",
+        "topicsValue": "83 个",
+        "links": "参考链接",
+        "linksValue": "2,346 个",
+        "moreEpisodes": "催更",
+        "openFailed": "无法打开浏览器："
       }
     },
     "carousel": {

@@ -518,6 +518,63 @@ data class NativeCarouselTokens(
 )
 
 @Immutable
+data class NativeGradientTextToneTokens(
+    val colorStart: Color,
+    val colorEnd: Color,
+)
+
+@Immutable
+data class NativeGradientTextTokens(
+    val fontWeight: Int,
+    val rotateDegrees: Float,
+    val primaryTone: NativeGradientTextToneTokens,
+    val infoTone: NativeGradientTextToneTokens,
+    val successTone: NativeGradientTextToneTokens,
+    val warningTone: NativeGradientTextToneTokens,
+    val errorTone: NativeGradientTextToneTokens,
+)
+
+@Immutable
+data class NativePageHeaderTokens(
+    val textColor: Color,
+    val titleTextColor: Color,
+    val subtitleTextColor: Color,
+    val backColor: Color,
+    val backColorHover: Color,
+    val backColorPressed: Color,
+    val fontSize: TextUnit,
+    val titleFontSize: TextUnit,
+    val subtitleFontSize: TextUnit,
+    val backFontSize: TextUnit,
+    val titleFontWeight: Int,
+    val lineHeightRatio: Float,
+    val backSize: Dp,
+    val headerMarginBottom: Dp,
+    val sectionMarginTop: Dp,
+    val backMarginEnd: Dp,
+    val avatarMarginEnd: Dp,
+    val titleMarginEnd: Dp,
+)
+
+@Immutable
+data class NativeBreadcrumbTokens(
+    val itemTextColor: Color,
+    val itemTextColorHover: Color,
+    val itemTextColorPressed: Color,
+    val itemTextColorActive: Color,
+    val separatorColor: Color,
+    val itemColorHover: Color,
+    val itemColorPressed: Color,
+    val fontSize: TextUnit,
+    val fontWeightActive: Int,
+    val itemLineHeightRatio: Float,
+    val itemBorderRadius: Dp,
+    val itemPadding: Dp,
+    val separatorMarginHorizontal: Dp,
+    val iconSize: Dp,
+)
+
+@Immutable
 data class NativeAvatarTokens(
     val color: Color,
     val colorModal: Color,
@@ -1068,6 +1125,9 @@ data class NativeSemanticTokens(
     val card: NativeCardTokens,
     val skeleton: NativeSkeletonTokens,
     val carousel: NativeCarouselTokens,
+    val gradientText: NativeGradientTextTokens,
+    val pageHeader: NativePageHeaderTokens,
+    val breadcrumb: NativeBreadcrumbTokens,
     val avatar: NativeAvatarTokens,
     val divider: NativeDividerTokens,
     val thing: NativeThingTokens,
