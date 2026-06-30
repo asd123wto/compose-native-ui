@@ -1393,6 +1393,93 @@
         "tableFulfill": "履约"
       }
     },
+    "floatButton": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "badge": {
+          "title": "徽章",
+          "description": "带有徽章数的悬浮按钮。"
+        },
+        "tooltip": {
+          "title": "气泡提示",
+          "description": ""
+        },
+        "custom": {
+          "title": "描述",
+          "description": "在 NativeFloatButton 上展示描述信息。"
+        },
+        "group": {
+          "title": "浮动按钮组",
+          "description": "可以任意组合元素，实现更多的功能。"
+        },
+        "menu": {
+          "title": "菜单显示",
+          "description": "设定 menuTrigger 后，更多的 NativeFloatButton 可被折叠于一个 NativeFloatButton 中。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.floatButton 覆盖颜色、圆角、阴影和菜单间距。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeFloatButton Props",
+        "groupProps": "NativeFloatButtonGroup Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "width": "按钮宽度。",
+          "height": "按钮最小高度；宽高相等时为正方形按钮。",
+          "left": "在有界父容器中的左侧偏移。",
+          "right": "在有界父容器中的右侧偏移。",
+          "top": "在有界父容器中的顶部偏移。",
+          "bottom": "在有界父容器中的底部偏移；Naive 文档写 40，但源码默认未设置。",
+          "shape": "按钮形状：Circle / Square。",
+          "position": "定位心智：Relative 按自然位置，Absolute / Fixed 在当前有界父容器中按偏移放置。",
+          "type": "按钮类型：Default / Primary。",
+          "menuTrigger": "菜单触发方式：Hover / Click。",
+          "showMenu": "受控菜单显示状态；为空时使用内部状态。",
+          "onUpdateShowMenu": "菜单打开或关闭时触发。",
+          "onClick": "按钮点击回调。",
+          "description": "按钮中的描述信息；复杂内容使用 descriptionContent。",
+          "descriptionContent": "自定义描述 slot；优先级高于 description。",
+          "menu": "菜单内容 slot；设置 menuTrigger 后可折叠多个 NativeFloatButton。",
+          "content": "默认内容 slot，通常放 NativeIcon。",
+          "modifier": "外层布局修饰符。"
+        },
+        "groupProps": {
+          "left": "按钮组在有界父容器中的左侧偏移。",
+          "right": "按钮组在有界父容器中的右侧偏移。",
+          "top": "按钮组在有界父容器中的顶部偏移。",
+          "bottom": "按钮组在有界父容器中的底部偏移。",
+          "shape": "按钮组形状；会注入给内部 NativeFloatButton。",
+          "position": "定位心智同 NativeFloatButton。",
+          "content": "按钮组默认内容 slot；内部通常放多个 NativeFloatButton。",
+          "modifier": "外层布局修饰符。"
+        },
+        "usage": {
+          "content": "默认内容 slot，通常放 NativeIcon。",
+          "descriptionContent": "自定义描述 slot，对应 Naive 的 description slot。",
+          "menu": "菜单 slot，对应 Naive 的 menu slot；内部通常放多个 NativeFloatButton。",
+          "tokens": "可覆盖颜色、字号、圆角、尺寸、菜单间距和阴影近似参数。",
+          "themeTokens": "包含 default/primary 颜色、方形组背景和分隔线、字号、尺寸、菜单间距、阴影强度与颜色。",
+          "groupHover": "方形按钮组共享背景和静态阴影；组内按钮 hover 只显示 4dp 内缩背景。",
+          "positionDiff": "Compose Desktop 没有 CSS viewport fixed；Absolute / Fixed 在当前有界父容器内定位。放到应用根部即可获得窗口级固定效果。",
+          "shadowDiff": "Naive 使用 CSS box-shadow；Compose 侧用 shadow elevation 与颜色近似。",
+          "methods": "Float Button 没有命令式方法；菜单由 showMenu / onUpdateShowMenu 受控。"
+        }
+      },
+      "samples": {
+        "new": "新",
+        "tooltip": "这个故事还没有完结",
+        "document": "文档",
+        "longDocument": "很长很长的文档",
+        "ok": "好"
+      }
+    },
     "popselect": {
       "demos": {
         "basic": {
@@ -1503,6 +1590,10 @@
       "watermark": {
         "title": "水印 Watermark",
         "subtitle": "出现在钱上的时候比较可爱。"
+      },
+      "float-button": {
+        "title": "浮动按钮 Float Button",
+        "subtitle": "跟 Back Top 很像，多一份颜值，多一份互动。"
       },
       "list": {
         "title": "列表 List",

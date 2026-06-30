@@ -52,6 +52,7 @@ private const val PAGE_TYPOGRAPHY = "typography"
 private const val PAGE_GRADIENT_TEXT = "gradient-text"
 private const val PAGE_PAGE_HEADER = "page-header"
 private const val PAGE_WATERMARK = "watermark"
+private const val PAGE_FLOAT_BUTTON = "float-button"
 private const val PAGE_EMPTY = "empty"
 private const val PAGE_ELLIPSIS = "ellipsis"
 private const val PAGE_TOOLTIP = "tooltip"
@@ -134,7 +135,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_TAG, "标签 Tag"),
             sidebarMenuItem(PAGE_TYPOGRAPHY, "排印 Typography"),
             sidebarMenuItem(PAGE_WATERMARK, "水印 Watermark"),
-            sidebarMenuItem("float-button", "悬浮按钮 Float Button", available = false),
+            sidebarMenuItem(PAGE_FLOAT_BUTTON, "悬浮按钮 Float Button"),
         ),
     ),
     NativeMenuGroupOption(
@@ -1037,6 +1038,7 @@ private fun RenderDocPage(
             PAGE_GRADIENT_TEXT -> GradientTextPageAdvanced()
             PAGE_PAGE_HEADER -> PageHeaderPageAdvanced(onPushMessage = onPushMessage)
             PAGE_WATERMARK -> WatermarkPageAdvanced()
+            PAGE_FLOAT_BUTTON -> FloatButtonPageAdvanced()
             PAGE_EMPTY -> EmptyPageAdvanced()
             PAGE_ELLIPSIS -> EllipsisPageAdvanced()
             PAGE_TOOLTIP -> TooltipPageAdvanced(onPushMessage = onPushMessage)

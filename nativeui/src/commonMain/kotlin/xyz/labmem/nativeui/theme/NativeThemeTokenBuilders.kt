@@ -870,6 +870,48 @@ internal fun buildWatermarkTokens(palette: NativePalette): NativeWatermarkTokens
     )
 }
 
+internal fun buildFloatButtonTokens(palette: NativePalette): NativeFloatButtonTokens {
+    val popoverColor = if (palette.isDark) Color(0xFF48484E) else palette.card
+    val buttonOverlayHover = if (palette.isDark) {
+        Color.White.copy(alpha = 0.12f)
+    } else {
+        Color(0x172E3338)
+    }
+    val buttonOverlayPressed = if (palette.isDark) {
+        Color.White.copy(alpha = 0.08f)
+    } else {
+        Color(0x212E3338)
+    }
+    return NativeFloatButtonTokens(
+        color = popoverColor,
+        colorHover = buttonOverlayHover,
+        colorPressed = buttonOverlayPressed,
+        colorPrimary = palette.primary,
+        colorPrimaryHover = palette.primaryHover,
+        colorPrimaryPressed = palette.primaryPressed,
+        textColor = palette.text,
+        textColorPrimary = if (palette.isDark) palette.body else Color.White,
+        groupColor = popoverColor,
+        groupButtonBorderColor = palette.border,
+        borderRadiusSquare = 4.dp,
+        fontSize = 18.sp,
+        descriptionFontSize = 12.sp,
+        descriptionLineHeight = 14.sp,
+        width = 40.dp,
+        height = 40.dp,
+        bodyPaddingHorizontal = 4.dp,
+        bodyPaddingVertical = 2.dp,
+        bodyGap = 2.dp,
+        menuGap = 16.dp,
+        menuHiddenOffset = 8.dp,
+        shadowElevation = 4.dp,
+        shadowElevationHover = 6.dp,
+        shadowColor = Color.Black.copy(alpha = if (palette.isDark) 0.12f else 0.16f),
+        shadowColorHover = Color.Black.copy(alpha = if (palette.isDark) 0.18f else 0.24f),
+        shadowColorPressed = Color.Black.copy(alpha = if (palette.isDark) 0.18f else 0.24f),
+    )
+}
+
 internal fun buildBreadcrumbTokens(palette: NativePalette): NativeBreadcrumbTokens {
     return NativeBreadcrumbTokens(
         itemTextColor = palette.textMuted,
@@ -1509,6 +1551,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         gradientText = buildGradientTextTokens(palette),
         pageHeader = buildPageHeaderTokens(palette),
         watermark = buildWatermarkTokens(palette),
+        floatButton = buildFloatButtonTokens(palette),
         breadcrumb = buildBreadcrumbTokens(palette),
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),

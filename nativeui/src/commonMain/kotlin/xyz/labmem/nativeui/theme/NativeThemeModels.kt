@@ -564,6 +564,36 @@ data class NativeWatermarkTokens(
 )
 
 @Immutable
+data class NativeFloatButtonTokens(
+    val color: Color,
+    val colorHover: Color,
+    val colorPressed: Color,
+    val colorPrimary: Color,
+    val colorPrimaryHover: Color,
+    val colorPrimaryPressed: Color,
+    val textColor: Color,
+    val textColorPrimary: Color,
+    val groupColor: Color,
+    val groupButtonBorderColor: Color,
+    val borderRadiusSquare: Dp,
+    val fontSize: TextUnit,
+    val descriptionFontSize: TextUnit,
+    val descriptionLineHeight: TextUnit,
+    val width: Dp,
+    val height: Dp,
+    val bodyPaddingHorizontal: Dp,
+    val bodyPaddingVertical: Dp,
+    val bodyGap: Dp,
+    val menuGap: Dp,
+    val menuHiddenOffset: Dp,
+    val shadowElevation: Dp,
+    val shadowElevationHover: Dp,
+    val shadowColor: Color,
+    val shadowColorHover: Color,
+    val shadowColorPressed: Color,
+)
+
+@Immutable
 data class NativeBreadcrumbTokens(
     val itemTextColor: Color,
     val itemTextColorHover: Color,
@@ -1135,6 +1165,7 @@ data class NativeSemanticTokens(
     val gradientText: NativeGradientTextTokens,
     val pageHeader: NativePageHeaderTokens,
     val watermark: NativeWatermarkTokens,
+    val floatButton: NativeFloatButtonTokens,
     val breadcrumb: NativeBreadcrumbTokens,
     val avatar: NativeAvatarTokens,
     val divider: NativeDividerTokens,

@@ -5381,6 +5381,93 @@
         "tableFulfill": "Fulfill"
       }
     },
+    "floatButton": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "badge": {
+          "title": "Badge",
+          "description": "Float buttons with badge counts."
+        },
+        "tooltip": {
+          "title": "Tooltip",
+          "description": ""
+        },
+        "custom": {
+          "title": "Description",
+          "description": "Display description text in NativeFloatButton."
+        },
+        "group": {
+          "title": "Float Button Group",
+          "description": "Compose elements freely to build more functions."
+        },
+        "menu": {
+          "title": "Menu",
+          "description": "After setting menuTrigger, more NativeFloatButtons can be collapsed into one NativeFloatButton."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Override colors, radius, shadow and menu gap with NativeComponentThemeOverrides.floatButton."
+        }
+      },
+      "apiSections": {
+        "props": "NativeFloatButton Props",
+        "groupProps": "NativeFloatButtonGroup Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "width": "Button width.",
+          "height": "Button minimum height. Equal width and height produce a square button.",
+          "left": "Left offset in a bounded parent container.",
+          "right": "Right offset in a bounded parent container.",
+          "top": "Top offset in a bounded parent container.",
+          "bottom": "Bottom offset in a bounded parent container. Naive docs list 40, but the source default is unset.",
+          "shape": "Button shape: Circle / Square.",
+          "position": "Positioning model: Relative uses natural placement; Absolute / Fixed place the button inside the current bounded parent.",
+          "type": "Button type: Default / Primary.",
+          "menuTrigger": "Menu trigger mode: Hover / Click.",
+          "showMenu": "Controlled menu visibility. Null uses internal state.",
+          "onUpdateShowMenu": "Called when the menu opens or closes.",
+          "onClick": "Button click callback.",
+          "description": "Description text inside the button. Use descriptionContent for complex content.",
+          "descriptionContent": "Custom description slot. It takes priority over description.",
+          "menu": "Menu content slot. Set menuTrigger to collapse multiple NativeFloatButtons.",
+          "content": "Default content slot, usually containing NativeIcon.",
+          "modifier": "Outer layout modifier."
+        },
+        "groupProps": {
+          "left": "Left offset of the group in a bounded parent container.",
+          "right": "Right offset of the group in a bounded parent container.",
+          "top": "Top offset of the group in a bounded parent container.",
+          "bottom": "Bottom offset of the group in a bounded parent container.",
+          "shape": "Group shape. It is injected into child NativeFloatButtons.",
+          "position": "Same positioning model as NativeFloatButton.",
+          "content": "Group default content slot. It usually contains multiple NativeFloatButtons.",
+          "modifier": "Outer layout modifier."
+        },
+        "usage": {
+          "content": "Default content slot, usually containing NativeIcon.",
+          "descriptionContent": "Custom description slot, corresponding to Naive's description slot.",
+          "menu": "Menu slot, corresponding to Naive's menu slot. It usually contains multiple NativeFloatButtons.",
+          "tokens": "Overrides colors, font sizes, radius, size, menu gap and shadow approximation parameters.",
+          "themeTokens": "Includes default/primary colors, square-group background and divider, font sizes, size, menu gap, shadow strength and shadow colors.",
+          "groupHover": "Square groups share background and static shadow. Child button hover only shows the 4dp inset fill.",
+          "positionDiff": "Compose Desktop has no CSS viewport fixed positioning. Absolute / Fixed position inside the current bounded parent. Put it at the app root for window-level fixed behavior.",
+          "shadowDiff": "Naive uses CSS box-shadow. Compose approximates it with shadow elevation and color.",
+          "methods": "Float Button has no imperative methods. Control the menu with showMenu / onUpdateShowMenu."
+        }
+      },
+      "samples": {
+        "new": "New",
+        "tooltip": "This story is not over yet",
+        "document": "Doc",
+        "longDocument": "Very Long Doc",
+        "ok": "OK"
+      }
+    },
     "popselect": {
       "demos": {
         "basic": {
@@ -5491,6 +5578,10 @@
       "watermark": {
         "title": "Watermark",
         "subtitle": "Watermark."
+      },
+      "float-button": {
+        "title": "Float Button",
+        "subtitle": "Like BackTop but with more appearance level, more interaction."
       },
       "list": {
         "title": "List",
