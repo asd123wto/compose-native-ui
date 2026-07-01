@@ -82,6 +82,7 @@ data class NativeComponentThemeOverrides(
     val gradientText: ((NativeGradientTextTokens) -> NativeGradientTextTokens)? = null,
     val pageHeader: ((NativePageHeaderTokens) -> NativePageHeaderTokens)? = null,
     val watermark: ((NativeWatermarkTokens) -> NativeWatermarkTokens)? = null,
+    val backTop: ((NativeBackTopTokens) -> NativeBackTopTokens)? = null,
     val floatButton: ((NativeFloatButtonTokens) -> NativeFloatButtonTokens)? = null,
     val breadcrumb: ((NativeBreadcrumbTokens) -> NativeBreadcrumbTokens)? = null,
     val avatar: ((NativeAvatarTokens) -> NativeAvatarTokens)? = null,
@@ -382,6 +383,8 @@ data class NativeLocale(
         get() = t("pagination.goto", fallback = "跳至")
     val paginationSelectionSuffixText: String
         get() = t("pagination.selectionSuffix", fallback = "页")
+    val backTopLabelText: String
+        get() = t("backTop.label", fallback = "回到顶部")
     val transferSelectAllText: String
         get() = t("transfer.selectAll", fallback = "全选")
     val transferUnselectAllText: String
@@ -543,6 +546,7 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         gradientText = chainOverrides(gradientText, other.gradientText),
         pageHeader = chainOverrides(pageHeader, other.pageHeader),
         watermark = chainOverrides(watermark, other.watermark),
+        backTop = chainOverrides(backTop, other.backTop),
         floatButton = chainOverrides(floatButton, other.floatButton),
         breadcrumb = chainOverrides(breadcrumb, other.breadcrumb),
         avatar = chainOverrides(avatar, other.avatar),
@@ -837,6 +841,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         gradientText = overrides.gradientText?.invoke(gradientText) ?: gradientText,
         pageHeader = overrides.pageHeader?.invoke(pageHeader) ?: pageHeader,
         watermark = overrides.watermark?.invoke(watermark) ?: watermark,
+        backTop = overrides.backTop?.invoke(backTop) ?: backTop,
         floatButton = overrides.floatButton?.invoke(floatButton) ?: floatButton,
         breadcrumb = overrides.breadcrumb?.invoke(breadcrumb) ?: breadcrumb,
         avatar = overrides.avatar?.invoke(avatar) ?: avatar,

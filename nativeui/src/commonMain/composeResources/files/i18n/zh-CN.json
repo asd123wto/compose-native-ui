@@ -113,6 +113,9 @@
     "goto": "跳至",
     "selectionSuffix": "页"
   },
+  "backTop": {
+    "label": "回到顶部"
+  },
   "carousel": {
     "dots": "轮播图指示点",
     "page": "轮播图第 {index} 页"

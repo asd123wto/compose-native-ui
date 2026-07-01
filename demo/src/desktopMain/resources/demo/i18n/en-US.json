@@ -5468,6 +5468,74 @@
         "ok": "OK"
       }
     },
+    "backTop": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "BackTop listens to the supplied ScrollState and appears after the visibility height."
+        },
+        "visibilityHeight": {
+          "title": "Visibility Height",
+          "description": "Change the visibility height of Back Top."
+        },
+        "changePosition": {
+          "title": "Change Position",
+          "description": "For example: right 40px & bottom 160px."
+        },
+        "target": {
+          "title": "Scroll Target",
+          "description": "In Compose Desktop, pass the ScrollState you want BackTop to listen to."
+        },
+        "lazy": {
+          "title": "Lazy List",
+          "description": "LazyListState uses the overload with the same behavior and scrolls smoothly back to the first item."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Override colors, icon colors, size and shadow with NativeComponentThemeOverrides.backTop."
+        }
+      },
+      "apiSections": {
+        "props": "NativeBackTop Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "scrollState": "Scroll target for a normal scroll container, corresponding to the element resolved by Naive listen-to.",
+          "lazyListState": "Scroll target for the Lazy list overload.",
+          "right": "Distance from the right edge of the bounded parent container.",
+          "bottom": "Distance from the bottom edge of the bounded parent container.",
+          "visibilityHeight": "Automatically shows after scrolling past this height. Naive UI uses pixels; Compose uses Dp.",
+          "show": "Controlled visibility. Null lets scroll position control it automatically.",
+          "position": "Relative renders in natural position. Fixed places the button by right / bottom inside the current bounded parent.",
+          "accessibilityLabel": "Semantic label. Defaults to nativeui i18n.",
+          "content": "Default content slot. Replace it with text or a custom icon.",
+          "modifier": "Outer layout modifier."
+        },
+        "events": {
+          "onUpdateShow": "Called when automatic visibility changes. Controlled show only affects final visibility.",
+          "onClick": "Called when the button is clicked, then BackTop smoothly scrolls to the top."
+        },
+        "usage": {
+          "defaultSlot": "Default content slot, corresponding to Naive BackTop's default slot.",
+          "tokens": "Overrides background, text, icon hover/pressed colors, size, radius and shadow.",
+          "scrollState": "Compose does not search DOM ancestors. Pass the scroll state you want to listen to and control.",
+          "position": "Compose Desktop has no CSS viewport fixed positioning. Fixed positions inside the current bounded parent. Put it at the app root for window-level fixed behavior.",
+          "webProps": "Naive DOM selector, Teleport target and deprecated target prop are not copied directly. Use explicit state and Compose layout instead.",
+          "deprecatedEvents": "Naive deprecated on-show / on-hide are not exposed separately. Use onUpdateShow to observe visibility state.",
+          "methods": "BackTop has no imperative methods. Use ScrollState or LazyListState directly for extra scroll control."
+        }
+      },
+      "samples": {
+        "visibilityHeight": "Visibility height: 300px",
+        "changePosition": "Change position",
+        "targetHint": "The small container below is the listened target.",
+        "target": "Target",
+        "lazyItem": "Item {index}",
+        "line": "There should be an interesting joke here.",
+        "themeText": "UP"
+      }
+    },
     "popselect": {
       "demos": {
         "basic": {
@@ -5582,6 +5650,10 @@
       "float-button": {
         "title": "Float Button",
         "subtitle": "Like BackTop but with more appearance level, more interaction."
+      },
+      "back-top": {
+        "title": "Back Top",
+        "subtitle": "It can help you return to where you have been. Time itself is not included."
       },
       "list": {
         "title": "List",

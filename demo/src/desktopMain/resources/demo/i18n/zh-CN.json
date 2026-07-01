@@ -1480,6 +1480,74 @@
         "ok": "好"
       }
     },
+    "backTop": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "BackTop 会监听传入的 ScrollState，并在超过可视高度后显示。"
+        },
+        "visibilityHeight": {
+          "title": "可视高度",
+          "description": "可以改变 Back Top 的可视高度。"
+        },
+        "changePosition": {
+          "title": "改变位置",
+          "description": "例如：right 40px & bottom 160px。"
+        },
+        "target": {
+          "title": "监听目标",
+          "description": "Compose Desktop 中显式传入要监听的 ScrollState。"
+        },
+        "lazy": {
+          "title": "Lazy 列表",
+          "description": "LazyListState 使用同名重载，点击后平滑回到第一个条目。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.backTop 覆盖颜色、图标色、尺寸和阴影。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeBackTop Props",
+        "usage": "Slots / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "scrollState": "普通滚动容器的监听与滚动目标；对应 Naive listen-to 找到的滚动元素。",
+          "lazyListState": "Lazy 列表重载的监听与滚动目标。",
+          "right": "BackTop 距离有界父容器右侧的距离。",
+          "bottom": "BackTop 距离有界父容器底部的距离。",
+          "visibilityHeight": "滚动超过该高度后自动显示；Naive UI 中单位为像素，Compose 侧使用 Dp。",
+          "show": "受控显示状态；为空时由滚动位置自动控制。",
+          "position": "Relative 按自然位置渲染，Fixed 在当前有界父容器内按 right / bottom 放置。",
+          "accessibilityLabel": "语义化标签，默认读取 nativeui i18n。",
+          "content": "默认内容 slot；可以替换为文字或自定义图标。",
+          "modifier": "外层布局修饰符。"
+        },
+        "events": {
+          "onUpdateShow": "自动显示状态变化时触发；受控 show 只影响最终可见性。",
+          "onClick": "点击按钮时触发，然后组件会平滑滚动到顶部。"
+        },
+        "usage": {
+          "defaultSlot": "默认内容 slot，对应 Naive BackTop default slot。",
+          "tokens": "可覆盖背景、文字、图标 hover/pressed 色、尺寸、圆角和阴影。",
+          "scrollState": "Compose 侧不做 DOM 祖先查找，必须显式传入要监听和控制的滚动 state。",
+          "position": "Compose Desktop 没有 CSS viewport fixed；Fixed 会在当前有界父容器中定位，放到应用根部容器即可获得窗口级固定效果。",
+          "webProps": "Naive 的 DOM selector、Teleport 容器和 deprecated target 不直接搬运；使用显式 state 与 Compose 布局替代。",
+          "deprecatedEvents": "Naive 已废弃的 on-show / on-hide 不单独暴露；使用 onUpdateShow 统一监听显示状态。",
+          "methods": "BackTop 没有命令式 methods；需要额外滚动控制时直接调用 ScrollState 或 LazyListState。"
+        }
+      },
+      "samples": {
+        "visibilityHeight": "可视高度：300px",
+        "changePosition": "改变位置",
+        "targetHint": "下面这个小容器就是监听目标。",
+        "target": "指定目标",
+        "lazyItem": "列表项 {index}",
+        "line": "这块应该写一个有意思的笑话。",
+        "themeText": "UP"
+      }
+    },
     "popselect": {
       "demos": {
         "basic": {
@@ -1594,6 +1662,10 @@
       "float-button": {
         "title": "浮动按钮 Float Button",
         "subtitle": "跟 Back Top 很像，多一份颜值，多一份互动。"
+      },
+      "back-top": {
+        "title": "回到顶部 Back Top",
+        "subtitle": "它可以帮你回到你曾经到过的地方。不过时间是回不去了。"
       },
       "list": {
         "title": "列表 List",

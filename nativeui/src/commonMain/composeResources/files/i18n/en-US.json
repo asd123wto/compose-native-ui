@@ -113,6 +113,9 @@
     "goto": "Goto",
     "selectionSuffix": "page"
   },
+  "backTop": {
+    "label": "Back to top"
+  },
   "carousel": {
     "dots": "Carousel dots",
     "page": "Carousel page {index}"

@@ -94,6 +94,7 @@ private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_RADIO = "radio"
 private const val PAGE_TABS = "tabs"
 private const val PAGE_BREADCRUMB = "breadcrumb"
+private const val PAGE_BACK_TOP = "back-top"
 private const val PAGE_MENU = "menu"
 private const val PAGE_DROPDOWN = "dropdown"
 private const val PAGE_PAGINATION = "pagination"
@@ -198,7 +199,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         children = listOf(
             sidebarMenuItem("affix", "固钉 Affix", available = false),
             sidebarMenuItem("anchor", "锚点 Anchor", available = false),
-            sidebarMenuItem("back-top", "回到顶部 Back Top", available = false),
+            sidebarMenuItem(PAGE_BACK_TOP, "回到顶部 Back Top"),
             sidebarMenuItem(PAGE_BREADCRUMB, "面包屑 Breadcrumb"),
             sidebarMenuItem("loading-bar", "加载条 Loading Bar", available = false),
             sidebarMenuItem(PAGE_MENU, "菜单 Menu"),
@@ -469,7 +470,11 @@ fun RebuiltApp(
                                             componentLabels = menuItemLabelMap,
                                         )
                                     } else {
-                                        NativeScrollbar(modifier = Modifier.fillMaxSize()) {
+                                        val docScrollbarState = rememberNativeScrollbarState()
+                                        NativeScrollbar(
+                                            modifier = Modifier.fillMaxSize(),
+                                            state = docScrollbarState,
+                                        ) {
                                             Column(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -487,6 +492,13 @@ fun RebuiltApp(
                                                     componentLabels = menuItemLabelMap,
                                                 )
                                             }
+                                        }
+
+                                        if (renderedKey == PAGE_BACK_TOP) {
+                                            NativeBackTop(
+                                                modifier = Modifier.fillMaxSize(),
+                                                scrollState = docScrollbarState.verticalScrollState,
+                                            )
                                         }
                                     }
                                 } else {
@@ -1084,6 +1096,7 @@ private fun RenderDocPage(
             PAGE_RADIO -> RadioPageAdvanced()
             PAGE_TABS -> TabsPageAdvanced(onPushMessage = onPushMessage)
             PAGE_BREADCRUMB -> BreadcrumbPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_BACK_TOP -> BackTopPageAdvanced()
             PAGE_MENU -> MenuPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
             PAGE_PAGINATION -> PaginationPageAdvanced()

@@ -870,6 +870,27 @@ internal fun buildWatermarkTokens(palette: NativePalette): NativeWatermarkTokens
     )
 }
 
+internal fun buildBackTopTokens(palette: NativePalette): NativeBackTopTokens {
+    val popoverColor = if (palette.isDark) Color(0xFF48484E) else palette.card
+    return NativeBackTopTokens(
+        color = popoverColor,
+        textColor = palette.text,
+        iconColor = palette.text,
+        iconColorHover = palette.primaryHover,
+        iconColorPressed = palette.primaryPressed,
+        width = 44.dp,
+        height = 44.dp,
+        borderRadius = 22.dp,
+        iconSize = 26.dp,
+        fontSize = 14.sp,
+        shadowBlur = 6.dp,
+        shadowBlurHover = 8.dp,
+        shadowColor = Color.Black.copy(alpha = 0.18f),
+        shadowColorHover = Color.Black.copy(alpha = 0.24f),
+        shadowColorPressed = Color.Black.copy(alpha = 0.24f),
+    )
+}
+
 internal fun buildFloatButtonTokens(palette: NativePalette): NativeFloatButtonTokens {
     val popoverColor = if (palette.isDark) Color(0xFF48484E) else palette.card
     val buttonOverlayHover = if (palette.isDark) {
@@ -1551,6 +1572,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         gradientText = buildGradientTextTokens(palette),
         pageHeader = buildPageHeaderTokens(palette),
         watermark = buildWatermarkTokens(palette),
+        backTop = buildBackTopTokens(palette),
         floatButton = buildFloatButtonTokens(palette),
         breadcrumb = buildBreadcrumbTokens(palette),
         avatar = buildAvatarTokens(palette),
