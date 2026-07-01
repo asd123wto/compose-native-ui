@@ -1190,6 +1190,49 @@
         "after": "后置内容"
       }
     },
+    "affix": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "Affix 有 triggerTop、top、triggerBottom 和 bottom。triggerTop 是顶部固定的触发距离，top 是固定后的顶部位置；底部参数同理。"
+        },
+        "position": {
+          "title": "位置",
+          "description": "Affix 可以 absolute 或者 fixed 定位。默认情况下位置是 fixed，因为大多数情况下，滚动的元素是 document。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeAffix 属性",
+        "usage": "插槽 / 方法 / 差异"
+      },
+      "api": {
+        "props": {
+          "scrollState": "需要监听的滚动容器状态；对应 Naive listen-to 解析出的滚动元素。",
+          "top": "顶部固定后距离视口顶部的距离；未设置时使用 triggerTop。",
+          "bottom": "底部固定后距离视口底部的距离；未设置时使用 triggerBottom。",
+          "triggerTop": "触发顶部固定时，Affix 与滚动视口顶部的距离。",
+          "triggerBottom": "触发底部固定时，Affix 与滚动视口底部的距离。",
+          "position": "定位语义：Fixed 使用窗口级 Popup 近似 CSS fixed；Absolute 在最近的 NativeScrollbar 视口内偏移定位。",
+          "modifier": "外层布局修饰符；fixed 固钉时内容会脱离原位置，absolute 固钉时在原层级偏移。",
+          "content": "默认内容 slot，对应 Naive Affix default slot。"
+        },
+        "usage": {
+          "defaultSlot": "默认内容 slot，可放 Tag、Button、状态提示或自定义布局。",
+          "nativeScrollbar": "推荐把 Affix 放在 NativeScrollbar 内容内部，组件会读取最近滚动视口边界并监听同一个 ScrollState。",
+          "position": "Naive 使用 CSS position；Compose 侧 Fixed 以窗口 Popup 近似，Absolute 以容器内 offset 近似。",
+          "webProps": "Naive 的 selector、HTMLElement、Document、Window 和 deprecated target 是 Web 能力；Compose 侧用显式 ScrollState 替代。",
+          "deprecated": "Naive 已废弃旧参数；Compose 侧只提供 triggerTop / triggerBottom。",
+          "events": "Affix 没有事件。需要响应状态变化时，建议由滚动 state 在业务侧派生。",
+          "methods": "Affix 没有命令式 methods 或 controller。",
+          "theme": "Naive Affix 没有视觉 token；组件本身不改变内容样式，主题由子内容决定。"
+        }
+      },
+      "samples": {
+        "top60": "顶部触发距离 60px",
+        "bottom60": "底部触发距离 60px",
+        "top50": "顶部触发距离 50px"
+      }
+    },
     "breadcrumb": {
       "demos": {
         "basic": {
@@ -1662,6 +1705,10 @@
       "float-button": {
         "title": "浮动按钮 Float Button",
         "subtitle": "跟 Back Top 很像，多一份颜值，多一份互动。"
+      },
+      "affix": {
+        "title": "固钉 Affix",
+        "subtitle": "Affix 可以让内容在页面滚动的时候固定在一个位置，它和 position: sticky 有那么点像不过可以做更多事。"
       },
       "back-top": {
         "title": "回到顶部 Back Top",

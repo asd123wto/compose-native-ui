@@ -93,6 +93,7 @@ private const val PAGE_SWITCH = "switch"
 private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_RADIO = "radio"
 private const val PAGE_TABS = "tabs"
+private const val PAGE_AFFIX = "affix"
 private const val PAGE_BREADCRUMB = "breadcrumb"
 private const val PAGE_BACK_TOP = "back-top"
 private const val PAGE_MENU = "menu"
@@ -197,7 +198,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         key = "group-navigation",
         label = "导航组件(9)",
         children = listOf(
-            sidebarMenuItem("affix", "固钉 Affix", available = false),
+            sidebarMenuItem(PAGE_AFFIX, "固钉 Affix"),
             sidebarMenuItem("anchor", "锚点 Anchor", available = false),
             sidebarMenuItem(PAGE_BACK_TOP, "回到顶部 Back Top"),
             sidebarMenuItem(PAGE_BREADCRUMB, "面包屑 Breadcrumb"),
@@ -1095,6 +1096,7 @@ private fun RenderDocPage(
             PAGE_CHECKBOX -> CheckboxPageAdvanced(onPushMessage = onPushMessage)
             PAGE_RADIO -> RadioPageAdvanced()
             PAGE_TABS -> TabsPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_AFFIX -> AffixPageAdvanced()
             PAGE_BREADCRUMB -> BreadcrumbPageAdvanced(onPushMessage = onPushMessage)
             PAGE_BACK_TOP -> BackTopPageAdvanced()
             PAGE_MENU -> MenuPageAdvanced(onPushMessage = onPushMessage)

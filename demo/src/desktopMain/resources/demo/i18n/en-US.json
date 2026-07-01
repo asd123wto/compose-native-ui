@@ -5178,6 +5178,49 @@
         "after": "After"
       }
     },
+    "affix": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Affix has triggerTop, top, triggerBottom and bottom. triggerTop is the top affixing trigger distance, and top is the final top offset after affixing. Bottom parameters work the same way."
+        },
+        "position": {
+          "title": "Position",
+          "description": "Affix can be absolute or fixed positioned. By default position is fixed, because in most cases the scrolled element is document."
+        }
+      },
+      "apiSections": {
+        "props": "NativeAffix Props",
+        "usage": "Slots / Methods / Differences"
+      },
+      "api": {
+        "props": {
+          "scrollState": "Scroll container state to listen to, corresponding to the element resolved by Naive listen-to.",
+          "top": "Distance from the top of the viewport after top affixing; falls back to triggerTop when omitted.",
+          "bottom": "Distance from the bottom of the viewport after bottom affixing; falls back to triggerBottom when omitted.",
+          "triggerTop": "Distance between Affix and the top of the scroll viewport when top affixing is triggered.",
+          "triggerBottom": "Distance between Affix and the bottom of the scroll viewport when bottom affixing is triggered.",
+          "position": "Positioning semantic: Fixed uses a window-level Popup to approximate CSS fixed. Absolute offsets inside the nearest NativeScrollbar viewport.",
+          "modifier": "Outer layout modifier. Fixed affixing removes content from its original place; absolute affixing offsets it in the original layer.",
+          "content": "Default content slot, corresponding to Naive Affix default slot."
+        },
+        "usage": {
+          "defaultSlot": "Default content slot for Tag, Button, status hints or custom layout.",
+          "nativeScrollbar": "Put Affix inside NativeScrollbar content. It reads the nearest scroll viewport bounds and listens to the same ScrollState.",
+          "position": "Naive uses CSS position. Compose approximates Fixed with a window Popup and Absolute with an offset inside the container.",
+          "webProps": "Naive selector, HTMLElement, Document, Window and deprecated target are Web capabilities. Compose uses an explicit ScrollState instead.",
+          "deprecated": "Naive deprecated the old offset props. Compose only provides triggerTop / triggerBottom.",
+          "events": "Affix has no events. Derive business state from the scroll state when needed.",
+          "methods": "Affix has no imperative methods or controller.",
+          "theme": "Naive Affix has no visual tokens. The component does not alter child styling; theme comes from the content inside."
+        }
+      },
+      "samples": {
+        "top60": "Top trigger distance 60px",
+        "bottom60": "Bottom trigger distance 60px",
+        "top50": "Top trigger distance 50px"
+      }
+    },
     "breadcrumb": {
       "demos": {
         "basic": {
@@ -5650,6 +5693,10 @@
       "float-button": {
         "title": "Float Button",
         "subtitle": "Like BackTop but with more appearance level, more interaction."
+      },
+      "affix": {
+        "title": "Affix",
+        "subtitle": "Affix can make content stick to fixed places when scrolling. It's similar to position: sticky but can do more things."
       },
       "back-top": {
         "title": "Back Top",
