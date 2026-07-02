@@ -94,11 +94,13 @@ private const val PAGE_CHECKBOX = "checkbox"
 private const val PAGE_RADIO = "radio"
 private const val PAGE_TABS = "tabs"
 private const val PAGE_AFFIX = "affix"
+private const val PAGE_ANCHOR = "anchor"
 private const val PAGE_BREADCRUMB = "breadcrumb"
 private const val PAGE_BACK_TOP = "back-top"
 private const val PAGE_MENU = "menu"
 private const val PAGE_DROPDOWN = "dropdown"
 private const val PAGE_PAGINATION = "pagination"
+private const val PAGE_STEPS = "steps"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
@@ -199,13 +201,13 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
         label = "导航组件(9)",
         children = listOf(
             sidebarMenuItem(PAGE_AFFIX, "固钉 Affix"),
-            sidebarMenuItem("anchor", "锚点 Anchor", available = false),
+            sidebarMenuItem(PAGE_ANCHOR, "锚点 Anchor"),
             sidebarMenuItem(PAGE_BACK_TOP, "回到顶部 Back Top"),
             sidebarMenuItem(PAGE_BREADCRUMB, "面包屑 Breadcrumb"),
             sidebarMenuItem("loading-bar", "加载条 Loading Bar", available = false),
             sidebarMenuItem(PAGE_MENU, "菜单 Menu"),
             sidebarMenuItem(PAGE_PAGINATION, "分页 Pagination"),
-            sidebarMenuItem("steps", "步骤条 Steps", available = false),
+            sidebarMenuItem(PAGE_STEPS, "步骤条 Steps"),
             sidebarMenuItem(PAGE_TABS, "标签页 Tabs"),
         ),
     ),
@@ -491,6 +493,7 @@ fun RebuiltApp(
                                                     notificationPlacementHostState = notificationPlacementHostState,
                                                     onNotificationPlacementChange = { notificationPlacement = it },
                                                     componentLabels = menuItemLabelMap,
+                                                    pageScrollState = docScrollbarState.verticalScrollState,
                                                 )
                                             }
                                         }
@@ -1027,6 +1030,7 @@ private fun RenderDocPage(
     notificationPlacementHostState: NativeNotificationHostState?,
     onNotificationPlacementChange: (NativeNotificationPlacement) -> Unit,
     componentLabels: Map<String, String>,
+    pageScrollState: ScrollState? = null,
 ) {
     ProvideDemoPageKey(pageKey) {
         when (pageKey) {
@@ -1097,11 +1101,13 @@ private fun RenderDocPage(
             PAGE_RADIO -> RadioPageAdvanced()
             PAGE_TABS -> TabsPageAdvanced(onPushMessage = onPushMessage)
             PAGE_AFFIX -> AffixPageAdvanced()
+            PAGE_ANCHOR -> AnchorPageAdvanced(pageScrollState = pageScrollState)
             PAGE_BREADCRUMB -> BreadcrumbPageAdvanced(onPushMessage = onPushMessage)
             PAGE_BACK_TOP -> BackTopPageAdvanced()
             PAGE_MENU -> MenuPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
             PAGE_PAGINATION -> PaginationPageAdvanced()
+            PAGE_STEPS -> StepsPageAdvanced()
             PAGE_MESSAGE -> MessagePageAdvanced(
                 onPushMessage = onPushMessage,
                 messageHostState = messageHostState,

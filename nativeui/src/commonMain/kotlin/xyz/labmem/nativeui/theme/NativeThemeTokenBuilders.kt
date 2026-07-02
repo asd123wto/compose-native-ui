@@ -952,6 +952,29 @@ internal fun buildBreadcrumbTokens(palette: NativePalette): NativeBreadcrumbToke
     )
 }
 
+internal fun buildAnchorTokens(palette: NativePalette): NativeAnchorTokens {
+    return NativeAnchorTokens(
+        railColor = if (palette.isDark) Color.White.copy(alpha = 0.12f) else palette.border,
+        railColorActive = palette.primary,
+        linkColor = palette.primary.copy(alpha = 0.15f),
+        linkTextColor = palette.textMuted,
+        linkTextColorHover = palette.primaryHover,
+        linkTextColorPressed = palette.primaryPressed,
+        linkTextColorActive = palette.primary,
+        linkFontSize = 13.sp,
+        linkLineHeightRatio = 1.5f,
+        linkPaddingStart = 16.dp,
+        titlePaddingEnd = 16.dp,
+        railWidth = 4.dp,
+        linkBorderRadius = 3.dp,
+        blockPaddingHorizontal = 8.dp,
+        blockPaddingVertical = 2.dp,
+        blockItemGap = 4.dp,
+        nestedItemGap = 6.5.dp,
+        activeBackgroundRadius = 10.5.dp,
+    )
+}
+
 internal fun buildAvatarTokens(palette: NativePalette): NativeAvatarTokens {
     return NativeAvatarTokens(
         color = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color(0xFFE0E0E6),
@@ -1089,6 +1112,80 @@ internal fun buildTimelineTokens(palette: NativePalette): NativeTimelineTokens {
         horizontalItemPaddingEnd = 40.dp,
         horizontalContentGap = 12.dp,
         dashedInterval = 10.dp,
+    )
+}
+
+private fun stepsStatusTokens(
+    indicatorTextColor: Color,
+    indicatorBorderColor: Color,
+    indicatorColor: Color,
+    splitorColor: Color,
+    headerTextColor: Color,
+    descriptionTextColor: Color,
+): NativeStepsStatusTokens {
+    return NativeStepsStatusTokens(
+        indicatorTextColor = indicatorTextColor,
+        indicatorBorderColor = indicatorBorderColor,
+        indicatorColor = indicatorColor,
+        splitorColor = splitorColor,
+        headerTextColor = headerTextColor,
+        descriptionTextColor = descriptionTextColor,
+    )
+}
+
+internal fun buildStepsTokens(palette: NativePalette): NativeStepsTokens {
+    return NativeStepsTokens(
+        process = stepsStatusTokens(
+            indicatorTextColor = palette.card,
+            indicatorBorderColor = palette.primary,
+            indicatorColor = palette.primary,
+            splitorColor = palette.textDisabled,
+            headerTextColor = palette.text,
+            descriptionTextColor = palette.textMuted,
+        ),
+        finish = stepsStatusTokens(
+            indicatorTextColor = palette.primary,
+            indicatorBorderColor = palette.primary,
+            indicatorColor = Color.Transparent,
+            splitorColor = palette.primary,
+            headerTextColor = palette.textDisabled,
+            descriptionTextColor = palette.textDisabled,
+        ),
+        error = stepsStatusTokens(
+            indicatorTextColor = palette.error,
+            indicatorBorderColor = palette.error,
+            indicatorColor = Color.Transparent,
+            splitorColor = palette.textDisabled,
+            headerTextColor = palette.error,
+            descriptionTextColor = palette.error,
+        ),
+        wait = stepsStatusTokens(
+            indicatorTextColor = palette.textDisabled,
+            indicatorBorderColor = palette.textDisabled,
+            indicatorColor = Color.Transparent,
+            splitorColor = palette.textDisabled,
+            headerTextColor = palette.textDisabled,
+            descriptionTextColor = palette.textDisabled,
+        ),
+        stepHeaderFontWeight = 600,
+        stepHeaderFontSizeSmall = 14.sp,
+        stepHeaderFontSizeMedium = 16.sp,
+        indicatorIndexFontSizeSmall = 14.sp,
+        indicatorIndexFontSizeMedium = 16.sp,
+        indicatorSizeSmall = 22.dp,
+        indicatorSizeMedium = 28.dp,
+        indicatorIconSizeSmall = 14.dp,
+        indicatorIconSizeMedium = 18.dp,
+        indicatorBorderWidth = 1.dp,
+        splitorWidth = 1.dp,
+        splitorMarginHorizontal = 12.dp,
+        contentMarginLeft = 9.dp,
+        descriptionMarginTop = 12.dp,
+        verticalDescriptionMarginTop = 8.dp,
+        verticalItemMarginBottom = 16.dp,
+        verticalSplitorOvershoot = 8.dp,
+        descriptionFontSize = 14.sp,
+        descriptionLineHeight = 22.sp,
     )
 }
 
@@ -1575,12 +1672,14 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         backTop = buildBackTopTokens(palette),
         floatButton = buildFloatButtonTokens(palette),
         breadcrumb = buildBreadcrumbTokens(palette),
+        anchor = buildAnchorTokens(palette),
         avatar = buildAvatarTokens(palette),
         divider = buildDividerTokens(palette),
         thing = buildThingTokens(palette),
         descriptions = buildDescriptionsTokens(palette),
         statistic = buildStatisticTokens(palette),
         timeline = buildTimelineTokens(palette),
+        steps = buildStepsTokens(palette),
         code = buildCodeTokens(palette),
         log = buildLogTokens(palette),
         qrCode = buildQRCodeTokens(palette),

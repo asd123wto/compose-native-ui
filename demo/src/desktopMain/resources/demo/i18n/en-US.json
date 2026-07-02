@@ -5221,6 +5221,170 @@
         "top50": "Top trigger distance 50px"
       }
     },
+    "anchor": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Use showRail and showBackground to control the rail and active background."
+        },
+        "ignoreGap": {
+          "title": "Ignore Gap",
+          "description": "ignoreGap keeps the anchor on the href that has just been passed while the viewport is between target areas."
+        },
+        "affix": {
+          "title": "Affix",
+          "description": "When in affix mode, Anchor accepts top, triggerTop and other Affix-style parameters."
+        },
+        "scrollTo": {
+          "title": "Scroll To",
+          "description": "Use controller.scrollTo(href) to manually scroll to a target position."
+        },
+        "block": {
+          "title": "Block & Internal Scroll",
+          "description": "type = Block uses a block active background. internalScrollable is useful for height-limited tables of contents."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Use NativeComponentThemeOverrides.anchor to override the rail, text and active background."
+        }
+      },
+      "apiSections": {
+        "props": "Anchor Props",
+        "linkTarget": "AnchorLink / Target",
+        "usage": "Methods / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "state": "Anchor state that holds the target ScrollState, registered target positions, activeHref and the clicked targetedHref.",
+          "type": "Anchor style: Rail / Block, corresponding to Naive rail / block.",
+          "showRail": "Whether to show the side rail. Block type ignores the rail.",
+          "showBackground": "Whether to show the active link background in Rail type.",
+          "bound": "Offset distance where a target starts activating Anchor while scrolling.",
+          "ignoreGap": "Whether to ignore blank gaps between targets and keep the href that was just passed.",
+          "internalScrollable": "Whether Anchor itself uses NativeScrollbar. Use it with maxHeight.",
+          "maxHeight": "Compose extension: limits Anchor's own maximum height, matching Naive's common max-height + internal-scrollable usage.",
+          "affix": "Whether to show Anchor like Affix. When true, it uses the same state.scrollState.",
+          "topBottom": "Top or bottom offset after affixing, same semantics as NativeAffix.",
+          "triggerTopBottom": "Top or bottom trigger distance for affixing, same semantics as NativeAffix.",
+          "position": "Affix positioning mode: Fixed / Absolute.",
+          "controller": "Imperative controller that provides scrollTo(href).",
+          "links": "List data entry. You can also use the NativeAnchor { link(...) } DSL.",
+          "modifier": "Outer layout modifier."
+        },
+        "linkTarget": {
+          "title": "Anchor title, corresponding to Naive AnchorLink title.",
+          "href": "Anchor href. #id is recommended; values without # are normalized automatically.",
+          "titleContent": "Title slot, corresponding to Naive AnchorLink title slot.",
+          "children": "Nested links, corresponding to AnchorLink default slot.",
+          "viewport": "Recommended scroll container. It uses NativeScrollbar and provides scroll state to NativeAnchorTarget.",
+          "host": "Connects Anchor to existing NativeScrollbar content, matching Naive listen-to document scrolling scenarios.",
+          "target": "Target registration point. Its id maps to href for active calculation and scrollTo.",
+          "state": "Creates Anchor state. scrollState should be the same state used by the scroll container."
+        },
+        "usage": {
+          "scrollTo": "Manually scroll to a href, corresponding to Naive AnchorInst.scrollTo.",
+          "tokens": "Overrides rail colors, active background, text colors, font size, padding and radius tokens.",
+          "activeHref": "The href currently selected by scrolling. Scroll updates it for the anchor rail and active background.",
+          "targetedHref": "The most recent AnchorLink click target. It simulates browser :target; scrolling and controller.scrollTo do not update it.",
+          "affixProps": "When affix=true, NativeAffix semantics are reused. Compose uses state.scrollState instead of DOM listen-to.",
+          "offsetTarget": "Naive DOM selector, HTMLElement, Document and Window are replaced by NativeAnchorState + NativeAnchorHost / NativeAnchorViewport in Compose.",
+          "hash": "Compose Desktop has no browser hash or document.getElementById. Use NativeAnchorTarget to register targets explicitly.",
+          "events": "Anchor has no events. Derive active state from NativeAnchorState when needed."
+        }
+      },
+      "controls": {
+        "showRail": "Show Rail",
+        "showBackground": "Show Background"
+      },
+      "samples": {
+        "demos": "Demos",
+        "basic": "Basic",
+        "ignoreGap": "Ignore Gap",
+        "affix": "Affix",
+        "scrollTo": "Scroll To",
+        "api": "API",
+        "ignoreGapOn": "ignoreGap = true",
+        "ignoreGapOff": "ignoreGap = false",
+        "extraOne": "Very Long TOC",
+        "extraTwo": "Too Long to Fit",
+        "extraThree": "More Content",
+        "targetDescription": "A target area inside the scroll container. Anchor calculates the active item from its position."
+      }
+    },
+    "steps": {
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "size": {
+          "title": "Size",
+          "description": "Small and medium sizes are supported."
+        },
+        "vertical": {
+          "title": "Vertical",
+          "description": ""
+        },
+        "contentPlacement": {
+          "title": "Content Placement",
+          "description": "contentPlacement only affects horizontal Steps."
+        },
+        "content": {
+          "title": "Step Slot",
+          "description": "The content slot can hold richer step content."
+        },
+        "customIcon": {
+          "title": "Custom Icon",
+          "description": "Customize finish/error icons and individual step icons."
+        },
+        "click": {
+          "title": "Click",
+          "description": "When onUpdateCurrent is set, steps can be clicked to switch the current step."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Use NativeComponentThemeOverrides.steps to override indicators, splitors and text colors."
+        }
+      },
+      "apiSections": {
+        "props": "Steps Props",
+        "step": "Step Props / Slots",
+        "usage": "Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "current": "The current step index. Like Naive, it starts from 1. When null, every step renders as process by default; pass 0 to get the all-wait gray state from the official demo.",
+          "status": "Current step status: Process / Finish / Error / Wait.",
+          "size": "Steps size. Small maps to Naive small, Medium maps to Naive medium, and Tiny/Large map to the adjacent official sizes.",
+          "vertical": "Whether to use vertical Steps.",
+          "contentPlacement": "Content placement in horizontal mode: Right / Bottom. Vertical mode keeps Right semantics.",
+          "onUpdateCurrent": "Callback for updating the current step. When set, non-disabled steps are clickable.",
+          "finishIcon": "Steps-level finish status icon slot, corresponding to Naive's finish-icon slot.",
+          "errorIcon": "Steps-level error status icon slot, corresponding to Naive's error-icon slot.",
+          "steps": "List data entry. You can also use the NativeSteps { step(...) } DSL.",
+          "modifier": "Outer layout modifier."
+        },
+        "step": {
+          "title": "Step title. You can also use the titleContent slot.",
+          "description": "Step description. You can also use the content slot.",
+          "status": "Single step status. When set, it takes priority over Steps current/status resolution.",
+          "disabled": "Whether click switching is disabled.",
+          "icon": "Step icon slot. It is used only in Process / Wait status; Finish / Error use Steps-level icons.",
+          "titleContent": "Custom title slot, corresponding to Naive Step title slot.",
+          "content": "Custom default content slot, corresponding to Naive Step default slot."
+        },
+        "usage": {
+          "dsl": "Declarative entry close to the Naive n-steps / n-step parent-child structure.",
+          "tokens": "Overrides four status indicator, splitor, title/description colors, font sizes, dimensions and spacing.",
+          "events": "Steps only has the controlled onUpdateCurrent update callback, with no separate events table.",
+          "methods": "Steps has no imperative methods or controller.",
+          "dom": "Naive class/style/RTL CSS are web capabilities. Compose uses modifier, theme tokens and layout direction."
+        }
+      },
+      "samples": {
+        "next": "Next"
+      }
+    },
     "breadcrumb": {
       "demos": {
         "basic": {
@@ -5661,6 +5825,11 @@
         "lastTouched": "Last clicked: "
       }
     },
+    "card": {
+      "api": {
+        "targeted": "Whether to use the Naive :target primary border. It can be driven by routing, hash or Anchor click targets."
+      }
+    },
     "pages": {
       "overview": {
         "title": "Overview",
@@ -5697,6 +5866,14 @@
       "affix": {
         "title": "Affix",
         "subtitle": "Affix can make content stick to fixed places when scrolling. It's similar to position: sticky but can do more things."
+      },
+      "anchor": {
+        "title": "Anchor",
+        "subtitle": "Tell you where you are."
+      },
+      "steps": {
+        "title": "Steps",
+        "subtitle": "1, 2, 3... done!"
       },
       "back-top": {
         "title": "Back Top",

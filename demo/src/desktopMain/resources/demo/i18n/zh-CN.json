@@ -1233,6 +1233,170 @@
         "top50": "顶部触发距离 50px"
       }
     },
+    "anchor": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "通过 showRail 和 showBackground 控制轨道与活动背景。"
+        },
+        "ignoreGap": {
+          "title": "忽略间隔",
+          "description": "ignoreGap 会让锚点在目标区域间隔中仍停留在刚刚经过的 href。"
+        },
+        "affix": {
+          "title": "固定",
+          "description": "在固定模式下，Anchor 也接受和 Affix 一样的 top、triggerTop 等参数。"
+        },
+        "scrollTo": {
+          "title": "滚动到",
+          "description": "通过 controller.scrollTo(href) 手动触发滚动到指定位置。"
+        },
+        "block": {
+          "title": "块状与内部滚动",
+          "description": "type = Block 会使用块状活动背景；internalScrollable 适合高度受限的目录。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.anchor 覆盖轨道、文字和活动背景。"
+        }
+      },
+      "apiSections": {
+        "props": "Anchor 属性",
+        "linkTarget": "AnchorLink / Target",
+        "usage": "方法 / 主题 / 差异"
+      },
+      "api": {
+        "props": {
+          "state": "锚点状态，持有滚动目标 ScrollState、目标位置、当前 activeHref 和点击目标 targetedHref。",
+          "type": "Anchor 风格：Rail / Block，对应 Naive 的 rail / block。",
+          "showRail": "是否展示侧边轨道；Block 类型会忽略轨道。",
+          "showBackground": "Rail 类型下是否展示 active link 背景。",
+          "bound": "滚动时元素开始触发 Anchor active 的偏移距离。",
+          "ignoreGap": "是否忽略目标之间的空白间隔，停留在刚刚经过的 href。",
+          "internalScrollable": "是否让 Anchor 自身使用 NativeScrollbar 滚动，配合 maxHeight 使用。",
+          "maxHeight": "Compose 扩展：限制 Anchor 自身最大高度，对应 Naive 常见的 max-height + internal-scrollable 用法。",
+          "affix": "是否按 Affix 固定展示；为 true 时会使用同一个 state.scrollState。",
+          "topBottom": "Affix 固定后的顶部或底部偏移，语义同 NativeAffix。",
+          "triggerTopBottom": "Affix 触发顶部或底部固定时的距离，语义同 NativeAffix。",
+          "position": "Affix 定位方式：Fixed / Absolute。",
+          "controller": "命令式控制器，提供 scrollTo(href)。",
+          "links": "列表式链接数据入口；也可以使用 NativeAnchor { link(...) } DSL。",
+          "modifier": "外层布局修饰符。"
+        },
+        "linkTarget": {
+          "title": "锚点标题，对应 Naive AnchorLink title。",
+          "href": "锚点链接，推荐使用 #id；不带 # 时会自动规范化。",
+          "titleContent": "标题 slot，对应 Naive AnchorLink title slot。",
+          "children": "嵌套链接，对应 AnchorLink default slot。",
+          "viewport": "推荐滚动容器；内部使用 NativeScrollbar，并向 NativeAnchorTarget 提供滚动状态。",
+          "host": "把 Anchor 接到已有 NativeScrollbar 内容上，对应 Naive 的 listen-to 文档滚动场景。",
+          "target": "目标注册点；id 与 href 对应，用于 active 计算和 scrollTo。",
+          "state": "创建 Anchor 状态；scrollState 要与滚动容器一致。"
+        },
+        "usage": {
+          "scrollTo": "手动滚动到指定 href，对应 Naive AnchorInst.scrollTo。",
+          "tokens": "可覆盖轨道色、active 背景、文字色、字号、padding、圆角等 token。",
+          "activeHref": "当前滚动选中的 href；滚动会更新它，用于锚点条和 active 背景。",
+          "targetedHref": "最近一次 AnchorLink 点击目标；用于模拟浏览器 :target，滚动和 controller.scrollTo 不会更新它。",
+          "affixProps": "affix=true 时复用 NativeAffix 语义；Compose 侧使用 state.scrollState，不接收 DOM listen-to。",
+          "offsetTarget": "Naive 的 DOM selector、HTMLElement、Document、Window 在 Compose 中由 NativeAnchorState + NativeAnchorHost / NativeAnchorViewport 替代。",
+          "hash": "Compose Desktop 没有浏览器 hash 与 document.getElementById；必须用 NativeAnchorTarget 显式注册目标。",
+          "events": "Anchor 没有事件；需要观察 active 时可从 NativeAnchorState 派生。"
+        }
+      },
+      "controls": {
+        "showRail": "展示轨道",
+        "showBackground": "展示背景"
+      },
+      "samples": {
+        "demos": "演示",
+        "basic": "基础用法",
+        "ignoreGap": "忽略间隔",
+        "affix": "固定",
+        "scrollTo": "滚动到",
+        "api": "API",
+        "ignoreGapOn": "ignoreGap = true",
+        "ignoreGapOff": "ignoreGap = false",
+        "extraOne": "非常长的 TOC",
+        "extraTwo": "长到放不下",
+        "extraThree": "更多内容",
+        "targetDescription": "滚动容器中的目标区域，Anchor 会根据它的位置计算当前项。"
+      }
+    },
+    "steps": {
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "size": {
+          "title": "尺寸",
+          "description": "有 small 和 medium 大小。"
+        },
+        "vertical": {
+          "title": "垂直",
+          "description": ""
+        },
+        "contentPlacement": {
+          "title": "内容位置",
+          "description": "contentPlacement 仅在横向模式下生效。"
+        },
+        "content": {
+          "title": "使用 Step 的 Slot",
+          "description": "content slot 可以放入更丰富的步骤内容。"
+        },
+        "customIcon": {
+          "title": "定制图标",
+          "description": "可以定制 finish/error 状态图标，也可以定制单个步骤图标。"
+        },
+        "click": {
+          "title": "点击切换",
+          "description": "设置 onUpdateCurrent 后，可以通过点击切换步骤。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.steps 覆盖指示器、连接线和文字颜色。"
+        }
+      },
+      "apiSections": {
+        "props": "Steps Props",
+        "step": "Step Props / Slots",
+        "usage": "Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "current": "当前选中在第几步，和 Naive 一样从 1 开始。为空时每一步默认按 process 渲染；传 0 可得到官方 demo 中的全 wait 灰色状态。",
+          "status": "当前步骤状态：Process / Finish / Error / Wait。",
+          "size": "步骤条大小；Small 对应 Naive small，Medium 对应 Naive medium，Tiny/Large 会映射到相邻官方尺寸。",
+          "vertical": "是否使用垂直步骤条。",
+          "contentPlacement": "横向模式下步骤内容位置：Right / Bottom；垂直模式下固定为 Right 语义。",
+          "onUpdateCurrent": "更新当前第几步的回调；设置后非 disabled 步骤可点击。",
+          "finishIcon": "Steps 级 finish 状态图标 slot，对应 Naive finish-icon slot。",
+          "errorIcon": "Steps 级 error 状态图标 slot，对应 Naive error-icon slot。",
+          "steps": "列表式步骤数据入口；也可以使用 NativeSteps { step(...) } DSL。",
+          "modifier": "外层布局修饰符。"
+        },
+        "step": {
+          "title": "步骤标题；也可以使用 titleContent slot。",
+          "description": "步骤描述；也可以使用 content slot。",
+          "status": "单个步骤状态；设置后优先于 Steps 的 current/status 推导。",
+          "disabled": "是否禁用点击切换。",
+          "icon": "步骤图标 slot；仅在 Process / Wait 状态使用，Finish / Error 使用 Steps 级图标。",
+          "titleContent": "自定义标题 slot，对应 Naive Step title slot。",
+          "content": "自定义默认内容 slot，对应 Naive Step default slot。"
+        },
+        "usage": {
+          "dsl": "接近 Naive n-steps / n-step 父子结构的声明入口。",
+          "tokens": "可覆盖四种状态的指示器、连接线、标题/描述颜色，以及字号、尺寸和间距。",
+          "events": "Steps 只有 onUpdateCurrent 受控更新回调，没有独立事件表。",
+          "methods": "Steps 没有命令式方法或 controller。",
+          "dom": "Naive 的 class/style/RTL CSS 是 Web 能力；Compose 侧通过 modifier、主题 token 与布局方向表达。"
+        }
+      },
+      "samples": {
+        "next": "下一步"
+      }
+    },
     "breadcrumb": {
       "demos": {
         "basic": {
@@ -1673,6 +1837,11 @@
         "lastTouched": "最近点击："
       }
     },
+    "card": {
+      "api": {
+        "targeted": "是否使用 Naive :target 状态的主色边框；可由路由、hash 或 Anchor 点击目标驱动。"
+      }
+    },
     "pages": {
       "overview": {
         "title": "概览",
@@ -1709,6 +1878,14 @@
       "affix": {
         "title": "固钉 Affix",
         "subtitle": "Affix 可以让内容在页面滚动的时候固定在一个位置，它和 position: sticky 有那么点像不过可以做更多事。"
+      },
+      "anchor": {
+        "title": "侧边导航 Anchor",
+        "subtitle": "你永远的指路明灯。"
+      },
+      "steps": {
+        "title": "步骤 Steps",
+        "subtitle": "1、2、3...成了！"
       },
       "back-top": {
         "title": "回到顶部 Back Top",

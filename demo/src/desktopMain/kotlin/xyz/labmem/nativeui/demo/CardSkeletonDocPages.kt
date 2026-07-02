@@ -315,6 +315,13 @@ fun CardPageAdvanced() {
             DocApiRow("title", "String?", "null", "卡片的标题"),
             DocApiRow("size", "NativeCardSize?", "Medium", "卡片的尺寸"),
             DocApiRow("bordered", "Boolean?", "true", "是否显示卡片边框"),
+            DocApiRow(
+                name = "targeted",
+                type = "Boolean",
+                defaultValue = "false",
+                description = "是否使用 Naive :target 状态的主色边框；可由路由、hash 或 Anchor 点击目标驱动。",
+                descriptionKey = "demo.card.api.targeted",
+            ),
             DocApiRow("embedded", "Boolean", "false", "使用更深的背景色展现嵌入效果，只对亮色主题生效"),
             DocApiRow("segmented", "NativeCardSegmented", "None", "卡片的分段区域设置"),
             DocApiRow("hoverable", "Boolean", "false", "卡片是否可悬浮"),

@@ -631,6 +631,28 @@ data class NativeBreadcrumbTokens(
 )
 
 @Immutable
+data class NativeAnchorTokens(
+    val railColor: Color,
+    val railColorActive: Color,
+    val linkColor: Color,
+    val linkTextColor: Color,
+    val linkTextColorHover: Color,
+    val linkTextColorPressed: Color,
+    val linkTextColorActive: Color,
+    val linkFontSize: TextUnit,
+    val linkLineHeightRatio: Float,
+    val linkPaddingStart: Dp,
+    val titlePaddingEnd: Dp,
+    val railWidth: Dp,
+    val linkBorderRadius: Dp,
+    val blockPaddingHorizontal: Dp,
+    val blockPaddingVertical: Dp,
+    val blockItemGap: Dp,
+    val nestedItemGap: Dp,
+    val activeBackgroundRadius: Dp,
+)
+
+@Immutable
 data class NativeAvatarTokens(
     val color: Color,
     val colorModal: Color,
@@ -757,6 +779,43 @@ data class NativeTimelineTokens(
     val horizontalItemPaddingEnd: Dp,
     val horizontalContentGap: Dp,
     val dashedInterval: Dp,
+)
+
+@Immutable
+data class NativeStepsStatusTokens(
+    val indicatorTextColor: Color,
+    val indicatorBorderColor: Color,
+    val indicatorColor: Color,
+    val splitorColor: Color,
+    val headerTextColor: Color,
+    val descriptionTextColor: Color,
+)
+
+@Immutable
+data class NativeStepsTokens(
+    val process: NativeStepsStatusTokens,
+    val finish: NativeStepsStatusTokens,
+    val error: NativeStepsStatusTokens,
+    val wait: NativeStepsStatusTokens,
+    val stepHeaderFontWeight: Int,
+    val stepHeaderFontSizeSmall: TextUnit,
+    val stepHeaderFontSizeMedium: TextUnit,
+    val indicatorIndexFontSizeSmall: TextUnit,
+    val indicatorIndexFontSizeMedium: TextUnit,
+    val indicatorSizeSmall: Dp,
+    val indicatorSizeMedium: Dp,
+    val indicatorIconSizeSmall: Dp,
+    val indicatorIconSizeMedium: Dp,
+    val indicatorBorderWidth: Dp,
+    val splitorWidth: Dp,
+    val splitorMarginHorizontal: Dp,
+    val contentMarginLeft: Dp,
+    val descriptionMarginTop: Dp,
+    val verticalDescriptionMarginTop: Dp,
+    val verticalItemMarginBottom: Dp,
+    val verticalSplitorOvershoot: Dp,
+    val descriptionFontSize: TextUnit,
+    val descriptionLineHeight: TextUnit,
 )
 
 @Immutable
@@ -1187,12 +1246,14 @@ data class NativeSemanticTokens(
     val backTop: NativeBackTopTokens,
     val floatButton: NativeFloatButtonTokens,
     val breadcrumb: NativeBreadcrumbTokens,
+    val anchor: NativeAnchorTokens,
     val avatar: NativeAvatarTokens,
     val divider: NativeDividerTokens,
     val thing: NativeThingTokens,
     val descriptions: NativeDescriptionsTokens,
     val statistic: NativeStatisticTokens,
     val timeline: NativeTimelineTokens,
+    val steps: NativeStepsTokens,
     val code: NativeCodeTokens,
     val log: NativeLogTokens,
     val qrCode: NativeQRCodeTokens,

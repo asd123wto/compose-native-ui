@@ -393,7 +393,7 @@ private fun rememberProgressiveCardCount(
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun DocDemoCard(spec: DocDemoCardSpec) {
+internal fun DocDemoCard(spec: DocDemoCardSpec, targeted: Boolean = false) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
     val codeShape = RoundedCornerShape(metrics.radiusMedium)
@@ -405,6 +405,7 @@ private fun DocDemoCard(spec: DocDemoCardSpec) {
         modifier = Modifier.fillMaxWidth(),
         title = resolvedTitle,
         size = NativeCardSize.Small,
+        targeted = targeted,
         headerExtra = {
             NativeTooltip(tooltip = if (showCode) demoText("隐藏代码") else demoText("查看代码")) {
                 NativeButton(

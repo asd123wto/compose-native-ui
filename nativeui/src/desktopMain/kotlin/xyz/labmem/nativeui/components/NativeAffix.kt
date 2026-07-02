@@ -3,6 +3,7 @@ package xyz.labmem.nativeui.components
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -33,6 +34,7 @@ private enum class NativeAffixEdge {
 private data class NativeAffixMetrics(
     val naturalTop: Float,
     val windowLeft: Float,
+    val width: Float,
     val height: Float,
     val viewportHeight: Float,
 )
@@ -220,6 +222,7 @@ fun NativeAffix(
     if (fixedAffixed) {
         val currentMetrics = metrics
         if (currentMetrics != null) {
+            val popupContentWidth = with(density) { currentMetrics.width.toDp() }
             Popup(
                 popupPositionProvider = NativeAffixFixedPositionProvider(
                     xPx = currentMetrics.windowLeft.roundToInt(),
@@ -234,7 +237,8 @@ fun NativeAffix(
                     clippingEnabled = false,
                 ),
             ) {
-                renderedContent(Modifier)
+                // Popup 中没有原布局约束，保留固钉前宽度，避免 fillMaxWidth 内容撑成整窗透明命中层。
+                renderedContent(Modifier.width(popupContentWidth))
             }
         }
     }
@@ -249,6 +253,7 @@ private fun LayoutCoordinates.toNativeAffixMetrics(
     return NativeAffixMetrics(
         naturalTop = bounds.top - viewport.top + scrollTop,
         windowLeft = bounds.left,
+        width = bounds.width,
         height = bounds.height,
         viewportHeight = viewport.height,
     )

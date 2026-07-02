@@ -4,26 +4,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +22,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -83,6 +67,7 @@ fun NativeCard(
     headerExtra: (@Composable RowScope.() -> Unit)? = null,
     footer: (@Composable BoxScope.() -> Unit)? = null,
     action: (@Composable BoxScope.() -> Unit)? = null,
+    targeted: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -101,7 +86,11 @@ fun NativeCard(
         label = "nativeCardBackground",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (resolvedBordered) tokens.borderColor else Color.Transparent,
+        targetValue = when {
+            !resolvedBordered -> Color.Transparent
+            targeted -> tokens.colorTarget
+            else -> tokens.borderColor
+        },
         animationSpec = tween(motion.durationMid, easing = NativeCardEasing),
         label = "nativeCardBorder",
     )
