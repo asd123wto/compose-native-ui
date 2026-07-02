@@ -15,6 +15,15 @@ class NativeStepsTest {
                 index = 1,
             ),
         )
+        assertEquals(
+            NativeStepStatus.Wait,
+            nativeStepsResolveStatus(
+                stepStatus = NativeStepStatus.Wait,
+                current = 1,
+                stepsStatus = NativeStepStatus.Error,
+                index = 1,
+            ),
+        )
     }
 
     @Test
@@ -55,6 +64,14 @@ class NativeStepsTest {
     @Test
     fun currentResolutionUsesOneBasedIndex() {
         assertEquals(
+            NativeStepStatus.Process,
+            nativeStepsResolveStatus(null, current = 1, stepsStatus = NativeStepStatus.Process, index = 1),
+        )
+        assertEquals(
+            NativeStepStatus.Wait,
+            nativeStepsResolveStatus(null, current = 1, stepsStatus = NativeStepStatus.Process, index = 2),
+        )
+        assertEquals(
             NativeStepStatus.Finish,
             nativeStepsResolveStatus(null, current = 3, stepsStatus = NativeStepStatus.Error, index = 2),
         )
@@ -65,6 +82,10 @@ class NativeStepsTest {
         assertEquals(
             NativeStepStatus.Wait,
             nativeStepsResolveStatus(null, current = 3, stepsStatus = NativeStepStatus.Error, index = 4),
+        )
+        assertEquals(
+            NativeStepStatus.Finish,
+            nativeStepsResolveStatus(null, current = 5, stepsStatus = NativeStepStatus.Process, index = 4),
         )
     }
 }

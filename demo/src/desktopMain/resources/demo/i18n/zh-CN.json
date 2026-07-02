@@ -1360,8 +1360,10 @@
       },
       "apiSections": {
         "props": "Steps Props",
-        "step": "Step Props / Slots",
-        "usage": "Theme / Differences"
+        "stepsSlots": "Steps Slots",
+        "stepProps": "Step Props",
+        "stepSlots": "Step Slots",
+        "usage": "Events / Theme / Differences"
       },
       "api": {
         "props": {
@@ -1376,21 +1378,31 @@
           "steps": "列表式步骤数据入口；也可以使用 NativeSteps { step(...) } DSL。",
           "modifier": "外层布局修饰符。"
         },
-        "step": {
+        "stepsSlots": {
+          "default": "默认 slot，用 step(...) 声明步骤内容，对应 Naive Steps default slot。",
+          "finishIcon": "finish 状态图标 slot；优先于默认勾选图标。",
+          "errorIcon": "error 状态图标 slot；优先于默认错误图标。"
+        },
+        "stepProps": {
           "title": "步骤标题；也可以使用 titleContent slot。",
           "description": "步骤描述；也可以使用 content slot。",
           "status": "单个步骤状态；设置后优先于 Steps 的 current/status 推导。",
-          "disabled": "是否禁用点击切换。",
+          "disabled": "是否禁用点击切换；仅在 Steps 设置 onUpdateCurrent 后生效。"
+        },
+        "stepSlots": {
           "icon": "步骤图标 slot；仅在 Process / Wait 状态使用，Finish / Error 使用 Steps 级图标。",
-          "titleContent": "自定义标题 slot，对应 Naive Step title slot。",
-          "content": "自定义默认内容 slot，对应 Naive Step default slot。"
+          "titleContent": "自定义标题 slot，对应 Naive Step title slot，优先于 title。",
+          "content": "自定义默认内容 slot，对应 Naive Step default slot，优先于 description。"
         },
         "usage": {
-          "dsl": "接近 Naive n-steps / n-step 父子结构的声明入口。",
+          "dsl": "接近 Naive n-steps / n-step 父子结构的声明入口，也可传入 List<NativeStepSpec> 数据。",
+          "currentResolution": "状态推导顺序为 step.status -> current/status；current = null 表示未设置，current = 0 可得到全部 wait。",
+          "contentPlacement": "Bottom 仅在横向模式下改变布局；vertical = true 时固定按 Right 语义渲染。",
           "tokens": "可覆盖四种状态的指示器、连接线、标题/描述颜色，以及字号、尺寸和间距。",
-          "events": "Steps 只有 onUpdateCurrent 受控更新回调，没有独立事件表。",
+          "events": "唯一事件入口；设置后非 disabled Step 可点击并回传 1-based index。",
           "methods": "Steps 没有命令式方法或 controller。",
-          "dom": "Naive 的 class/style/RTL CSS 是 Web 能力；Compose 侧通过 modifier、主题 token 与布局方向表达。"
+          "interactions": "官方 demo 的控制区可直接组合 NativeButtonGroup、NativeRadioGroup、NativeConfigProvider 和 DemoXIcon。",
+          "dom": "Naive 的 class/style/RTL CSS 是 Web 能力；Compose 侧通过 modifier、主题 token 与布局方向表达，不暴露 DOM class/style 参数。"
         }
       },
       "samples": {

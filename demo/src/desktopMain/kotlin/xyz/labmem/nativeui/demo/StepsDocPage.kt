@@ -88,28 +88,48 @@ fun StepsPageAdvanced() {
     )
 
     DocApiSection(
-        title = "Step Props / Slots",
-        titleKey = stepsApiSectionKey("step"),
+        title = "Steps Slots",
+        titleKey = stepsApiSectionKey("stepsSlots"),
         rows = listOf(
-            stepsApiRow("step", "title", "title", "String?", "null", "步骤标题；也可以使用 titleContent slot。"),
-            stepsApiRow("step", "description", "description", "String?", "null", "步骤描述；也可以使用 content slot。"),
-            stepsApiRow("step", "status", "status", "NativeStepStatus?", "null", "单个步骤状态；设置后优先于 Steps 的 current/status 推导。"),
-            stepsApiRow("step", "disabled", "disabled", "Boolean", "false", "是否禁用点击切换。"),
-            stepsApiRow("step", "icon", "icon", "@Composable () -> Unit", "null", "步骤图标 slot；仅在 Process / Wait 状态使用，Finish / Error 使用 Steps 级图标。"),
-            stepsApiRow("step", "titleContent", "titleContent", "@Composable () -> Unit", "null", "自定义标题 slot，对应 Naive Step title slot。"),
-            stepsApiRow("step", "content", "content", "@Composable ColumnScope.() -> Unit", "null", "自定义默认内容 slot，对应 Naive Step default slot。"),
+            stepsApiRow("stepsSlots", "default", "content", "NativeStepsScope.() -> Unit", "-", "默认 slot，用 step(...) 声明步骤内容，对应 Naive Steps default slot。"),
+            stepsApiRow("stepsSlots", "finishIcon", "finishIcon", "@Composable () -> Unit", "null", "finish 状态图标 slot；优先于默认勾选图标。"),
+            stepsApiRow("stepsSlots", "errorIcon", "errorIcon", "@Composable () -> Unit", "null", "error 状态图标 slot；优先于默认错误图标。"),
         ),
     )
 
     DocApiSection(
-        title = "Theme / Differences",
+        title = "Step Props",
+        titleKey = stepsApiSectionKey("stepProps"),
+        rows = listOf(
+            stepsApiRow("stepProps", "title", "title", "String?", "null", "步骤标题；也可以使用 titleContent slot。"),
+            stepsApiRow("stepProps", "description", "description", "String?", "null", "步骤描述；也可以使用 content slot。"),
+            stepsApiRow("stepProps", "status", "status", "NativeStepStatus?", "null", "单个步骤状态；设置后优先于 Steps 的 current/status 推导。"),
+            stepsApiRow("stepProps", "disabled", "disabled", "Boolean", "false", "是否禁用点击切换；仅在 Steps 设置 onUpdateCurrent 后生效。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "Step Slots",
+        titleKey = stepsApiSectionKey("stepSlots"),
+        rows = listOf(
+            stepsApiRow("stepSlots", "icon", "icon", "@Composable () -> Unit", "null", "步骤图标 slot；仅在 Process / Wait 状态使用，Finish / Error 使用 Steps 级图标。"),
+            stepsApiRow("stepSlots", "titleContent", "titleContent", "@Composable () -> Unit", "null", "自定义标题 slot，对应 Naive Step title slot，优先于 title。"),
+            stepsApiRow("stepSlots", "content", "content", "@Composable ColumnScope.() -> Unit", "null", "自定义默认内容 slot，对应 Naive Step default slot，优先于 description。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "Events / Theme / Differences",
         titleKey = stepsApiSectionKey("usage"),
         rows = listOf(
-            stepsApiRow("usage", "dsl", "NativeSteps { step(...) }", "DSL", "-", "接近 Naive n-steps / n-step 父子结构的声明入口。"),
+            stepsApiRow("usage", "dsl", "NativeSteps { step(...) }", "DSL", "-", "接近 Naive n-steps / n-step 父子结构的声明入口，也可传入 List<NativeStepSpec> 数据。"),
+            stepsApiRow("usage", "currentResolution", "current resolution", "Int?", "-", "状态推导顺序为 step.status -> current/status；current = null 表示未设置，current = 0 可得到全部 wait。"),
+            stepsApiRow("usage", "contentPlacement", "contentPlacement", "Right / Bottom", "Right", "Bottom 仅在横向模式下改变布局；vertical = true 时固定按 Right 语义渲染。"),
             stepsApiRow("usage", "tokens", "NativeComponentThemeOverrides.steps", "((NativeStepsTokens) -> NativeStepsTokens)?", "null", "可覆盖四种状态的指示器、连接线、标题/描述颜色，以及字号、尺寸和间距。"),
-            stepsApiRow("usage", "events", "Events", "-", "-", "Steps 只有 onUpdateCurrent 受控更新回调，没有独立事件表。"),
+            stepsApiRow("usage", "events", "onUpdateCurrent", "((Int) -> Unit)?", "null", "唯一事件入口；设置后非 disabled Step 可点击并回传 1-based index。"),
             stepsApiRow("usage", "methods", "Methods", "-", "-", "Steps 没有命令式方法或 controller。"),
-            stepsApiRow("usage", "dom", "DOM props", "-", "-", "Naive 的 class/style/RTL CSS 是 Web 能力；Compose 侧通过 modifier、主题 token 与布局方向表达。"),
+            stepsApiRow("usage", "interactions", "Composition", "Button / Radio / ConfigProvider / Icon", "-", "官方 demo 的控制区可直接组合 NativeButtonGroup、NativeRadioGroup、NativeConfigProvider 和 DemoXIcon。"),
+            stepsApiRow("usage", "dom", "DOM props / RTL CSS", "-", "-", "Naive 的 class/style/RTL CSS 是 Web 能力；Compose 侧通过 modifier、主题 token 与布局方向表达，不暴露 DOM class/style 参数。"),
         ),
     )
 }
@@ -407,46 +427,92 @@ private fun stepsBasicCode(): String = """
 var current by remember { mutableStateOf<Int?>(1) }
 var status by remember { mutableStateOf(NativeStepStatus.Process) }
 
-NativeSpace(vertical = true) {
+NativeSpace(vertical = true, size = 16.dp) {
     NativeSteps(current = current, status = status) {
         step("需求评审", "把目标、范围和边界写清楚。")
         step("设计方案", "确认交互、视觉和 API 取舍。")
         step("编码实现", "按组件、文档、测试一起推进。")
         step("验收发布", "检查主题、i18n 和示例代码。")
     }
-    NativeButtonGroup {
-        NativeButton(text = "Prev") { current = if (current == null || current <= 0) 4 else if (current == 1) 0 else current!! - 1 }
-        NativeButton(text = "Next") { current = if (current == null || current <= 0) 1 else if (current >= 4) 0 else current!! + 1 }
+    NativeSpace(wrap = true, align = NativeSpaceAlign.Center) {
+        NativeButtonGroup {
+            NativeButton(text = "", icon = { DemoXIcon("ionicons5:ChevronBack", size = 16.dp) }) {
+                current = when {
+                    current == null -> 4
+                    current <= 0 -> 4
+                    current == 1 -> 0
+                    else -> current!! - 1
+                }
+            }
+            NativeButton(text = "", icon = { DemoXIcon("ionicons5:ChevronForward", size = 16.dp) }) {
+                current = when {
+                    current == null || current <= 0 -> 1
+                    current >= 4 -> 0
+                    else -> current!! + 1
+                }
+            }
+        }
+        NativeRadioGroup(value = status, size = NativeSize.Medium, onUpdateValue = { status = it as NativeStepStatus }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+                NativeRadioButton(value = NativeStepStatus.Error, label = "Error")
+                NativeRadioButton(value = NativeStepStatus.Process, label = "Process")
+                NativeRadioButton(value = NativeStepStatus.Wait, label = "Wait")
+                NativeRadioButton(value = NativeStepStatus.Finish, label = "Finish")
+            }
+        }
     }
 }
 """.trimIndent()
 
 private fun stepsSizeCode(): String = """
-NativeSteps(size = NativeSize.Small, current = 1) {
-    step("需求评审", "把目标、范围和边界写清楚。")
-    step("设计方案", "确认交互、视觉和 API 取舍。")
-    step("编码实现", "按组件、文档、测试一起推进。")
+var current by remember { mutableStateOf<Int?>(1) }
+var status by remember { mutableStateOf(NativeStepStatus.Process) }
+
+NativeSpace(vertical = true, size = 16.dp) {
+    NativeSteps(size = NativeSize.Small, current = current, status = status) {
+        step("需求评审", "把目标、范围和边界写清楚。")
+        step("设计方案", "确认交互、视觉和 API 取舍。")
+        step("编码实现", "按组件、文档、测试一起推进。")
+        step("验收发布", "检查主题、i18n 和示例代码。")
+    }
+    // 控制区可复用基础用法中的 ButtonGroup + RadioGroup 组合。
 }
 """.trimIndent()
 
 private fun stepsVerticalCode(): String = """
-NativeSteps(vertical = true, current = 2) {
-    step("需求评审", "把目标、范围和边界写清楚。")
-    step("设计方案", "确认交互、视觉和 API 取舍。")
-    step("暂停")
-    step("编码实现", "按组件、文档、测试一起推进。")
-    step("验收发布", "检查主题、i18n 和示例代码。")
+var current by remember { mutableStateOf<Int?>(1) }
+var status by remember { mutableStateOf(NativeStepStatus.Process) }
+
+NativeSpace(vertical = true, size = 16.dp) {
+    NativeSteps(vertical = true, current = current, status = status) {
+        step("需求评审", "把目标、范围和边界写清楚。")
+        step("设计方案", "确认交互、视觉和 API 取舍。")
+        step("暂停")
+        step("编码实现", "按组件、文档、测试一起推进。")
+        step("验收发布", "检查主题、i18n 和示例代码。")
+    }
+    // vertical 只改变步骤条方向，current/status 的受控方式保持一致。
 }
 """.trimIndent()
 
 private fun stepsContentPlacementCode(): String = """
+var current by remember { mutableStateOf<Int?>(1) }
+var status by remember { mutableStateOf(NativeStepStatus.Process) }
 var placement by remember { mutableStateOf(NativeStepsContentPlacement.Bottom) }
 
-NativeSteps(current = 2, contentPlacement = placement) {
-    step("需求评审", "把目标、范围和边界写清楚。")
-    step("设计方案", "确认交互、视觉和 API 取舍。")
-    step("编码实现", "按组件、文档、测试一起推进。")
-    step("验收发布", "检查主题、i18n 和示例代码。")
+NativeSpace(vertical = true, size = 16.dp) {
+    NativeSteps(current = current, status = status, contentPlacement = placement) {
+        step("需求评审", "把目标、范围和边界写清楚。")
+        step("设计方案", "确认交互、视觉和 API 取舍。")
+        step("编码实现", "按组件、文档、测试一起推进。")
+        step("验收发布", "检查主题、i18n 和示例代码。")
+    }
+    NativeRadioGroup(value = placement, onUpdateValue = { placement = it as NativeStepsContentPlacement }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
+            NativeRadioButton(value = NativeStepsContentPlacement.Right, label = "Right")
+            NativeRadioButton(value = NativeStepsContentPlacement.Bottom, label = "Bottom")
+        }
+    }
 }
 """.trimIndent()
 
@@ -469,9 +535,12 @@ NativeSteps(current = current) {
 """.trimIndent()
 
 private fun stepsCustomIconCode(): String = """
+var current by remember { mutableStateOf<Int?>(1) }
+var status by remember { mutableStateOf(NativeStepStatus.Finish) }
+
 NativeSteps(
-    current = 2,
-    status = NativeStepStatus.Finish,
+    current = current,
+    status = status,
     finishIcon = { DemoXIcon("ionicons5:HappyOutline", tint = LocalContentColor.current) },
     errorIcon = { DemoXIcon("ionicons5:SadOutline", tint = LocalContentColor.current) }
 ) {
@@ -509,8 +578,15 @@ NativeConfigProvider(
                         process = tokens.process.copy(
                             indicatorColor = palette.info,
                             indicatorBorderColor = palette.info,
+                            splitorColor = palette.info.copy(alpha = 0.35f),
                             headerTextColor = palette.info
                         ),
+                        finish = tokens.finish.copy(
+                            indicatorTextColor = palette.success,
+                            indicatorBorderColor = palette.success,
+                            splitorColor = palette.success
+                        ),
+                        splitorMarginHorizontal = 16.dp,
                         stepHeaderFontWeight = 700
                     )
                 }

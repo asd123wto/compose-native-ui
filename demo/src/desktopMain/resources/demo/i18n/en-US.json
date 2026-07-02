@@ -5348,8 +5348,10 @@
       },
       "apiSections": {
         "props": "Steps Props",
-        "step": "Step Props / Slots",
-        "usage": "Theme / Differences"
+        "stepsSlots": "Steps Slots",
+        "stepProps": "Step Props",
+        "stepSlots": "Step Slots",
+        "usage": "Events / Theme / Differences"
       },
       "api": {
         "props": {
@@ -5364,21 +5366,31 @@
           "steps": "List data entry. You can also use the NativeSteps { step(...) } DSL.",
           "modifier": "Outer layout modifier."
         },
-        "step": {
+        "stepsSlots": {
+          "default": "Default slot. Declare steps with step(...), corresponding to Naive Steps default slot.",
+          "finishIcon": "finish status icon slot. It takes priority over the default check icon.",
+          "errorIcon": "error status icon slot. It takes priority over the default error icon."
+        },
+        "stepProps": {
           "title": "Step title. You can also use the titleContent slot.",
           "description": "Step description. You can also use the content slot.",
           "status": "Single step status. When set, it takes priority over Steps current/status resolution.",
-          "disabled": "Whether click switching is disabled.",
+          "disabled": "Whether click switching is disabled. It only takes effect when Steps sets onUpdateCurrent."
+        },
+        "stepSlots": {
           "icon": "Step icon slot. It is used only in Process / Wait status; Finish / Error use Steps-level icons.",
-          "titleContent": "Custom title slot, corresponding to Naive Step title slot.",
-          "content": "Custom default content slot, corresponding to Naive Step default slot."
+          "titleContent": "Custom title slot, corresponding to Naive Step title slot. It takes priority over title.",
+          "content": "Custom default content slot, corresponding to Naive Step default slot. It takes priority over description."
         },
         "usage": {
-          "dsl": "Declarative entry close to the Naive n-steps / n-step parent-child structure.",
+          "dsl": "Declarative entry close to the Naive n-steps / n-step parent-child structure. You can also pass List<NativeStepSpec>.",
+          "currentResolution": "Status resolution order is step.status -> current/status. current = null means unset, and current = 0 makes every step wait.",
+          "contentPlacement": "Bottom only changes horizontal layout. When vertical = true, Steps keeps Right semantics.",
           "tokens": "Overrides four status indicator, splitor, title/description colors, font sizes, dimensions and spacing.",
-          "events": "Steps only has the controlled onUpdateCurrent update callback, with no separate events table.",
+          "events": "The only event entry. When set, non-disabled steps are clickable and report the 1-based index.",
           "methods": "Steps has no imperative methods or controller.",
-          "dom": "Naive class/style/RTL CSS are web capabilities. Compose uses modifier, theme tokens and layout direction."
+          "interactions": "Official demo controls can be composed with NativeButtonGroup, NativeRadioGroup, NativeConfigProvider and DemoXIcon.",
+          "dom": "Naive class/style/RTL CSS are web capabilities. Compose uses modifier, theme tokens and layout direction, and does not expose DOM class/style parameters."
         }
       },
       "samples": {
