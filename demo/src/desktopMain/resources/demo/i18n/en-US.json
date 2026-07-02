@@ -6765,6 +6765,10 @@
       "result": {
         "title": "Result",
         "subtitle": "Result is used to show operation outcomes. HTTP status artwork is bundled in nativeui component resources."
+      },
+      "loading-bar": {
+        "title": "Loading Bar",
+        "subtitle": "A placebo for anxiety, with acceptable efficacy."
       }
     },
     "overview": {
@@ -7899,6 +7903,63 @@
       "samples": {
         "showArrow": "Show arrow",
         "noArrow": "No arrow"
+      }
+    },
+    "loadingBar": {
+      "notice": {
+        "title": "Usage Requirement",
+        "content": "Wrap the content that calls the loading bar methods in NativeLoadingBarProvider and get the instance with useNativeLoadingBar()."
+      },
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "container": {
+          "title": "Use Loading Bar Locally",
+          "description": "Control where the loading bar appears with provider placement and container modifiers."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Use NativeComponentThemeOverrides.loadingBar or NativeLoadingBarStyle to override colors and height."
+        }
+      },
+      "apiSections": {
+        "providerProps": "NativeLoadingBarProvider Props",
+        "methods": "NativeLoadingBarState Methods",
+        "usage": "Style / Theme / Differences"
+      },
+      "api": {
+        "providerProps": {
+          "state": "The loading bar state held by the provider. You can also create it outside and pass it in.",
+          "modifier": "Outer provider container modifier. It usually determines the area the loading bar can cover.",
+          "containerModifier": "Loading bar container modifier, the Compose mapping of Naive container-style / container-class.",
+          "loadingBarModifier": "Loading bar track modifier for additional Compose styling such as clipping or opacity.",
+          "loadingBarStyle": "Overrides loading/error colors and height, corresponding to Naive loading-bar-style.",
+          "content": "Default content slot. Content that calls useNativeLoadingBar() should be inside this provider."
+        },
+        "methods": {
+          "start": "Start the loading bar and linearly advance width from 0% to 80%.",
+          "finish": "Finish the loading bar, advance to 100% in 200ms, then fade out over 800ms.",
+          "error": "Switch to error state and finish. If start was not called, it shows a 100% error bar then fades out.",
+          "fail": "Alias of error(), useful for codebases that use fail terminology.",
+          "update": "Compose extension for manually updating progress. The value is clamped to 0..0.95.",
+          "destroy": "Immediately destroy and reset the loading bar state."
+        },
+        "usage": {
+          "style": "Local style override. Unset values fall back to NativeLoadingBarTokens.",
+          "tokens": "Theme token override entry. Default height is 2.dp, loading color is primary, and dark error color follows Naive UI by using red.",
+          "provider": "Corresponds to Naive useLoadingBar. It must be called inside NativeLoadingBarProvider.",
+          "discrete": "The discrete API reuses the same state and animation, suitable for triggering a global loading bar outside a provider.",
+          "to": "Naive DOM Teleport and class/style are not copied directly. Compose uses provider placement, modifier and containerModifier to express the mount container.",
+          "animation": "Animation matches Naive UI: start 0% -> 80% with 4s linear, finish/error to 100% in 200ms, 300ms fade in and 800ms fade out."
+        }
+      },
+      "samples": {
+        "start": "Start",
+        "finish": "Finish",
+        "error": "Error",
+        "containerHint": "The loading bar is constrained to the top of this local container."
       }
     }
   }

@@ -819,6 +819,13 @@ data class NativeStepsTokens(
 )
 
 @Immutable
+data class NativeLoadingBarTokens(
+    val loadingColor: Color,
+    val errorColor: Color,
+    val height: Dp,
+)
+
+@Immutable
 data class NativeCodeTokens(
     val textColor: Color,
     val fontSize: TextUnit,
@@ -1254,6 +1261,7 @@ data class NativeSemanticTokens(
     val statistic: NativeStatisticTokens,
     val timeline: NativeTimelineTokens,
     val steps: NativeStepsTokens,
+    val loadingBar: NativeLoadingBarTokens,
     val code: NativeCodeTokens,
     val log: NativeLogTokens,
     val qrCode: NativeQRCodeTokens,

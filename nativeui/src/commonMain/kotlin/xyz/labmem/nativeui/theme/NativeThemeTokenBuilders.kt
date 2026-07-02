@@ -1189,6 +1189,14 @@ internal fun buildStepsTokens(palette: NativePalette): NativeStepsTokens {
     )
 }
 
+internal fun buildLoadingBarTokens(palette: NativePalette): NativeLoadingBarTokens {
+    return NativeLoadingBarTokens(
+        loadingColor = palette.primary,
+        errorColor = if (palette.isDark) Color.Red else palette.error,
+        height = 2.dp,
+    )
+}
+
 internal fun buildCodeTokens(palette: NativePalette): NativeCodeTokens {
     return if (palette.isDark) {
         NativeCodeTokens(
@@ -1680,6 +1688,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         statistic = buildStatisticTokens(palette),
         timeline = buildTimelineTokens(palette),
         steps = buildStepsTokens(palette),
+        loadingBar = buildLoadingBarTokens(palette),
         code = buildCodeTokens(palette),
         log = buildLogTokens(palette),
         qrCode = buildQRCodeTokens(palette),

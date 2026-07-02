@@ -684,9 +684,9 @@ fun DiscretePageAdvanced() {
             DocApiSection(
                 title = "NativeLoadingBarStyle Props",
                 rows = listOf(
-                    DocApiRow("loadingColor", "Color?", "null", "加载状态颜色；null 时使用当前主题 primary"),
-                    DocApiRow("errorColor", "Color?", "null", "错误状态颜色；null 时使用当前主题 error"),
-                    DocApiRow("height", "Dp", "2.dp", "加载条高度，对齐 Naive UI 默认 2px"),
+                    DocApiRow("loadingColor", "Color?", "null", "加载状态颜色；null 时使用 Loading Bar 主题 token"),
+                    DocApiRow("errorColor", "Color?", "null", "错误状态颜色；null 时使用 Loading Bar 主题 token"),
+                    DocApiRow("height", "Dp", "Dp.Unspecified", "局部高度覆盖；未设置时使用 token 默认 2.dp"),
                 ),
             )
         }

@@ -2777,6 +2777,10 @@
       "result": {
         "title": "结果页 Result",
         "subtitle": "结果页用来展示操作结果，HTTP 状态插画内置于 nativeui 组件资源中。"
+      },
+      "loading-bar": {
+        "title": "加载条 Loading Bar",
+        "subtitle": "焦虑的安慰剂，疗效尚可。"
       }
     },
     "overview": {
@@ -7362,6 +7366,63 @@
       "samples": {
         "showArrow": "显示箭头",
         "noArrow": "隐藏箭头"
+      }
+    },
+    "loadingBar": {
+      "notice": {
+        "title": "使用前提",
+        "content": "如果你想使用加载条，需要把调用其方法的内容放在 NativeLoadingBarProvider 内部并通过 useNativeLoadingBar() 取得实例。"
+      },
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "container": {
+          "title": "在局部使用进度条",
+          "description": "你可以通过 Provider 的放置位置和容器修饰符控制进度条显示在哪个区域。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.loadingBar 或 NativeLoadingBarStyle 覆盖颜色与高度。"
+        }
+      },
+      "apiSections": {
+        "providerProps": "NativeLoadingBarProvider Props",
+        "methods": "NativeLoadingBarState Methods",
+        "usage": "Style / Theme / Differences"
+      },
+      "api": {
+        "providerProps": {
+          "state": "Provider 持有的加载条状态，也可由外部创建并传入。",
+          "modifier": "Provider 外层容器修饰符；通常用于决定加载条可覆盖的区域。",
+          "containerModifier": "加载条容器修饰符，对应 Naive container-style / container-class 的 Compose 映射。",
+          "loadingBarModifier": "加载条本体修饰符；用于补充裁剪、透明度等 Compose 样式。",
+          "loadingBarStyle": "加载条 loading/error 颜色和高度覆盖，对应 Naive loading-bar-style。",
+          "content": "默认内容 slot；调用 useNativeLoadingBar() 的内容应位于该 Provider 内部。"
+        },
+        "methods": {
+          "start": "开始加载条，宽度从 0% 线性推进到 80%。",
+          "finish": "完成加载条，200ms 推进到 100%，随后 800ms 淡出。",
+          "error": "将加载条切换为错误状态并结束；如果尚未 start，会直接显示 100% 错误条再淡出。",
+          "fail": "error() 的别名，便于和部分业务命名保持一致。",
+          "update": "Compose 扩展能力，手动更新进度，取值会限制在 0..0.95。",
+          "destroy": "立即销毁并重置加载条状态。"
+        },
+        "usage": {
+          "style": "局部样式覆盖；未设置时读取 NativeLoadingBarTokens。",
+          "tokens": "主题 token 覆盖入口；默认高度为 2.dp，loading 色为 primary，暗色 error 色对齐 Naive UI 使用 red。",
+          "provider": "对应 Naive useLoadingBar；必须在 NativeLoadingBarProvider 内调用。",
+          "discrete": "离散 API 复用同一套状态和动画，适合在 Provider 外触发全局加载条。",
+          "to": "Naive 的 DOM Teleport 和 class/style 不直接搬运；Compose 通过 Provider 放置位置、modifier 和 containerModifier 表达挂载容器。",
+          "animation": "动画对齐 Naive UI：start 0% -> 80% 用 4s linear，finish/error 200ms 到 100%，进入 300ms、离开 800ms 淡出。"
+        }
+      },
+      "samples": {
+        "start": "开始",
+        "finish": "结束",
+        "error": "报个错",
+        "containerHint": "加载条会被限制在这个局部容器顶部。"
       }
     }
   }

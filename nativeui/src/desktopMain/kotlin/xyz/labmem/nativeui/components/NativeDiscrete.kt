@@ -1,23 +1,10 @@
 package xyz.labmem.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import xyz.labmem.nativeui.theme.NativeConfig
 import xyz.labmem.nativeui.theme.NativeConfigProvider
-import xyz.labmem.nativeui.theme.NativeThemeDefaults
 
 enum class NativeDiscreteApiType {
     Message,
@@ -55,13 +42,6 @@ data class NativeDiscreteModalItem(
     val maskClosable: Boolean? = null,
     val onClose: (() -> Unit)? = null,
     val body: (@Composable () -> Unit)? = null,
-)
-
-@Immutable
-data class NativeLoadingBarStyle(
-    val loadingColor: Color? = null,
-    val errorColor: Color? = null,
-    val height: Dp = 2.dp,
 )
 
 @Stable
@@ -343,118 +323,6 @@ class NativeDiscreteModalHostState {
     }
 }
 
-enum class NativeLoadingBarStatus {
-    Idle,
-    Starting,
-    Finishing,
-    Error,
-}
-
-internal enum class NativeLoadingBarAction {
-    Idle,
-    Start,
-    Update,
-    Finish,
-    Error,
-}
-
-@Stable
-class NativeLoadingBarState {
-    internal var commandVersion by mutableLongStateOf(0L)
-        private set
-    internal var visible by mutableStateOf(false)
-        private set
-    internal var targetProgress by mutableStateOf(0f)
-        private set
-    internal var action by mutableStateOf(NativeLoadingBarAction.Idle)
-        private set
-
-    var active by mutableStateOf(false)
-        private set
-    var erroring by mutableStateOf(false)
-        private set
-    var progress by mutableStateOf(0f)
-        private set
-    var status by mutableStateOf(NativeLoadingBarStatus.Idle)
-        private set
-
-    fun start() {
-        commandVersion += 1L
-        action = NativeLoadingBarAction.Start
-        visible = true
-        active = true
-        erroring = false
-        progress = 0f
-        targetProgress = 0.8f
-        status = NativeLoadingBarStatus.Starting
-    }
-
-    fun update(value: Float) {
-        commandVersion += 1L
-        action = NativeLoadingBarAction.Update
-        visible = true
-        active = true
-        erroring = false
-        targetProgress = value.coerceIn(0f, 0.95f)
-        status = NativeLoadingBarStatus.Starting
-    }
-
-    fun finish() {
-        if (!visible && !active && progress == 0f) return
-        commandVersion += 1L
-        action = NativeLoadingBarAction.Finish
-        visible = true
-        active = false
-        erroring = false
-        targetProgress = 1f
-        status = NativeLoadingBarStatus.Finishing
-    }
-
-    fun error() {
-        commandVersion += 1L
-        action = NativeLoadingBarAction.Error
-        visible = true
-        active = false
-        erroring = true
-        targetProgress = 1f
-        status = NativeLoadingBarStatus.Error
-    }
-
-    fun fail() {
-        error()
-    }
-
-    fun destroy() {
-        commandVersion += 1L
-        action = NativeLoadingBarAction.Idle
-        visible = false
-        active = false
-        erroring = false
-        progress = 0f
-        targetProgress = 0f
-        status = NativeLoadingBarStatus.Idle
-    }
-
-    internal fun setProgress(value: Float) {
-        progress = value.coerceIn(0f, 1f)
-    }
-
-    internal fun hide() {
-        visible = false
-        active = false
-    }
-
-    internal fun resetIfCurrent(version: Long) {
-        if (version == commandVersion && !visible && !active) {
-            erroring = false
-            progress = 0f
-            targetProgress = 0f
-            status = NativeLoadingBarStatus.Idle
-            action = NativeLoadingBarAction.Idle
-        }
-    }
-}
-
 @Stable
 class NativeDiscreteApi internal constructor(
     val message: NativeMessageHostState,
@@ -534,7 +402,7 @@ fun NativeDiscreteHost(
                 )
             }
             if (api.has(NativeDiscreteApiType.LoadingBar)) {
-                NativeDiscreteLoadingBar(
+                NativeLoadingBarHost(
                     state = api.loadingBar,
                     modifier = loadingBarModifier,
                     style = loadingBarStyle,
@@ -595,82 +463,5 @@ fun NativeDiscreteHost(
         hostContent()
     } else {
         NativeConfigProvider(config = config, content = hostContent)
-    }
-}
-
-@Composable
-private fun BoxScope.NativeDiscreteLoadingBar(
-    state: NativeLoadingBarState,
-    modifier: Modifier,
-    style: NativeLoadingBarStyle,
-) {
-    val palette = NativeThemeDefaults.palette
-    val progress = remember { Animatable(state.progress.coerceIn(0f, 1f)) }
-    LaunchedEffect(state.commandVersion) {
-        val version = state.commandVersion
-        when (state.action) {
-            NativeLoadingBarAction.Idle -> Unit
-            NativeLoadingBarAction.Start -> {
-                progress.snapTo(0f)
-                state.setProgress(0f)
-                progress.animateTo(
-                    targetValue = state.targetProgress,
-                    animationSpec = tween(durationMillis = 4000, easing = LinearEasing),
-                ) {
-                    state.setProgress(value)
-                }
-            }
-
-            NativeLoadingBarAction.Update -> {
-                progress.animateTo(
-                    targetValue = state.targetProgress,
-                    animationSpec = tween(durationMillis = 200, easing = LinearEasing),
-                ) {
-                    state.setProgress(value)
-                }
-            }
-
-            NativeLoadingBarAction.Finish,
-            NativeLoadingBarAction.Error -> {
-                if (state.action == NativeLoadingBarAction.Error && progress.value == 0f) {
-                    progress.snapTo(1f)
-                    state.setProgress(1f)
-                } else {
-                    progress.animateTo(
-                        targetValue = 1f,
-                        animationSpec = tween(durationMillis = 200, easing = LinearEasing),
-                    ) {
-                        state.setProgress(value)
-                    }
-                }
-                if (version == state.commandVersion) {
-                    state.hide()
-                    delay(800)
-                    state.resetIfCurrent(version)
-                    progress.snapTo(state.progress)
-                }
-            }
-        }
-    }
-    AnimatedVisibility(
-        visible = state.visible,
-        enter = fadeIn(tween(300)),
-        exit = fadeOut(tween(800)),
-        modifier = Modifier
-            .align(Alignment.TopStart)
-            .then(modifier),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(progress.value.coerceIn(0f, 1f))
-                .height(style.height)
-                .background(
-                    if (state.erroring) {
-                        style.errorColor ?: palette.error
-                    } else {
-                        style.loadingColor ?: palette.primary
-                    },
-                ),
-        )
     }
 }

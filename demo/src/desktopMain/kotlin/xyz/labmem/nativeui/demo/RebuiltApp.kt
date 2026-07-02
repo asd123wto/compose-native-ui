@@ -97,6 +97,7 @@ private const val PAGE_AFFIX = "affix"
 private const val PAGE_ANCHOR = "anchor"
 private const val PAGE_BREADCRUMB = "breadcrumb"
 private const val PAGE_BACK_TOP = "back-top"
+private const val PAGE_LOADING_BAR = "loading-bar"
 private const val PAGE_MENU = "menu"
 private const val PAGE_DROPDOWN = "dropdown"
 private const val PAGE_PAGINATION = "pagination"
@@ -204,7 +205,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_ANCHOR, "锚点 Anchor"),
             sidebarMenuItem(PAGE_BACK_TOP, "回到顶部 Back Top"),
             sidebarMenuItem(PAGE_BREADCRUMB, "面包屑 Breadcrumb"),
-            sidebarMenuItem("loading-bar", "加载条 Loading Bar", available = false),
+            sidebarMenuItem(PAGE_LOADING_BAR, "加载条 Loading Bar"),
             sidebarMenuItem(PAGE_MENU, "菜单 Menu"),
             sidebarMenuItem(PAGE_PAGINATION, "分页 Pagination"),
             sidebarMenuItem(PAGE_STEPS, "步骤条 Steps"),
@@ -1104,6 +1105,7 @@ private fun RenderDocPage(
             PAGE_ANCHOR -> AnchorPageAdvanced(pageScrollState = pageScrollState)
             PAGE_BREADCRUMB -> BreadcrumbPageAdvanced(onPushMessage = onPushMessage)
             PAGE_BACK_TOP -> BackTopPageAdvanced()
+            PAGE_LOADING_BAR -> LoadingBarPageAdvanced()
             PAGE_MENU -> MenuPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DROPDOWN -> DropdownPageAdvanced(onPushMessage = onPushMessage)
             PAGE_PAGINATION -> PaginationPageAdvanced()
