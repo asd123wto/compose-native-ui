@@ -105,6 +105,7 @@ private const val PAGE_STEPS = "steps"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
+private const val PAGE_DRAWER = "drawer"
 private const val PAGE_MODAL = "modal"
 private const val PAGE_POPOVER = "popover"
 private const val PAGE_POPSELECT = "popselect"
@@ -215,12 +216,12 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-feedback",
-        label = "反馈组件(16)",
+        label = "反馈组件(17)",
         children = listOf(
             sidebarMenuItem(PAGE_ALERT, "警告 Alert"),
             sidebarMenuItem(PAGE_BADGE, "标记 Badge"),
             sidebarMenuItem(PAGE_DIALOG, "对话框 Dialog"),
-            sidebarMenuItem("drawer", "抽屉 Drawer", available = false),
+            sidebarMenuItem(PAGE_DRAWER, "抽屉 Drawer"),
             sidebarMenuItem(PAGE_MARQUEE, "跑马灯 Marquee"),
             sidebarMenuItem(PAGE_MESSAGE, "消息 Message"),
             sidebarMenuItem(PAGE_MODAL, "模态框 Modal"),
@@ -1127,6 +1128,7 @@ private fun RenderDocPage(
             )
 
             PAGE_DIALOG -> DialogPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_DRAWER -> DrawerPageAdvanced()
             PAGE_MODAL -> ModalPageAdvanced()
             PAGE_POPOVER -> PopoverPageAdvanced(onPushMessage = onPushMessage)
             PAGE_POPSELECT -> PopselectPageAdvanced()
@@ -1603,7 +1605,7 @@ private fun OverviewPage() {
                     "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Tags / Form / Input / Input Number / Mention / Radio / Rate / Select / Slider / Switch / Time Picker"
                 )
                 OverviewLine("demo.overview.scope.navigation", "导航：Menu / Tabs")
-                OverviewLine("demo.overview.scope.feedback", "反馈：Badge / Dialog / Message / Notification / Spin")
+                OverviewLine("demo.overview.scope.feedback", "反馈：Badge / Dialog / Drawer / Message / Notification / Spin")
                 OverviewLine("demo.overview.scope.layout", "布局：Flex / Grid / Layout / Space / Split")
                 OverviewLine("demo.overview.scope.display", "数据展示：Tree")
             }

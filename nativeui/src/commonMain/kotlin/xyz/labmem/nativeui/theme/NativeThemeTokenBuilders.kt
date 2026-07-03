@@ -682,6 +682,36 @@ internal fun buildModalTokens(palette: NativePalette): NativeModalTokens {
     )
 }
 
+internal fun buildDrawerTokens(palette: NativePalette): NativeDrawerTokens {
+    return NativeDrawerTokens(
+        maskColor = Color.Black.copy(alpha = 0.30f),
+        color = if (palette.isDark) Color(0xFF2C2C32) else Color.White,
+        textColor = palette.textMuted,
+        titleTextColor = palette.text,
+        boxShadow = palette.shadow,
+        dividerColor = palette.border,
+        closeIconColor = palette.textMuted,
+        closeIconColorHover = palette.text,
+        closeIconColorPressed = palette.text,
+        closeColorHover = if (palette.isDark) Color(0x1FFFFFFF) else Color(0x17000000),
+        closeColorPressed = if (palette.isDark) Color(0x2EFFFFFF) else Color(0x26000000),
+        resizableTriggerColorHover = palette.primaryHover,
+        borderRadius = 3.dp,
+        bodyPaddingVertical = 16.dp,
+        bodyPaddingHorizontal = 24.dp,
+        headerPaddingVertical = 16.dp,
+        headerPaddingHorizontal = 24.dp,
+        footerPaddingVertical = 16.dp,
+        footerPaddingHorizontal = 24.dp,
+        titleFontSize = 18.sp,
+        titleFontWeight = 600,
+        closeSize = 22.dp,
+        closeIconSize = 18.dp,
+        closeBorderRadius = 3.dp,
+        lineHeight = 1.6f,
+    )
+}
+
 internal fun buildPopoverTokens(palette: NativePalette): NativePopoverTokens {
     return NativePopoverTokens(
         color = if (palette.isDark) Color(0xFF48484E) else Color(0xFFFFFFFF),
@@ -1675,6 +1705,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         notification = buildNotificationTokens(palette),
         dialog = buildDialogTokens(palette),
         modal = buildModalTokens(palette),
+        drawer = buildDrawerTokens(palette),
         popover = buildPopoverTokens(palette),
         split = buildSplitTokens(palette),
         tree = buildTreeTokens(palette),

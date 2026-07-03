@@ -4275,7 +4275,7 @@
         "input": "Data Entry Components(21)",
         "display": "Data Display Components(21)",
         "navigation": "Navigation Components(9)",
-        "feedback": "Feedback Components(16)",
+        "feedback": "Feedback Components(17)",
         "layout": "Layout Components(5)",
         "utility": "Utility Components(4)",
         "config": "Config Components(3)"
@@ -6770,6 +6770,10 @@
         "title": "Loading Bar",
         "subtitle": "A placebo for anxiety, with acceptable efficacy."
       },
+      "drawer": {
+        "title": "Drawer",
+        "subtitle": "It feels close to Modal, with a different position."
+      },
       "modal": {
         "title": "Modal",
         "subtitle": "It pops up and shows you something."
@@ -6796,7 +6800,7 @@
         "general": "General: Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "Data Entry: Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "Navigation: Menu / Tabs",
-        "feedback": "Feedback: Alert / Badge / Dialog / Message / Notification / Spin",
+        "feedback": "Feedback: Alert / Badge / Dialog / Drawer / Message / Notification / Spin",
         "layout": "Layout: Flex / Grid / Layout / Space / Split",
         "display": "Data Display: Tree"
       },
@@ -7964,6 +7968,128 @@
         "finish": "Finish",
         "error": "Error",
         "containerHint": "The loading bar is constrained to the top of this local container."
+      }
+    },
+    "drawer": {
+      "notice": {
+        "title": "Notice",
+        "content": "If you use NativeDrawerContent, keep NativeDrawer nativeScrollbar as true. Let NativeDrawerContent manage body scrolling."
+      },
+      "section": {
+        "demos": "Demos"
+      },
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Open the drawer from four placements. The default placement is right and the default size is 251dp."
+        },
+        "multiple": {
+          "title": "Multiple drawers",
+          "description": "A drawer can open another drawer."
+        },
+        "closable": {
+          "title": "Closable",
+          "description": "Set closable on NativeDrawerContent to show the close button."
+        },
+        "target": {
+          "title": "Custom target",
+          "description": "Compose uses mount = Parent and places Drawer inside the target container, corresponding to Naive's to prop."
+        },
+        "slot": {
+          "title": "Custom header and footer",
+          "description": "The header and footer slots correspond to Naive DrawerContent slots."
+        },
+        "scroll": {
+          "title": "Scrollable content",
+          "description": "When nativeScrollbar=false, NativeScrollbar renders the drawer body scrollbar."
+        },
+        "resizable": {
+          "title": "Resizable drawer",
+          "description": "Enable resizable and drag the 3dp trigger on the drawer's inner edge to resize it."
+        },
+        "theme": {
+          "title": "Theme override",
+          "description": "Override mask, panel, close button and resize trigger through NativeComponentThemeOverrides.drawer."
+        }
+      },
+      "samples": {
+        "comeOn": "Come on!",
+        "comeAgain": "Again!",
+        "open": "Open",
+        "top": "Top",
+        "right": "Right",
+        "bottom": "Bottom",
+        "left": "Left",
+        "header": "Header",
+        "footer": "Footer",
+        "targetArea": "Target area",
+        "stonerTitle": "Stoner",
+        "stonerBody": "Stoner is a 1965 novel by the American writer John Williams.",
+        "resizeHint": "Move the pointer to the drawer's inner edge and drag the 3dp trigger to resize.",
+        "themeTitle": "Themed drawer",
+        "themeBody": "The mask, panel, title color and resize trigger all come from Drawer tokens.",
+        "longText": "William Stoner is born on a small farm in 1891. One day his father suggests he should attend the University of Missouri to study agriculture. Stoner agrees but quickly falls in love with literary studies. Without telling his parents, Stoner quits the agriculture program and studies only the humanities. He completes his MA in English and begins teaching. World War I begins, and despite pressure from friends, Stoner decides to remain in school during the war. At a faculty party, Stoner meets Edith and later marries her. His marriage is difficult, his teaching life is long, and the novel follows a quiet life with unusual precision. William Stoner is born on a small farm in 1891. One day his father suggests he should attend the University of Missouri to study agriculture. Stoner agrees but quickly falls in love with literary studies. Without telling his parents, Stoner quits the agriculture program and studies only the humanities. He completes his MA in English and begins teaching. World War I begins, and despite pressure from friends, Stoner decides to remain in school during the war. At a faculty party, Stoner meets Edith and later marries her. His marriage is difficult, his teaching life is long, and the novel follows a quiet life with unusual precision."
+      },
+      "apiSections": {
+        "drawerProps": "Drawer Props",
+        "contentProps": "DrawerContent Props",
+        "slots": "Slots / Composition",
+        "theme": "Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "show": "Whether to show the drawer.",
+          "placement": "Drawer placement: Top / Right / Bottom / Left.",
+          "width": "Drawer width, effective for Left / Right placements.",
+          "height": "Drawer height, effective for Top / Bottom placements.",
+          "defaultWidth": "Uncontrolled default width, effective for Left / Right placements.",
+          "defaultHeight": "Uncontrolled default height, effective for Top / Bottom placements.",
+          "minMax": "Minimum and maximum size while resizing.",
+          "resizable": "Whether the inner edge can be dragged to resize the drawer.",
+          "maskClosable": "Whether clicking the mask closes the drawer.",
+          "showMask": "Mask mode: Visible, Transparent or Hidden.",
+          "displayDirective": "Keeps the Naive display-directive naming. Compose still unmounts the Popup after close to avoid transparent layers intercepting clicks.",
+          "nativeScrollbar": "Keep true when using NativeDrawerContent. DrawerContent manages body scrolling itself.",
+          "mount": "Window corresponds to Naive's default body mount. Parent places the drawer in a container and replaces to selector usage.",
+          "closeOnEsc": "Whether pressing Esc closes the drawer.",
+          "autoFocus": "Keeps Naive's auto-focus semantic prop. Compose Desktop does not fake a browser focus trap.",
+          "trapFocus": "Keeps Naive's focus-trap semantic prop. Hidden-mask drawers do not use a full-window transparent layer.",
+          "blockScroll": "Keeps Naive's body scroll-lock naming. Compose Desktop has no browser body.",
+          "zIndex": "Applies Compose zIndex in Parent mount. Window Popup order follows composition order.",
+          "modifier": "Compose modifier entry, corresponding to Naive class/style capabilities."
+        },
+        "events": {
+          "onUpdateShow": "Show-state update callback, corresponding to Naive on-update:show.",
+          "onUpdateWidth": "Width update callback, corresponding to Naive on-update:width.",
+          "onUpdateHeight": "Height update callback, corresponding to Naive on-update:height.",
+          "onMaskClick": "Triggered when the mask is clicked.",
+          "onEsc": "Triggered when Esc is pressed.",
+          "onAfterEnter": "Called after the enter animation finishes.",
+          "onAfterLeave": "Called after the leave animation finishes."
+        },
+        "contentProps": {
+          "title": "Drawer content title.",
+          "closable": "Whether to show the close button.",
+          "nativeScrollbar": "Whether the body uses Compose native scrolling. false uses NativeScrollbar.",
+          "modifier": "Compose styling entry, corresponding to class/style capabilities.",
+          "header": "Custom header content, corresponding to Naive header slot.",
+          "footer": "Custom footer content, corresponding to Naive footer slot.",
+          "content": "Drawer body content, corresponding to Naive default slot."
+        },
+        "slots": {
+          "drawerDefault": "Raw drawer content area. Prefer placing NativeDrawerContent here.",
+          "contentDefault": "DrawerContent body default slot.",
+          "contentHeader": "DrawerContent header slot.",
+          "contentFooter": "DrawerContent footer slot.",
+          "methods": "Drawer has no imperative controller. Use show / onUpdateShow to control visibility."
+        },
+        "theme": {
+          "tokens": "maskColor, color, textColor, titleTextColor, boxShadow, dividerColor, close*, resizableTriggerColorHover, padding, radius and more.",
+          "animation": "The panel follows Naive slide-in-from-* transitions, with a 200ms mask fade.",
+          "to": "Compose has no DOM selector. Place Drawer inside the target Box and use mount = Parent.",
+          "hiddenMask": "To avoid transparent windows blocking the page, hidden-mask drawers mount only the panel area and do not provide global clickoutside.",
+          "nativeScrollbar": "NativeDrawerContent nativeScrollbar=false uses NativeScrollbar; true uses Compose native scrolling."
+        }
       }
     },
     "modal": {

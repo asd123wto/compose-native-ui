@@ -405,6 +405,35 @@ data class NativeModalTokens(
 )
 
 @Immutable
+data class NativeDrawerTokens(
+    val maskColor: Color,
+    val color: Color,
+    val textColor: Color,
+    val titleTextColor: Color,
+    val boxShadow: Color,
+    val dividerColor: Color,
+    val closeIconColor: Color,
+    val closeIconColorHover: Color,
+    val closeIconColorPressed: Color,
+    val closeColorHover: Color,
+    val closeColorPressed: Color,
+    val resizableTriggerColorHover: Color,
+    val borderRadius: Dp,
+    val bodyPaddingVertical: Dp,
+    val bodyPaddingHorizontal: Dp,
+    val headerPaddingVertical: Dp,
+    val headerPaddingHorizontal: Dp,
+    val footerPaddingVertical: Dp,
+    val footerPaddingHorizontal: Dp,
+    val titleFontSize: TextUnit,
+    val titleFontWeight: Int,
+    val closeSize: Dp,
+    val closeIconSize: Dp,
+    val closeBorderRadius: Dp,
+    val lineHeight: Float,
+)
+
+@Immutable
 data class NativePopoverTokens(
     val color: Color,
     val textColor: Color,
@@ -1247,6 +1276,7 @@ data class NativeSemanticTokens(
     val notification: NativeNotificationTokens,
     val dialog: NativeDialogTokens,
     val modal: NativeModalTokens,
+    val drawer: NativeDrawerTokens,
     val popover: NativePopoverTokens,
     val split: NativeSplitTokens,
     val tree: NativeTreeTokens,

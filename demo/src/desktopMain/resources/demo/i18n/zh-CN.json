@@ -287,7 +287,7 @@
         "input": "数据录入组件(21)",
         "display": "数据展示组件(21)",
         "navigation": "导航组件(9)",
-        "feedback": "反馈组件(16)",
+        "feedback": "反馈组件(17)",
         "layout": "布局组件(5)",
         "utility": "工具组件(4)",
         "config": "配置组件(3)"
@@ -2782,6 +2782,10 @@
         "title": "加载条 Loading Bar",
         "subtitle": "焦虑的安慰剂，疗效尚可。"
       },
+      "drawer": {
+        "title": "抽屉 Drawer",
+        "subtitle": "我感觉和 Modal 功能差不太多，位置有点差别。"
+      },
       "modal": {
         "title": "模态框 Modal",
         "subtitle": "它会弹出来，然后给你看点东西。"
@@ -2808,7 +2812,7 @@
         "general": "通用：Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "导航：Menu / Tabs",
-        "feedback": "反馈：Alert / Badge / Dialog / Message / Notification / Spin",
+        "feedback": "反馈：Alert / Badge / Dialog / Drawer / Message / Notification / Spin",
         "layout": "布局：Flex / Grid / Layout / Space / Split",
         "display": "数据展示：Tree"
       },
@@ -7427,6 +7431,128 @@
         "finish": "结束",
         "error": "报个错",
         "containerHint": "加载条会被限制在这个局部容器顶部。"
+      }
+    },
+    "drawer": {
+      "notice": {
+        "title": "提示",
+        "content": "如果你需要使用 NativeDrawerContent，NativeDrawer 的 nativeScrollbar 需要保持为 true；主体滚动交给 NativeDrawerContent 自己控制。"
+      },
+      "section": {
+        "demos": "演示"
+      },
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "从四个方向打开抽屉，默认右侧、默认尺寸 251dp。"
+        },
+        "multiple": {
+          "title": "多个抽屉",
+          "description": "可以从一个抽屉里继续打开另一个抽屉。"
+        },
+        "closable": {
+          "title": "可关闭",
+          "description": "在 NativeDrawerContent 上设置 closable 会显示关闭按钮。"
+        },
+        "target": {
+          "title": "显示在指定区域",
+          "description": "Compose 使用 mount = Parent，并把 Drawer 放进目标容器，等价于 Naive 的 to。"
+        },
+        "slot": {
+          "title": "自定义头部和底部内容",
+          "description": "header 和 footer slot 对应 Naive 的 DrawerContent slots。"
+        },
+        "scroll": {
+          "title": "滚动内容",
+          "description": "nativeScrollbar=false 时使用 NativeScrollbar 渲染抽屉主体滚动条。"
+        },
+        "resizable": {
+          "title": "可调整宽高的抽屉",
+          "description": "开启 resizable 后，在抽屉内边缘拖动 3dp 触发条调整尺寸。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.drawer 覆盖遮罩、面板、关闭按钮和 resize 触发条。"
+        }
+      },
+      "samples": {
+        "comeOn": "来一个！",
+        "comeAgain": "再来一个！",
+        "open": "打开",
+        "top": "上",
+        "right": "右",
+        "bottom": "下",
+        "left": "左",
+        "header": "Header",
+        "footer": "Footer",
+        "targetArea": "显示区域",
+        "stonerTitle": "斯通纳",
+        "stonerBody": "《斯通纳》是美国作家约翰·威廉姆斯在 1965 年出版的小说。",
+        "resizeHint": "把鼠标移到抽屉内边缘，拖动 3dp 的触发条调整尺寸。",
+        "themeTitle": "主题化抽屉",
+        "themeBody": "遮罩、面板、标题色和 resize 触发条都来自 Drawer token。",
+        "longText": "William Stoner is born on a small farm in 1891. One day his father suggests he should attend the University of Missouri to study agriculture. Stoner agrees but quickly falls in love with literary studies. Without telling his parents, Stoner quits the agriculture program and studies only the humanities. He completes his MA in English and begins teaching. World War I begins, and despite pressure from friends, Stoner decides to remain in school during the war. At a faculty party, Stoner meets Edith and later marries her. His marriage is difficult, his teaching life is long, and the novel follows a quiet life with unusual precision. William Stoner is born on a small farm in 1891. One day his father suggests he should attend the University of Missouri to study agriculture. Stoner agrees but quickly falls in love with literary studies. Without telling his parents, Stoner quits the agriculture program and studies only the humanities. He completes his MA in English and begins teaching. World War I begins, and despite pressure from friends, Stoner decides to remain in school during the war. At a faculty party, Stoner meets Edith and later marries her. His marriage is difficult, his teaching life is long, and the novel follows a quiet life with unusual precision."
+      },
+      "apiSections": {
+        "drawerProps": "Drawer Props",
+        "contentProps": "DrawerContent Props",
+        "slots": "Slots / Composition",
+        "theme": "Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "show": "是否展示抽屉。",
+          "placement": "抽屉展示的位置：Top / Right / Bottom / Left。",
+          "width": "抽屉宽度，在 Left / Right 时生效。",
+          "height": "抽屉高度，在 Top / Bottom 时生效。",
+          "defaultWidth": "非受控宽度默认值，在 Left / Right 时生效。",
+          "defaultHeight": "非受控高度默认值，在 Top / Bottom 时生效。",
+          "minMax": "拖拽调整尺寸时的最小/最大宽高。",
+          "resizable": "是否可以拖拽内边缘调整宽高。",
+          "maskClosable": "点击遮罩时是否关闭抽屉。",
+          "showMask": "遮罩模式：Visible、Transparent 或 Hidden。",
+          "displayDirective": "保留 Naive display-directive 命名；Compose 关闭后仍会卸载 Popup，避免透明层拦截交互。",
+          "nativeScrollbar": "使用 NativeDrawerContent 时应保持 true；DrawerContent 自己管理主体滚动。",
+          "mount": "Window 对应 Naive 默认挂到 body；Parent 用于放进指定容器，替代 to selector。",
+          "closeOnEsc": "是否在按下 Esc 时关闭抽屉。",
+          "autoFocus": "保留 Naive 自动聚焦语义；Compose Desktop 不伪造浏览器焦点锁。",
+          "trapFocus": "保留 Naive 焦点锁语义；隐藏遮罩时不使用整窗透明层。",
+          "blockScroll": "保留 Naive body 滚动锁命名；Compose Desktop 没有浏览器 body。",
+          "zIndex": "Parent mount 下参与 Compose zIndex；Window Popup 的层级由组合顺序决定。",
+          "modifier": "Compose 修饰符入口，对应 Naive class/style 类能力。"
+        },
+        "events": {
+          "onUpdateShow": "显示状态更新回调，对应 Naive on-update:show。",
+          "onUpdateWidth": "宽度改变回调，对应 Naive on-update:width。",
+          "onUpdateHeight": "高度改变回调，对应 Naive on-update:height。",
+          "onMaskClick": "点击遮罩时触发。",
+          "onEsc": "按下 Esc 时触发。",
+          "onAfterEnter": "抽屉进入动画结束后触发。",
+          "onAfterLeave": "抽屉离开动画结束后触发。"
+        },
+        "contentProps": {
+          "title": "抽屉主体标题。",
+          "closable": "是否显示关闭按钮。",
+          "nativeScrollbar": "主体部分是否使用 Compose 原生滚动；false 时使用 NativeScrollbar。",
+          "modifier": "Compose 样式入口，对应 class/style 类能力。",
+          "header": "自定义头部内容，对应 Naive header slot。",
+          "footer": "自定义底部内容，对应 Naive footer slot。",
+          "content": "抽屉主体内容，对应 Naive default slot。"
+        },
+        "slots": {
+          "drawerDefault": "抽屉原始内容区域；推荐直接放 NativeDrawerContent。",
+          "contentDefault": "DrawerContent 主体默认插槽。",
+          "contentHeader": "DrawerContent 头部插槽。",
+          "contentFooter": "DrawerContent 底部插槽。",
+          "methods": "Drawer 没有命令式 controller；使用 show / onUpdateShow 受控管理显示状态。"
+        },
+        "theme": {
+          "tokens": "maskColor、color、textColor、titleTextColor、boxShadow、dividerColor、close*、resizableTriggerColorHover、padding、radius 等。",
+          "animation": "抽屉主体按 Naive slide-in-from-* 过渡，遮罩 fade 200ms。",
+          "to": "Compose 无 DOM selector；把 Drawer 放进目标 Box，并使用 mount = Parent。",
+          "hiddenMask": "为避免透明窗口拦截底层页面，隐藏遮罩时只挂载面板区域，不提供全局 clickoutside。",
+          "nativeScrollbar": "DrawerContent 的 nativeScrollbar=false 使用 NativeScrollbar；true 使用 Compose 原生滚动。"
+        }
       }
     },
     "modal": {
