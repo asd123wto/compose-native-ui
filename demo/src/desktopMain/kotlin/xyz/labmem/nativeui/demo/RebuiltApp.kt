@@ -80,6 +80,7 @@ private const val PAGE_CALENDAR = "calendar"
 private const val PAGE_CODE = "code"
 private const val PAGE_DATA_TABLE = "data-table"
 private const val PAGE_HIGHLIGHT = "highlight"
+private const val PAGE_HEATMAP = "heatmap"
 private const val PAGE_TABLE = "table"
 private const val PAGE_LOG = "log"
 private const val PAGE_QR_CODE = "qr-code"
@@ -176,7 +177,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-display",
-        label = "数据展示组件(21)",
+        label = "数据展示组件(22)",
         children = listOf(
             sidebarMenuItem(PAGE_CALENDAR, "日历 Calendar"),
             sidebarMenuItem(PAGE_COUNTDOWN, "倒计时 Countdown"),
@@ -198,7 +199,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_TREE, "树 Tree"),
             sidebarMenuItem("infinite-scroll", "无限滚动 Infinite Scroll", available = false),
             sidebarMenuItem(PAGE_HIGHLIGHT, "高亮文本 Highlight"),
-            sidebarMenuItem("heatmap", "热力图 Heatmap", available = false),
+            sidebarMenuItem(PAGE_HEATMAP, "热力图 Heatmap"),
         ),
     ),
     NativeMenuGroupOption(
@@ -1094,6 +1095,7 @@ private fun RenderDocPage(
             PAGE_CODE -> CodePageAdvanced()
             PAGE_DATA_TABLE -> DataTablePageAdvanced(onPushMessage = onPushMessage)
             PAGE_HIGHLIGHT -> HighlightPageAdvanced()
+            PAGE_HEATMAP -> HeatmapPageAdvanced()
             PAGE_TABLE -> TablePageAdvanced()
             PAGE_LOG -> LogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_QR_CODE -> QRCodePageAdvanced(onPushMessage = onPushMessage)

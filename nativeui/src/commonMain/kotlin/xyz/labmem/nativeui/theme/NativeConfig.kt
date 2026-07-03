@@ -112,6 +112,7 @@ data class NativeComponentThemeOverrides(
     val progress: ((NativeProgressTokens) -> NativeProgressTokens)? = null,
     val alert: ((NativeAlertTokens) -> NativeAlertTokens)? = null,
     val typography: ((NativeTypographyTokens) -> NativeTypographyTokens)? = null,
+    val heatmap: ((NativeHeatmapTokens) -> NativeHeatmapTokens)? = null,
 )
 
 @Immutable
@@ -583,6 +584,7 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         progress = chainOverrides(progress, other.progress),
         alert = chainOverrides(alert, other.alert),
         typography = chainOverrides(typography, other.typography),
+        heatmap = chainOverrides(heatmap, other.heatmap),
     )
 }
 
@@ -885,6 +887,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         progress = overrides.progress?.invoke(progress) ?: progress,
         alert = overrides.alert?.invoke(alert) ?: alert,
         typography = overrides.typography?.invoke(typography) ?: typography,
+        heatmap = overrides.heatmap?.invoke(heatmap) ?: heatmap,
     )
 }
 

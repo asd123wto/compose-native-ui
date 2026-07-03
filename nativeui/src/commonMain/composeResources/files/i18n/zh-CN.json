@@ -123,5 +123,9 @@
   "carousel": {
     "dots": "轮播图指示点",
     "page": "轮播图第 {index} 页"
+  },
+  "heatmap": {
+    "less": "少",
+    "more": "多"
   }
 }

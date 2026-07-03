@@ -752,11 +752,20 @@ private fun parseHexColor(value: String): Color? {
     val hex = value.drop(1)
     return runCatching {
         when (hex.length) {
-            6 -> Color(("FF$hex").toLong(16).toULong())
-            8 -> Color(hex.toLong(16).toULong())
+            6 -> watermarkColorFromArgbHex("FF$hex")
+            8 -> watermarkColorFromArgbHex(hex)
             else -> null
         }
     }.getOrNull()
+}
+
+private fun watermarkColorFromArgbHex(hex: String): Color {
+    val argb = hex.toLong(16)
+    val alpha = ((argb shr 24) and 0xFF) / 255f
+    val red = ((argb shr 16) and 0xFF) / 255f
+    val green = ((argb shr 8) and 0xFF) / 255f
+    val blue = (argb and 0xFF) / 255f
+    return Color(red = red, green = green, blue = blue, alpha = alpha)
 }
 
 private fun parseRgbaColor(value: String): Color? {

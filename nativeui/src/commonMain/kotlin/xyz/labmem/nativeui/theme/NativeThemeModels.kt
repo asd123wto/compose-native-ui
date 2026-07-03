@@ -1275,6 +1275,39 @@ data class NativeTypographyTokens(
 )
 
 @Immutable
+data class NativeHeatmapTokens(
+    val textColor: Color,
+    val borderColor: Color,
+    val minimumColor: Color,
+    val activeColors: List<Color>,
+    val loadingColorStart: Color,
+    val loadingColorEnd: Color,
+    val fontWeight: Int,
+    val fontSizeSmall: TextUnit,
+    val fontSizeMedium: TextUnit,
+    val fontSizeLarge: TextUnit,
+    val rectSizeSmall: Dp,
+    val rectSizeMedium: Dp,
+    val rectSizeLarge: Dp,
+    val borderRadiusSmall: Dp,
+    val borderRadiusMedium: Dp,
+    val borderRadiusLarge: Dp,
+    val xGapSmall: Dp,
+    val xGapMedium: Dp,
+    val xGapLarge: Dp,
+    val yGapSmall: Dp,
+    val yGapMedium: Dp,
+    val yGapLarge: Dp,
+    val weekLabelWidth: Dp,
+    val weekLabelPaddingEnd: Dp,
+    val monthLabelHeight: Dp,
+    val monthLabelPaddingBottom: Dp,
+    val footerMarginStart: Dp,
+    val footerMarginTop: Dp,
+    val indicatorGap: Dp,
+)
+
+@Immutable
 data class NativeSemanticTokens(
     val button: NativeButtonTokens,
     val input: NativeInputTokens,
@@ -1333,6 +1366,7 @@ data class NativeSemanticTokens(
     val progress: NativeProgressTokens,
     val alert: NativeAlertTokens,
     val typography: NativeTypographyTokens,
+    val heatmap: NativeHeatmapTokens,
 )
 
 internal val LightPalette = NativePalette(

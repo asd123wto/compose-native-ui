@@ -7773,6 +7773,138 @@
         "selectablePattern": "select"
       }
     },
+    "heatmap": {
+      "section": {
+        "demos": "Demos"
+      },
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Every square is a bit of persistence, and the blank spaces are part of the rhythm."
+        },
+        "themes": {
+          "title": "Color Themes",
+          "description": "Built-in green, blue, orange, purple and red themes."
+        },
+        "colors": {
+          "title": "Custom Colors",
+          "description": "activeColors and minimumColor have priority over colorTheme."
+        },
+        "slots": {
+          "title": "Slots",
+          "description": "Customize footer, indicator text and tooltip content."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override default sizes and colors with NativeComponentThemeOverrides.heatmap."
+        }
+      },
+      "apiSections": {
+        "props": "NativeHeatmap Props",
+        "slots": "NativeHeatmap Slots",
+        "types": "Types / Theme",
+        "differences": "Events / Methods / Differences"
+      },
+      "api": {
+        "props": {
+          "data": "Heatmap data. timestamp is milliseconds and value can be null.",
+          "loadingData": "Data used while loading. Empty loadingData renders a 7 x 53 skeleton matrix.",
+          "activeColors": "Active color levels. It has priority over colorTheme and theme defaults.",
+          "colorTheme": "Built-in color themes: Green / Blue / Orange / Purple / Red.",
+          "minimumColor": "Color for the minimum value. It has priority over the theme default.",
+          "fillCalendarLeading": "Whether dates before the first data day in the first week are filled with 0. By default they are null gaps.",
+          "firstDayOfWeek": "First weekday using Naive semantics: 0 is Monday and 6 is Sunday.",
+          "loading": "Whether to show loading state. Loading disables cell tooltips.",
+          "labels": "Whether to show week labels, month labels and the color indicator.",
+          "size": "Small / Medium / Large, matching Naive's 10/11/12px cell sizes.",
+          "tooltip": "Whether to enable cell tooltips. The default matches Naive and is false.",
+          "tooltipPlacement": "Tooltip placement.",
+          "tooltipDelayMillis": "Tooltip hover delay.",
+          "xGap": "Horizontal cell gap. When null, the size token is used.",
+          "yGap": "Vertical cell gap. When null, the size token is used.",
+          "textStyle": "Base text style for month labels, week labels and default indicator text.",
+          "zoneId": "Timezone used when converting timestamps to dates.",
+          "modifier": "Outer layout modifier."
+        },
+        "slots": {
+          "footer": "Bottom-left footer slot.",
+          "indicator": "Replace the default color indicator.",
+          "indicatorLeadingText": "Leading text for the color indicator.",
+          "indicatorTrailingText": "Trailing text for the color indicator.",
+          "tooltipContent": "Customize cell tooltip content. The scope provides timestamp, value and LocalDate."
+        },
+        "types": {
+          "dataItem": "Single date data item: timestamp is milliseconds and value is a number or null.",
+          "tooltipScope": "Tooltip slot scope with timestamp, value and date converted with zoneId.",
+          "size": "Small / Medium / Large, mapping Naive's small / medium / large.",
+          "colorTheme": "Green / Blue / Orange / Purple / Red built-in color themes.",
+          "tokens": "Override colors, font size, cell size, radius, gaps and footer/indicator spacing."
+        },
+        "differences": {
+          "colorPriority": "minimumColor / activeColors have priority over colorTheme; colorTheme has priority over theme defaults.",
+          "calendar": "Data is completed by week. Missing dates inside the data range become 0, while outer filler cells are null. Null cells occupy space without drawing a cell.",
+          "tooltipObject": "Naive tooltip accepts a TooltipProps object. Compose splits it into tooltip, tooltipPlacement, tooltipDelayMillis and tooltipContent.",
+          "events": "Heatmap has no event callbacks.",
+          "methods": "Heatmap has no imperative methods or controller. Data, loading and tooltip behavior are state-driven.",
+          "dom": "Naive DOM capabilities such as class/style/theme-class/to are not exposed as Compose APIs. Use modifier, slots and theme overrides instead."
+        }
+      },
+      "controls": {
+        "showWeekLabels": "Show week labels",
+        "hideWeekLabels": "Hide week labels",
+        "showMonthLabels": "Show month labels",
+        "hideMonthLabels": "Hide month labels",
+        "showIndicator": "Show color indicator",
+        "hideIndicator": "Hide color indicator",
+        "loading": "Loading",
+        "normal": "Normal",
+        "weekStart": "Week starts on:",
+        "small": "Small",
+        "medium": "Medium",
+        "large": "Large",
+        "recent": "Recent year",
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      },
+      "themes": {
+        "green": "Green",
+        "blue": "Blue",
+        "orange": "Orange",
+        "purple": "Purple",
+        "red": "Red"
+      },
+      "samples": {
+        "priorityNote": "activeColors and minimumColor have priority over colorTheme. Usually do not configure them together.",
+        "statsTitle": "Data statistics",
+        "totalDays": "Total days",
+        "emptyDays": "Empty days",
+        "maxValue": "Max value",
+        "avgValue": "Average",
+        "minimumColor": "Minimum color",
+        "lowActivity": "Low activity",
+        "mediumActivity": "Medium activity",
+        "highActivity": "High activity",
+        "veryHighActivity": "Very high activity",
+        "footer": "Past year contribution activity",
+        "customIndicator": "Custom indicator",
+        "activities": "Activities",
+        "customIndicatorTextTitle": "Custom indicator text",
+        "less": "Less",
+        "more": "More",
+        "tooltipConfigTitle": "Custom tooltip config",
+        "tooltipFooter": "Bottom tooltip, 500ms delay",
+        "activityDetail": "Activity details"
+      },
+      "page": {
+        "title": "Heatmap",
+        "subtitle": "Digital workers have their own wall to paint."
+      }
+    },
     "pageHeader": {
       "demos": {
         "basic": {

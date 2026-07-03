@@ -1712,6 +1712,44 @@ internal fun buildAlertTokens(palette: NativePalette): NativeAlertTokens {
     )
 }
 
+internal fun buildHeatmapTokens(palette: NativePalette): NativeHeatmapTokens {
+    return NativeHeatmapTokens(
+        textColor = palette.textMuted,
+        borderColor = palette.border,
+        minimumColor = if (palette.isDark) Color.White.copy(alpha = 0.10f) else Color(0xFFF3F3F5),
+        activeColors = if (palette.isDark) {
+            listOf(Color(0xFF0D4429), Color(0xFF006D32), Color(0xFF26A641), Color(0xFF39D353))
+        } else {
+            listOf(Color(0xFF9BE9A8), Color(0xFF40C463), Color(0xFF30A14E), Color(0xFF216E39))
+        },
+        loadingColorStart = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f),
+        loadingColorEnd = if (palette.isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f),
+        fontWeight = 400,
+        fontSizeSmall = 12.sp,
+        fontSizeMedium = 12.sp,
+        fontSizeLarge = 12.sp,
+        rectSizeSmall = 10.dp,
+        rectSizeMedium = 11.dp,
+        rectSizeLarge = 12.dp,
+        borderRadiusSmall = 2.dp,
+        borderRadiusMedium = 2.dp,
+        borderRadiusLarge = 2.dp,
+        xGapSmall = 2.dp,
+        xGapMedium = 3.dp,
+        xGapLarge = 3.dp,
+        yGapSmall = 2.dp,
+        yGapMedium = 3.dp,
+        yGapLarge = 3.dp,
+        weekLabelWidth = 27.dp,
+        weekLabelPaddingEnd = 4.dp,
+        monthLabelHeight = 15.dp,
+        monthLabelPaddingBottom = 8.dp,
+        footerMarginStart = 17.dp,
+        footerMarginTop = 8.dp,
+        indicatorGap = 4.dp,
+    )
+}
+
 internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
     return NativeSemanticTokens(
         button = buildButtonTokens(palette),
@@ -1771,5 +1809,6 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         progress = buildProgressTokens(palette),
         alert = buildAlertTokens(palette),
         typography = buildTypographyTokens(palette),
+        heatmap = buildHeatmapTokens(palette),
     )
 }

@@ -7236,6 +7236,138 @@
         "selectablePattern": "选择"
       }
     },
+    "heatmap": {
+      "section": {
+        "demos": "演示"
+      },
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "每个方块都是一份坚持，空白也是生活的节拍。"
+        },
+        "themes": {
+          "title": "颜色主题",
+          "description": "内置 green、blue、orange、purple、red 五种主题。"
+        },
+        "colors": {
+          "title": "自定义颜色",
+          "description": "activeColors 和 minimumColor 优先级高于 colorTheme。"
+        },
+        "slots": {
+          "title": "插槽",
+          "description": "自定义 footer、indicator 文案和 tooltip 内容。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.heatmap 覆盖默认尺寸和颜色。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeHeatmap Props",
+        "slots": "NativeHeatmap Slots",
+        "types": "Types / Theme",
+        "differences": "Events / Methods / Differences"
+      },
+      "api": {
+        "props": {
+          "data": "热力图数据，timestamp 为毫秒时间戳，value 可为 null。",
+          "loadingData": "loading 时使用的数据；为空时显示 7 x 53 的骨架矩阵。",
+          "activeColors": "活跃色阶；优先级高于 colorTheme 和主题默认 activeColors。",
+          "colorTheme": "内置颜色主题：Green / Blue / Orange / Purple / Red。",
+          "minimumColor": "最低值颜色；优先级高于主题默认 minimumColor。",
+          "fillCalendarLeading": "是否把起始周中数据开始前的日期也补为 0；默认补为 null 空格。",
+          "firstDayOfWeek": "星期首日，Naive 语义：0 表示周一，6 表示周日。",
+          "loading": "是否显示加载态；加载态禁用单元格 tooltip。",
+          "labels": "是否显示星期标签、月份标签和颜色指示器。",
+          "size": "Small / Medium / Large，对齐 Naive 的 10/11/12px 单元格尺寸。",
+          "tooltip": "是否启用单元格 tooltip；默认和 Naive 一样关闭。",
+          "tooltipPlacement": "tooltip 弹出位置。",
+          "tooltipDelayMillis": "tooltip hover 延迟。",
+          "xGap": "单元格横向间距；为空时使用尺寸 token。",
+          "yGap": "单元格纵向间距；为空时使用尺寸 token。",
+          "textStyle": "月份、星期和默认指示器文案的基础文本样式。",
+          "zoneId": "时间戳转换日期时使用的时区。",
+          "modifier": "外层布局修饰符。"
+        },
+        "slots": {
+          "footer": "底部左侧内容 slot。",
+          "indicator": "完整替换默认颜色指示器。",
+          "indicatorLeadingText": "颜色指示器前置文案。",
+          "indicatorTrailingText": "颜色指示器后置文案。",
+          "tooltipContent": "自定义单元格 tooltip 内容；scope 提供 timestamp、value 和 LocalDate。"
+        },
+        "types": {
+          "dataItem": "单个日期数据项：timestamp 为毫秒时间戳，value 为数值或 null。",
+          "tooltipScope": "tooltip slot 参数，包含 timestamp、value 和按 zoneId 转换后的 date。",
+          "size": "Small / Medium / Large，映射 Naive 的 small / medium / large。",
+          "colorTheme": "Green / Blue / Orange / Purple / Red 五个内置色系。",
+          "tokens": "可覆盖颜色、字号、单元格尺寸、圆角、gap 和 footer/indicator 间距。"
+        },
+        "differences": {
+          "colorPriority": "minimumColor / activeColors 优先于 colorTheme；colorTheme 优先于主题默认色。",
+          "calendar": "数据会按周补齐缺失日期，区间内缺失为 0，区间外补齐格为 null；null 只占位不显示 cell。",
+          "tooltipObject": "Naive 的 tooltip 可传 TooltipProps 对象；Compose 拆成 tooltip、tooltipPlacement、tooltipDelayMillis 和 tooltipContent。",
+          "events": "Heatmap 没有事件回调。",
+          "methods": "Heatmap 没有命令式方法或 controller；数据、loading 和 tooltip 都由状态驱动。",
+          "dom": "Naive 的 class/style/theme-class/to 等 DOM 能力不作为 Compose API 暴露；使用 modifier、slot 和主题覆盖表达。"
+        }
+      },
+      "controls": {
+        "showWeekLabels": "显示周标签",
+        "hideWeekLabels": "隐藏周标签",
+        "showMonthLabels": "显示月份标签",
+        "hideMonthLabels": "隐藏月份标签",
+        "showIndicator": "显示颜色指示器",
+        "hideIndicator": "隐藏颜色指示器",
+        "loading": "加载中",
+        "normal": "正常显示",
+        "weekStart": "周开始日：",
+        "small": "小",
+        "medium": "中",
+        "large": "大",
+        "recent": "最近一年",
+        "monday": "周一",
+        "tuesday": "周二",
+        "wednesday": "周三",
+        "thursday": "周四",
+        "friday": "周五",
+        "saturday": "周六",
+        "sunday": "周日"
+      },
+      "themes": {
+        "green": "绿色",
+        "blue": "蓝色",
+        "orange": "橙色",
+        "purple": "紫色",
+        "red": "红色"
+      },
+      "samples": {
+        "priorityNote": "activeColors 与 minimumColor 的优先级高于 colorTheme，通常不要同时配置。",
+        "statsTitle": "数据统计",
+        "totalDays": "总天数",
+        "emptyDays": "空白天",
+        "maxValue": "最大值",
+        "avgValue": "平均值",
+        "minimumColor": "最小颜色",
+        "lowActivity": "低活跃",
+        "mediumActivity": "中活跃",
+        "highActivity": "高活跃",
+        "veryHighActivity": "极高活跃",
+        "footer": "过去一年的提交活动",
+        "customIndicator": "自定义指示器",
+        "activities": "活动",
+        "customIndicatorTextTitle": "自定义指示器文本",
+        "less": "较少",
+        "more": "较多",
+        "tooltipConfigTitle": "自定义 Tooltip 配置",
+        "tooltipFooter": "底部显示 tooltip，延迟 500ms",
+        "activityDetail": "活动详情"
+      },
+      "page": {
+        "title": "热力图 Heatmap",
+        "subtitle": "数字民工有属于自己的墙要刷。"
+      }
+    },
     "pageHeader": {
       "demos": {
         "basic": {
