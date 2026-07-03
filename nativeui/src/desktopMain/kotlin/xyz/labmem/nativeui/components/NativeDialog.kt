@@ -11,29 +11,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
@@ -60,15 +40,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindow
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.rememberDialogState
+import androidx.compose.ui.window.*
 import kotlinx.coroutines.delay
 import xyz.labmem.nativeui.core.NativeSize
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import kotlin.ranges.coerceAtLeast
+import kotlin.ranges.coerceAtMost
 
 private val DialogEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -555,6 +532,7 @@ fun NativeDialogCard(
     elevated: Boolean = false,
     showIcon: Boolean = true,
     iconPlacement: NativeDialogIconPlacement = NativeDialogIconPlacement.Left,
+    headerModifier: Modifier = Modifier,
     onPositiveClick: (() -> Unit)? = null,
     onNegativeClick: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
@@ -604,7 +582,11 @@ fun NativeDialogCard(
                     .padding(top = closeMarginTop, end = closeMarginEnd),
             ) {
                 if (close != null) {
-                    Box(modifier = Modifier.clickable(onClick = { onClose?.invoke() })) {
+                    Box(
+                        modifier = Modifier
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable(onClick = { onClose?.invoke() }),
+                    ) {
                         close()
                     }
                 } else {
@@ -642,6 +624,7 @@ fun NativeDialogCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(headerModifier)
                     .then(
                         if (closable && iconPlacement == NativeDialogIconPlacement.Left) {
                             Modifier.padding(end = 28.dp)
@@ -778,6 +761,7 @@ private fun NativeDialogCloseButton(
                 if (active) dialogTokens.closeBackgroundHover else Color.Transparent,
                 RoundedCornerShape(metrics.radiusMedium),
             )
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(
                 interactionSource = interaction,
                 indication = null,

@@ -1,6 +1,8 @@
 package xyz.labmem.nativeui.components
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import xyz.labmem.nativeui.theme.NativeConfig
@@ -31,17 +33,6 @@ data class NativeDiscreteDialogItem(
     val closeOnClickOutside: Boolean? = null,
     val onConfirm: (() -> Unit)? = null,
     val onCancel: (() -> Unit)? = null,
-)
-
-data class NativeDiscreteModalItem(
-    val id: Long = 0L,
-    val title: String? = null,
-    val content: String? = null,
-    val closable: Boolean? = null,
-    val closeOnEsc: Boolean? = null,
-    val maskClosable: Boolean? = null,
-    val onClose: (() -> Unit)? = null,
-    val body: (@Composable () -> Unit)? = null,
 )
 
 @Stable
@@ -270,60 +261,6 @@ class NativeDialogHostState {
 }
 
 @Stable
-class NativeDiscreteModalHostState {
-    private var idSeed by mutableLongStateOf(0L)
-    var items by mutableStateOf(listOf<NativeDiscreteModalItem>())
-        private set
-
-    private fun nextId(): Long {
-        idSeed += 1L
-        return idSeed
-    }
-
-    private fun normalizeId(id: Long): Long {
-        if (id <= 0L || items.any { it.id == id }) return nextId()
-        if (id > idSeed) idSeed = id
-        return id
-    }
-
-    fun create(item: NativeDiscreteModalItem): Long {
-        val id = normalizeId(item.id)
-        items = items + item.copy(id = id)
-        return id
-    }
-
-    fun open(
-        title: String? = null,
-        content: String? = null,
-        closable: Boolean? = null,
-        closeOnEsc: Boolean? = null,
-        maskClosable: Boolean? = null,
-        onClose: (() -> Unit)? = null,
-        body: (@Composable () -> Unit)? = null,
-    ): Long {
-        return create(
-            NativeDiscreteModalItem(
-                title = title,
-                content = content,
-                closable = closable,
-                closeOnEsc = closeOnEsc,
-                maskClosable = maskClosable,
-                onClose = onClose,
-                body = body,
-            ),
-        )
-    }
-
-    fun destroy(id: Long) {
-        items = items.filterNot { it.id == id }
-    }
-
-    fun destroyAll() {
-        items = emptyList()
-    }
-}
-
-@Stable
 class NativeDiscreteApi internal constructor(
     val message: NativeMessageHostState,
     val notification: NativeNotificationHostState,
@@ -361,7 +298,7 @@ fun createNativeDiscreteApi(
         notification = NativeNotificationHostState(),
         dialog = NativeDialogHostState(),
         loadingBar = NativeLoadingBarState(),
-        modal = NativeDiscreteModalHostState(),
+        modal = NativeModalHostState(),
         includes = includes.toSet(),
     )
 }
@@ -435,27 +372,7 @@ fun NativeDiscreteHost(
                 }
             }
             if (api.has(NativeDiscreteApiType.Modal)) {
-                api.modal.items.forEach { item ->
-                    val closeModal = {
-                        item.onClose?.invoke()
-                        api.modal.destroy(item.id)
-                    }
-                    NativeDialog(
-                        show = true,
-                        title = item.title,
-                        content = item.content,
-                        showIcon = false,
-                        closable = item.closable,
-                        closeOnEsc = item.closeOnEsc,
-                        maskClosable = item.maskClosable,
-                        body = item.body,
-                        onClose = {
-                            closeModal()
-                            false
-                        },
-                        onDismissRequest = closeModal,
-                    )
-                }
+                NativeModalHost(state = api.modal)
             }
         }
     }

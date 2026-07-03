@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,6 +63,7 @@ fun NativeCard(
     closable: Boolean = false,
     contentScrollable: Boolean = false,
     contentHeight: Dp? = null,
+    headerModifier: Modifier = Modifier,
     onClose: (() -> Unit)? = null,
     cover: (@Composable BoxScope.() -> Unit)? = null,
     header: (@Composable RowScope.() -> Unit)? = null,
@@ -131,6 +134,7 @@ fun NativeCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(headerModifier)
                     .padding(
                         start = padding.left,
                         top = padding.top,
@@ -360,6 +364,7 @@ private fun NativeCardClose(
             .size(22.dp)
             .background(background, RoundedCornerShape(metrics.radiusSmall))
             .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

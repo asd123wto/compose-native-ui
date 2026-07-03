@@ -397,6 +397,14 @@ data class NativeDialogTokens(
 )
 
 @Immutable
+data class NativeModalTokens(
+    val maskColor: Color,
+    val color: Color,
+    val textColor: Color,
+    val boxShadow: Color,
+)
+
+@Immutable
 data class NativePopoverTokens(
     val color: Color,
     val textColor: Color,
@@ -1238,6 +1246,7 @@ data class NativeSemanticTokens(
     val message: NativeMessageTokens,
     val notification: NativeNotificationTokens,
     val dialog: NativeDialogTokens,
+    val modal: NativeModalTokens,
     val popover: NativePopoverTokens,
     val split: NativeSplitTokens,
     val tree: NativeTreeTokens,

@@ -6769,6 +6769,10 @@
       "loading-bar": {
         "title": "Loading Bar",
         "subtitle": "A placebo for anxiety, with acceptable efficacy."
+      },
+      "modal": {
+        "title": "Modal",
+        "subtitle": "It pops up and shows you something."
       }
     },
     "overview": {
@@ -7960,6 +7964,188 @@
         "finish": "Finish",
         "error": "Error",
         "containerHint": "The loading bar is constrained to the top of this local container."
+      }
+    },
+    "modal": {
+      "notice": {
+        "title": "Usage Requirement",
+        "content": "To use the imperative modal API, wrap the caller in NativeModalProvider and obtain the API with useNativeModal()."
+      },
+      "section": {
+        "demos": "Demos"
+      },
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": "Basic modal usage. You can put anything inside it, such as a card."
+        },
+        "contentScrollable": {
+          "title": "Content Scrollable",
+          "description": "With the Card preset, contentScrollable makes only the content area scroll."
+        },
+        "reactive": {
+          "title": "Imperative API",
+          "description": "Create modals with NativeModalProvider and useNativeModal().create()."
+        },
+        "controlled": {
+          "title": "Controlled",
+          "description": "Modal visibility can be controlled externally."
+        },
+        "maskClosable": {
+          "title": "Mask Closable",
+          "description": "When maskClosable is false, clicking the mask emits the event but does not close."
+        },
+        "customPosition": {
+          "title": "Custom Position",
+          "description": "Use position to place the modal at a fixed point in the window."
+        },
+        "presetCard": {
+          "title": "Card Preset",
+          "description": "The Card preset reuses NativeCard header, footer, segmented and scrolling behavior."
+        },
+        "presetDialog": {
+          "title": "Dialog Preset",
+          "description": "Dialog/Confirm presets reuse NativeDialogCard buttons and status icon behavior."
+        },
+        "presetDialogSlot": {
+          "title": "Dialog Preset Slots",
+          "description": "header, body and action slots change with the preset."
+        },
+        "transformOrigin": {
+          "title": "Transform Origin",
+          "description": "Mouse scales from the most recent click position by default; Center keeps a centered scale animation."
+        },
+        "draggable": {
+          "title": "Draggable",
+          "description": "With draggable=true, Card/Dialog presets drag from the title area; raw content uses scope.draggableModifier."
+        },
+        "maskVisible": {
+          "title": "No Mask",
+          "description": "When showMask=false, Modal behaves like a floating window and does not block the page underneath."
+        },
+        "theme": {
+          "title": "Theme Override",
+          "description": "Override mask, text color and shadow through NativeComponentThemeOverrides.modal."
+        }
+      },
+      "apiSections": {
+        "props": "NativeModal Props",
+        "provider": "Provider / Methods",
+        "slots": "Slots / Presets",
+        "differences": "Theme / Differences",
+        "usage": "Slots / Provider / Differences"
+      },
+      "api": {
+        "props": {
+          "show": "Whether to show the Modal.",
+          "preset": "Preset content: None / Card / Dialog / Confirm.",
+          "showMask": "Whether to show the mask. When false, Modal behaves like a floating window and does not block the page underneath.",
+          "maskClosable": "Whether clicking the mask requests closing.",
+          "closeOnEsc": "Whether pressing Esc requests closing.",
+          "closable": "Whether to show the close button in preset content.",
+          "transformOrigin": "Scale animation origin. Mouse uses the most recent click position and Center keeps the pivot in the center.",
+          "width": "Panel width. Card/raw default to 600.dp and Dialog defaults to 446.dp.",
+          "position": "Fixed window position with left/top/right/bottom.",
+          "draggable": "Whether it is draggable. Card/Dialog use the title area; raw content uses scope.draggableModifier.",
+          "dragBounds": "Drag bounds. None allows dragging outside the window.",
+          "displayDirective": "Corresponds to Naive display-directive. Compose prioritizes not blocking interaction after close.",
+          "autoFocus": "Keeps Naive auto-focus semantics. Compose Desktop does not emulate full browser autofocus.",
+          "trapFocus": "Keeps Naive trap-focus semantics. showMask=false does not force focus trapping.",
+          "blockScroll": "Keeps Naive block-scroll semantics. Compose has no body scroll lock equivalent.",
+          "zIndex": "Naive z-index compatibility semantics. Compose Popup currently manages layering.",
+          "cardSize": "NativeCard size used by the Card preset.",
+          "bordered": "Whether Card/Dialog presets show their inner border. The outer Modal shadow is always drawn by Modal.",
+          "segmented": "Card preset header/content/footer segment configuration.",
+          "contentScrollable": "Whether the Card preset content area scrolls independently.",
+          "contentHeight": "Card preset content area height, usually used with contentScrollable.",
+          "dialogType": "Status type for Dialog/Confirm presets.",
+          "showIcon": "Whether Dialog/Confirm presets show the status icon."
+        },
+        "events": {
+          "onUpdateShow": "Called when Modal requests a visibility update.",
+          "onClose": "Called when the close button is clicked. Return false to prevent closing.",
+          "onPositiveClick": "Dialog/Confirm positive button click. Return false to prevent closing.",
+          "onNegativeClick": "Dialog/Confirm negative button click. Return false to prevent closing.",
+          "onMaskClick": "Called when the mask is clicked.",
+          "onEsc": "Called when Esc is pressed.",
+          "onAfterEnter": "Called after the enter animation finishes.",
+          "onBeforeLeave": "Called before the leave animation starts.",
+          "onAfterLeave": "Called after the leave animation finishes."
+        },
+        "provider": {
+          "provider": "Provides useNativeModal() context and records click position for transformOrigin=Mouse.",
+          "state": "Modal queue state owned by the provider; it can also be created externally and passed in.",
+          "modifier": "Modifier for the provider container.",
+          "remember": "Creates and remembers a Modal host state.",
+          "use": "Reads the nearest NativeModalProvider state.",
+          "create": "Imperatively creates a Modal and returns a reactive object that can update fields or destroy it.",
+          "open": "Convenience creation method for common Card/Dialog cases.",
+          "destroy": "Requests the specified Modal to enter its leave animation.",
+          "destroyAll": "Requests all Modals to enter their leave animation.",
+          "reactive": "Imperative Modal handle, matching Naive ModalReactive's mutable semantics."
+        },
+        "usage": {
+          "body": "Default content slot. Raw content can bind drag behavior with scope.draggableModifier.",
+          "header": "Card/Dialog preset title slot.",
+          "headerExtra": "Card preset title right-side slot.",
+          "footer": "Card preset footer slot.",
+          "action": "Dialog/Confirm preset action slot.",
+          "scope": "Used by raw content to bind a custom drag trigger area.",
+          "cardPreset": "Reuses NativeCard title/headerExtra/footer/segmented/contentScrollable capabilities.",
+          "dialogPreset": "Reuses NativeDialogCard buttons, status icon and action slot.",
+          "provider": "Corresponds to Naive ModalProvider and useModal.",
+          "pointerTracker": "Record the most recent click position at the app root so direct NativeModal calls support transformOrigin=Mouse. NativeModalProvider includes it.",
+          "create": "Imperatively creates a Modal and returns a reactive object that can update title/content/preset or destroy it.",
+          "theme": "Overrides mask, raw text color and shadow. Card/Dialog presets also read their own component tokens.",
+          "showMaskFalse": "Without mask, only a content-sized Popup is created so the page underneath stays interactive. Esc/focus trap is not guaranteed.",
+          "animation": "Panel uses a 250ms fade + scale(0.5 -> 1). Shadow lives in the same animation layer with a reserved inset so it does not appear after the animation.",
+          "dom": "Naive DOM Teleport, class/style and z-index are not copied directly. Compose uses Provider placement, Modifier, position and Popup layers.",
+          "focus": "Compose Desktop has no browser-equivalent focus trap or body scroll lock. Props keep the semantic intent, and showMask=false does not force focus.",
+          "asyncCallbacks": "Naive supports Promise return values. Compose callbacks synchronously return Boolean; false prevents closing."
+        }
+      },
+      "samples": {
+        "comeOn": "Come on",
+        "open": "Open",
+        "modalTitle": "Modal",
+        "oh": "Oh!",
+        "ohShort": "Oh!",
+        "content": "Content",
+        "footer": "Footer",
+        "fixedFooter": "Fixed footer area",
+        "scrollLine": "Line {index}. Only this area scrolls.",
+        "dialogPreset": "Open Dialog",
+        "cardPreset": "Open Card",
+        "dialogPresetTitle": "Dialog Preset",
+        "cardPresetTitle": "Card Preset",
+        "cardPresetTitleCn": "Card Preset",
+        "close": "Close",
+        "anything": "Open Anything",
+        "anythingContent": "Anything",
+        "countdown": "Closing in {seconds}s",
+        "confirm": "Confirm",
+        "areYouSure": "Are you sure?",
+        "cancel": "Cancel",
+        "title": "Title",
+        "action": "Action",
+        "mouseOrigin": "Click point",
+        "centerOrigin": "Center",
+        "nothing": "Nothing",
+        "okay": "Okay",
+        "fine": "Fine",
+        "notBad": "Not bad",
+        "can": "Can do",
+        "cardPresetLower": "Card preset",
+        "dialogPresetLower": "Dialog preset",
+        "noPreset": "No preset",
+        "floatingWindow": "Floating window",
+        "floatingWindowButton": "Open a floating window",
+        "cardDraggable": "Card preset draggable",
+        "dialogDraggable": "Dialog preset draggable",
+        "meaningless": "Meaningless content...",
+        "dragMe": "Drag me",
+        "themeTitle": "Theme Override",
+        "themeContent": "Mask and shadow come from NativeComponentThemeOverrides.modal."
       }
     }
   }

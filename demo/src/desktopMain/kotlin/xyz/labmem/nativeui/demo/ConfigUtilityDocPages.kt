@@ -694,10 +694,10 @@ fun DiscretePageAdvanced() {
             DocApiSection(
                 title = "NativeDiscreteModalHostState Methods",
                 rows = listOf(
-                    DocApiRow("create", "(NativeDiscreteModalItem) -> Long", "-", "创建一个离散 modal 项"),
-                    DocApiRow("open", "(title, content, body...) -> Long", "-", "打开 card preset 语义的 modal"),
-                    DocApiRow("destroy", "(id) -> Unit", "-", "关闭指定 modal"),
-                    DocApiRow("destroyAll", "() -> Unit", "-", "关闭全部 modal"),
+                    DocApiRow("create", "(NativeModalOptions) -> NativeModalReactive", "-", "创建一个离散 modal 项，并返回可更新、可销毁的 reactive"),
+                    DocApiRow("open", "(title, content, preset, body...) -> NativeModalReactive", "-", "打开一个 modal，默认使用 Card 预设"),
+                    DocApiRow("destroy", "(id) -> Unit", "-", "请求关闭指定 modal，保留离场动画"),
+                    DocApiRow("destroyAll", "() -> Unit", "-", "请求关闭全部 modal"),
                 ),
             )
         }
@@ -707,7 +707,7 @@ fun DiscretePageAdvanced() {
                 rows = listOf(
                     DocApiRow("configProviderProps", "NativeConfig", "-", "Compose 使用 NativeConfig 手动同步主题、语言和组件默认值"),
                     DocApiRow("messageProviderProps / notificationProviderProps", "Host 参数", "-", "位置等 Provider 参数通过 NativeDiscreteHost 的显式参数传入"),
-                    DocApiRow("modal", "NativeDiscreteModalHostState", "-", "当前只覆盖 Naive UI modal card preset 的最小离散调用；完整 Modal 组件后续单独稳态"),
+                    DocApiRow("modal", "NativeModalHostState", "-", "离散 API 复用 NativeModalHostState，与 NativeModalProvider / useNativeModal 保持同一套 preset、动画和销毁语义"),
                     DocApiRow("to / containerClass / containerStyle", "Modifier", "-", "DOM 挂载点和 class/style 在 Compose 中由 Host 所在位置与 Modifier 表达"),
                 ),
             )

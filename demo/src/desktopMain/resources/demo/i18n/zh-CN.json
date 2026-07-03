@@ -2781,6 +2781,10 @@
       "loading-bar": {
         "title": "加载条 Loading Bar",
         "subtitle": "焦虑的安慰剂，疗效尚可。"
+      },
+      "modal": {
+        "title": "模态框 Modal",
+        "subtitle": "它会弹出来，然后给你看点东西。"
       }
     },
     "overview": {
@@ -7423,6 +7427,188 @@
         "finish": "结束",
         "error": "报个错",
         "containerHint": "加载条会被限制在这个局部容器顶部。"
+      }
+    },
+    "modal": {
+      "notice": {
+        "title": "使用前提",
+        "content": "如果你想通过 useNativeModal() 使用命令式 Modal，需要把调用方放在 NativeModalProvider 内部。"
+      },
+      "section": {
+        "demos": "演示"
+      },
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": "模态框的基础用法，你可以把任何东西放进去，比如一个卡片。"
+        },
+        "contentScrollable": {
+          "title": "内容滚动",
+          "description": "使用 Card 预设时，开启 contentScrollable 可以让滚动仅发生在内容区域。"
+        },
+        "reactive": {
+          "title": "命令式 API",
+          "description": "使用 NativeModalProvider 和 useNativeModal().create() 创建模态框。"
+        },
+        "controlled": {
+          "title": "受控显示",
+          "description": "模态框的显示可以是受控的。"
+        },
+        "maskClosable": {
+          "title": "遮罩关闭",
+          "description": "maskClosable=false 时点击遮罩只触发事件，不会关闭。"
+        },
+        "customPosition": {
+          "title": "调整位置",
+          "description": "通过 position 设置 Modal 在窗口中的固定位置。"
+        },
+        "presetCard": {
+          "title": "使用 Card 预设",
+          "description": "Card 预设复用 NativeCard 的 header、footer、segmented 与滚动能力。"
+        },
+        "presetDialog": {
+          "title": "使用 Dialog 预设",
+          "description": "Dialog/Confirm 预设复用 NativeDialogCard 的按钮和状态图标。"
+        },
+        "presetDialogSlot": {
+          "title": "使用 Dialog 预设的插槽",
+          "description": "header、body 和 action slot 会随着预设变动。"
+        },
+        "transformOrigin": {
+          "title": "变换原点",
+          "description": "默认 Mouse 会从最近一次点击位置缩放；Center 固定从中心缩放。"
+        },
+        "draggable": {
+          "title": "可拖拽",
+          "description": "draggable=true 时，Card/Dialog 预设可通过标题区拖拽；无预设时使用 scope.draggableModifier。"
+        },
+        "maskVisible": {
+          "title": "不显示遮罩层",
+          "description": "showMask=false 时 Modal 像悬浮窗，不拦截底层页面。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.modal 覆盖遮罩、文字色和阴影。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeModal Props",
+        "provider": "Provider / Methods",
+        "slots": "Slots / Presets",
+        "differences": "Theme / Differences",
+        "usage": "Slots / Provider / Differences"
+      },
+      "api": {
+        "props": {
+          "show": "是否展示 Modal。",
+          "preset": "预设内容：None / Card / Dialog / Confirm。",
+          "showMask": "是否显示遮罩层。设为 false 时 Modal 作为悬浮窗，不拦截底层页面。",
+          "maskClosable": "点击遮罩时是否请求关闭。",
+          "closeOnEsc": "按下 Esc 时是否请求关闭。",
+          "closable": "是否显示预设内容中的关闭按钮。",
+          "transformOrigin": "动画缩放原点；Mouse 使用最近一次点击位置，Center 固定从中心缩放。",
+          "width": "Modal 面板宽度；Card/Raw 默认 600.dp，Dialog 默认 446.dp。",
+          "position": "窗口内固定定位，支持 left/top/right/bottom。",
+          "draggable": "是否可拖拽。Card/Dialog 预设用标题区拖拽，无预设使用 scope.draggableModifier。",
+          "dragBounds": "拖拽边界；None 允许拖出窗口。",
+          "displayDirective": "对应 Naive display-directive；Compose 侧优先保证关闭后不拦截交互。",
+          "autoFocus": "保留 Naive auto-focus 语义；Compose Desktop 不模拟完整浏览器自动聚焦。",
+          "trapFocus": "保留 Naive trap-focus 语义；showMask=false 时不会强制焦点锁。",
+          "blockScroll": "保留 Naive block-scroll 语义；Compose 没有 body 滚动锁等价物。",
+          "zIndex": "Naive z-index 兼容语义；当前由 Compose Popup 层级管理。",
+          "cardSize": "Card 预设的 NativeCard size。",
+          "bordered": "Card/Dialog 预设是否显示内部边框；Modal 外层阴影始终由 Modal 绘制。",
+          "segmented": "Card 预设的 header/content/footer 分隔配置。",
+          "contentScrollable": "Card 预设内容区是否独立滚动。",
+          "contentHeight": "Card 预设内容区高度，通常与 contentScrollable 搭配。",
+          "dialogType": "Dialog/Confirm 预设的状态类型。",
+          "showIcon": "Dialog/Confirm 预设是否显示状态图标。"
+        },
+        "events": {
+          "onUpdateShow": "Modal 请求更新显示状态时触发。",
+          "onClose": "点击关闭按钮时触发；返回 false 阻止关闭。",
+          "onPositiveClick": "Dialog/Confirm 确认按钮点击；返回 false 阻止关闭。",
+          "onNegativeClick": "Dialog/Confirm 取消按钮点击；返回 false 阻止关闭。",
+          "onMaskClick": "点击遮罩时触发。",
+          "onEsc": "按下 Esc 时触发。",
+          "onAfterEnter": "进入动画结束后触发。",
+          "onBeforeLeave": "离开动画开始前触发。",
+          "onAfterLeave": "离开动画结束后触发。"
+        },
+        "provider": {
+          "provider": "提供 useNativeModal() 上下文，并自动记录点击位置用于 transformOrigin=Mouse。",
+          "state": "Provider 持有的 Modal 队列状态，可外部创建后传入。",
+          "modifier": "Provider 外层容器修饰符。",
+          "remember": "创建并记住一个 Modal host state。",
+          "use": "读取最近的 NativeModalProvider 状态。",
+          "create": "命令式创建 Modal；返回 reactive，可更新部分字段或销毁。",
+          "open": "Card/Dialog 常用场景的便捷创建方法。",
+          "destroy": "请求指定 Modal 进入离开动画。",
+          "destroyAll": "请求所有 Modal 进入离开动画。",
+          "reactive": "命令式 Modal 的响应式句柄，对齐 Naive ModalReactive 的可更新语义。"
+        },
+        "usage": {
+          "body": "默认内容 slot。无预设时可使用 scope.draggableModifier 绑定拖拽区域。",
+          "header": "Card/Dialog 预设标题 slot。",
+          "headerExtra": "Card 预设标题右侧 slot。",
+          "footer": "Card 预设 footer slot。",
+          "action": "Dialog/Confirm 预设 action slot。",
+          "scope": "无预设内容自定义拖拽触发区时使用。",
+          "cardPreset": "复用 NativeCard 的 title/headerExtra/footer/segmented/contentScrollable 等能力。",
+          "dialogPreset": "复用 NativeDialogCard 的按钮、状态图标和 action slot。",
+          "provider": "对应 Naive ModalProvider 与 useModal。",
+          "pointerTracker": "在应用根部记录最近点击点，让直接使用的 NativeModal 支持 transformOrigin=Mouse；NativeModalProvider 已内置。",
+          "create": "命令式创建 Modal，返回 reactive，可更新 title/content/preset 或 destroy。",
+          "theme": "覆盖遮罩、raw 文本色和阴影；Card/Dialog 预设还会读取对应组件 token。",
+          "showMaskFalse": "无遮罩时只创建内容大小 Popup，底层页面仍可交互；Esc/focus trap 不保证生效。",
+          "animation": "主体 250ms fade + scale(0.5 -> 1)，阴影位于同一动画层并预留安全区，避免动画结束才出现。",
+          "dom": "Naive 的 DOM Teleport、class/style 和 z-index 不直接搬运；Compose 使用 Provider 放置位置、Modifier、position 和 Popup 层表达。",
+          "focus": "Compose Desktop 的焦点锁定和 body 滚动没有浏览器等价物；参数保留语义，showMask=false 时不强制焦点。",
+          "asyncCallbacks": "Naive 支持 Promise 返回值；Compose 事件回调同步返回 Boolean，返回 false 阻止关闭。"
+        }
+      },
+      "samples": {
+        "comeOn": "来吧",
+        "open": "打开",
+        "modalTitle": "模态框",
+        "oh": "噢！",
+        "ohShort": "噢!",
+        "content": "内容",
+        "footer": "尾部",
+        "fixedFooter": "固定在底部的操作区",
+        "scrollLine": "第 {index} 行内容，只有这里会滚动。",
+        "dialogPreset": "来吧 Dialog",
+        "cardPreset": "来吧 Card",
+        "dialogPresetTitle": "Dialog 预设",
+        "cardPresetTitle": "Card 预设",
+        "cardPresetTitleCn": "卡片预设",
+        "close": "关闭",
+        "anything": "来吧 随便啥",
+        "anythingContent": "随便啥",
+        "countdown": "倒计时 {seconds} 秒",
+        "confirm": "确认",
+        "areYouSure": "你确认?",
+        "cancel": "算了",
+        "title": "标题",
+        "action": "操作",
+        "mouseOrigin": "点击点",
+        "centerOrigin": "中心",
+        "nothing": "没什么",
+        "okay": "好的",
+        "fine": "行",
+        "notBad": "不错",
+        "can": "可以",
+        "cardPresetLower": "card 预设",
+        "dialogPresetLower": "dialog 预设",
+        "noPreset": "无预设",
+        "floatingWindow": "悬浮窗",
+        "floatingWindowButton": "来个悬浮窗",
+        "cardDraggable": "card 预设拖拽",
+        "dialogDraggable": "dialog 预设拖拽",
+        "meaningless": "无意义的内容...",
+        "dragMe": "点我拖拽",
+        "themeTitle": "主题覆盖",
+        "themeContent": "遮罩和阴影来自 NativeComponentThemeOverrides.modal。"
       }
     }
   }

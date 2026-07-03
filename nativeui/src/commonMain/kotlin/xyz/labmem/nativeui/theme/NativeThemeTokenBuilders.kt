@@ -673,6 +673,15 @@ internal fun buildDialogTokens(palette: NativePalette): NativeDialogTokens {
     )
 }
 
+internal fun buildModalTokens(palette: NativePalette): NativeModalTokens {
+    return NativeModalTokens(
+        maskColor = Color.Black.copy(alpha = 0.40f),
+        color = if (palette.isDark) Color(0xFF2C2C32) else Color.White,
+        textColor = palette.text,
+        boxShadow = palette.shadow,
+    )
+}
+
 internal fun buildPopoverTokens(palette: NativePalette): NativePopoverTokens {
     return NativePopoverTokens(
         color = if (palette.isDark) Color(0xFF48484E) else Color(0xFFFFFFFF),
@@ -1665,6 +1674,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         message = buildMessageTokens(palette),
         notification = buildNotificationTokens(palette),
         dialog = buildDialogTokens(palette),
+        modal = buildModalTokens(palette),
         popover = buildPopoverTokens(palette),
         split = buildSplitTokens(palette),
         tree = buildTreeTokens(palette),

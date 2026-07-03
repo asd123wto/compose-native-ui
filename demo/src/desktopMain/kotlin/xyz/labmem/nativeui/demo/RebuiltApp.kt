@@ -105,6 +105,7 @@ private const val PAGE_STEPS = "steps"
 private const val PAGE_MESSAGE = "message"
 private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
+private const val PAGE_MODAL = "modal"
 private const val PAGE_POPOVER = "popover"
 private const val PAGE_POPSELECT = "popselect"
 private const val PAGE_PROGRESS = "progress"
@@ -222,7 +223,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem("drawer", "抽屉 Drawer", available = false),
             sidebarMenuItem(PAGE_MARQUEE, "跑马灯 Marquee"),
             sidebarMenuItem(PAGE_MESSAGE, "消息 Message"),
-            sidebarMenuItem("modal", "模态框 Modal", available = false),
+            sidebarMenuItem(PAGE_MODAL, "模态框 Modal"),
             sidebarMenuItem(PAGE_NOTIFICATION, "通知 Notification"),
             sidebarMenuItem("popconfirm", "弹出确认 Popconfirm", available = false),
             sidebarMenuItem(PAGE_POPOVER, "弹出信息 Popover"),
@@ -399,27 +400,28 @@ fun RebuiltApp(
     }
 
     NativeRouterProvider(demoRouter) {
-        NativeWatermarkOverlayHost(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(palette.body),
-        ) {
-            Box(
+        NativeModalPointerTracker(modifier = Modifier.fillMaxSize()) {
+            NativeWatermarkOverlayHost(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
-                    .onPreviewKeyEvent { event ->
-                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when {
-                            searchVisible && event.key == Key.Escape -> {
-                                closeComponentSearch()
-                                true
-                            }
-
-                            else -> false
-                        }
-                    },
+                    .background(palette.body),
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when {
+                                searchVisible && event.key == Key.Escape -> {
+                                    closeComponentSearch()
+                                    true
+                                }
+
+                                else -> false
+                            }
+                        },
+                ) {
                 if (interactiveReady) {
                     NativeMessageViewport(
                         messages = messageHostState.items,
@@ -570,6 +572,7 @@ fun RebuiltApp(
                         inputController = searchInputController,
                     )
                 }
+            }
             }
         }
     }
@@ -1124,6 +1127,7 @@ private fun RenderDocPage(
             )
 
             PAGE_DIALOG -> DialogPageAdvanced(onPushMessage = onPushMessage)
+            PAGE_MODAL -> ModalPageAdvanced()
             PAGE_POPOVER -> PopoverPageAdvanced(onPushMessage = onPushMessage)
             PAGE_POPSELECT -> PopselectPageAdvanced()
             PAGE_PROGRESS -> ProgressPageAdvanced()
