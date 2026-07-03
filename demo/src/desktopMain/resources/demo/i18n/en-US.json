@@ -4275,7 +4275,7 @@
         "input": "Data Entry Components(21)",
         "display": "Data Display Components(21)",
         "navigation": "Navigation Components(9)",
-        "feedback": "Feedback Components(17)",
+        "feedback": "Feedback Components(18)",
         "layout": "Layout Components(5)",
         "utility": "Utility Components(4)",
         "config": "Config Components(3)"
@@ -6800,7 +6800,7 @@
         "general": "General: Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "Data Entry: Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "Navigation: Menu / Tabs",
-        "feedback": "Feedback: Alert / Badge / Dialog / Drawer / Message / Notification / Spin",
+        "feedback": "Feedback: Alert / Badge / Dialog / Drawer / Message / Modal / Notification / Popconfirm / Spin",
         "layout": "Layout: Flex / Grid / Layout / Space / Split",
         "display": "Data Display: Tree"
       },
@@ -8089,6 +8089,127 @@
           "to": "Compose has no DOM selector. Place Drawer inside the target Box and use mount = Parent.",
           "hiddenMask": "To avoid transparent windows blocking the page, hidden-mask drawers mount only the panel area and do not provide global clickoutside.",
           "nativeScrollbar": "NativeDrawerContent nativeScrollbar=false uses NativeScrollbar; true uses Compose native scrolling."
+        }
+      }
+    },
+    "popconfirm": {
+      "section": {
+        "demos": "Demos"
+      },
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "customAction": {
+          "title": "Custom action",
+          "description": "The action slot completely replaces the default button area."
+        },
+        "customIcon": {
+          "title": "Custom icon",
+          "description": "The icon slot replaces the default warning icon."
+        },
+        "event": {
+          "title": "Events",
+          "description": "Returning false from positive-click or negative-click keeps the popconfirm open."
+        },
+        "noIcon": {
+          "title": "No icon",
+          "description": "Set showIcon = false to show only content and actions."
+        },
+        "actions": {
+          "title": "Actions",
+          "description": "Set positiveText / negativeText to null to hide the corresponding default button."
+        },
+        "async": {
+          "title": "Async confirm",
+          "description": "The suspend callback decides whether to close after it completes."
+        },
+        "theme": {
+          "title": "Theme override",
+          "description": "Override icon and spacing through NativeComponentThemeOverrides.popconfirm. The popup shell still uses popover tokens."
+        }
+      },
+      "samples": {
+        "stonerQuote": "Everything will be gone and no one can capture it.",
+        "elephant": "Perhaps I can write something about the elephant itself, but I don't know where to start with its taming.",
+        "bilibili": "When I was watching Bilibili, I heard some games make paying money a form of suffering.",
+        "payToWin": "How can I get stronger without paying?",
+        "justSo": "That's it",
+        "yes": "Yes",
+        "no": "No",
+        "quote": "Quote",
+        "maybe": "Maybe",
+        "oh": "Oh!",
+        "quitGame": "Quit game",
+        "noIcon": "No icon",
+        "onlyPositive": "Positive only",
+        "onlyNegative": "Negative only",
+        "nothing": "Nothing",
+        "customAction": "Custom action",
+        "keepOpen": "Return false from the positive callback to keep it open",
+        "asyncButton": "Async confirm",
+        "asyncConfirm": "Async confirm",
+        "asyncContent": "Confirming waits a moment before closing.",
+        "asyncDone": "Async confirm finished",
+        "themeButton": "Theme override",
+        "themeContent": "Popconfirm panel tokens and Popover shell tokens apply together."
+      },
+      "apiSections": {
+        "props": "Popconfirm Props",
+        "popoverProps": "Popover Props",
+        "buttonProps": "Button Props",
+        "usage": "Events / Slots / Methods"
+      },
+      "api": {
+        "props": {
+          "text": "String convenience overload. Use the popconfirm slot for complex content.",
+          "positiveText": "Positive button text. Set null to hide the positive button.",
+          "negativeText": "Negative button text. Set null to hide the negative button.",
+          "showIcon": "Whether to show the default warning icon.",
+          "positiveButtonProps": "Positive button props, the Compose mapping of Naive positive-button-props.",
+          "negativeButtonProps": "Negative button props, the Compose mapping of Naive negative-button-props.",
+          "show": "Controlled show state. null lets Popover manage its internal state.",
+          "defaultShow": "Initial show state in uncontrolled mode.",
+          "disabled": "Disable the trigger and hide the popup.",
+          "trigger": "Defaults to click. hover / focus / manual are also supported.",
+          "placement": "Inherits Popover's 12 placements.",
+          "modifier": "Outer layout modifier for the trigger."
+        },
+        "popoverProps": {
+          "showArrow": "Whether to show the arrow. overlap=true hides it automatically.",
+          "overlap": "Make the popup overlap the trigger.",
+          "flip": "Whether to flip to the opposite placement when space is insufficient.",
+          "animated": "Whether to enable Popover's fade + scale animation.",
+          "delay": "Open delay and close delay for hover trigger.",
+          "keepAlive": "Whether hovering the popup keeps it visible in hover trigger mode.",
+          "width": "Popup size constraints. widthMode=Trigger follows the trigger width.",
+          "contentPadding": "Overrides Popover's default content padding.",
+          "scrollable": "Use NativeScrollbar for the popup content.",
+          "manual": "When both are set, x/y use window pixel coordinates for manual positioning."
+        },
+        "buttonProps": {
+          "type": "The positive button defaults to Primary, while the negative button defaults to null.",
+          "tone": "Button tone. Usually use either tone or type.",
+          "level": "Button level: Solid / Secondary / Tertiary / Quaternary / Ghost / Text.",
+          "shortcuts": "Compatibility shortcuts for Button level.",
+          "state": "Disabled and loading state.",
+          "style": "Button border and strong text overrides.",
+          "others": "Use the action slot to replace the whole action area for advanced Button capabilities."
+        },
+        "usage": {
+          "onPositiveClick": "Callback after clicking positive. Only returning false keeps it open; every other value closes it.",
+          "onNegativeClick": "Callback after clicking negative. Only returning false keeps it open; every other value closes it.",
+          "async": "Matches Naive Promise semantics. The suspend callback decides whether to close after it completes.",
+          "onUpdateShow": "Show-state update callback, corresponding to on-update:show.",
+          "onClickOutside": "Triggered when clicking outside. Click trigger closes on outside click by default.",
+          "triggerSlot": "Trigger content, corresponding to Naive trigger slot.",
+          "defaultSlot": "Popconfirm body content, corresponding to the default slot.",
+          "iconSlot": "Custom icon, corresponding to the icon slot.",
+          "actionSlot": "Custom action area. When provided, default positive/negative buttons are not rendered.",
+          "controller": "Reuses Popover controller. setShow updates uncontrolled internal state; syncPosition refreshes positioning.",
+          "tokens": "Overrides font size, icon size/color, icon spacing and action spacing. Popup shell styling is controlled by popover tokens.",
+          "dom": "Naive DOM-only class/style/to/z-index props are expressed with Compose modifier, Popup placement and theme overrides."
         }
       }
     },

@@ -16,11 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.layout.onSizeChanged
@@ -36,8 +38,10 @@ import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.skia.*
 import xyz.labmem.nativeui.theme.NativePopoverTokens
 import xyz.labmem.nativeui.theme.NativeThemeDefaults
+import kotlin.math.roundToInt
 import kotlin.ranges.coerceAtLeast
 
 enum class NativePopoverPlacement {
@@ -100,8 +104,12 @@ private const val NativePopoverHiddenScale = 0.85f
 private const val NativePopoverArrowSquareFactor = 1.4142135f
 private val NativePopoverDefaultMaxWidth = 480.dp
 private val NativePopoverDefaultScrollableMaxHeight = 240.dp
-private val NativePopoverPanelElevation = 12.dp
-private val NativePopoverShadowInset = 14.dp
+private val NativePopoverShadowInset = 42.dp
+private val NativePopoverShadowLayers = listOf(
+    NativePopoverShadowLayer(offsetY = 3.dp, blurRadius = 6.dp, spread = (-4).dp, alphaFactor = 0.16f),
+    NativePopoverShadowLayer(offsetY = 6.dp, blurRadius = 16.dp, spread = 0.dp, alphaFactor = 0.10f),
+    NativePopoverShadowLayer(offsetY = 9.dp, blurRadius = 28.dp, spread = 8.dp, alphaFactor = 0.07f),
+)
 
 @Composable
 fun NativePopover(
@@ -515,12 +523,9 @@ private fun NativePopoverBody(
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(tokens.borderRadius)
-    val shadowModifier = Modifier.shadow(
-        elevation = NativePopoverPanelElevation,
-        shape = if (raw) RectangleShape else shape,
-        ambientColor = tokens.boxShadow,
-        spotColor = tokens.boxShadow,
-        clip = false,
+    val shadowModifier = Modifier.nativePopoverBoxShadow(
+        radius = if (raw) 0.dp else tokens.borderRadius,
+        color = tokens.boxShadow,
     )
     val hasHeaderOrFooter = header != null || footer != null
     val fillSlotWidth = width != null || minWidth != null
@@ -643,6 +648,91 @@ private fun NativePopoverSection(
 
 private fun NativePopoverTokens.defaultPadding(): PaddingValues {
     return PaddingValues(horizontal = paddingHorizontal, vertical = paddingVertical)
+}
+
+private data class NativePopoverShadowLayer(
+    val offsetY: Dp,
+    val blurRadius: Dp,
+    val spread: Dp,
+    val alphaFactor: Float,
+)
+
+private data class NativePopoverCachedShadowLayer(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+    val radius: Float,
+    val color: Int,
+    val maskFilter: MaskFilter,
+)
+
+private fun Modifier.nativePopoverBoxShadow(
+    radius: Dp,
+    color: Color,
+): Modifier = drawWithCache {
+    val radiusPx = radius.toPx()
+    val cachedLayers = if (color.alpha <= 0f || size.width <= 0f || size.height <= 0f) {
+        emptyList()
+    } else {
+        NativePopoverShadowLayers.mapNotNull { layer ->
+            val spreadPx = layer.spread.toPx()
+            val shadowWidth = size.width + spreadPx * 2f
+            val shadowHeight = size.height + spreadPx * 2f
+            if (shadowWidth <= 0f || shadowHeight <= 0f) {
+                null
+            } else {
+                NativePopoverCachedShadowLayer(
+                    left = -spreadPx,
+                    top = layer.offsetY.toPx() - spreadPx,
+                    width = shadowWidth,
+                    height = shadowHeight,
+                    radius = (radiusPx + spreadPx).coerceAtLeast(0f),
+                    color = color
+                        .copy(alpha = color.alpha * layer.alphaFactor)
+                        .toNativePopoverSkiaColor(),
+                    maskFilter = MaskFilter.makeBlur(
+                        FilterBlurMode.NORMAL,
+                        MaskFilter.convertRadiusToSigma(layer.blurRadius.toPx().coerceAtLeast(0.5f)),
+                    ),
+                )
+            }
+        }
+    }
+    onDrawBehind {
+        if (cachedLayers.isEmpty()) return@onDrawBehind
+        drawIntoCanvas { canvas ->
+            Paint().use { paint ->
+                paint.mode = PaintMode.FILL
+                paint.isAntiAlias = true
+                cachedLayers.forEach { layer ->
+                    paint.color = layer.color
+                    paint.maskFilter = layer.maskFilter
+                    canvas.skiaCanvas.drawRRect(
+                        RRect.makeXYWH(
+                            layer.left,
+                            layer.top,
+                            layer.width,
+                            layer.height,
+                            layer.radius,
+                        ),
+                        paint,
+                    )
+                }
+                paint.maskFilter = null
+            }
+        }
+    }
+}
+
+private fun Color.toNativePopoverSkiaColor(): Int {
+    fun Float.channelToByte(): Int = (coerceIn(0f, 1f) * 255f).roundToInt().coerceIn(0, 255)
+    return org.jetbrains.skia.Color.makeARGB(
+        alpha.channelToByte(),
+        red.channelToByte(),
+        green.channelToByte(),
+        blue.channelToByte(),
+    )
 }
 
 @Composable

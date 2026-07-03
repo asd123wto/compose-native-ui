@@ -116,6 +116,10 @@
   "backTop": {
     "label": "Back to top"
   },
+  "popconfirm": {
+    "positiveText": "Confirm",
+    "negativeText": "Cancel"
+  },
   "carousel": {
     "dots": "Carousel dots",
     "page": "Carousel page {index}"

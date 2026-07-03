@@ -451,6 +451,16 @@ data class NativePopoverTokens(
 )
 
 @Immutable
+data class NativePopconfirmTokens(
+    val fontSize: TextUnit,
+    val iconSize: Dp,
+    val iconColor: Color,
+    val iconMarginEnd: Dp,
+    val actionMarginTop: Dp,
+    val actionButtonGap: Dp,
+)
+
+@Immutable
 data class NativeSplitTokens(
     val resizeTriggerColor: Color,
     val resizeTriggerColorHover: Color,
@@ -1278,6 +1288,7 @@ data class NativeSemanticTokens(
     val modal: NativeModalTokens,
     val drawer: NativeDrawerTokens,
     val popover: NativePopoverTokens,
+    val popconfirm: NativePopconfirmTokens,
     val split: NativeSplitTokens,
     val tree: NativeTreeTokens,
     val transfer: NativeTransferTokens,

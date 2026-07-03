@@ -116,6 +116,10 @@
   "backTop": {
     "label": "回到顶部"
   },
+  "popconfirm": {
+    "positiveText": "确认",
+    "negativeText": "取消"
+  },
   "carousel": {
     "dots": "轮播图指示点",
     "page": "轮播图第 {index} 页"

@@ -107,6 +107,7 @@ private const val PAGE_NOTIFICATION = "notification"
 private const val PAGE_DIALOG = "dialog"
 private const val PAGE_DRAWER = "drawer"
 private const val PAGE_MODAL = "modal"
+private const val PAGE_POPCONFIRM = "popconfirm"
 private const val PAGE_POPOVER = "popover"
 private const val PAGE_POPSELECT = "popselect"
 private const val PAGE_PROGRESS = "progress"
@@ -216,7 +217,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-feedback",
-        label = "反馈组件(17)",
+        label = "反馈组件(18)",
         children = listOf(
             sidebarMenuItem(PAGE_ALERT, "警告 Alert"),
             sidebarMenuItem(PAGE_BADGE, "标记 Badge"),
@@ -226,7 +227,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_MESSAGE, "消息 Message"),
             sidebarMenuItem(PAGE_MODAL, "模态框 Modal"),
             sidebarMenuItem(PAGE_NOTIFICATION, "通知 Notification"),
-            sidebarMenuItem("popconfirm", "弹出确认 Popconfirm", available = false),
+            sidebarMenuItem(PAGE_POPCONFIRM, "弹出确认 Popconfirm"),
             sidebarMenuItem(PAGE_POPOVER, "弹出信息 Popover"),
             sidebarMenuItem(PAGE_POPSELECT, "弹出选择 Popselect"),
             sidebarMenuItem(PAGE_PROGRESS, "进度 Progress"),
@@ -1130,6 +1131,7 @@ private fun RenderDocPage(
             PAGE_DIALOG -> DialogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_DRAWER -> DrawerPageAdvanced()
             PAGE_MODAL -> ModalPageAdvanced()
+            PAGE_POPCONFIRM -> PopconfirmPageAdvanced(onPushMessage = onPushMessage)
             PAGE_POPOVER -> PopoverPageAdvanced(onPushMessage = onPushMessage)
             PAGE_POPSELECT -> PopselectPageAdvanced()
             PAGE_PROGRESS -> ProgressPageAdvanced()

@@ -287,7 +287,7 @@
         "input": "数据录入组件(21)",
         "display": "数据展示组件(21)",
         "navigation": "导航组件(9)",
-        "feedback": "反馈组件(17)",
+        "feedback": "反馈组件(18)",
         "layout": "布局组件(5)",
         "utility": "工具组件(4)",
         "config": "配置组件(3)"
@@ -2812,7 +2812,7 @@
         "general": "通用：Avatar / Button / Divider / Dropdown / Icon / Typography",
         "input": "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
         "navigation": "导航：Menu / Tabs",
-        "feedback": "反馈：Alert / Badge / Dialog / Drawer / Message / Notification / Spin",
+        "feedback": "反馈：Alert / Badge / Dialog / Drawer / Message / Modal / Notification / Popconfirm / Spin",
         "layout": "布局：Flex / Grid / Layout / Space / Split",
         "display": "数据展示：Tree"
       },
@@ -7552,6 +7552,127 @@
           "to": "Compose 无 DOM selector；把 Drawer 放进目标 Box，并使用 mount = Parent。",
           "hiddenMask": "为避免透明窗口拦截底层页面，隐藏遮罩时只挂载面板区域，不提供全局 clickoutside。",
           "nativeScrollbar": "DrawerContent 的 nativeScrollbar=false 使用 NativeScrollbar；true 使用 Compose 原生滚动。"
+        }
+      }
+    },
+    "popconfirm": {
+      "section": {
+        "demos": "演示"
+      },
+      "demos": {
+        "basic": {
+          "title": "基础用法",
+          "description": ""
+        },
+        "customAction": {
+          "title": "自定义操作",
+          "description": "action slot 会完全替换默认按钮区。"
+        },
+        "customIcon": {
+          "title": "自定义图标",
+          "description": "icon slot 替换默认 warning 图标。"
+        },
+        "event": {
+          "title": "事件",
+          "description": "positive-click 和 negative-click 返回 false 时保持弹层打开。"
+        },
+        "noIcon": {
+          "title": "没有图标",
+          "description": "showIcon = false 时只显示确认内容和操作区。"
+        },
+        "actions": {
+          "title": "操作",
+          "description": "positiveText / negativeText 为 null 时隐藏对应默认按钮。"
+        },
+        "async": {
+          "title": "异步确认",
+          "description": "suspend 回调结束后再决定是否关闭。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.popconfirm 覆盖图标和间距，Popover 外壳仍走 popover token。"
+        }
+      },
+      "samples": {
+        "stonerQuote": "一切都将一去杳然，任何人都无法将其捕获。",
+        "elephant": "譬如，我或许可以就大象本身写一点什么，但对象的驯化却不知从何写起。",
+        "bilibili": "我看 B 站的时候，听说有些游戏冲钱也是找罪受。",
+        "payToWin": "不充钱怎么变强？",
+        "justSo": "就是这样",
+        "yes": "是的",
+        "no": "并不",
+        "quote": "引用",
+        "maybe": "或许吧",
+        "oh": "噢!",
+        "quitGame": "退出游戏",
+        "noIcon": "没图标",
+        "onlyPositive": "只有确定",
+        "onlyNegative": "只有取消",
+        "nothing": "什么也没有",
+        "customAction": "自定义 action",
+        "keepOpen": "确定回调返回 false，保持弹层打开",
+        "asyncButton": "异步确认",
+        "asyncConfirm": "异步确认",
+        "asyncContent": "确认后会等待一小会儿再关闭。",
+        "asyncDone": "异步确认完成",
+        "themeButton": "主题覆盖",
+        "themeContent": "Popconfirm 面板 token 和 Popover 外壳 token 会一起生效。"
+      },
+      "apiSections": {
+        "props": "Popconfirm Props",
+        "popoverProps": "Popover Props",
+        "buttonProps": "Button Props",
+        "usage": "Events / Slots / Methods"
+      },
+      "api": {
+        "props": {
+          "text": "字符串便利用法；复杂内容使用 popconfirm slot。",
+          "positiveText": "确定按钮文字；null 时隐藏确定按钮。",
+          "negativeText": "取消按钮文字；null 时隐藏取消按钮。",
+          "showIcon": "是否显示默认 warning 图标。",
+          "positiveButtonProps": "确定按钮属性，对应 Naive positive-button-props 的 Compose 映射。",
+          "negativeButtonProps": "取消按钮属性，对应 Naive negative-button-props 的 Compose 映射。",
+          "show": "受控显示状态；null 时由 Popover 内部管理。",
+          "defaultShow": "非受控模式下的初始显示状态。",
+          "disabled": "禁用触发器并隐藏弹层。",
+          "trigger": "默认 click；也可使用 hover / focus / manual。",
+          "placement": "继承 Popover 的 12 个方向。",
+          "modifier": "触发器外层布局修饰符。"
+        },
+        "popoverProps": {
+          "showArrow": "是否显示箭头；overlap=true 时自动隐藏。",
+          "overlap": "弹层覆盖触发元素。",
+          "flip": "空间不足时是否翻转到相反方向。",
+          "animated": "是否启用 Popover fade + scale 动画。",
+          "delay": "hover 触发的打开延迟和离开关闭延迟。",
+          "keepAlive": "hover 模式下鼠标移入弹层是否保持显示。",
+          "width": "弹层尺寸约束；widthMode=Trigger 时跟随触发元素宽度。",
+          "contentPadding": "覆盖 Popover 默认内容 padding。",
+          "scrollable": "内容使用 NativeScrollbar 滚动。",
+          "manual": "同时设置时使用窗口像素坐标手动定位。"
+        },
+        "buttonProps": {
+          "type": "确定按钮默认 Primary，取消按钮默认 null。",
+          "tone": "按钮色调；通常和 type 二选一使用。",
+          "level": "按钮层级：Solid / Secondary / Tertiary / Quaternary / Ghost / Text。",
+          "shortcuts": "Button level 的兼容快捷入口。",
+          "state": "按钮禁用和加载状态。",
+          "style": "按钮边框和字重覆盖。",
+          "others": "未暴露的复杂按钮能力可通过 action slot 自定义整个操作区。"
+        },
+        "usage": {
+          "onPositiveClick": "点击确定后的回调；只有返回 false 时保持弹层打开，其它返回值都会关闭。",
+          "onNegativeClick": "点击取消后的回调；只有返回 false 时保持弹层打开，其它返回值都会关闭。",
+          "async": "对应 Naive Promise 语义；挂起结束后再决定是否关闭。",
+          "onUpdateShow": "显示状态变化回调，对应 on-update:show。",
+          "onClickOutside": "点击外部时触发；Click trigger 默认点击外部关闭。",
+          "triggerSlot": "触发内容，对应 Naive trigger slot。",
+          "defaultSlot": "弹出确认的主体内容，对应 default slot。",
+          "iconSlot": "自定义图标，对应 icon slot。",
+          "actionSlot": "自定义操作区；提供后不会渲染默认 positive/negative 按钮。",
+          "controller": "复用 Popover controller；setShow 更新非受控内部状态，syncPosition 触发定位刷新。",
+          "tokens": "可覆盖字号、图标尺寸/颜色、图标间距和 action 间距；弹层外观由 popover token 控制。",
+          "dom": "Naive 的 class/style/to/z-index 等 DOM 能力由 Compose modifier、Popup 放置和主题覆盖替代。"
         }
       }
     },

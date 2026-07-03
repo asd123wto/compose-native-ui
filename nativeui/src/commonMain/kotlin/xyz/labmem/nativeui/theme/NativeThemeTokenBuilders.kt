@@ -717,7 +717,7 @@ internal fun buildPopoverTokens(palette: NativePalette): NativePopoverTokens {
         color = if (palette.isDark) Color(0xFF48484E) else Color(0xFFFFFFFF),
         textColor = palette.textMuted,
         dividerColor = if (palette.isDark) Color(0x2BFFFFFF) else Color(0xFFEFEFF5),
-        boxShadow = Color.Black.copy(alpha = if (palette.isDark) 0.56f else 0.34f),
+        boxShadow = Color.Black,
         borderRadius = 3.dp,
         fontSize = 14.sp,
         paddingHorizontal = 14.dp,
@@ -727,6 +727,17 @@ internal fun buildPopoverTokens(palette: NativePalette): NativePopoverTokens {
         arrowHeight = 6.dp,
         arrowOffset = 10.dp,
         arrowOffsetVertical = 10.dp,
+    )
+}
+
+internal fun buildPopconfirmTokens(palette: NativePalette): NativePopconfirmTokens {
+    return NativePopconfirmTokens(
+        fontSize = 14.sp,
+        iconSize = 22.dp,
+        iconColor = palette.warning,
+        iconMarginEnd = 8.dp,
+        actionMarginTop = 8.dp,
+        actionButtonGap = 8.dp,
     )
 }
 
@@ -1707,6 +1718,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         modal = buildModalTokens(palette),
         drawer = buildDrawerTokens(palette),
         popover = buildPopoverTokens(palette),
+        popconfirm = buildPopconfirmTokens(palette),
         split = buildSplitTokens(palette),
         tree = buildTreeTokens(palette),
         transfer = buildTransferTokens(palette),
