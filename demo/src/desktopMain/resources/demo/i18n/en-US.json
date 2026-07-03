@@ -5863,6 +5863,10 @@
         "title": "Gradient Text",
         "subtitle": "It may look useless, and it mostly is."
       },
+      "highlight": {
+        "title": "Highlight",
+        "subtitle": "If you've used a search engine, you should know what it is."
+      },
       "page-header": {
         "title": "PageHeader",
         "subtitle": "You may not need it often, because many designs rewrite the simple thing on top."
@@ -7694,6 +7698,79 @@
         "slotPrefix": "Composed",
         "slotHighlight": "Content",
         "slotDescription": "The Text inside the slot controls wrapping, weight and layout."
+      }
+    },
+    "highlight": {
+      "section": {
+        "demos": "Demos"
+      },
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "style": {
+          "title": "Style",
+          "description": "Change the style to make the highlight more striking."
+        },
+        "caseSensitive": {
+          "title": "Case Sensitive",
+          "description": "By default, highlighting is not case-sensitive. You can enable case-sensitive mode with caseSensitive."
+        },
+        "component": {
+          "title": "Highlight Tag",
+          "description": "highlightTag keeps Naive's tag semantics; in Compose, highlightStyle controls the visuals."
+        },
+        "regex": {
+          "title": "Regex Matching",
+          "description": "When autoEscape is false, patterns are treated as regular expressions."
+        },
+        "theme": {
+          "title": "Theme Overrides",
+          "description": "Override the default mark color with NativeComponentThemeOverrides.highlight."
+        }
+      },
+      "apiSections": {
+        "props": "NativeHighlight Props",
+        "usage": "Matching / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "Text to render. null is treated as an empty string.",
+          "patterns": "Text fragments to highlight. By default they are escaped as literals and joined into a global regex.",
+          "autoEscape": "Whether to escape patterns automatically. When false, patterns are matched as regular expressions; invalid regex falls back to plain text.",
+          "caseSensitive": "Whether matching is case-sensitive. The default matches Naive UI and is case-insensitive.",
+          "highlightStyle": "Style for highlighted fragments. background is drawn as a continuous rectangle; text color, weight, underline and similar fields are applied through SpanStyle.",
+          "highlightTag": "Naive highlight-tag compatibility semantic. Compose has no DOM tag, so use highlightStyle for visuals.",
+          "highlightClass": "Naive highlight-class compatibility semantic. Compose has no CSS class, so use highlightStyle or theme overrides.",
+          "selectable": "Whether the component enables text selection internally. An outer SelectionContainer can still control selection for a whole document.",
+          "style": "Text style passed to the underlying Text.",
+          "softWrap": "Whether text wraps automatically.",
+          "overflow": "Text overflow behavior.",
+          "maxLines": "Maximum line count.",
+          "modifier": "Outer layout modifier."
+        },
+        "usage": {
+          "matching": "Matches Naive splitAndMarkByRegex: split in match order and apply mark style to matched fragments.",
+          "regex": "Use for regular expression matching. Capturing groups affect the regex only; rendering uses the full match.",
+          "emptyPattern": "Empty patterns have no visible highlight meaning, so Compose ignores them to avoid many zero-width fragments.",
+          "tokens": "Override the default mark background and text colors.",
+          "selection": "Compose text selection is a container capability. Document pages can enable it globally; selectable is useful when using Highlight alone.",
+          "dom": "Naive HTML tags and CSS classes have no Compose equivalent. These props are retained for semantics and migration.",
+          "cssStyle": "Naive supports arbitrary CSS. Compose uses SpanStyle plus continuous background rectangles, and cannot exactly reproduce padding, border-radius, display and other box-model styles per word.",
+          "events": "Highlight has no event callbacks.",
+          "methods": "Highlight has no imperative methods or controller."
+        }
+      },
+      "samples": {
+        "basicText": "Naive UI is a Vue3 component library, it is relatively complete, tunable themes, written in TypeScript, fast.",
+        "fastPattern": "fast",
+        "typescriptText": "Naive UI is written in full TypeScript and works seamlessly with your TypeScript projects",
+        "regexText": "Native UI 2.40.0: issue #1234, PR #5678",
+        "themeText": "Highlight can keep one theme across docs, search results and filter summaries.",
+        "themePattern": "theme",
+        "selectionText": "This text is selectable by default; set selectable = false inside complex interactions.",
+        "selectablePattern": "select"
       }
     },
     "pageHeader": {

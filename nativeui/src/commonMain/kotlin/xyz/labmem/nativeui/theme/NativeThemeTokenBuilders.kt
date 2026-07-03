@@ -890,6 +890,20 @@ internal fun buildGradientTextTokens(palette: NativePalette): NativeGradientText
     )
 }
 
+internal fun buildHighlightTokens(palette: NativePalette): NativeHighlightTokens {
+    return if (palette.isDark) {
+        NativeHighlightTokens(
+            markColor = Color(0xFFFFD666),
+            markTextColor = Color(0xFF1F1F1F),
+        )
+    } else {
+        NativeHighlightTokens(
+            markColor = Color(0xFFFFFF00),
+            markTextColor = Color(0xFF1F1F1F),
+        )
+    }
+}
+
 internal fun buildPageHeaderTokens(palette: NativePalette): NativePageHeaderTokens {
     return NativePageHeaderTokens(
         textColor = palette.text,
@@ -1728,6 +1742,7 @@ internal fun buildSemanticTokens(palette: NativePalette): NativeSemanticTokens {
         skeleton = buildSkeletonTokens(palette),
         carousel = buildCarouselTokens(palette),
         gradientText = buildGradientTextTokens(palette),
+        highlight = buildHighlightTokens(palette),
         pageHeader = buildPageHeaderTokens(palette),
         watermark = buildWatermarkTokens(palette),
         backTop = buildBackTopTokens(palette),

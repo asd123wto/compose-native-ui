@@ -583,6 +583,12 @@ data class NativeGradientTextTokens(
 )
 
 @Immutable
+data class NativeHighlightTokens(
+    val markColor: Color,
+    val markTextColor: Color,
+)
+
+@Immutable
 data class NativePageHeaderTokens(
     val textColor: Color,
     val titleTextColor: Color,
@@ -1298,6 +1304,7 @@ data class NativeSemanticTokens(
     val skeleton: NativeSkeletonTokens,
     val carousel: NativeCarouselTokens,
     val gradientText: NativeGradientTextTokens,
+    val highlight: NativeHighlightTokens,
     val pageHeader: NativePageHeaderTokens,
     val watermark: NativeWatermarkTokens,
     val backTop: NativeBackTopTokens,

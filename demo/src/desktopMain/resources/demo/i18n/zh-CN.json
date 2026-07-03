@@ -1875,6 +1875,10 @@
         "title": "渐变文字 Gradient Text",
         "subtitle": "这个东西看起来没啥用，实际上确实没啥用。"
       },
+      "highlight": {
+        "title": "高亮文本 Highlight",
+        "subtitle": "用过搜索引擎的都知道这个是做什么的。"
+      },
       "page-header": {
         "title": "页头 PageHeader",
         "subtitle": "我感觉你很可能用不上这个组件，因为根据你拿到的设计稿很可能是重写一个简单。"
@@ -7157,6 +7161,79 @@
         "slotPrefix": "组合",
         "slotHighlight": "内容",
         "slotDescription": "slot 内部 Text 自己决定换行、粗细和布局。"
+      }
+    },
+    "highlight": {
+      "section": {
+        "demos": "演示"
+      },
+      "demos": {
+        "basic": {
+          "title": "基础",
+          "description": ""
+        },
+        "style": {
+          "title": "样式",
+          "description": "换个样式，让高亮更加醒目。"
+        },
+        "caseSensitive": {
+          "title": "区分大小写",
+          "description": "默认不区分大小写，可以通过 caseSensitive 开启区分大小写模式。"
+        },
+        "component": {
+          "title": "高亮标签",
+          "description": "highlightTag 保留 Naive 的标签语义；Compose 中视觉由 highlightStyle 控制。"
+        },
+        "regex": {
+          "title": "正则匹配",
+          "description": "autoEscape = false 时 patterns 会按正则表达式处理。"
+        },
+        "theme": {
+          "title": "主题覆盖",
+          "description": "通过 NativeComponentThemeOverrides.highlight 覆盖默认 mark 色。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeHighlight Props",
+        "usage": "Matching / Theme / Differences"
+      },
+      "api": {
+        "props": {
+          "text": "需要渲染的文本；null 会按空字符串处理。",
+          "patterns": "需要高亮的内容；默认会按字面量转义后组合成全局正则。",
+          "autoEscape": "是否自动转义 patterns。设为 false 时按正则表达式匹配；非法正则会降级为普通文本。",
+          "caseSensitive": "是否区分大小写；默认和 Naive UI 一样不区分大小写。",
+          "highlightStyle": "高亮片段样式；background 会绘制为连续矩形，文字色、字重、下划线等字段按 SpanStyle 应用。",
+          "highlightTag": "Naive highlight-tag 兼容语义；Compose 没有 DOM 标签，视觉请使用 highlightStyle。",
+          "highlightClass": "Naive highlight-class 兼容语义；Compose 没有 CSS class，视觉请使用 highlightStyle 或主题覆盖。",
+          "selectable": "是否在组件内部启用文本选择；外层 SelectionContainer 仍可统一控制文档选中能力。",
+          "style": "传给底层 Text 的文本样式。",
+          "softWrap": "是否自动换行。",
+          "overflow": "文本溢出策略。",
+          "maxLines": "最大行数。",
+          "modifier": "外层布局修饰符。"
+        },
+        "usage": {
+          "matching": "对齐 Naive splitAndMarkByRegex：按匹配顺序切片，命中片段应用 mark 样式。",
+          "regex": "用于正则匹配；捕获组只影响正则本身，渲染时使用完整 match。",
+          "emptyPattern": "空 pattern 无可见高亮意义，Compose 侧会忽略，避免零宽匹配产生大量空片段。",
+          "tokens": "覆盖默认 mark 背景色和文字色。",
+          "selection": "Compose 文本选择是容器能力；文档页可统一开启，组件内 selectable 适合单独使用 Highlight。",
+          "dom": "Naive 的 HTML 标签和 CSS class 没有 Compose 等价物；参数仅保留语义和迁移便利。",
+          "cssStyle": "Naive 支持任意 CSS；Compose 侧用 SpanStyle 和连续背景矩形表达，无法逐字复刻 padding、border-radius、display 等盒模型样式。",
+          "events": "Highlight 没有事件回调。",
+          "methods": "Highlight 没有命令式方法或 controller。"
+        }
+      },
+      "samples": {
+        "basicText": "Naive UI 是一个 Vue3 的组件库，它比较完整，主题可调，用 TypeScript 写的，快。",
+        "fastPattern": "快",
+        "typescriptText": "Naive UI 全量使用 TypeScript 编写，和你的 TypeScript 项目无缝衔接",
+        "regexText": "Native UI 2.40.0: issue #1234, PR #5678",
+        "themeText": "Highlight 可以在文档、搜索结果和筛选摘要里保持同一套主题。",
+        "themePattern": "主题",
+        "selectionText": "这段文本默认可以选择；嵌入复杂交互时可设置 selectable = false。",
+        "selectablePattern": "选择"
       }
     },
     "pageHeader": {

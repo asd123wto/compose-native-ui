@@ -79,6 +79,7 @@ private const val PAGE_LIST = "list"
 private const val PAGE_CALENDAR = "calendar"
 private const val PAGE_CODE = "code"
 private const val PAGE_DATA_TABLE = "data-table"
+private const val PAGE_HIGHLIGHT = "highlight"
 private const val PAGE_TABLE = "table"
 private const val PAGE_LOG = "log"
 private const val PAGE_QR_CODE = "qr-code"
@@ -196,7 +197,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_TIMELINE, "时间线 Timeline"),
             sidebarMenuItem(PAGE_TREE, "树 Tree"),
             sidebarMenuItem("infinite-scroll", "无限滚动 Infinite Scroll", available = false),
-            sidebarMenuItem("highlight", "高亮文本 Highlight", available = false),
+            sidebarMenuItem(PAGE_HIGHLIGHT, "高亮文本 Highlight"),
             sidebarMenuItem("heatmap", "热力图 Heatmap", available = false),
         ),
     ),
@@ -1092,6 +1093,7 @@ private fun RenderDocPage(
             PAGE_CALENDAR -> CalendarPageAdvanced(onPushMessage = onPushMessage)
             PAGE_CODE -> CodePageAdvanced()
             PAGE_DATA_TABLE -> DataTablePageAdvanced(onPushMessage = onPushMessage)
+            PAGE_HIGHLIGHT -> HighlightPageAdvanced()
             PAGE_TABLE -> TablePageAdvanced()
             PAGE_LOG -> LogPageAdvanced(onPushMessage = onPushMessage)
             PAGE_QR_CODE -> QRCodePageAdvanced(onPushMessage = onPushMessage)
