@@ -79,6 +79,7 @@ private const val PAGE_LIST = "list"
 private const val PAGE_CALENDAR = "calendar"
 private const val PAGE_CODE = "code"
 private const val PAGE_DATA_TABLE = "data-table"
+private const val PAGE_INFINITE_SCROLL = "infinite-scroll"
 private const val PAGE_HIGHLIGHT = "highlight"
 private const val PAGE_HEATMAP = "heatmap"
 private const val PAGE_TABLE = "table"
@@ -197,7 +198,7 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
             sidebarMenuItem(PAGE_TIME, "时间 Time"),
             sidebarMenuItem(PAGE_TIMELINE, "时间线 Timeline"),
             sidebarMenuItem(PAGE_TREE, "树 Tree"),
-            sidebarMenuItem("infinite-scroll", "无限滚动 Infinite Scroll", available = false),
+            sidebarMenuItem(PAGE_INFINITE_SCROLL, "无限滚动 Infinite Scroll"),
             sidebarMenuItem(PAGE_HIGHLIGHT, "高亮文本 Highlight"),
             sidebarMenuItem(PAGE_HEATMAP, "热力图 Heatmap"),
         ),
@@ -1094,6 +1095,7 @@ private fun RenderDocPage(
             PAGE_CALENDAR -> CalendarPageAdvanced(onPushMessage = onPushMessage)
             PAGE_CODE -> CodePageAdvanced()
             PAGE_DATA_TABLE -> DataTablePageAdvanced(onPushMessage = onPushMessage)
+            PAGE_INFINITE_SCROLL -> InfiniteScrollPageAdvanced()
             PAGE_HIGHLIGHT -> HighlightPageAdvanced()
             PAGE_HEATMAP -> HeatmapPageAdvanced()
             PAGE_TABLE -> TablePageAdvanced()

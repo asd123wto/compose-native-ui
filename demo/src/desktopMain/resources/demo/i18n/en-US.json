@@ -5867,6 +5867,10 @@
         "title": "Highlight",
         "subtitle": "If you've used a search engine, you should know what it is."
       },
+      "infinite-scroll": {
+        "title": "Infinite Scroll",
+        "subtitle": "Scroll, scroll, scroll, scroll..."
+      },
       "page-header": {
         "title": "PageHeader",
         "subtitle": "You may not need it often, because many designs rewrite the simple thing on top."
@@ -7903,6 +7907,78 @@
       "page": {
         "title": "Heatmap",
         "subtitle": "Digital workers have their own wall to paint."
+      }
+    },
+    "infiniteScroll": {
+      "section": {
+        "demos": "Demos"
+      },
+      "demos": {
+        "basic": {
+          "title": "Basic",
+          "description": ""
+        },
+        "chat": {
+          "title": "A bit complex example",
+          "description": ""
+        },
+        "lazy": {
+          "title": "LazyList Extension",
+          "description": "Attach only the trigger to an existing LazyListState instead of wrapping another scroll container."
+        }
+      },
+      "apiSections": {
+        "props": "NativeInfiniteScroll Props",
+        "trigger": "Trigger APIs",
+        "usage": "Triggers / Methods / Differences"
+      },
+      "api": {
+        "props": {
+          "modifier": "Outer layout modifier. Usually set a fixed height.",
+          "state": "Scroll state for the internal NativeScrollbar; it can also be used for imperative scrolling.",
+          "distance": "Bottom distance threshold that triggers loading. Compose uses Dp and converts it to pixels with the current Density.",
+          "trigger": "Scrollbar visibility trigger, matching the main semantics of scrollbar-props.trigger.",
+          "xScrollable": "Whether to enable horizontal scrolling on the internal NativeScrollbar, matching horizontal scrollbar-props scenarios.",
+          "scrollbarSize": "Scrollbar size. When unset, it reads the Scrollbar theme token.",
+          "xPlacement": "Horizontal scrollbar placement.",
+          "yPlacement": "Vertical scrollbar placement.",
+          "contentPadding": "Padding passed to the internal NativeScrollbar content area.",
+          "inverted": "Inverted scrollbar for dark layouts or image backgrounds.",
+          "hasMore": "Whether more data is available. When false, leftover wheel input at the bottom is passed to the outer scroll container.",
+          "content": "Default content slot, corresponding to Naive's default slot."
+        },
+        "events": {
+          "onLoad": "Called when scrolling near the bottom or when a downward wheel event reaches the bottom. The component has an internal loading lock and swallows exceptions like Naive."
+        },
+        "trigger": {
+          "scrollState": "Attach a loading trigger to an existing verticalScroll container.",
+          "lazyListState": "Compose extension: attach a loading trigger to an existing LazyColumn / NativeLazyScrollbar.",
+          "distanceScroll": "Bottom distance threshold for the ScrollState overload.",
+          "distanceLazy": "Remaining item count before the end for the LazyListState overload; this is not Dp.",
+          "hasMore": "Whether more data is available. When false, the trigger stops calling onLoad.",
+          "onLoad": "Loading callback. The trigger has an internal loading lock and swallows exceptions like Naive."
+        },
+        "usage": {
+          "scrollTrigger": "Attach only the loading trigger, useful when you already have verticalScroll + ScrollState.",
+          "lazyTrigger": "Compose extension for NativeLazyScrollbar / LazyColumn. distance means remaining item count before the end.",
+          "stateMethods": "Imperative scrolling comes from the internal Scrollbar state. Infinite Scroll itself has no extra methods.",
+          "scrollbarProps": "Naive forwards an object as Scrollbar props. Compose expands that into trigger, scrollbarSize, yPlacement, contentPadding, inverted and state.",
+          "wheel": "Matches Naive: a downward wheel event checks the bottom even when scrollTop does not change.",
+          "boundary": "Compose extension: in nested scrolling, wheel input reaches the outer page only after hasMore=false and the inner container is already at the bottom.",
+          "triggerBoundary": "Standalone triggers only decide when to load; they do not take over wheel propagation. Prefer NativeInfiniteScroll when inner/outer scroll boundaries matter.",
+          "initial": "The wrapper does not auto-load on first composition. It needs scrolling or downward wheel input, matching Naive's onScroll/onWheel semantics.",
+          "theme": "Infinite Scroll has no independent theme token. Visuals come from NativeScrollbar and the content slot.",
+          "dom": "Naive style/class and arbitrary scrollbarProps DOM abilities are not copied. Use Modifier and explicit Scrollbar parameters instead."
+        }
+      },
+      "samples": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "loading": "Loading...",
+        "noMore": "No More 🤪"
       }
     },
     "pageHeader": {

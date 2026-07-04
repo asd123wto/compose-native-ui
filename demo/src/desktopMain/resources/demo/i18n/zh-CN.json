@@ -1879,6 +1879,10 @@
         "title": "高亮文本 Highlight",
         "subtitle": "用过搜索引擎的都知道这个是做什么的。"
       },
+      "infinite-scroll": {
+        "title": "无限滚动 Infinite Scroll",
+        "subtitle": "滚雪球，滚啊滚，内容越来越多，停不下来。"
+      },
       "page-header": {
         "title": "页头 PageHeader",
         "subtitle": "我感觉你很可能用不上这个组件，因为根据你拿到的设计稿很可能是重写一个简单。"
@@ -7366,6 +7370,78 @@
       "page": {
         "title": "热力图 Heatmap",
         "subtitle": "数字民工有属于自己的墙要刷。"
+      }
+    },
+    "infiniteScroll": {
+      "section": {
+        "demos": "演示"
+      },
+      "demos": {
+        "basic": {
+          "title": "基础",
+          "description": ""
+        },
+        "chat": {
+          "title": "稍微复杂的例子",
+          "description": ""
+        },
+        "lazy": {
+          "title": "LazyList 扩展",
+          "description": "在已有 LazyListState 的列表里只挂触发器，不重新包一层滚动容器。"
+        }
+      },
+      "apiSections": {
+        "props": "NativeInfiniteScroll Props",
+        "trigger": "Trigger APIs",
+        "usage": "Triggers / Methods / Differences"
+      },
+      "api": {
+        "props": {
+          "modifier": "外层布局修饰符；通常设置固定高度。",
+          "state": "内部 NativeScrollbar 的滚动状态，也可用于命令式滚动。",
+          "distance": "触发加载的底部距离阈值；Compose 用 Dp，内部按当前 Density 转成像素。",
+          "trigger": "滚动条显示触发方式，对应 scrollbar-props.trigger 的主要语义。",
+          "xScrollable": "是否启用内部 NativeScrollbar 的横向滚动能力，对应 scrollbar-props 的横向滚动场景。",
+          "scrollbarSize": "滚动条尺寸；未设置时读取 Scrollbar 主题 token。",
+          "xPlacement": "横向滚动条位置。",
+          "yPlacement": "纵向滚动条位置。",
+          "contentPadding": "传给内部 NativeScrollbar 内容区域的 padding。",
+          "inverted": "反色滚动条，用于深色布局或图片背景。",
+          "hasMore": "是否还有更多数据；为 false 时，滚到底部后的剩余滚轮会交给外层滚动容器。",
+          "content": "默认内容 slot，对应 Naive default slot。"
+        },
+        "events": {
+          "onLoad": "滚动接近底部或向下滚轮到达底部时触发；内部有 loading 锁，异常会像 Naive 一样被吞掉。"
+        },
+        "trigger": {
+          "scrollState": "给已有 verticalScroll 容器挂加载触发器。",
+          "lazyListState": "Compose 扩展：给已有 LazyColumn / NativeLazyScrollbar 挂加载触发器。",
+          "distanceScroll": "ScrollState 版本的底部距离阈值。",
+          "distanceLazy": "LazyListState 版本距离末尾剩余 item 数，不是 Dp。",
+          "hasMore": "是否还有更多数据；false 时触发器停止调用 onLoad。",
+          "onLoad": "加载回调；内部有 loading 锁，异常按 Naive 语义吞掉。"
+        },
+        "usage": {
+          "scrollTrigger": "只挂加载触发器，适合已经手写 verticalScroll + ScrollState 的场景。",
+          "lazyTrigger": "Compose 扩展：适合 NativeLazyScrollbar / LazyColumn；distance 表示距离末尾还剩多少个 item。",
+          "stateMethods": "命令式滚动能力来自内部 Scrollbar state；Infinite Scroll 本身没有额外 method。",
+          "scrollbarProps": "Naive 通过对象透传 Scrollbar props；Compose 侧展开为 trigger、scrollbarSize、yPlacement、contentPadding、inverted 和 state。",
+          "wheel": "对齐 Naive：向下滚轮即使 scrollTop 没变化，也会检查是否到达底部。",
+          "boundary": "Compose 扩展：嵌套滚动中，只有 hasMore=false 且已经滚到底部时，滚轮才会传给外层页面。",
+          "triggerBoundary": "独立 Trigger 只负责加载判定，不接管滚轮传递；需要内外滚动边界时优先使用 NativeInfiniteScroll 包装版。",
+          "initial": "包装版不会在首次组合时自动加载；需要滚动或向下滚轮触发，和 Naive 的 onScroll/onWheel 语义一致。",
+          "theme": "Infinite Scroll 没有独立主题 token，视觉来自 NativeScrollbar 和内容 slot。",
+          "dom": "Naive 的 style/class 和任意 scrollbarProps DOM 能力不搬运；使用 Modifier 与明确的 Scrollbar 参数表达。"
+        }
+      },
+      "samples": {
+        "monday": "星期一",
+        "tuesday": "星期二",
+        "wednesday": "星期三",
+        "thursday": "星期四",
+        "friday": "星期五",
+        "loading": "加载中...",
+        "noMore": "没有更多了 🤪"
       }
     },
     "pageHeader": {
