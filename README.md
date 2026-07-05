@@ -1,55 +1,107 @@
 # NativeUI Compose Desktop
 
-一个基于 **Compose Multiplatform Desktop** 的 UI 组件项目，设计样式模仿 [Naive UI](https://www.naiveui.com/)。
+NativeUI 是一个面向 Compose Desktop 的组件库，目标是在桌面端复刻 Naive UI 的组件语义、视觉语言和文档体验。当前组件库版本为 `v0.1`。
 
-## 项目定位
+[English README](README-en.md)
 
-- 本项目当前仅保留 `nativeui` 实现，历史 `JBU` 代码已清理。
-- 目标是提供一套可复用的 Compose Desktop 组件与文档站。
-- 组件风格、交互和 API 设计参考 Naive UI 的理念：
-  - 清晰的状态语义（default / success / warning / error）
-  - 统一的 token 化主题体系（亮色/暗色）
-  - 组件页“示例 + API 表”的文档结构
+## 模块
 
-## 当前能力
+- `nativeui`：组件库主体，包含组件实现、主题 token、默认 i18n 和桌面通用工具。
+- `nativeXIcons`：xicons 资源包，供 demo 与组件示例使用。
+- `nativeTwemoji`：Twemoji 资源包。
+- `demo`：交互式文档应用，包含组件示例、API 表和中英文文案。
 
-- 已实现组件：`Button`、`Input`、`Tabs`、`Message`、`Dialog`
-- 默认字体：`AlibabaPuHuiTi-3-55-RegularL3.ttf`（位于 `src/desktopMain/resources/font`）
-- 项目标识：`nativeui_logo.svg`（位于 `src/desktopMain/resources/svg`）
-- 文档站结构：
-  - 左侧菜单分组
-  - 右侧组件文档页（示例卡片 + API 参数表）
-  - 主题切换（浅色 / 深色 / 跟随系统）
+## 当前状态
 
-## 技术栈
+`v0.1` 在当前 Compose Desktop 范围内已经基本完成。demo 菜单覆盖了本项目选择接入的现代 Naive UI 组件集合。
 
-- Kotlin `2.2.20`
-- Compose Plugin `1.11.0`
-- Compose Multiplatform Desktop
-- Coroutines `1.11.0`
+当前没有独立接入的 Naive 入口：
 
-## 本地运行
+- `Equation`：暂不实现。KaTeX DOM/HTML 的选择、复制和 CSS 兼容语义难以在 Compose Desktop 中等价还原。
+- `config-consumer`：语义并入 Config Provider 与本地配置 API。
+- `legacy-grid`、`legacy-transfer`：属于 Naive 旧兼容入口，不纳入 v0.1 现代组件面。
 
-```bash
-./gradlew.bat run
+组件用法、API 和 Compose 差异说明以 demo 组件页与 Dokka API 文档为准。
+
+## 环境要求
+
+`v0.1.0` 发布物使用以下环境构建并验证：
+
+| 项目 | 版本 |
+| --- | --- |
+| Kotlin | `2.2.20` |
+| Compose Multiplatform | `1.11.0` |
+| JVM / JDK | `21` |
+| Gradle Wrapper | `9.4.1` |
+
+建议下游 Compose Desktop 项目使用不低于上述版本的 Kotlin、Compose Multiplatform 和 JDK。由于 Kotlin Multiplatform artifact 带有 Kotlin metadata，过低的 Kotlin 编译器版本可能无法解析依赖。
+
+## 快速开始
+
+发布到 Maven Central 后，在 Gradle 项目中添加仓库和组件依赖：
+
+```kotlin
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("xyz.labmem.compose:nativeui:0.1.0")
+    implementation("xyz.labmem.compose:nativexicons:0.1.0") // 可选：xicons 资源
+    implementation("xyz.labmem.compose:nativetwemoji:0.1.0") // 可选：Twemoji 资源
+}
 ```
 
-## 构建验证
+在本仓库内开发 demo 或组件时，也可以继续使用 `implementation(project(":nativeui"))`。
 
-```bash
-./gradlew.bat compileKotlinDesktop --rerun-tasks --console plain
+`nativeui`、`nativexicons` 和 `nativetwemoji` 都是独立发布的 Kotlin Multiplatform 坐标。Compose Desktop 项目依赖根坐标即可，Gradle 会自动选择对应的 `*-desktop` 变体。
+
+应用入口建议包一层 `NativeTheme` 或 `NativeConfigProvider`：
+
+```kotlin
+import xyz.labmem.compose.nativeui.components.NativeButton
+import xyz.labmem.compose.nativeui.components.NativeButtonType
+import xyz.labmem.compose.nativeui.theme.NativeTheme
+
+NativeTheme {
+    NativeButton(
+        text = "保存",
+        type = NativeButtonType.Primary,
+        onClick = { /* save */ },
+    )
+}
 ```
 
-## 目录说明
+读取当前组件版本：
+
+```kotlin
+import xyz.labmem.compose.nativeui.core.NativeUiVersion
+
+println(NativeUiVersion.DISPLAY_VERSION) // v0.1
+```
+
+## 文档
+
+启动 demo：
+
+```bash
+bash ./gradlew :demo:run --console plain
+```
+
+生成 `nativeui` 的 Dokka API 文档：
+
+```bash
+bash ./gradlew :nativeui:dokkaGenerate --console plain
+```
+
+HTML 输出位置：
 
 ```text
-src/desktopMain/kotlin/xyz/labmme/nativeui/
-  components/   # 组件实现
-  theme/        # 主题与语义 token
-  demo/         # 文档站与组件示例
-  core/         # 通用类型与规范
+nativeui/build/dokka/html/index.html
 ```
 
-## 声明
+本机生成 Dokka 需要使用 JDK 21。项目编译使用 Gradle/Kotlin 配置的 JVM toolchain，但 Dokka 当前的 Kotlin 分析流程不能解析本机 JDK 25 的版本字符串。
 
-本项目是 **Compose Desktop 版本的 NativeUI 风格实现**，借鉴 Naive UI 的设计思想，不是 Vue Naive UI 的官方移植版。
+## 给 AI 使用的文档
+
+下游项目如果希望让 AI 准确使用 NativeUI，请优先把 [docs/AI_USAGE_GUIDE.md](docs/AI_USAGE_GUIDE.md) 提供给 AI。它是机器可读的上手指南，集中说明了导入方式、主题、状态模式、controller API、弹层/滚动/路由规则和 Compose 与浏览器语义差异。

@@ -1908,7 +1908,7 @@
       "6454fc4f": "File-1-1",
       "6456932d": "You can use `parse` and `format` to custom parsing & display. For example add thousand separator. Usually they should be set together, especially you have a custom `validator` set. Use `parse` and `format` will disable `update-value-on-input`.",
       "64607e66": "Explicit value has priority; when nullreads DynamicTags global default, finally defaults to Medium.",
-      "646a6aff": "Data(21)",
+      "646a6aff": "Data Entry Components(21)",
       "647ff857": "Id notificationcontent, \" -> done\"state.",
       "648f625d": "Customizing countdown",
       "6498d51f": "Project-specific demo copy",
@@ -2351,7 +2351,6 @@
       "8c7d7310": "Expand",
       "8c92ef6d": "Unclosable",
       "8ca6c033": "Update value on close",
-      "8cc94070": "demo.overview.acceptance.title",
       "8ceb47e3": "Before you use highlight, see Note section of the page to make sure you won't miss messages that are important to make it work.",
       "8cf68bb1": "Defaultslotcontent; label.",
       "8d0a7f9b": "You can also use `n-form-item` outside of an `n-form` element.",
@@ -2534,7 +2533,6 @@
       "9fe957e7": "Hideicon",
       "9ff1725e": "Choose whether the element blurs after a selection is made with `blur-after-select`.",
       "9ffc5bcc": "Maximum, textformat.",
-      "a01c29d6": "Data(21)",
       "a02855cf": "Custom row props",
       "a02c0179": "Notification API",
       "a032d49f": "Extension: Scrollbar Mode",
@@ -2632,7 +2630,6 @@
       "a8883386": "Collapse sider",
       "a89449e8": "During the validation, you may not want to validate all items. You can use the second parameter of `form.validate` to control which rules to be applied.",
       "a89646db": "Showloading,",
-      "a89ca692": "Equation",
       "a8c2c797": "You can set different scrollbar trigger. Setting `trigger=\"none\"` will make scrollbar always shown. Setting `trigger=\"hover\"` will make scrollbar shown on mouse hover.",
       "a93982f5": "Inject `dialog` to create a dialog.",
       "a94d4a8e": "Slides per view",
@@ -4261,7 +4258,8 @@
     },
     "app": {
       "title": "NativeUI Docs",
-      "subtitle": "Compose Desktop Component Library"
+      "subtitle": "Compose Desktop Component Library",
+      "version": "Component version: {version}"
     },
     "search": {
       "title": "Search Components",
@@ -4273,9 +4271,9 @@
       "groups": {
         "general": "General Components(15)",
         "input": "Data Entry Components(21)",
-        "display": "Data Display Components(21)",
+        "display": "Data Display Components(20)",
         "navigation": "Navigation Components(9)",
-        "feedback": "Feedback Components(18)",
+        "feedback": "Feedback Components(16)",
         "layout": "Layout Components(5)",
         "utility": "Utility Components(4)",
         "config": "Config Components(3)"
@@ -4324,7 +4322,6 @@
         "data-table": "Data Table",
         "descriptions": "Descriptions",
         "empty": "Empty",
-        "equation": "Equation",
         "image": "Image",
         "list": "List",
         "log": "Log",
@@ -6792,6 +6789,7 @@
       "subtitle": "A summary of the current foundation, connected components and demo conventions. See each component page for demos and API.",
       "foundation": {
         "title": "Foundation",
+        "version": "Current component version: {version}",
         "config": "NativeConfigProvider is the single entry for theme, component defaults and locale.",
         "theme": "palette / metrics / motion / component tokens support global merge and local override.",
         "i18n": "NativeUI built-in copy and demo project copy are loaded as separate bundles; applications can register their own JSON language packs.",
@@ -6805,19 +6803,12 @@
       },
       "scope": {
         "title": "Implemented Scope",
-        "general": "General: Avatar / Button / Divider / Dropdown / Icon / Typography",
-        "input": "Data Entry: Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
-        "navigation": "Navigation: Menu / Tabs",
-        "feedback": "Feedback: Alert / Badge / Dialog / Drawer / Message / Modal / Notification / Popconfirm / Spin",
+        "general": "General: Avatar / Badge / Button / Card / Carousel / Collapse / Divider / Dropdown / Ellipsis / Gradient Text / Icon / PageHeader / Tag / Typography / Watermark / Float Button",
+        "input": "Data Entry: Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker / Transfer / Tree Select / Upload",
+        "navigation": "Navigation: Affix / Anchor / BackTop / Breadcrumb / Loading Bar / Menu / Pagination / Steps / Tabs",
+        "feedback": "Feedback: Alert / Dialog / Drawer / Marquee / Message / Modal / Notification / Popconfirm / Popover / Popselect / Progress / Result / Skeleton / Spin / Tooltip",
         "layout": "Layout: Flex / Grid / Layout / Space / Split",
-        "display": "Data Display: Tree"
-      },
-      "acceptance": {
-        "title": "Acceptance Baseline",
-        "compile": "compileKotlinDesktop must pass.",
-        "demoRun": "The demo host must launch, and copy must refresh immediately after language switching.",
-        "visual": "In light / dark mode, core component hierarchy follows Naive UI as the reference.",
-        "docs": "Implemented component pages keep the Component intro -> Demos -> API structure."
+        "display": "Data Display: Calendar / Code / Countdown / Data Table / Descriptions / Empty / Heatmap / Highlight / Image / Infinite Scroll / List / Log / Number Animation / QR Code / Statistic / Table / Thing / Time / Timeline / Tree / Virtual List"
       }
     },
     "comingSoon": {

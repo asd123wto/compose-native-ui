@@ -48,9 +48,13 @@ kotlin {
     }
 }
 
+compose.resources {
+    packageOfResClass = "xyz.labmem.compose.nativeui.demo.generated.resources"
+}
+
 compose.desktop {
     application {
-        mainClass = "xyz.labmem.demo.MainKt"
+        mainClass = "xyz.labmem.compose.nativeui.demo.MainKt"
 
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)

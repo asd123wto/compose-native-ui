@@ -2,7 +2,20 @@ plugins {
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.dokka)
+    alias(libs.plugins.vanniktechMavenPublish)
 }
+
+group = "xyz.labmem.compose"
+version = "0.1.0"
+
+fun nonBlankGradleProperty(name: String): Boolean =
+    providers.gradleProperty(name).map { it.isNotBlank() }.orElse(false).get()
+
+val hasMavenCentralCredentials = nonBlankGradleProperty("mavenCentralUsername") &&
+    nonBlankGradleProperty("mavenCentralPassword")
+val hasSigningCredentials = nonBlankGradleProperty("signingInMemoryKey") &&
+    nonBlankGradleProperty("signingInMemoryKeyPassword")
 
 kotlin {
     jvm("desktop")
@@ -24,7 +37,7 @@ kotlin {
         }
         val desktopMain by getting {
             dependencies {
-                implementation(compose.desktop.currentOs)
+                implementation(compose.desktop.common)
                 implementation(libs.icu4j)
                 implementation(libs.zxing.core)
             }
@@ -44,7 +57,81 @@ kotlin {
 
 compose.resources {
     publicResClass = true
-    packageOfResClass = "try_compose_desktop.generated.resources"
+    packageOfResClass = "xyz.labmem.compose.nativeui.generated.resources"
+}
+
+dokka {
+    moduleName.set("NativeUI")
+    moduleVersion.set(project.version.toString())
+
+    dokkaPublications.named("html") {
+        outputDirectory.set(layout.buildDirectory.dir("dokka/html"))
+        includes.from("src/dokka/module.md")
+    }
+
+    dokkaSourceSets.configureEach {
+        includes.from("src/dokka/module.md")
+        jdkVersion.set(21)
+        reportUndocumented.set(false)
+        skipDeprecated.set(false)
+        perPackageOption {
+            matchingRegex.set("xyz\\.labmem\\.compose\\.nativeui\\.generated\\.resources.*")
+            suppress.set(true)
+        }
+    }
+}
+
+mavenPublishing {
+    coordinates(
+        groupId = "xyz.labmem.compose",
+        artifactId = "nativeui",
+        version = project.version.toString(),
+    )
+
+    publishToMavenCentral()
+
+    if (hasSigningCredentials) {
+        signAllPublications()
+    }
+
+    pom {
+        name.set("NativeUI Compose Desktop")
+        description.set("A Compose Desktop component library following Naive UI semantics and visual language.")
+        inceptionYear.set("2026")
+        url.set("https://gitee.com/notar_development_group/compose-desktop-ui")
+        licenses {
+            license {
+                name.set("The Apache License, Version 2.0")
+                url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                distribution.set("repo")
+            }
+        }
+        developers {
+            developer {
+                id.set("ltty")
+                name.set("ltty")
+                url.set("https://gitee.com/notar_development_group")
+            }
+        }
+        scm {
+            url.set("https://gitee.com/notar_development_group/compose-desktop-ui")
+            connection.set("scm:git:https://gitee.com/notar_development_group/compose-desktop-ui.git")
+            developerConnection.set("scm:git:https://gitee.com/notar_development_group/compose-desktop-ui.git")
+        }
+    }
+}
+
+tasks.matching { task ->
+    task.name.contains("MavenCentral", ignoreCase = false)
+}.configureEach {
+    doFirst {
+        check(hasMavenCentralCredentials) {
+            "Maven Central publishing requires mavenCentralUsername and mavenCentralPassword Gradle properties."
+        }
+        check(hasSigningCredentials) {
+            "Maven Central publishing requires signingInMemoryKey and signingInMemoryKeyPassword Gradle properties."
+        }
+    }
 }
 
 tasks.matching { it.name == "desktopRun" }.configureEach {

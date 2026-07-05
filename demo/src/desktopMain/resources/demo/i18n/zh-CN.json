@@ -273,7 +273,8 @@
     },
     "app": {
       "title": "NativeUI 文档",
-      "subtitle": "Compose Desktop 组件库"
+      "subtitle": "Compose Desktop 组件库",
+      "version": "组件版本：{version}"
     },
     "search": {
       "title": "搜索组件",
@@ -285,9 +286,9 @@
       "groups": {
         "general": "通用组件(15)",
         "input": "数据录入组件(21)",
-        "display": "数据展示组件(21)",
+        "display": "数据展示组件(20)",
         "navigation": "导航组件(9)",
-        "feedback": "反馈组件(18)",
+        "feedback": "反馈组件(16)",
         "layout": "布局组件(5)",
         "utility": "工具组件(4)",
         "config": "配置组件(3)"
@@ -336,7 +337,6 @@
         "data-table": "数据表格 Data Table",
         "descriptions": "描述 Descriptions",
         "empty": "空状态 Empty",
-        "equation": "公式 Equation",
         "image": "图像 Image",
         "list": "列表 List",
         "log": "日志 Log",
@@ -2804,6 +2804,7 @@
       "subtitle": "这里汇总当前底座、组件接入范围与 demo 约定；组件 API 和示例请查看对应组件页面。",
       "foundation": {
         "title": "底层能力",
+        "version": "当前组件版本：{version}",
         "config": "NativeConfigProvider 作为主题、组件默认值与 locale 的统一入口。",
         "theme": "palette / metrics / motion / component tokens 支持全局合并与局部覆盖。",
         "i18n": "NativeUI 内置文案与 demo 项目文案分包加载，应用侧可以继续注册自己的 JSON 语言包。",
@@ -2817,19 +2818,12 @@
       },
       "scope": {
         "title": "已接入范围",
-        "general": "通用：Avatar / Button / Divider / Dropdown / Icon / Typography",
-        "input": "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker",
-        "navigation": "导航：Menu / Tabs",
-        "feedback": "反馈：Alert / Badge / Dialog / Drawer / Message / Modal / Notification / Popconfirm / Spin",
+        "general": "通用：Avatar / Badge / Button / Card / Carousel / Collapse / Divider / Dropdown / Ellipsis / Gradient Text / Icon / PageHeader / Tag / Typography / Watermark / Float Button",
+        "input": "数据录入：Auto Complete / Cascader / Checkbox / Color Picker / Date Picker / Dynamic Input / Dynamic Tags / Form / Input / Input Number / Input OTP / Mention / Radio / Rate / Select / Slider / Switch / Time Picker / Transfer / Tree Select / Upload",
+        "navigation": "导航：Affix / Anchor / BackTop / Breadcrumb / Loading Bar / Menu / Pagination / Steps / Tabs",
+        "feedback": "反馈：Alert / Dialog / Drawer / Marquee / Message / Modal / Notification / Popconfirm / Popover / Popselect / Progress / Result / Skeleton / Spin / Tooltip",
         "layout": "布局：Flex / Grid / Layout / Space / Split",
-        "display": "数据展示：Tree"
-      },
-      "acceptance": {
-        "title": "验收基线",
-        "compile": "compileKotlinDesktop 必须通过。",
-        "demoRun": "demo 宿主必须可以启动，语言切换后页面文案即时刷新。",
-        "visual": "light / dark 下核心组件视觉层级以 Naive UI 为参考。",
-        "docs": "已实现组件页保持“组件说明 -> 示例 -> API”的结构。"
+        "display": "数据展示：Calendar / Code / Countdown / Data Table / Descriptions / Empty / Heatmap / Highlight / Image / Infinite Scroll / List / Log / Number Animation / QR Code / Statistic / Table / Thing / Time / Timeline / Tree / Virtual List"
       }
     },
     "comingSoon": {
@@ -4575,7 +4569,6 @@
       "8c7d7310": "展开",
       "8c92ef6d": "不可关闭",
       "8ca6c033": "关闭时更新值",
-      "8cc94070": "demo.overview.acceptance.title",
       "8cf68bb1": "默认插槽内容；优先于 label。",
       "8d41e1fe": "Flex 布局的标签",
       "8d420b0a": "区分大小写",
@@ -4731,7 +4724,6 @@
       "9fe4d820": "非受控手动提交",
       "9fe957e7": "隐藏图标",
       "9ffc5bcc": "最大长度、字素计数和统计文本格式化。",
-      "a01c29d6": "数据展示组件(21)",
       "a02855cf": "自定义行属性",
       "a02c0179": "系统级通知 API",
       "a032d49f": "增强：滚动条模式（scrollbar-mode）",
@@ -4814,7 +4806,6 @@
       "a885672d": "demo.configProvider.props.config",
       "a8883386": "折叠侧边栏",
       "a89646db": "延迟显示加载态，单位毫秒",
-      "a89ca692": "公式 Equation",
       "a94d4a8e": "每屏显示数量",
       "a95f2b8d": "未选中值",
       "a9881cf5": "输入的验证状态可以脱离表单使用。",
