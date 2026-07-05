@@ -100,6 +100,17 @@ Run the demo app:
 bash ./gradlew :demo:run --console plain
 ```
 
+Build the demo installer for the current OS:
+
+```bash
+bash ./gradlew :demo:packageDistributionForCurrentOS --console plain
+```
+
+Compose Desktop native installers must be built on the matching OS: Linux
+produces `.deb`, Windows produces `.msi`, and macOS produces `.dmg`. Linux
+environments with RPM-capable `jpackage` can pass
+`-PnativeuiDemoEnableRpm=true` to also build `.rpm`.
+
 Generate Dokka API docs for `nativeui`:
 
 ```bash

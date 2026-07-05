@@ -6,6 +6,15 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
 }
 
+evaluationDependsOn(":nativeui")
+
+val nativeuiDemoEnableRpm = providers.gradleProperty("nativeuiDemoEnableRpm")
+    .map(String::toBoolean)
+    .orElse(false)
+val nativeuiVersion = project(":nativeui").version.toString().also {
+    check(it != "unspecified") { "Demo package version must follow :nativeui.version." }
+}
+
 kotlin {
     jvm("desktop")
     jvmToolchain(21)
@@ -31,8 +40,6 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
-                implementation(project(":nativeui"))
-                implementation(project(":nativeXIcons"))
             }
         }
         val commonTest by getting {
@@ -56,10 +63,51 @@ compose.desktop {
     application {
         mainClass = "xyz.labmem.compose.nativeui.demo.MainKt"
 
+        buildTypes.release.proguard {
+            // Compose 1.11.0 + ProGuard 7.7.0 处理大型 Composable 时可能生成
+            // 非法 stack map frames，安装后的 release 应用会以 VerifyError 崩溃。
+            // demo 安装包优先保证可运行，release 产物不再经过 ProGuard。
+            isEnabled.set(false)
+        }
+
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "xyz.labmem"
-            packageVersion = "1.0.0"
+            targetFormats(
+                *buildList {
+                    add(TargetFormat.Dmg)
+                    add(TargetFormat.Msi)
+                    add(TargetFormat.Deb)
+                    if (nativeuiDemoEnableRpm.get()) add(TargetFormat.Rpm)
+                }.toTypedArray(),
+            )
+            packageName = "NativeUI Demo"
+            packageVersion = nativeuiVersion
+            description = "NativeUI Compose Desktop interactive documentation app."
+            vendor = "LabMem"
+            copyright = "Copyright 2026 LabMem"
+            licenseFile.set(rootProject.layout.projectDirectory.file("LICENSE"))
+
+            linux {
+                packageName = "nativeui-demo"
+                appCategory = "Development"
+                appRelease = "1"
+                debMaintainer = "ltty"
+                menuGroup = "Development"
+                rpmLicenseType = "Apache-2.0"
+            }
+
+            macOS {
+                packageName = "NativeUI Demo"
+                dockName = "NativeUI Demo"
+                bundleID = "xyz.labmem.compose.nativeui.demo"
+                appCategory = "public.app-category.developer-tools"
+            }
+
+            windows {
+                menu = true
+                shortcut = true
+                menuGroup = "NativeUI"
+                upgradeUuid = "6b35ef55-8d5d-4d9a-a3ad-522459c2c3d8"
+            }
         }
     }
 }

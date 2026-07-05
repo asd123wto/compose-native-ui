@@ -357,9 +357,7 @@ private fun demoManyImageSources(): List<String> = listOf(
 ) + demoPicsumImages()
 
 private fun demoImageResourceFile(name: String): String? {
-    return File("demo/src/commonMain/composeResources/drawable/$name")
-        .takeIf { it.exists() && it.isFile }
-        ?.absolutePath
+    return demoDrawableResourceFile(name)?.absolutePath
 }
 
 private fun pushImageMessage(

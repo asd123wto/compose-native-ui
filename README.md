@@ -4,6 +4,12 @@ NativeUI 是一个面向 Compose Desktop 的组件库，目标是在桌面端复
 
 [English README](README-en.md)
 
+## Demo预览
+
+![NativeUI 浅色主题预览](rmimg/compose-nativeui-light.png)
+
+![NativeUI 深色主题预览](rmimg/compose-nativeui-black.png)
+
 ## 模块
 
 - `nativeui`：组件库主体，包含组件实现、主题 token、默认 i18n 和桌面通用工具。
@@ -87,6 +93,14 @@ println(NativeUiVersion.DISPLAY_VERSION) // v0.1
 ```bash
 bash ./gradlew :demo:run --console plain
 ```
+
+打包 demo 安装包：
+
+```bash
+bash ./gradlew :demo:packageDistributionForCurrentOS --console plain
+```
+
+Compose Desktop 原生安装包需要在对应系统上构建：Linux 生成 `.deb`，Windows 生成 `.msi`，macOS 生成 `.dmg`。支持 RPM 的 Linux 环境可以额外传入 `-PnativeuiDemoEnableRpm=true` 生成 `.rpm`。
 
 生成 `nativeui` 的 Dokka API 文档：
 

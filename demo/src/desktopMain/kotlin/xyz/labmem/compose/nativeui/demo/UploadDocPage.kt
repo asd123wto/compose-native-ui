@@ -1,71 +1,26 @@
 package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.onDownload
-import io.ktor.client.plugins.onUpload
-import io.ktor.client.request.forms.MultiPartFormDataContent
-import io.ktor.client.request.forms.formData
-import io.ktor.client.request.get
-import io.ktor.client.request.headers
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsBytes
-import io.ktor.http.Headers
-import io.ktor.http.HttpHeaders
+import io.ktor.client.*
+import io.ktor.client.engine.cio.*
+import io.ktor.client.plugins.*
+import io.ktor.client.request.*
+import io.ktor.client.request.forms.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeButtonGroup
-import xyz.labmem.compose.nativeui.components.NativeCard
-import xyz.labmem.compose.nativeui.components.NativeImagePreview
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeNotificationHostState
-import xyz.labmem.compose.nativeui.components.NativeNotificationItem
-import xyz.labmem.compose.nativeui.components.NativeNotificationReactive
-import xyz.labmem.compose.nativeui.components.NativeNotificationType
-import xyz.labmem.compose.nativeui.components.NativeUpload
-import xyz.labmem.compose.nativeui.components.NativeUploadBeforeUpload
-import xyz.labmem.compose.nativeui.components.NativeUploadCustomRequestOptions
-import xyz.labmem.compose.nativeui.components.NativeUploadDownloadMode
-import xyz.labmem.compose.nativeui.components.NativeUploadDownloadRequest
-import xyz.labmem.compose.nativeui.components.NativeUploadDuplicatePolicy
-import xyz.labmem.compose.nativeui.components.NativeUploadFileInfo
-import xyz.labmem.compose.nativeui.components.NativeUploadFileStatus
-import xyz.labmem.compose.nativeui.components.NativeUploadFinish
-import xyz.labmem.compose.nativeui.components.NativeUploadListType
-import xyz.labmem.compose.nativeui.components.NativeUploadRejectedFile
-import xyz.labmem.compose.nativeui.components.NativeUploadTransferProgress
-import xyz.labmem.compose.nativeui.components.NativeUploadRemove
-import xyz.labmem.compose.nativeui.components.nativeUploadDefaultFileDialog
-import xyz.labmem.compose.nativeui.components.rememberNativeUploadController
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeCardSize
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -1005,9 +960,7 @@ private fun customDownloadUploadFiles(): List<NativeUploadFileInfo> {
 }
 
 private fun demoUploadResourceFile(name: String): File? {
-    return File("demo/src/commonMain/composeResources/drawable/$name")
-        .takeIf { it.exists() && it.isFile }
-        ?.absoluteFile
+    return demoDrawableResourceFile(name)
 }
 
 private fun uploadDemoImageSource(file: NativeUploadFileInfo): String? {
