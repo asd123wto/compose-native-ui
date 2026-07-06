@@ -33,11 +33,7 @@ import xyz.labmem.compose.nativeui.core.*
 import xyz.labmem.compose.nativeui.generated.resources.logo_nativeui
 import xyz.labmem.compose.nativeui.theme.NativeLocale
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
-import kotlin.ranges.IntRange
 import kotlin.ranges.coerceAtLeast
-import kotlin.ranges.coerceAtMost
-import kotlin.ranges.coerceIn
-import kotlin.ranges.until
 import xyz.labmem.compose.nativeui.generated.resources.Res as NativeUiRes
 
 private const val PAGE_OVERVIEW = "overview"
@@ -303,6 +299,7 @@ fun RebuiltApp(
     language: DemoLanguage,
     onLanguageChange: (DemoLanguage) -> Unit,
     searchShortcutSignal: Int = 0,
+    onSystemNotificationRequest: (() -> Unit)? = null,
     startupSplash: StartupSplashHandle,
 ) {
     LaunchedEffect(Unit) {
@@ -472,6 +469,7 @@ fun RebuiltApp(
                             onThemeModeChange = onThemeModeChange,
                             language = language,
                             onLanguageChange = onLanguageChange,
+                            onSystemNotificationRequest = onSystemNotificationRequest,
                             onSearchOpen = ::openComponentSearch,
                             onSelect = {
                                 demoRouter.navigate(NativeRouteTarget.Name(it))
@@ -624,6 +622,7 @@ private fun DocTopHeader(
     onThemeModeChange: (ThemeMode) -> Unit,
     language: DemoLanguage,
     onLanguageChange: (DemoLanguage) -> Unit,
+    onSystemNotificationRequest: (() -> Unit)?,
     onSearchOpen: () -> Unit,
     onSelect: (String) -> Unit,
 ) {
@@ -681,6 +680,7 @@ private fun DocTopHeader(
                     onThemeModeChange = onThemeModeChange,
                     language = language,
                     onLanguageChange = onLanguageChange,
+                    onSystemNotificationRequest = onSystemNotificationRequest,
                 )
             } else {
                 DocMobileMenuPopover(
@@ -690,6 +690,7 @@ private fun DocTopHeader(
                     onThemeModeChange = onThemeModeChange,
                     language = language,
                     onLanguageChange = onLanguageChange,
+                    onSystemNotificationRequest = onSystemNotificationRequest,
                     onSelect = onSelect,
                 )
             }
@@ -742,6 +743,7 @@ private fun DocHeaderActions(
     onThemeModeChange: (ThemeMode) -> Unit,
     language: DemoLanguage,
     onLanguageChange: (DemoLanguage) -> Unit,
+    onSystemNotificationRequest: (() -> Unit)?,
 ) {
     val locale = NativeThemeDefaults.locale
     val nextThemeLabel = when (themeMode) {
@@ -780,6 +782,14 @@ private fun DocHeaderActions(
                 )
             },
         )
+        if (onSystemNotificationRequest != null) {
+            NativeButton(
+                text = locale.demoMessage("demo.desktop.notification.button", fallback = "系统通知"),
+                size = NativeSize.Small,
+                level = NativeButtonLevel.Quaternary,
+                onClick = onSystemNotificationRequest,
+            )
+        }
         NativeButton(
             text = "Gitee",
             size = NativeSize.Small,
@@ -803,6 +813,7 @@ private fun DocMobileMenuPopover(
     onThemeModeChange: (ThemeMode) -> Unit,
     language: DemoLanguage,
     onLanguageChange: (DemoLanguage) -> Unit,
+    onSystemNotificationRequest: (() -> Unit)?,
     onSelect: (String) -> Unit,
 ) {
     var show by remember { mutableStateOf(false) }
@@ -887,6 +898,22 @@ private fun DocMobileMenuPopover(
                                 },
                                 type = NativeTabsType.Segment,
                             )
+                            if (onSystemNotificationRequest != null) {
+                                NativeButton(
+                                    text = NativeThemeDefaults.locale.demoMessage(
+                                        "demo.desktop.notification.button",
+                                        fallback = "系统通知",
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    size = NativeSize.Small,
+                                    level = NativeButtonLevel.Secondary,
+                                    block = true,
+                                    onClick = {
+                                        show = false
+                                        onSystemNotificationRequest()
+                                    },
+                                )
+                            }
                         }
                         NativeMenu(
                             modifier = Modifier

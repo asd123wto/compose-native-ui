@@ -14,6 +14,22 @@
       "enUS": "English",
       "current": "当前语言：{locale}"
     },
+    "desktop": {
+      "title": "NativeUI Desktop",
+      "tray": {
+        "show": "显示窗口",
+        "hide": "隐藏到托盘",
+        "notify": "发送系统通知",
+        "exit": "退出",
+        "hiddenTitle": "NativeUI 已在后台运行",
+        "hiddenMessage": "可以从系统托盘恢复窗口或退出应用。"
+      },
+      "notification": {
+        "button": "系统通知",
+        "sampleTitle": "NativeUI Desktop",
+        "sampleMessage": "这是一条来自 Compose Desktop 托盘的系统通知。"
+      }
+    },
     "startup": {
       "title": "NativeUI Desktop",
       "subtitle": "正在加载项目、图标与语言资源",

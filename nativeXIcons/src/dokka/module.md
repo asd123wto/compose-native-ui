@@ -6,8 +6,7 @@ helpers used by NativeUI demo and applications.
 Import the module with:
 
 ```kotlin
-implementation("xyz.labmem.compose:nativexicons:0.1.0")
+implementation("xyz.labmem.compose:nativexicons:0.2.0")
 ```
 
 The desktop target variant is resolved automatically by Gradle metadata.
-

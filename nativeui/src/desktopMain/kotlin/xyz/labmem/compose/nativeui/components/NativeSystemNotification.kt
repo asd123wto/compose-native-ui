@@ -5,6 +5,7 @@ import java.awt.Graphics2D
 import java.awt.SystemTray
 import java.awt.TrayIcon
 import java.awt.image.BufferedImage
+import java.util.concurrent.TimeUnit
 
 /**
  * @author ltty
@@ -28,6 +29,9 @@ object NativeSystemNotificationManager {
         content: String,
         type: NativeSystemNotificationType = NativeSystemNotificationType.Info,
     ): Boolean {
+        if (isLinuxHost()) {
+            return notifyWithNotifySend(title, content, type)
+        }
         return try {
             if (!SystemTray.isSupported()) return false
             val tray = SystemTray.getSystemTray()
@@ -37,6 +41,29 @@ object NativeSystemNotificationManager {
             }
             icon.displayMessage(title, content, toTrayType(type))
             true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun notifyWithNotifySend(
+        title: String,
+        content: String,
+        type: NativeSystemNotificationType,
+    ): Boolean {
+        return try {
+            val process = ProcessBuilder(
+                "notify-send",
+                "-a",
+                "NativeUI",
+                "-u",
+                toNotifySendUrgency(type),
+                "-i",
+                toNotifySendIcon(type),
+                title,
+                content,
+            ).start()
+            process.waitFor(2, TimeUnit.SECONDS) && process.exitValue() == 0
         } catch (_: Throwable) {
             false
         }
@@ -68,5 +95,27 @@ object NativeSystemNotificationManager {
         graphics.fillRoundRect(0, 0, 16, 16, 6, 6)
         graphics.color = Color(255, 255, 255)
         graphics.fillOval(5, 5, 6, 6)
+    }
+
+    private fun toNotifySendUrgency(type: NativeSystemNotificationType): String {
+        return when (type) {
+            NativeSystemNotificationType.None -> "low"
+            NativeSystemNotificationType.Info -> "normal"
+            NativeSystemNotificationType.Warning -> "normal"
+            NativeSystemNotificationType.Error -> "critical"
+        }
+    }
+
+    private fun toNotifySendIcon(type: NativeSystemNotificationType): String {
+        return when (type) {
+            NativeSystemNotificationType.None -> "dialog-information"
+            NativeSystemNotificationType.Info -> "dialog-information"
+            NativeSystemNotificationType.Warning -> "dialog-warning"
+            NativeSystemNotificationType.Error -> "dialog-error"
+        }
+    }
+
+    private fun isLinuxHost(): Boolean {
+        return System.getProperty("os.name").contains("linux", ignoreCase = true)
     }
 }

@@ -1,6 +1,6 @@
 # NativeUI Compose Desktop
 
-NativeUI 是一个面向 Compose Desktop 的组件库，目标是在桌面端复刻 Naive UI 的组件语义、视觉语言和文档体验。当前组件库版本为 `v0.1`。
+NativeUI 是一个面向 Compose Desktop 的组件库，目标是在桌面端复刻 Naive UI 的组件语义、视觉语言和文档体验。当前组件库版本为 `v0.2`。
 
 [English README](README-en.md)
 
@@ -19,19 +19,19 @@ NativeUI 是一个面向 Compose Desktop 的组件库，目标是在桌面端复
 
 ## 当前状态
 
-`v0.1` 在当前 Compose Desktop 范围内已经基本完成。demo 菜单覆盖了本项目选择接入的现代 Naive UI 组件集合。
+`v0.2` 在当前 Compose Desktop 范围内已经基本完成。demo 菜单覆盖了本项目选择接入的现代 Naive UI 组件集合。
 
 当前没有独立接入的 Naive 入口：
 
 - `Equation`：暂不实现。KaTeX DOM/HTML 的选择、复制和 CSS 兼容语义难以在 Compose Desktop 中等价还原。
 - `config-consumer`：语义并入 Config Provider 与本地配置 API。
-- `legacy-grid`、`legacy-transfer`：属于 Naive 旧兼容入口，不纳入 v0.1 现代组件面。
+- `legacy-grid`、`legacy-transfer`：属于 Naive 旧兼容入口，不纳入 v0.2 现代组件面。
 
 组件用法、API 和 Compose 差异说明以 demo 组件页与 Dokka API 文档为准。
 
 ## 环境要求
 
-`v0.1.0` 发布物使用以下环境构建并验证：
+`v0.2.0` 发布物使用以下环境构建并验证：
 
 | 项目 | 版本 |
 | --- | --- |
@@ -52,9 +52,9 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.labmem.compose:nativeui:0.1.0")
-    implementation("xyz.labmem.compose:nativexicons:0.1.0") // 可选：xicons 资源
-    implementation("xyz.labmem.compose:nativetwemoji:0.1.0") // 可选：Twemoji 资源
+    implementation("xyz.labmem.compose:nativeui:0.2.0")
+    implementation("xyz.labmem.compose:nativexicons:0.2.0") // 可选：xicons 资源
+    implementation("xyz.labmem.compose:nativetwemoji:0.2.0") // 可选：Twemoji 资源
 }
 ```
 
@@ -83,7 +83,7 @@ NativeTheme {
 ```kotlin
 import xyz.labmem.compose.nativeui.core.NativeUiVersion
 
-println(NativeUiVersion.DISPLAY_VERSION) // v0.1
+println(NativeUiVersion.DISPLAY_VERSION) // v0.2
 ```
 
 ## 文档

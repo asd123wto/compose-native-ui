@@ -2,7 +2,7 @@
 
 NativeUI is a Compose Desktop component library that follows Naive UI's component
 semantics, visual language and documentation style. The current component
-library version is `v0.1`.
+library version is `v0.2`.
 
 [中文 README](README.md)
 
@@ -15,7 +15,7 @@ This repository contains:
 
 ## Status
 
-`v0.1` is feature-complete for the current Compose Desktop scope. The demo menu
+`v0.2` is feature-complete for the current Compose Desktop scope. The demo menu
 covers the modern Naive UI component set used by this project. The intentionally
 excluded Naive entries are:
 
@@ -23,14 +23,14 @@ excluded Naive entries are:
   do not map cleanly to Compose Desktop.
 - `config-consumer`: covered by Config Provider and local config APIs.
 - `legacy-grid` and `legacy-transfer`: legacy Naive compatibility entries, not
-  part of the Compose v0.1 modern surface.
+  part of the Compose v0.2 modern surface.
 
 Use the demo component pages and Dokka API docs as the reference for usage,
 APIs and Compose compatibility notes.
 
 ## Requirements
 
-`v0.1.0` is built and verified with:
+`v0.2.0` is built and verified with:
 
 | Item | Version |
 | --- | --- |
@@ -55,9 +55,9 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.labmem.compose:nativeui:0.1.0")
-    implementation("xyz.labmem.compose:nativexicons:0.1.0") // optional xicons resources
-    implementation("xyz.labmem.compose:nativetwemoji:0.1.0") // optional Twemoji resources
+    implementation("xyz.labmem.compose:nativeui:0.2.0")
+    implementation("xyz.labmem.compose:nativexicons:0.2.0") // optional xicons resources
+    implementation("xyz.labmem.compose:nativetwemoji:0.2.0") // optional Twemoji resources
 }
 ```
 
@@ -89,7 +89,7 @@ The current library version is available at:
 ```kotlin
 import xyz.labmem.compose.nativeui.core.NativeUiVersion
 
-println(NativeUiVersion.DISPLAY_VERSION) // v0.1
+println(NativeUiVersion.DISPLAY_VERSION) // v0.2
 ```
 
 ## Documentation

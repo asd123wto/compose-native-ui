@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
     alias(libs.plugins.jetbrainsCompose)
@@ -39,6 +40,7 @@ kotlin {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
+                implementation(libs.dorkbox.system.tray)
             }
         }
         val commonTest by getting {
@@ -108,5 +110,17 @@ compose.desktop {
                 upgradeUuid = "6b35ef55-8d5d-4d9a-a3ad-522459c2c3d8"
             }
         }
+    }
+}
+
+tasks.withType<AbstractJPackageTask>().configureEach {
+    when (targetFormat) {
+        TargetFormat.Deb -> {
+            freeArgs.addAll("--linux-package-deps", "libayatana-appindicator3-1")
+        }
+        TargetFormat.Rpm -> {
+            freeArgs.addAll("--linux-package-deps", "libayatana-appindicator3")
+        }
+        else -> Unit
     }
 }

@@ -6,8 +6,7 @@ helpers used by NativeUI illustrations and status artwork.
 Import the module with:
 
 ```kotlin
-implementation("xyz.labmem.compose:nativetwemoji:0.1.0")
+implementation("xyz.labmem.compose:nativetwemoji:0.2.0")
 ```
 
 The desktop target variant is resolved automatically by Gradle metadata.
-

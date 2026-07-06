@@ -14,6 +14,22 @@
       "enUS": "English",
       "current": "Current language: {locale}"
     },
+    "desktop": {
+      "title": "NativeUI Desktop",
+      "tray": {
+        "show": "Show Window",
+        "hide": "Hide to Tray",
+        "notify": "Send System Notification",
+        "exit": "Exit",
+        "hiddenTitle": "NativeUI is running in the background",
+        "hiddenMessage": "Restore the window or exit from the system tray."
+      },
+      "notification": {
+        "button": "System Notice",
+        "sampleTitle": "NativeUI Desktop",
+        "sampleMessage": "This is a system notification from the Compose Desktop tray."
+      }
+    },
     "startup": {
       "title": "NativeUI Desktop",
       "subtitle": "Loading project, icons and language resources",

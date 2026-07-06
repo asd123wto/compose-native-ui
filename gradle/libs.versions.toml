@@ -9,6 +9,7 @@ ktor = "3.4.3"
 zxing = "3.5.4"
 dokka = "2.0.0"
 vanniktechMavenPublish = "0.37.0"
+dorkboxSystemTray = "4.4"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -21,6 +22,7 @@ icu4j = { module = "com.ibm.icu:icu4j", version.ref = "icu4j" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+dorkbox-system-tray = { module = "com.dorkbox:SystemTray", version.ref = "dorkboxSystemTray" }
 
 [plugins]
 jetbrainsCompose = { id = "org.jetbrains.compose", version.ref = "compose-plugin" }

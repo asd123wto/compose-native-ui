@@ -5,7 +5,7 @@ only depend on the published NativeUI artifacts. It is intentionally
 self-contained: do not assume the downstream project has this repository, demo
 source, or generated Dokka available.
 
-Current component version: `v0.1.0`
+Current component version: `v0.2.0`
 
 ## Dependency
 
@@ -18,9 +18,9 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.labmem.compose:nativeui:0.1.0")
-    implementation("xyz.labmem.compose:nativexicons:0.1.0") // optional icon resources
-    implementation("xyz.labmem.compose:nativetwemoji:0.1.0") // optional emoji/result resources
+    implementation("xyz.labmem.compose:nativeui:0.2.0")
+    implementation("xyz.labmem.compose:nativexicons:0.2.0") // optional icon resources
+    implementation("xyz.labmem.compose:nativetwemoji:0.2.0") // optional emoji/result resources
 }
 ```
 
@@ -771,7 +771,7 @@ important contract. Use standard Compose `Modifier` and lambdas for layout.
   `NativeDataTableSummaryPlacement`, `NativeDataTableFixed`,
   `NativeDataTableCheckAction`.
 - Compose note: `virtualScrollX` and `virtualScrollHeader` are compatibility
-  parameters in v0.1; do not assume true horizontal virtual column clipping.
+  parameters in v0.2; do not assume true horizontal virtual column clipping.
 
 #### Descriptions
 
@@ -1037,7 +1037,7 @@ important contract. Use standard Compose `Modifier` and lambdas for layout.
 - Use `NativeRouter` for in-app route display and navigation.
 - Use popup/overlay components through their `show` state or controller/host
   state. Do not expect global DOM click handling.
-- `Equation` is intentionally not part of v0.1.0.
+- `Equation` is intentionally not part of v0.2.0.
 
 ## AI Checklist Before Emitting Code
 
