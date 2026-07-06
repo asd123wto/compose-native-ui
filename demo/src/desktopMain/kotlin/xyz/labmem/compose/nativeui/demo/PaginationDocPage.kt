@@ -100,6 +100,7 @@ fun PaginationPageAdvanced() {
             paginationApiRow("props", "size", "size", "NativeSize", "Medium", "分页按钮尺寸；Tiny 作为 NativeUI 尺寸兼容。"),
             paginationApiRow("props", "disabled", "disabled", "Boolean", "false", "是否禁用。"),
             paginationApiRow("props", "pageSlot", "pageSlot", "Int", "9", "页码显示个数，算法对齐 Naive createPageItemsInfo。"),
+            paginationApiRow("props", "responsive", "responsive", "NativeResponsiveMode", "Auto", "自适应模式；Auto 下中窄宽会隐藏 size picker / quick jumper，compact 宽度进入 simple。"),
             paginationApiRow("props", "displayOrder", "displayOrder", "List<NativePaginationDisplaySection>", "[Pages, SizePicker, QuickJumper]", "不同部分的展示顺序。"),
             paginationApiRow("props", "showQuickJumpDropdown", "showQuickJumpDropdown", "Boolean", "true", "是否在页码省略项 hover 时显示可跳转页下拉菜单。"),
         ),

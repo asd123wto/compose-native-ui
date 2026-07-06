@@ -1,5 +1,7 @@
 package xyz.labmem.compose.nativeui.components
 
+import androidx.compose.ui.unit.dp
+import xyz.labmem.compose.nativeui.core.NativeResponsiveMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -100,5 +102,60 @@ class NativePaginationTest {
 
         assertEquals(null, info.items.first { it.type == NativePaginationItemType.FastBackward }.options)
         assertEquals(null, info.items.first { it.type == NativePaginationItemType.FastForward }.options)
+    }
+
+    @Test
+    fun responsivePaginationCondensesAuxiliaryControls() {
+        assertEquals(
+            NativePaginationResponsiveState(
+                simple = true,
+                pageSlot = 5,
+                showSizePicker = false,
+                showQuickJumper = false,
+                scrollable = false,
+            ),
+            nativePaginationResolveResponsive(
+                simple = false,
+                showSizePicker = true,
+                showQuickJumper = true,
+                pageSlot = 9,
+                responsive = NativeResponsiveMode.Auto,
+                width = 480.dp,
+            ),
+        )
+        assertEquals(
+            NativePaginationResponsiveState(
+                simple = false,
+                pageSlot = 5,
+                showSizePicker = false,
+                showQuickJumper = false,
+                scrollable = true,
+            ),
+            nativePaginationResolveResponsive(
+                simple = false,
+                showSizePicker = true,
+                showQuickJumper = true,
+                pageSlot = 9,
+                responsive = NativeResponsiveMode.Auto,
+                width = 640.dp,
+            ),
+        )
+        assertEquals(
+            NativePaginationResponsiveState(
+                simple = false,
+                pageSlot = 9,
+                showSizePicker = true,
+                showQuickJumper = true,
+                scrollable = false,
+            ),
+            nativePaginationResolveResponsive(
+                simple = false,
+                showSizePicker = true,
+                showQuickJumper = true,
+                pageSlot = 9,
+                responsive = NativeResponsiveMode.Off,
+                width = 320.dp,
+            ),
+        )
     }
 }

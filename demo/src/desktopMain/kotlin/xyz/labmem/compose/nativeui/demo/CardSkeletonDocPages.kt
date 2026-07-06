@@ -59,7 +59,7 @@ fun CardPageAdvanced() {
                         }
                     """.trimIndent(),
                 ) {
-                    NativeCard(modifier = Modifier.width(300.dp), title = demoText("卡片")) {
+                    NativeCard(modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(), title = demoText("卡片")) {
                         Text(demoText("卡片内容"))
                     }
                 },
@@ -93,7 +93,7 @@ fun CardPageAdvanced() {
                     """.trimIndent(),
                 ) {
                     NativeCard(
-                        modifier = Modifier.width(300.dp),
+                        modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
                         title = demoText("带封面的卡片"),
                         cover = {
                             Image(
@@ -116,7 +116,7 @@ fun CardPageAdvanced() {
                         }
                     """.trimIndent(),
                 ) {
-                    NativeCard(modifier = Modifier.width(300.dp), title = demoText("卡片"), hoverable = true) {
+                    NativeCard(modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(), title = demoText("卡片"), hoverable = true) {
                         Text(demoText("卡片内容"))
                     }
                 },
@@ -203,7 +203,7 @@ fun CardPageAdvanced() {
                     var show by remember { mutableStateOf(true) }
                     if (show) {
                         NativeCard(
-                            modifier = Modifier.width(300.dp),
+                            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
                             title = demoText("卡片"),
                             closable = true,
                             onClose = { show = false },
@@ -297,7 +297,7 @@ fun CardPageAdvanced() {
                     """.trimIndent(),
                 ) {
                     NativeCard(
-                        modifier = Modifier.width(300.dp),
+                        modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
                         title = demoText("如何成功"),
                         embedded = true,
                         bordered = false,

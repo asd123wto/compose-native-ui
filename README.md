@@ -114,8 +114,6 @@ HTML 输出位置：
 nativeui/build/dokka/html/index.html
 ```
 
-本机生成 Dokka 需要使用 JDK 21。项目编译使用 Gradle/Kotlin 配置的 JVM toolchain，但 Dokka 当前的 Kotlin 分析流程不能解析本机 JDK 25 的版本字符串。
-
 ## 给 AI 使用的文档
 
 下游项目如果希望让 AI 准确使用 NativeUI，请优先把 [docs/AI_USAGE_GUIDE.md](docs/AI_USAGE_GUIDE.md) 提供给 AI。它是机器可读的上手指南，集中说明了导入方式、主题、状态模式、controller API、弹层/滚动/路由规则和 Compose 与浏览器语义差异。

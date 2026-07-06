@@ -6,33 +6,13 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -53,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.core.NativeFieldSlots
+import xyz.labmem.compose.nativeui.core.NativeResponsiveMode
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativeui.theme.NativeTransferTokens
@@ -111,6 +92,8 @@ private data class NativeTransferSizeSpec(
     val extraFontSize: androidx.compose.ui.unit.TextUnit,
     val buttonSize: NativeSize,
 )
+
+private val NativeTransferStackedMaxWidth = 640.dp
 
 private val NativeTransferEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -171,6 +154,7 @@ fun NativeTransfer(
     sourceFilterable: Boolean = false,
     targetFilterable: Boolean = false,
     showSelected: Boolean = true,
+    responsive: NativeResponsiveMode = NativeResponsiveMode.Auto,
     sourceFilterPlaceholder: String? = null,
     targetFilterPlaceholder: String? = null,
     filter: (pattern: String, option: NativeTransferOption, side: NativeTransferListSide) -> Boolean = ::nativeTransferDefaultFilter,
@@ -277,76 +261,160 @@ fun NativeTransfer(
         commit(next)
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(300.dp),
-    ) {
-        NativeTransferPanel(
-            side = NativeTransferListSide.Source,
-            titleText = sourceTitleText,
-            title = sourceTitle,
-            options = filteredSourceOptions,
-            allOptionsCount = options.size,
-            targetOptions = targetOptions,
-            checkedOptionsForRender = filteredTargetOptions,
-            targetValueSet = targetValueSet,
-            showSelected = showSelected,
-            disabled = resolvedDisabled,
-            filterable = mergedSourceFilterable,
-            filterValue = sourcePattern,
-            filterPlaceholder = sourceFilterPlaceholder,
-            onFilterChange = { sourcePattern = it },
-            allChecked = allChecked,
-            canNotSelectAnything = canNotSelectAnything,
-            canBeCleared = canBeCleared,
-            selectAllText = selectAllText ?: locale.transferSelectAllText,
-            unselectAllText = clearText ?: locale.transferUnselectAllText,
-            clearAllText = locale.transferClearAllText,
-            spec = spec,
-            tokens = tokens,
-            virtualScroll = virtualScroll,
-            renderLabel = renderSourceLabel,
-            renderList = renderSourceList,
-            onCheckAll = ::checkAllSource,
-            onUncheckAll = ::uncheckAllSource,
-            onClearAll = ::clearTarget,
-            onItemChecked = ::checkItem,
-            onCheckList = ::checkList,
-        )
-        NativeTransferPanel(
-            side = NativeTransferListSide.Target,
-            titleText = targetTitleText,
-            title = targetTitle,
-            options = filteredTargetOptions,
-            allOptionsCount = options.size,
-            targetOptions = targetOptions,
-            checkedOptionsForRender = filteredTargetOptions,
-            targetValueSet = targetValueSet,
-            showSelected = showSelected,
-            disabled = resolvedDisabled,
-            filterable = targetFilterable,
-            filterValue = targetPattern,
-            filterPlaceholder = targetFilterPlaceholder,
-            onFilterChange = { targetPattern = it },
-            allChecked = allChecked,
-            canNotSelectAnything = canNotSelectAnything,
-            canBeCleared = canBeCleared,
-            selectAllText = selectAllText ?: locale.transferSelectAllText,
-            unselectAllText = clearText ?: locale.transferUnselectAllText,
-            clearAllText = locale.transferClearAllText,
-            spec = spec,
-            tokens = tokens,
-            virtualScroll = virtualScroll,
-            renderLabel = renderTargetLabel,
-            renderList = renderTargetList,
-            onCheckAll = ::checkAllSource,
-            onUncheckAll = ::uncheckAllSource,
-            onClearAll = ::clearTarget,
-            onItemChecked = ::checkItem,
-            onCheckList = ::checkList,
-        )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val stacked = nativeTransferResolveStacked(responsive = responsive, width = maxWidth)
+        if (stacked) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                NativeTransferPanel(
+                    modifier = Modifier.fillMaxWidth().height(300.dp),
+                    stacked = true,
+                    side = NativeTransferListSide.Source,
+                    titleText = sourceTitleText,
+                    title = sourceTitle,
+                    options = filteredSourceOptions,
+                    allOptionsCount = options.size,
+                    targetOptions = targetOptions,
+                    checkedOptionsForRender = filteredTargetOptions,
+                    targetValueSet = targetValueSet,
+                    showSelected = showSelected,
+                    disabled = resolvedDisabled,
+                    filterable = mergedSourceFilterable,
+                    filterValue = sourcePattern,
+                    filterPlaceholder = sourceFilterPlaceholder,
+                    onFilterChange = { sourcePattern = it },
+                    allChecked = allChecked,
+                    canNotSelectAnything = canNotSelectAnything,
+                    canBeCleared = canBeCleared,
+                    selectAllText = selectAllText ?: locale.transferSelectAllText,
+                    unselectAllText = clearText ?: locale.transferUnselectAllText,
+                    clearAllText = locale.transferClearAllText,
+                    spec = spec,
+                    tokens = tokens,
+                    virtualScroll = virtualScroll,
+                    renderLabel = renderSourceLabel,
+                    renderList = renderSourceList,
+                    onCheckAll = ::checkAllSource,
+                    onUncheckAll = ::uncheckAllSource,
+                    onClearAll = ::clearTarget,
+                    onItemChecked = ::checkItem,
+                    onCheckList = ::checkList,
+                )
+                NativeTransferPanel(
+                    modifier = Modifier.fillMaxWidth().height(300.dp),
+                    stacked = true,
+                    side = NativeTransferListSide.Target,
+                    titleText = targetTitleText,
+                    title = targetTitle,
+                    options = filteredTargetOptions,
+                    allOptionsCount = options.size,
+                    targetOptions = targetOptions,
+                    checkedOptionsForRender = filteredTargetOptions,
+                    targetValueSet = targetValueSet,
+                    showSelected = showSelected,
+                    disabled = resolvedDisabled,
+                    filterable = targetFilterable,
+                    filterValue = targetPattern,
+                    filterPlaceholder = targetFilterPlaceholder,
+                    onFilterChange = { targetPattern = it },
+                    allChecked = allChecked,
+                    canNotSelectAnything = canNotSelectAnything,
+                    canBeCleared = canBeCleared,
+                    selectAllText = selectAllText ?: locale.transferSelectAllText,
+                    unselectAllText = clearText ?: locale.transferUnselectAllText,
+                    clearAllText = locale.transferClearAllText,
+                    spec = spec,
+                    tokens = tokens,
+                    virtualScroll = virtualScroll,
+                    renderLabel = renderTargetLabel,
+                    renderList = renderTargetList,
+                    onCheckAll = ::checkAllSource,
+                    onUncheckAll = ::uncheckAllSource,
+                    onClearAll = ::clearTarget,
+                    onItemChecked = ::checkItem,
+                    onCheckList = ::checkList,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(300.dp),
+            ) {
+                NativeTransferPanel(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    stacked = false,
+                    side = NativeTransferListSide.Source,
+                    titleText = sourceTitleText,
+                    title = sourceTitle,
+                    options = filteredSourceOptions,
+                    allOptionsCount = options.size,
+                    targetOptions = targetOptions,
+                    checkedOptionsForRender = filteredTargetOptions,
+                    targetValueSet = targetValueSet,
+                    showSelected = showSelected,
+                    disabled = resolvedDisabled,
+                    filterable = mergedSourceFilterable,
+                    filterValue = sourcePattern,
+                    filterPlaceholder = sourceFilterPlaceholder,
+                    onFilterChange = { sourcePattern = it },
+                    allChecked = allChecked,
+                    canNotSelectAnything = canNotSelectAnything,
+                    canBeCleared = canBeCleared,
+                    selectAllText = selectAllText ?: locale.transferSelectAllText,
+                    unselectAllText = clearText ?: locale.transferUnselectAllText,
+                    clearAllText = locale.transferClearAllText,
+                    spec = spec,
+                    tokens = tokens,
+                    virtualScroll = virtualScroll,
+                    renderLabel = renderSourceLabel,
+                    renderList = renderSourceList,
+                    onCheckAll = ::checkAllSource,
+                    onUncheckAll = ::uncheckAllSource,
+                    onClearAll = ::clearTarget,
+                    onItemChecked = ::checkItem,
+                    onCheckList = ::checkList,
+                )
+                NativeTransferPanel(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    stacked = false,
+                    side = NativeTransferListSide.Target,
+                    titleText = targetTitleText,
+                    title = targetTitle,
+                    options = filteredTargetOptions,
+                    allOptionsCount = options.size,
+                    targetOptions = targetOptions,
+                    checkedOptionsForRender = filteredTargetOptions,
+                    targetValueSet = targetValueSet,
+                    showSelected = showSelected,
+                    disabled = resolvedDisabled,
+                    filterable = targetFilterable,
+                    filterValue = targetPattern,
+                    filterPlaceholder = targetFilterPlaceholder,
+                    onFilterChange = { targetPattern = it },
+                    allChecked = allChecked,
+                    canNotSelectAnything = canNotSelectAnything,
+                    canBeCleared = canBeCleared,
+                    selectAllText = selectAllText ?: locale.transferSelectAllText,
+                    unselectAllText = clearText ?: locale.transferUnselectAllText,
+                    clearAllText = locale.transferClearAllText,
+                    spec = spec,
+                    tokens = tokens,
+                    virtualScroll = virtualScroll,
+                    renderLabel = renderTargetLabel,
+                    renderList = renderTargetList,
+                    onCheckAll = ::checkAllSource,
+                    onUncheckAll = ::uncheckAllSource,
+                    onClearAll = ::clearTarget,
+                    onItemChecked = ::checkItem,
+                    onCheckList = ::checkList,
+                )
+            }
+        }
     }
+}
+
+internal fun nativeTransferResolveStacked(responsive: NativeResponsiveMode, width: Dp): Boolean {
+    return responsive == NativeResponsiveMode.Auto && width < NativeTransferStackedMaxWidth
 }
 
 private fun nativeTransferDefaultFilter(
@@ -359,7 +427,9 @@ private fun nativeTransferDefaultFilter(
 }
 
 @Composable
-private fun RowScope.NativeTransferPanel(
+private fun NativeTransferPanel(
+    modifier: Modifier,
+    stacked: Boolean,
     side: NativeTransferListSide,
     titleText: String?,
     title: (@Composable () -> Unit)?,
@@ -393,14 +463,29 @@ private fun RowScope.NativeTransferPanel(
 ) {
     val metrics = NativeThemeDefaults.metrics
     val radius = metrics.radiusSmall
-    val shape = when (side) {
-        NativeTransferListSide.Source -> RoundedCornerShape(
+    val shape = when {
+        stacked && side == NativeTransferListSide.Source -> RoundedCornerShape(
+            topStart = radius,
+            topEnd = radius,
+            bottomStart = 0.dp,
+            bottomEnd = 0.dp,
+        )
+
+        stacked -> RoundedCornerShape(
+            topStart = 0.dp,
+            topEnd = 0.dp,
+            bottomStart = radius,
+            bottomEnd = radius,
+        )
+
+        side == NativeTransferListSide.Source -> RoundedCornerShape(
             topStart = radius,
             bottomStart = radius,
             topEnd = 0.dp,
             bottomEnd = 0.dp,
         )
-        NativeTransferListSide.Target -> RoundedCornerShape(
+
+        else -> RoundedCornerShape(
             topStart = 0.dp,
             bottomStart = 0.dp,
             topEnd = radius,
@@ -409,12 +494,10 @@ private fun RowScope.NativeTransferPanel(
     }
 
     Column(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
+        modifier = modifier
             .clip(shape)
             .background(tokens.listBackground)
-            .nativeTransferPanelBorder(side, tokens, radius),
+            .nativeTransferPanelBorder(side, stacked, tokens, radius),
     ) {
         NativeTransferHeader(
             side = side,
@@ -486,6 +569,7 @@ private fun RowScope.NativeTransferPanel(
 
 private fun Modifier.nativeTransferPanelBorder(
     side: NativeTransferListSide,
+    stacked: Boolean,
     tokens: NativeTransferTokens,
     radius: Dp,
 ): Modifier = drawBehind {
@@ -494,8 +578,8 @@ private fun Modifier.nativeTransferPanelBorder(
     val radiusPx = radius.toPx()
     val borderColor = tokens.border
     if (borderColor.alpha > 0f) {
-        when (side) {
-            NativeTransferListSide.Source -> {
+        when {
+            stacked -> {
                 drawRoundRect(
                     color = borderColor,
                     topLeft = androidx.compose.ui.geometry.Offset(half, half),
@@ -504,20 +588,42 @@ private fun Modifier.nativeTransferPanelBorder(
                     style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
                 )
             }
-            NativeTransferListSide.Target -> {
+
+            side == NativeTransferListSide.Source -> {
+                drawRoundRect(
+                    color = borderColor,
+                    topLeft = androidx.compose.ui.geometry.Offset(half, half),
+                    size = Size(size.width - stroke, size.height - stroke),
+                    cornerRadius = CornerRadius(radiusPx, radiusPx),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
+                )
+            }
+
+            else -> {
                 drawLine(borderColor, androidx.compose.ui.geometry.Offset(0f, half), androidx.compose.ui.geometry.Offset(size.width - half, half), stroke)
                 drawLine(borderColor, androidx.compose.ui.geometry.Offset(size.width - half, half), androidx.compose.ui.geometry.Offset(size.width - half, size.height - half), stroke)
                 drawLine(borderColor, androidx.compose.ui.geometry.Offset(0f, size.height - half), androidx.compose.ui.geometry.Offset(size.width - half, size.height - half), stroke)
             }
         }
     }
-    if (side == NativeTransferListSide.Source) {
-        drawLine(
-            color = tokens.divider,
-            start = androidx.compose.ui.geometry.Offset(size.width - half, 0f),
-            end = androidx.compose.ui.geometry.Offset(size.width - half, size.height),
-            strokeWidth = stroke,
-        )
+    when {
+        stacked && side == NativeTransferListSide.Source -> {
+            drawLine(
+                color = tokens.divider,
+                start = androidx.compose.ui.geometry.Offset(0f, size.height - half),
+                end = androidx.compose.ui.geometry.Offset(size.width, size.height - half),
+                strokeWidth = stroke,
+            )
+        }
+
+        !stacked && side == NativeTransferListSide.Source -> {
+            drawLine(
+                color = tokens.divider,
+                start = androidx.compose.ui.geometry.Offset(size.width - half, 0f),
+                end = androidx.compose.ui.geometry.Offset(size.width - half, size.height),
+                strokeWidth = stroke,
+            )
+        }
     }
 }
 

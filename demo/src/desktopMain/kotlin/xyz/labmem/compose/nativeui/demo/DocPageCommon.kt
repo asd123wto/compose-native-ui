@@ -1,9 +1,6 @@
 package xyz.labmem.compose.nativeui.demo
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,6 +20,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.components.*
+import xyz.labmem.compose.nativeui.core.LocalNativeAdaptiveInfo
+import xyz.labmem.compose.nativeui.core.NativeBreakpoint
 import xyz.labmem.compose.nativeui.core.NativeCardSize
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -77,6 +76,16 @@ internal class DocPageAnchorRegistry {
 
 internal val LocalDocPageAnchorRegistry = staticCompositionLocalOf<DocPageAnchorRegistry?> { null }
 internal val LocalDocPageAnchorState = staticCompositionLocalOf<NativeAnchorState?> { null }
+
+@Composable
+private fun docAdaptiveHorizontalPadding(): Dp {
+    return when (LocalNativeAdaptiveInfo.current.breakpoint) {
+        NativeBreakpoint.Compact -> 16.dp
+        NativeBreakpoint.Medium -> 24.dp
+        NativeBreakpoint.Expanded -> 32.dp
+        NativeBreakpoint.Wide -> 40.dp
+    }
+}
 
 data class DocApiRow(
     val name: String,
@@ -147,10 +156,12 @@ fun DocLazyPage(
     } else {
         rememberLazyListState()
     }
+    val horizontalPadding = docAdaptiveHorizontalPadding()
+    val verticalPadding = if (LocalNativeAdaptiveInfo.current.breakpoint == NativeBreakpoint.Compact) 18.dp else 22.dp
     NativeLazyScrollbar(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 20.dp),
+        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         estimatedItemSize = estimatedItemSize,
         estimatedItemSizeForContentType = estimatedItemSizeForContentType,
@@ -196,11 +207,12 @@ fun DocLazyPageScope.demoCardsSection(
 @Composable
 private fun DocLazySectionHeader(title: String, subtitle: String?) {
     val palette = NativeThemeDefaults.palette
+    val compact = LocalNativeAdaptiveInfo.current.breakpoint == NativeBreakpoint.Compact
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = demoText(title),
             color = palette.text,
-            fontSize = 22.sp,
+            fontSize = if (compact) 20.sp else 22.sp,
             fontWeight = FontWeight.Medium,
         )
         if (subtitle != null) {
@@ -220,6 +232,7 @@ fun DocPageHeader(title: String, subtitle: String) {
     DocDeferredMount(frameDelay = 0) {
         val palette = NativeThemeDefaults.palette
         val locale = NativeThemeDefaults.locale
+        val compact = LocalNativeAdaptiveInfo.current.breakpoint == NativeBreakpoint.Compact
         val pageKey = LocalDemoPageKey.current
         val resolvedTitle = pageKey
             ?.let { locale.demoMessageOrNull("demo.pages.$it.title") }
@@ -232,10 +245,14 @@ fun DocPageHeader(title: String, subtitle: String) {
                 Text(
                     text = resolvedTitle,
                     color = palette.text,
-                    fontSize = 30.sp,
+                    fontSize = if (compact) 26.sp else 30.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                Text(text = resolvedSubtitle, color = palette.textMuted)
+                Text(
+                    text = resolvedSubtitle,
+                    color = palette.textMuted,
+                    lineHeight = if (compact) 21.sp else 24.sp,
+                )
             }
         }
     }
@@ -249,11 +266,12 @@ fun DocSection(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
+    val compact = LocalNativeAdaptiveInfo.current.breakpoint == NativeBreakpoint.Compact
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = demoText(title),
             color = palette.text,
-            fontSize = 22.sp,
+            fontSize = if (compact) 20.sp else 22.sp,
             fontWeight = FontWeight.Medium,
         )
         if (subtitle != null) {
@@ -279,6 +297,7 @@ fun DocApiSection(
 ) {
     DocDeferredMount(frameDelay = 4) {
         val palette = NativeThemeDefaults.palette
+        val compact = LocalNativeAdaptiveInfo.current.breakpoint == NativeBreakpoint.Compact
         val resolvedTitle = titleKey
             ?.let { key -> NativeThemeDefaults.locale.demoMessage(key, fallback = title) }
             ?: demoText(title)
@@ -297,8 +316,14 @@ fun DocApiSection(
                         fontWeight = FontWeight.Medium,
                     )
                     Spacer(modifier = Modifier.height(14.dp))
-                    DocApiHeader()
-                    rows.forEach { row -> DocApiRowView(row) }
+                    if (compact) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rows.forEach { row -> DocApiCompactRowView(row) }
+                        }
+                    } else {
+                        DocApiHeader()
+                        rows.forEach { row -> DocApiRowView(row) }
+                    }
                     if (eventRows.isNotEmpty()) {
                         Text(
                             text = demoText("Events"),
@@ -306,12 +331,60 @@ fun DocApiSection(
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
                         )
-                        DocApiHeader()
-                        eventRows.forEach { row -> DocApiRowView(row) }
+                        if (compact) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                eventRows.forEach { row -> DocApiCompactRowView(row) }
+                            }
+                        } else {
+                            DocApiHeader()
+                            eventRows.forEach { row -> DocApiRowView(row) }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DocApiCompactRowView(row: DocApiRow) {
+    val palette = NativeThemeDefaults.palette
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(palette.cardAlt, shape)
+            .border(1.dp, palette.border, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DocApiCompactField(demoText("名称"), row.name, strong = true)
+        DocApiCompactField(demoText("类型"), row.type)
+        DocApiCompactField(demoText("默认值"), row.defaultValue)
+        val resolvedDescription = row.descriptionKey
+            ?.let { key -> NativeThemeDefaults.locale.demoMessage(key, fallback = row.description) }
+            ?: demoText(row.description)
+        DocApiCompactField(demoText("说明"), resolvedDescription)
+    }
+}
+
+@Composable
+private fun DocApiCompactField(label: String, value: String, strong: Boolean = false) {
+    val palette = NativeThemeDefaults.palette
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            color = palette.textMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        Text(
+            text = value,
+            color = if (strong) palette.text else palette.textMuted,
+            fontSize = 12.sp,
+            lineHeight = 19.sp,
+            fontWeight = if (strong) FontWeight.Medium else FontWeight.Normal,
+        )
     }
 }
 
@@ -538,6 +611,7 @@ internal fun DocDemoCard(
             }
             NativeCollapseTransition(show = showCode) {
                 val codeText = remember(spec) { spec.code() }
+                val codeScrollState = rememberScrollState()
                 SelectionContainer {
                     Box(
                         modifier = Modifier
@@ -548,6 +622,7 @@ internal fun DocDemoCard(
                     ) {
                         Text(
                             text = codeText,
+                            modifier = Modifier.horizontalScroll(codeScrollState),
                             color = palette.text,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,

@@ -1,5 +1,7 @@
 package xyz.labmem.compose.nativeui.components
 
+import androidx.compose.ui.unit.dp
+import xyz.labmem.compose.nativeui.core.NativeResponsiveMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -92,5 +94,13 @@ class NativeStepsTest {
             NativeStepStatus.Finish,
             nativeStepsResolveStatus(null, current = 5, stepsStatus = NativeStepStatus.Process, index = 4),
         )
+    }
+
+    @Test
+    fun responsiveStepsSwitchToVerticalUnderCompactWidth() {
+        assertEquals(false, nativeStepsResolveVertical(false, NativeResponsiveMode.Auto, 520.dp))
+        assertEquals(true, nativeStepsResolveVertical(false, NativeResponsiveMode.Auto, 519.dp))
+        assertEquals(false, nativeStepsResolveVertical(false, NativeResponsiveMode.Off, 360.dp))
+        assertEquals(true, nativeStepsResolveVertical(true, NativeResponsiveMode.Off, 960.dp))
     }
 }

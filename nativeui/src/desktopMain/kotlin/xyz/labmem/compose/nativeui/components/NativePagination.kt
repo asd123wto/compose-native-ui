@@ -34,6 +34,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import xyz.labmem.compose.nativeui.core.NativeResponsiveMode
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativePaginationTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -42,6 +43,8 @@ import kotlin.math.ceil
 private val NativePaginationEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private val NativePaginationQuickJumpMenuWidth = 60.dp
 private const val NativePaginationQuickJumpHideDelayMillis = 100L
+private val NativePaginationCompactMaxWidth = 560.dp
+private val NativePaginationCondensedMaxWidth = 760.dp
 
 /**
  * @author ltty
@@ -121,6 +124,14 @@ data class NativePaginationPageItemsInfo(
     val items: List<NativePaginationPageItem>,
 )
 
+internal data class NativePaginationResponsiveState(
+    val simple: Boolean,
+    val pageSlot: Int,
+    val showSizePicker: Boolean,
+    val showQuickJumper: Boolean,
+    val scrollable: Boolean,
+)
+
 @Composable
 fun NativePagination(
     modifier: Modifier = Modifier,
@@ -138,6 +149,7 @@ fun NativePagination(
     size: NativeSize = NativeSize.Medium,
     disabled: Boolean = false,
     pageSlot: Int = 9,
+    responsive: NativeResponsiveMode = NativeResponsiveMode.Auto,
     displayOrder: List<NativePaginationDisplaySection> = listOf(
         NativePaginationDisplaySection.Pages,
         NativePaginationDisplaySection.SizePicker,
@@ -228,70 +240,113 @@ fun NativePagination(
         jumperValue = currentPage.toString()
     }
 
-    Row(
-        modifier = modifier.wrapContentWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(NativeThemeDefaults.semantic.pagination.itemMargin),
-    ) {
-        if (prefix != null) {
-            Box(contentAlignment = Alignment.CenterStart) {
-                prefix(info)
-            }
-        }
-        displayOrder.forEach { section ->
-            when (section) {
-                NativePaginationDisplaySection.Pages -> {
-                    NativePaginationPages(
-                        currentPage = currentPage,
-                        pageCount = resolvedPageCount,
-                        simple = simple,
-                        disabled = disabled,
-                        size = size,
-                        pageSlot = pageSlot,
-                        showQuickJumpDropdown = showQuickJumpDropdown,
-                        jumperValue = jumperValue,
-                        onJumperValueChange = { jumperValue = it.filter(Char::isDigit) },
-                        onJumperCommit = ::commitJumper,
-                        onPage = ::updatePage,
-                        info = info,
-                        prev = prev,
-                        next = next,
-                        label = label,
-                    )
-                }
-
-                NativePaginationDisplaySection.SizePicker -> {
-                    if (!simple && showSizePicker) {
-                        NativePaginationSizePicker(
-                            options = safePageSizes,
-                            value = currentPageSize,
-                            size = size.smallerNativePaginationSize(),
-                            disabled = disabled,
-                            onUpdate = ::updatePageSize,
-                        )
-                    }
-                }
-
-                NativePaginationDisplaySection.QuickJumper -> {
-                    if (!simple && showQuickJumper) {
-                        NativePaginationQuickJumper(
-                            value = jumperValue,
-                            size = size.smallerNativePaginationSize(),
-                            disabled = disabled,
-                            goto = goto,
-                            onValueChange = { jumperValue = it.filter(Char::isDigit) },
-                            onCommit = ::commitJumper,
-                        )
-                    }
+    BoxWithConstraints(modifier = modifier) {
+        val responsiveState = nativePaginationResolveResponsive(
+            simple = simple,
+            showSizePicker = showSizePicker,
+            showQuickJumper = showQuickJumper,
+            pageSlot = pageSlot,
+            responsive = responsive,
+            width = maxWidth,
+        )
+        val rowScrollState = rememberScrollState()
+        Row(
+            modifier = if (responsiveState.scrollable) {
+                Modifier.fillMaxWidth().horizontalScroll(rowScrollState)
+            } else {
+                Modifier.wrapContentWidth()
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(NativeThemeDefaults.semantic.pagination.itemMargin),
+        ) {
+            if (prefix != null) {
+                Box(contentAlignment = Alignment.CenterStart) {
+                    prefix(info)
                 }
             }
-        }
-        if (suffix != null) {
-            Box(contentAlignment = Alignment.CenterStart) {
-                suffix(info)
+            displayOrder.forEach { section ->
+                when (section) {
+                    NativePaginationDisplaySection.Pages -> {
+                        NativePaginationPages(
+                            currentPage = currentPage,
+                            pageCount = resolvedPageCount,
+                            simple = responsiveState.simple,
+                            disabled = disabled,
+                            size = size,
+                            pageSlot = responsiveState.pageSlot,
+                            showQuickJumpDropdown = showQuickJumpDropdown,
+                            jumperValue = jumperValue,
+                            onJumperValueChange = { jumperValue = it.filter(Char::isDigit) },
+                            onJumperCommit = ::commitJumper,
+                            onPage = ::updatePage,
+                            info = info,
+                            prev = prev,
+                            next = next,
+                            label = label,
+                        )
+                    }
+
+                    NativePaginationDisplaySection.SizePicker -> {
+                        if (!responsiveState.simple && responsiveState.showSizePicker) {
+                            NativePaginationSizePicker(
+                                options = safePageSizes,
+                                value = currentPageSize,
+                                size = size.smallerNativePaginationSize(),
+                                disabled = disabled,
+                                onUpdate = ::updatePageSize,
+                            )
+                        }
+                    }
+
+                    NativePaginationDisplaySection.QuickJumper -> {
+                        if (!responsiveState.simple && responsiveState.showQuickJumper) {
+                            NativePaginationQuickJumper(
+                                value = jumperValue,
+                                size = size.smallerNativePaginationSize(),
+                                disabled = disabled,
+                                goto = goto,
+                                onValueChange = { jumperValue = it.filter(Char::isDigit) },
+                                onCommit = ::commitJumper,
+                            )
+                        }
+                    }
+                }
+            }
+            if (suffix != null) {
+                Box(contentAlignment = Alignment.CenterStart) {
+                    suffix(info)
+                }
             }
         }
     }
+}
+
+internal fun nativePaginationResolveResponsive(
+    simple: Boolean,
+    showSizePicker: Boolean,
+    showQuickJumper: Boolean,
+    pageSlot: Int,
+    responsive: NativeResponsiveMode,
+    width: Dp,
+): NativePaginationResponsiveState {
+    if (responsive == NativeResponsiveMode.Off) {
+        return NativePaginationResponsiveState(
+            simple = simple,
+            pageSlot = pageSlot,
+            showSizePicker = showSizePicker,
+            showQuickJumper = showQuickJumper,
+            scrollable = false,
+        )
+    }
+    val compact = width < NativePaginationCompactMaxWidth
+    val condensed = width < NativePaginationCondensedMaxWidth
+    return NativePaginationResponsiveState(
+        simple = simple || compact,
+        pageSlot = if (condensed) pageSlot.coerceAtMost(5) else pageSlot,
+        showSizePicker = showSizePicker && !condensed,
+        showQuickJumper = showQuickJumper && !condensed,
+        scrollable = condensed && !compact,
+    )
 }
 
 fun nativePaginationSizeOptions(vararg values: Int): List<NativePaginationSizeOption> {

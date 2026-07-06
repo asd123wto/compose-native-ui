@@ -272,6 +272,7 @@
       }
     },
     "app": {
+      "brand": "NativeUI",
       "title": "NativeUI 文档",
       "subtitle": "Compose Desktop 组件库",
       "version": "组件版本：{version}"
@@ -280,9 +281,14 @@
       "title": "搜索组件",
       "subtitle": "支持中文、英文名称查询，回车跳转，Esc 关闭。",
       "placeholder": "输入组件名称，例如：滑动选择 / Slider / Color Picker",
+      "placeholder.short": "搜索",
       "empty": "没有匹配的组件"
     },
     "nav": {
+      "top": {
+        "overview": "概览",
+        "components": "组件"
+      },
       "groups": {
         "general": "通用组件(15)",
         "input": "数据录入组件(21)",
@@ -1371,6 +1377,7 @@
           "status": "当前步骤状态：Process / Finish / Error / Wait。",
           "size": "步骤条大小；Small 对应 Naive small，Medium 对应 Naive medium，Tiny/Large 会映射到相邻官方尺寸。",
           "vertical": "是否使用垂直步骤条。",
+          "responsive": "自适应模式；Auto 下窄于 520.dp 时自动改为垂直步骤条，Off 保持显式 vertical。",
           "contentPlacement": "横向模式下步骤内容位置：Right / Bottom；垂直模式下固定为 Right 语义。",
           "onUpdateCurrent": "更新当前第几步的回调；设置后非 disabled 步骤可点击。",
           "finishIcon": "Steps 级 finish 状态图标 slot，对应 Naive finish-icon slot。",
@@ -2743,6 +2750,7 @@
             "size": "分页按钮尺寸；Tiny 作为 NativeUI 尺寸兼容。",
             "disabled": "是否禁用。",
             "pageSlot": "页码显示个数，算法对齐 Naive createPageItemsInfo。",
+            "responsive": "自适应模式；Auto 下中窄宽会隐藏 size picker / quick jumper，compact 宽度进入 simple。",
             "displayOrder": "不同部分的展示顺序。",
             "showQuickJumpDropdown": "是否在页码省略项 hover 时显示可跳转页下拉菜单。",
             "onUpdatePage": "当前页变化时触发。",
@@ -4210,6 +4218,7 @@
       "650415e7": "触发吸附的距离阈值（Compose 增强）",
       "650d33c0": "重置",
       "652be74a": "选中状态变化回调，对齐 on-update:checked",
+      "6558a837": "自适应模式；Auto 下窄于 640.dp 时左右列表改为上下堆叠，Off 保持左右两栏。",
       "655957b4": "最小值 -5，最大值 3",
       "655d795f": "当前：H=${horizontalSize}dp / V=${verticalSize}dp / align=$alignMode",
       "656a89c8": "加载状态（阻止切换）",

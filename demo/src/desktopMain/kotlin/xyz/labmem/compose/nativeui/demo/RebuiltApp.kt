@@ -12,23 +12,33 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
-import xyz.labmem.compose.nativeui.demo.DemoLanguage
-import xyz.labmem.compose.nativeui.demo.StartupSplashHandle
-import xyz.labmem.compose.nativeui.demo.ThemeMode
 import xyz.labmem.compose.nativeui.components.*
-import xyz.labmem.compose.nativeui.core.NativeUiVersion
-import xyz.labmem.compose.nativeui.core.rememberNativeDeferredCommit
-import xyz.labmem.compose.nativeui.generated.resources.Res as NativeUiRes
+import xyz.labmem.compose.nativeui.core.*
 import xyz.labmem.compose.nativeui.generated.resources.logo_nativeui
 import xyz.labmem.compose.nativeui.theme.NativeLocale
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+import kotlin.ranges.IntRange
+import kotlin.ranges.coerceAtLeast
+import kotlin.ranges.coerceAtMost
+import kotlin.ranges.coerceIn
+import kotlin.ranges.until
+import xyz.labmem.compose.nativeui.generated.resources.Res as NativeUiRes
 
 private const val PAGE_OVERVIEW = "overview"
 private const val PAGE_ICON = "icon"
@@ -124,6 +134,12 @@ private const val PAGE_COLLAPSE_TRANSITION = "collapse-transition"
 private const val PAGE_DISCRETE = "discrete"
 private const val PAGE_SCROLLBAR = "scrollbar"
 private const val PAGE_VIRTUAL_LIST = "virtual-list"
+private const val DEMO_REPO_URL = "https://gitee.com/notar_development_group/compose-desktop-ui"
+private val DOC_HEADER_HEIGHT = 60.dp
+private val DOC_DESKTOP_SIDEBAR_WIDTH = 272.dp
+private val DOC_RIGHT_RAIL_WIDTH = 210.dp
+private val DOC_SIDEBAR_REVEAL_WIDTH = 1200.dp
+private val DOC_RIGHT_RAIL_REVEAL_WIDTH = 900.dp
 
 private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     sidebarMenuItem(PAGE_OVERVIEW, "概览 Overview"),
@@ -409,22 +425,28 @@ fun RebuiltApp(
                     .fillMaxSize()
                     .background(palette.body),
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp)
-                        .onPreviewKeyEvent { event ->
-                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                            when {
-                                searchVisible && event.key == Key.Escape -> {
-                                    closeComponentSearch()
-                                    true
-                                }
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val adaptiveInfo = remember(maxWidth) {
+                        NativeAdaptiveInfo(width = maxWidth, breakpoint = nativeBreakpointForWidth(maxWidth))
+                    }
+                    val showDesktopSidebar = maxWidth >= DOC_SIDEBAR_REVEAL_WIDTH
 
-                                else -> false
-                            }
-                        },
-                ) {
+                    CompositionLocalProvider(LocalNativeAdaptiveInfo provides adaptiveInfo) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .onPreviewKeyEvent { event ->
+                                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    when {
+                                        searchVisible && event.key == Key.Escape -> {
+                                            closeComponentSearch()
+                                            true
+                                        }
+
+                                        else -> false
+                                    }
+                                },
+                        ) {
                 if (interactiveReady) {
                     NativeMessageViewport(
                         messages = messageHostState.items,
@@ -438,88 +460,103 @@ fun RebuiltApp(
 
                 if (!shellReady) {
                     RebuiltAppStartupShell(
-                        themeMode = themeMode,
-                        onThemeModeChange = onThemeModeChange,
+                        showSidebar = showDesktopSidebar,
                     )
                 } else {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        if (interactiveReady) {
-                            DocSidebar(
-                                options = localizedSidebarOptions,
-                                selectedKey = selectedKey,
-                                revealSelectedKey = sidebarRevealKey,
-                                onRevealConsumed = { sidebarRevealKey = null },
-                                onSelect = { demoRouter.navigate(NativeRouteTarget.Name(it)) },
-                                themeMode = themeMode,
-                                onThemeModeChange = onThemeModeChange,
-                                language = language,
-                                onLanguageChange = onLanguageChange,
-                            )
-                        } else {
-                            RebuiltSidebarSkeleton(themeMode = themeMode)
-                        }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        DocTopHeader(
+                            selectedKey = selectedKey,
+                            options = localizedSidebarOptions,
+                            showDesktopControls = showDesktopSidebar,
+                            themeMode = themeMode,
+                            onThemeModeChange = onThemeModeChange,
+                            language = language,
+                            onLanguageChange = onLanguageChange,
+                            onSearchOpen = ::openComponentSearch,
+                            onSelect = {
+                                demoRouter.navigate(NativeRouteTarget.Name(it))
+                                sidebarRevealKey = it
+                            },
+                        )
 
-                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                            ) {
-                                if (interactiveReady && notificationHostState != null) {
-                                    if (isLazyDocPage(renderedKey)) {
-                                        RenderDocPage(
-                                            pageKey = renderedKey,
-                                            onPushMessage = ::pushMessage,
-                                            messageHostState = messageHostState,
-                                            notificationHostState = notificationHostState,
-                                            notificationMaxHostState = notificationMaxHostState,
-                                            notificationPlacementHostState = notificationPlacementHostState,
-                                            onNotificationPlacementChange = { notificationPlacement = it },
-                                            componentLabels = menuItemLabelMap,
-                                        )
-                                    } else {
-                                        key(renderedKey) {
-                                            val docScrollbarState = rememberNativeScrollbarState()
-                                            DocDocumentLayout(
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        ) {
+                            if (showDesktopSidebar) {
+                                if (interactiveReady) {
+                                    DocSidebar(
+                                        options = localizedSidebarOptions,
+                                        selectedKey = selectedKey,
+                                        revealSelectedKey = sidebarRevealKey,
+                                        onRevealConsumed = { sidebarRevealKey = null },
+                                        onSelect = { demoRouter.navigate(NativeRouteTarget.Name(it)) },
+                                    )
+                                } else {
+                                    RebuiltSidebarSkeleton()
+                                }
+                            }
+
+                            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                ) {
+                                    if (interactiveReady && notificationHostState != null) {
+                                        if (isLazyDocPage(renderedKey)) {
+                                            RenderDocPage(
                                                 pageKey = renderedKey,
-                                                scrollbarState = docScrollbarState,
-                                            ) { pageScrollState ->
-                                                RenderDocPage(
+                                                onPushMessage = ::pushMessage,
+                                                messageHostState = messageHostState,
+                                                notificationHostState = notificationHostState,
+                                                notificationMaxHostState = notificationMaxHostState,
+                                                notificationPlacementHostState = notificationPlacementHostState,
+                                                onNotificationPlacementChange = { notificationPlacement = it },
+                                                componentLabels = menuItemLabelMap,
+                                            )
+                                        } else {
+                                            key(renderedKey) {
+                                                val docScrollbarState = rememberNativeScrollbarState()
+                                                DocDocumentLayout(
                                                     pageKey = renderedKey,
-                                                    onPushMessage = ::pushMessage,
-                                                    messageHostState = messageHostState,
-                                                    notificationHostState = notificationHostState,
-                                                    notificationMaxHostState = notificationMaxHostState,
-                                                    notificationPlacementHostState = notificationPlacementHostState,
-                                                    onNotificationPlacementChange = { notificationPlacement = it },
-                                                    componentLabels = menuItemLabelMap,
-                                                    pageScrollState = pageScrollState,
-                                                )
-                                            }
+                                                    scrollbarState = docScrollbarState,
+                                                ) { pageScrollState ->
+                                                    RenderDocPage(
+                                                        pageKey = renderedKey,
+                                                        onPushMessage = ::pushMessage,
+                                                        messageHostState = messageHostState,
+                                                        notificationHostState = notificationHostState,
+                                                        notificationMaxHostState = notificationMaxHostState,
+                                                        notificationPlacementHostState = notificationPlacementHostState,
+                                                        onNotificationPlacementChange = { notificationPlacement = it },
+                                                        componentLabels = menuItemLabelMap,
+                                                        pageScrollState = pageScrollState,
+                                                    )
+                                                }
 
-                                            if (renderedKey == PAGE_BACK_TOP) {
-                                                NativeBackTop(
-                                                    modifier = Modifier.fillMaxSize(),
-                                                    scrollState = docScrollbarState.verticalScrollState,
-                                                )
+                                                if (renderedKey == PAGE_BACK_TOP) {
+                                                    NativeBackTop(
+                                                        modifier = Modifier.fillMaxSize(),
+                                                        scrollState = docScrollbarState.verticalScrollState,
+                                                    )
+                                                }
                                             }
                                         }
-                                    }
-                                } else {
-                                    RebuiltContentSkeleton()
-                                }
-
-                                NativeSpin(
-                                    modifier = Modifier.fillMaxSize(),
-                                    spinning = contentLoading || !interactiveReady,
-                                    description = if (interactiveReady) {
-                                        locale.t("demo.loadingPage")
                                     } else {
-                                        locale.t("demo.preparingUi")
-                                    },
-                                    size = 22.dp,
-                                ) {}
+                                        RebuiltContentSkeleton()
+                                    }
+
+                                    NativeSpin(
+                                        modifier = Modifier.fillMaxSize(),
+                                        spinning = contentLoading || !interactiveReady,
+                                        description = if (interactiveReady) {
+                                            locale.t("demo.loadingPage")
+                                        } else {
+                                            locale.t("demo.preparingUi")
+                                        },
+                                        size = 22.dp,
+                                    ) {}
+                                }
                             }
                         }
                     }
@@ -575,6 +612,345 @@ fun RebuiltApp(
         }
     }
 }
+}
+}
+
+@Composable
+private fun DocTopHeader(
+    selectedKey: String,
+    options: List<NativeMenuNode>,
+    showDesktopControls: Boolean,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    language: DemoLanguage,
+    onLanguageChange: (DemoLanguage) -> Unit,
+    onSearchOpen: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
+    val adaptiveInfo = LocalNativeAdaptiveInfo.current
+    val compact = adaptiveInfo.breakpoint == NativeBreakpoint.Compact
+    val horizontalPadding = if (compact) 16.dp else 32.dp
+    val searchUsesWeight = compact || !showDesktopControls
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(DOC_HEADER_HEIGHT)
+            .background(palette.body),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = horizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DocHeaderLogo(showText = !compact)
+
+            if (showDesktopControls) {
+                NativeMenu(
+                    modifier = Modifier.weight(1f),
+                    options = listOf(
+                        NativeMenuOption(key = PAGE_OVERVIEW, label = locale.demoMessage("demo.nav.top.overview", fallback = "概览")),
+                        NativeMenuOption(key = PAGE_BUTTON, label = locale.demoMessage("demo.nav.top.components", fallback = "组件")),
+                    ),
+                    value = if (selectedKey == PAGE_OVERVIEW) PAGE_OVERVIEW else PAGE_BUTTON,
+                    mode = NativeMenuMode.Horizontal,
+                    onUpdateValue = { key, _ -> onSelect(key as String) },
+                )
+            }
+
+            Box(if (searchUsesWeight) Modifier.weight(1f) else Modifier.width(216.dp)) {
+                NativeTextField(
+                    value = "",
+                    onValueChange = {},
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = locale.demoMessage("demo.search.placeholder.short", fallback = "搜索"),
+                    type = NativeInputType.Search,
+                    readOnly = true,
+                    onFocus = onSearchOpen,
+                )
+            }
+
+            if (showDesktopControls) {
+                DocHeaderActions(
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    language = language,
+                    onLanguageChange = onLanguageChange,
+                )
+            } else {
+                DocMobileMenuPopover(
+                    options = options,
+                    selectedKey = selectedKey,
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    language = language,
+                    onLanguageChange = onLanguageChange,
+                    onSelect = onSelect,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(palette.border),
+        )
+    }
+}
+
+@Composable
+private fun DocHeaderLogo(showText: Boolean) {
+    val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
+    val metrics = NativeThemeDefaults.metrics
+    val shape = RoundedCornerShape(metrics.radiusMedium)
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(
+            painter = painterResource(NativeUiRes.drawable.logo_nativeui),
+            contentDescription = "NativeUI Logo",
+            modifier = Modifier
+                .background(palette.cardAlt, shape)
+                .border(1.dp, palette.border, shape)
+                .padding(3.dp)
+                .size(32.dp),
+        )
+        if (showText) {
+            Text(
+                text = locale.demoMessage("demo.app.brand", fallback = "NativeUI"),
+                color = palette.text,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DocHeaderActions(
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    language: DemoLanguage,
+    onLanguageChange: (DemoLanguage) -> Unit,
+) {
+    val locale = NativeThemeDefaults.locale
+    val nextThemeLabel = when (themeMode) {
+        ThemeMode.Light -> locale.demoMessage("demo.theme.dark", fallback = "深色")
+        ThemeMode.Dark -> locale.demoMessage("demo.theme.system", fallback = "系统")
+        ThemeMode.System -> locale.demoMessage("demo.theme.light", fallback = "浅色")
+    }
+    val nextLanguageLabel = when (language) {
+        DemoLanguage.ZhCN -> "English"
+        DemoLanguage.EnUS -> "中文"
+    }
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        NativeButton(
+            text = nextLanguageLabel,
+            size = NativeSize.Small,
+            level = NativeButtonLevel.Quaternary,
+            onClick = {
+                onLanguageChange(if (language == DemoLanguage.ZhCN) DemoLanguage.EnUS else DemoLanguage.ZhCN)
+            },
+        )
+        NativeButton(
+            text = nextThemeLabel,
+            size = NativeSize.Small,
+            level = NativeButtonLevel.Quaternary,
+            onClick = {
+                onThemeModeChange(
+                    when (themeMode) {
+                        ThemeMode.Light -> ThemeMode.Dark
+                        ThemeMode.Dark -> ThemeMode.System
+                        ThemeMode.System -> ThemeMode.Light
+                    },
+                )
+            },
+        )
+        NativeButton(
+            text = "Gitee",
+            size = NativeSize.Small,
+            level = NativeButtonLevel.Quaternary,
+            onClick = { NativeDesktopLinks.openExternalLink(DEMO_REPO_URL) },
+        )
+        Text(
+            text = NativeUiVersion.DISPLAY_VERSION,
+            color = NativeThemeDefaults.palette.textMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun DocMobileMenuPopover(
+    options: List<NativeMenuNode>,
+    selectedKey: String,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    language: DemoLanguage,
+    onLanguageChange: (DemoLanguage) -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    var show by remember { mutableStateOf(false) }
+    val menuScrollState = rememberScrollState()
+    val density = LocalDensity.current
+    val adaptiveInfo = LocalNativeAdaptiveInfo.current
+    val popupPositionProvider = remember(density) {
+        DocMobileMenuPositionProvider(
+            marginPx = with(density) { 12.dp.roundToPx() },
+            gapPx = with(density) { 8.dp.roundToPx() },
+        )
+    }
+    val menuWidth = minOf(288.dp, (adaptiveInfo.width - 24.dp).coerceAtLeast(180.dp))
+    val wasShown = show
+
+    Box {
+        NativeButton(
+            text = "",
+            size = NativeSize.Small,
+            level = NativeButtonLevel.Quaternary,
+            circle = true,
+            icon = { DocMenuGlyph(color = NativeThemeDefaults.palette.text) },
+            onClick = { show = !wasShown },
+        )
+
+        if (show) {
+            Popup(
+                popupPositionProvider = popupPositionProvider,
+                onDismissRequest = { show = false },
+                properties = PopupProperties(
+                    focusable = true,
+                    dismissOnBackPress = true,
+                    dismissOnClickOutside = true,
+                    clippingEnabled = false,
+                ),
+            ) {
+                NativeSurface(
+                    modifier = Modifier.width(menuWidth),
+                    padded = false,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 560.dp)
+                            .padding(vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            NativeTabs(
+                                items = listOf(
+                                    NativeThemeDefaults.locale.t("demo.theme.light"),
+                                    NativeThemeDefaults.locale.t("demo.theme.dark"),
+                                    NativeThemeDefaults.locale.t("demo.theme.system"),
+                                ),
+                                selectedIndex = when (themeMode) {
+                                    ThemeMode.Light -> 0
+                                    ThemeMode.Dark -> 1
+                                    ThemeMode.System -> 2
+                                },
+                                onSelectedChange = { index ->
+                                    onThemeModeChange(
+                                        when (index) {
+                                            0 -> ThemeMode.Light
+                                            1 -> ThemeMode.Dark
+                                            else -> ThemeMode.System
+                                        },
+                                    )
+                                },
+                                type = NativeTabsType.Segment,
+                            )
+                            NativeTabs(
+                                items = listOf(
+                                    NativeThemeDefaults.locale.t("demo.language.zhCN"),
+                                    NativeThemeDefaults.locale.t("demo.language.enUS"),
+                                ),
+                                selectedIndex = if (language == DemoLanguage.ZhCN) 0 else 1,
+                                onSelectedChange = { index ->
+                                    onLanguageChange(if (index == 0) DemoLanguage.ZhCN else DemoLanguage.EnUS)
+                                },
+                                type = NativeTabsType.Segment,
+                            )
+                        }
+                        NativeMenu(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 420.dp),
+                            options = options,
+                            value = selectedKey,
+                            mode = NativeMenuMode.Vertical,
+                            verticalScrollState = menuScrollState,
+                            rootIndent = 10.dp,
+                            indent = 16.dp,
+                            onUpdateValue = { key, _ ->
+                                show = false
+                                onSelect(key as String)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private class DocMobileMenuPositionProvider(
+    private val marginPx: Int,
+    private val gapPx: Int,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val maxX = (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx)
+        val preferredX = when (layoutDirection) {
+            LayoutDirection.Rtl -> anchorBounds.left
+            LayoutDirection.Ltr -> anchorBounds.right - popupContentSize.width
+        }
+        val x = preferredX.coerceIn(marginPx, maxX)
+
+        val belowY = anchorBounds.bottom + gapPx
+        val aboveY = anchorBounds.top - gapPx - popupContentSize.height
+        val maxY = (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx)
+        val y = when {
+            belowY <= maxY -> belowY
+            aboveY >= marginPx -> aboveY
+            else -> belowY.coerceIn(marginPx, maxY)
+        }
+
+        return IntOffset(x, y)
+    }
+}
+
+@Composable
+private fun DocMenuGlyph(color: androidx.compose.ui.graphics.Color) {
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val stroke = 1.8f
+        val left = size.width * 0.2f
+        val right = size.width * 0.8f
+        drawLine(color, androidx.compose.ui.geometry.Offset(left, size.height * 0.3f), androidx.compose.ui.geometry.Offset(right, size.height * 0.3f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, androidx.compose.ui.geometry.Offset(left, size.height * 0.5f), androidx.compose.ui.geometry.Offset(right, size.height * 0.5f), strokeWidth = stroke, cap = StrokeCap.Round)
+        drawLine(color, androidx.compose.ui.geometry.Offset(left, size.height * 0.7f), androidx.compose.ui.geometry.Offset(right, size.height * 0.7f), strokeWidth = stroke, cap = StrokeCap.Round)
+    }
+}
 
 @Composable
 private fun DocDocumentLayout(
@@ -587,9 +963,16 @@ private fun DocDocumentLayout(
     val anchorEntries = anchorRegistry.entries
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val showRightRail = maxWidth >= 1120.dp && pageKey != PAGE_OVERVIEW
-        val horizontalPadding = if (maxWidth >= 1280.dp) 56.dp else 28.dp
-        val verticalPadding = if (maxWidth >= 1280.dp) 40.dp else 24.dp
+        val adaptiveInfo = LocalNativeAdaptiveInfo.current
+        val showRightRail = adaptiveInfo.width >= DOC_RIGHT_RAIL_REVEAL_WIDTH && pageKey != PAGE_OVERVIEW
+        val horizontalPadding = when (adaptiveInfo.breakpoint) {
+            NativeBreakpoint.Compact -> 16.dp
+            NativeBreakpoint.Medium -> 28.dp
+            NativeBreakpoint.Expanded -> 40.dp
+            NativeBreakpoint.Wide -> 56.dp
+        }
+        val verticalPadding = if (adaptiveInfo.breakpoint == NativeBreakpoint.Compact) 22.dp else 36.dp
+        val rightRailWidth = if (adaptiveInfo.breakpoint == NativeBreakpoint.Medium) 184.dp else DOC_RIGHT_RAIL_WIDTH
 
         CompositionLocalProvider(
             LocalDocPageAnchorRegistry provides anchorRegistry,
@@ -620,7 +1003,7 @@ private fun DocDocumentLayout(
                 if (showRightRail) {
                     Box(
                         modifier = Modifier
-                            .width(210.dp)
+                            .width(rightRailWidth)
                             .fillMaxHeight()
                             .padding(
                                 start = 22.dp,
@@ -679,14 +1062,14 @@ private fun DocPageRightAnchor(
 
 @Composable
 private fun RebuiltAppStartupShell(
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
+    showSidebar: Boolean,
 ) {
     Row(
         modifier = Modifier.fillMaxSize(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        RebuiltSidebarSkeleton(themeMode = themeMode, onThemeModeChange = onThemeModeChange)
+        if (showSidebar) {
+            RebuiltSidebarSkeleton()
+        }
         NativeSurface(modifier = Modifier.weight(1f), padded = false) {
             RebuiltContentSkeleton()
         }
@@ -694,90 +1077,22 @@ private fun RebuiltAppStartupShell(
 }
 
 @Composable
-private fun RebuiltSidebarSkeleton(
-    themeMode: ThemeMode,
-    onThemeModeChange: ((ThemeMode) -> Unit)? = null,
-) {
-    val palette = NativeThemeDefaults.palette
-    val locale = NativeThemeDefaults.locale
-    val metrics = NativeThemeDefaults.metrics
-    val shape = RoundedCornerShape(metrics.radiusMedium)
-    val themeLabel = when (themeMode) {
-        ThemeMode.Light -> locale.demoMessage("demo.theme.light", fallback = "浅色")
-        ThemeMode.Dark -> locale.demoMessage("demo.theme.dark", fallback = "深色")
-        ThemeMode.System -> locale.demoMessage("demo.theme.system", fallback = "系统")
-    }
-
-    NativeSurface(modifier = Modifier.width(296.dp).fillMaxHeight(), padded = false) {
+private fun RebuiltSidebarSkeleton() {
+    NativeSurface(modifier = Modifier.width(DOC_DESKTOP_SIDEBAR_WIDTH).fillMaxHeight(), padded = false) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    painter = painterResource(NativeUiRes.drawable.logo_nativeui),
-                    contentDescription = "NativeUI Logo",
-                    modifier = Modifier
-                        .background(palette.cardAlt, shape)
-                        .border(1.dp, palette.border, shape)
-                        .padding(3.dp)
-                        .size(28.dp),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = locale.demoMessage("demo.app.title", fallback = "NativeUI 文档"),
-                        color = palette.text,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                    )
-                    Text(
-                        text = locale.demoMessage("demo.app.subtitle", fallback = "Compose Desktop 组件库"),
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                    Text(
-                        text = locale.demoMessage(
-                            "demo.app.version",
-                            args = mapOf("version" to NativeUiVersion.DISPLAY_VERSION),
-                            fallback = "组件版本：${NativeUiVersion.DISPLAY_VERSION}",
-                        ),
-                        color = palette.textMuted,
-                        fontSize = 11.sp,
-                    )
-                }
-            }
-
-            NativeSurface(
-                modifier = Modifier.fillMaxWidth(),
-                padded = true,
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        locale.demoMessage("demo.theme.label", fallback = "主题"),
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        locale.demoMessage(
-                            "demo.theme.current",
-                            args = mapOf("mode" to themeLabel),
-                            fallback = "当前模式：$themeLabel",
-                        ),
-                        color = palette.text,
-                        fontSize = 13.sp,
-                    )
-                }
-            }
-
-            repeat(5) {
+            repeat(8) {
                 SkeletonBar(
-                    width = if (it % 2 == 0) 0.78f else 0.62f,
+                    width = when (it % 4) {
+                        0 -> 0.78f
+                        1 -> 0.62f
+                        2 -> 0.86f
+                        else -> 0.54f
+                    },
                     height = 14.dp,
                 )
             }
@@ -867,48 +1182,10 @@ private fun DocSidebar(
     revealSelectedKey: String?,
     onRevealConsumed: () -> Unit,
     onSelect: (String) -> Unit,
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
-    language: DemoLanguage,
-    onLanguageChange: (DemoLanguage) -> Unit,
 ) {
-    val palette = NativeThemeDefaults.palette
-    val locale = NativeThemeDefaults.locale
-    val metrics = NativeThemeDefaults.metrics
     val menuController = rememberNativeMenuController()
     val menuScrollState = rememberScrollState()
     val menuOptionPositions = remember { mutableStateMapOf<String, IntRange>() }
-    val navCardShape = RoundedCornerShape(metrics.radiusMedium)
-    val themeItems = listOf(
-        locale.t("demo.theme.light"),
-        locale.t("demo.theme.dark"),
-        locale.t("demo.theme.system"),
-    )
-    val languageItems = listOf(
-        locale.t("demo.language.zhCN"),
-        locale.t("demo.language.enUS"),
-    )
-    val themeIndex = when (themeMode) {
-        ThemeMode.Light -> 0
-        ThemeMode.Dark -> 1
-        ThemeMode.System -> 2
-    }
-    val languageIndex = when (language) {
-        DemoLanguage.ZhCN -> 0
-        DemoLanguage.EnUS -> 1
-    }
-    val deferredTheme = rememberNativeDeferredCommit(
-        committedValue = themeIndex,
-        delayMillis = NativeThemeDefaults.motion.durationMid,
-    ) { index ->
-        onThemeModeChange(
-            when (index) {
-                0 -> ThemeMode.Light
-                1 -> ThemeMode.Dark
-                else -> ThemeMode.System
-            },
-        )
-    }
 
     LaunchedEffect(revealSelectedKey) {
         val key = revealSelectedKey ?: return@LaunchedEffect
@@ -923,84 +1200,13 @@ private fun DocSidebar(
         onRevealConsumed()
     }
 
-    NativeSurface(modifier = Modifier.width(296.dp).fillMaxHeight(), padded = false) {
+    NativeSurface(modifier = Modifier.width(DOC_DESKTOP_SIDEBAR_WIDTH).fillMaxHeight(), padded = false) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Image(
-                    painter = painterResource(NativeUiRes.drawable.logo_nativeui),
-                    contentDescription = "NativeUI Logo",
-                    modifier = Modifier
-                        .background(palette.cardAlt, navCardShape)
-                        .border(1.dp, palette.border, navCardShape)
-                        .padding(3.dp)
-                        .size(28.dp),
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = locale.demoMessage("demo.app.title", fallback = "NativeUI 文档"),
-                        color = palette.text,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                    )
-                    Text(
-                        text = locale.demoMessage("demo.app.subtitle", fallback = "Compose Desktop 组件库"),
-                        color = palette.textMuted,
-                        fontSize = 12.sp,
-                    )
-                    Text(
-                        text = locale.demoMessage(
-                            "demo.app.version",
-                            args = mapOf("version" to NativeUiVersion.DISPLAY_VERSION),
-                            fallback = "组件版本：${NativeUiVersion.DISPLAY_VERSION}",
-                        ),
-                        color = palette.textMuted,
-                        fontSize = 11.sp,
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = locale.t("demo.theme.label"),
-                    color = palette.textMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                NativeTabs(
-                    items = themeItems,
-                    selectedIndex = deferredTheme.visualValue,
-                    onSelectedChange = deferredTheme.requestCommit,
-                    type = NativeTabsType.Segment,
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = locale.t("demo.language.label"),
-                    color = palette.textMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                NativeTabs(
-                    items = languageItems,
-                    selectedIndex = languageIndex,
-                    onSelectedChange = { index ->
-                        onLanguageChange(
-                            if (index == 0) DemoLanguage.ZhCN else DemoLanguage.EnUS,
-                        )
-                    },
-                    type = NativeTabsType.Segment,
-                )
-            }
-
             NativeMenu(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1479,8 +1685,9 @@ private fun ComponentSearchOverlay(
     ) {
         NativeSurface(
             modifier = Modifier
-                .padding(top = 88.dp)
-                .width(620.dp)
+                .padding(top = 88.dp, start = 16.dp, end = 16.dp)
+                .widthIn(max = 620.dp)
+                .fillMaxWidth()
                 .clickable(
                     interactionSource = consumeClicks,
                     indication = null,

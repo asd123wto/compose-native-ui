@@ -14,7 +14,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
+import xyz.labmem.compose.nativeui.core.NativeResponsiveMode
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeStepsStatusTokens
 import xyz.labmem.compose.nativeui.theme.NativeStepsTokens
@@ -41,6 +45,7 @@ import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 private val NativeStepsEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private const val NativeStepsIconSwitchDurationMillis = 300
+private val NativeStepsAutoVerticalMaxWidth = 520.dp
 
 /**
  * @author ltty
@@ -107,6 +112,7 @@ fun NativeSteps(
     status: NativeStepStatus = NativeStepStatus.Process,
     size: NativeSize = NativeSize.Medium,
     vertical: Boolean = false,
+    responsive: NativeResponsiveMode = NativeResponsiveMode.Auto,
     contentPlacement: NativeStepsContentPlacement = NativeStepsContentPlacement.Right,
     onUpdateCurrent: ((Int) -> Unit)? = null,
     finishIcon: (@Composable () -> Unit)? = null,
@@ -115,48 +121,56 @@ fun NativeSteps(
 ) {
     val tokens = NativeThemeDefaults.semantic.steps
     val spec = nativeStepsSizeSpec(size, tokens)
-    val resolvedContentPlacement = if (vertical) NativeStepsContentPlacement.Right else contentPlacement
 
-    if (vertical) {
-        Column(modifier = modifier.fillMaxWidth()) {
-            steps.forEachIndexed { index, step ->
-                NativeStepItem(
-                    step = step,
-                    index = index + 1,
-                    isLast = index == steps.lastIndex,
-                    current = current,
-                    stepsStatus = status,
-                    spec = spec,
-                    tokens = tokens,
-                    vertical = true,
-                    contentPlacement = resolvedContentPlacement,
-                    onUpdateCurrent = onUpdateCurrent,
-                    finishIcon = finishIcon,
-                    errorIcon = errorIcon,
-                )
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val resolvedVertical = nativeStepsResolveVertical(
+            explicitVertical = vertical,
+            responsive = responsive,
+            width = maxWidth,
+        )
+        val resolvedContentPlacement = if (resolvedVertical) NativeStepsContentPlacement.Right else contentPlacement
+
+        if (resolvedVertical) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                steps.forEachIndexed { index, step ->
+                    NativeStepItem(
+                        step = step,
+                        index = index + 1,
+                        isLast = index == steps.lastIndex,
+                        current = current,
+                        stepsStatus = status,
+                        spec = spec,
+                        tokens = tokens,
+                        vertical = true,
+                        contentPlacement = resolvedContentPlacement,
+                        onUpdateCurrent = onUpdateCurrent,
+                        finishIcon = finishIcon,
+                        errorIcon = errorIcon,
+                    )
+                }
             }
-        }
-    } else {
-        Row(
-            modifier = modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-        ) {
-            steps.forEachIndexed { index, step ->
-                NativeStepItem(
-                    step = step,
-                    index = index + 1,
-                    isLast = index == steps.lastIndex,
-                    current = current,
-                    stepsStatus = status,
-                    spec = spec,
-                    tokens = tokens,
-                    vertical = false,
-                    contentPlacement = resolvedContentPlacement,
-                    onUpdateCurrent = onUpdateCurrent,
-                    finishIcon = finishIcon,
-                    errorIcon = errorIcon,
-                    modifier = Modifier.weight(1f),
-                )
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) {
+                steps.forEachIndexed { index, step ->
+                    NativeStepItem(
+                        step = step,
+                        index = index + 1,
+                        isLast = index == steps.lastIndex,
+                        current = current,
+                        stepsStatus = status,
+                        spec = spec,
+                        tokens = tokens,
+                        vertical = false,
+                        contentPlacement = resolvedContentPlacement,
+                        onUpdateCurrent = onUpdateCurrent,
+                        finishIcon = finishIcon,
+                        errorIcon = errorIcon,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -169,6 +183,7 @@ fun NativeSteps(
     status: NativeStepStatus = NativeStepStatus.Process,
     size: NativeSize = NativeSize.Medium,
     vertical: Boolean = false,
+    responsive: NativeResponsiveMode = NativeResponsiveMode.Auto,
     contentPlacement: NativeStepsContentPlacement = NativeStepsContentPlacement.Right,
     onUpdateCurrent: ((Int) -> Unit)? = null,
     finishIcon: (@Composable () -> Unit)? = null,
@@ -182,12 +197,21 @@ fun NativeSteps(
         status = status,
         size = size,
         vertical = vertical,
+        responsive = responsive,
         contentPlacement = contentPlacement,
         onUpdateCurrent = onUpdateCurrent,
         finishIcon = finishIcon,
         errorIcon = errorIcon,
         steps = scope.steps,
     )
+}
+
+internal fun nativeStepsResolveVertical(
+    explicitVertical: Boolean,
+    responsive: NativeResponsiveMode,
+    width: Dp,
+): Boolean {
+    return explicitVertical || (responsive == NativeResponsiveMode.Auto && width < NativeStepsAutoVerticalMaxWidth)
 }
 
 @Composable

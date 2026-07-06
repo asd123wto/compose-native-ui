@@ -78,6 +78,7 @@ fun StepsPageAdvanced() {
             stepsApiRow("props", "status", "status", "NativeStepStatus", "Process", "当前步骤状态：Process / Finish / Error / Wait。"),
             stepsApiRow("props", "size", "size", "NativeSize", "Medium", "步骤条大小；Small 对应 Naive small，Medium 对应 Naive medium，Tiny/Large 会映射到相邻官方尺寸。"),
             stepsApiRow("props", "vertical", "vertical", "Boolean", "false", "是否使用垂直步骤条。"),
+            stepsApiRow("props", "responsive", "responsive", "NativeResponsiveMode", "Auto", "自适应模式；Auto 下窄于 520.dp 时自动改为垂直步骤条，Off 保持显式 vertical。"),
             stepsApiRow("props", "contentPlacement", "contentPlacement", "NativeStepsContentPlacement", "Right", "横向模式下步骤内容位置：Right / Bottom；垂直模式下固定为 Right 语义。"),
             stepsApiRow("props", "onUpdateCurrent", "onUpdateCurrent", "((Int) -> Unit)?", "null", "更新当前第几步的回调；设置后非 disabled 步骤可点击。"),
             stepsApiRow("props", "finishIcon", "finishIcon", "@Composable () -> Unit", "null", "Steps 级 finish 状态图标 slot，对应 Naive finish-icon slot。"),

@@ -1,21 +1,10 @@
 package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -177,6 +166,7 @@ fun TransferPageAdvanced() {
                     DocApiRow("sourceFilterPlaceholder / targetFilterPlaceholder", "String?", "null", demoText("左右列表搜索框占位文案。")),
                     DocApiRow("filterable", "Boolean?", "null", demoText("兼容 Naive UI 的旧 source filterable 语义。")),
                     DocApiRow("showSelected", "Boolean", "true", demoText("是否在源列表中继续展示已选项。")),
+                    DocApiRow("responsive", "NativeResponsiveMode", "Auto", demoText("自适应模式；Auto 下窄于 640.dp 时左右列表改为上下堆叠，Off 保持左右两栏。")),
                     DocApiRow("filter", "(String, NativeTransferOption, NativeTransferListSide) -> Boolean", demoText("标签包含匹配"), demoText("自定义过滤逻辑。")),
                     DocApiRow("renderSourceLabel / renderTargetLabel", "@Composable", "null", demoText("自定义左右列表选项标签渲染。")),
                     DocApiRow("renderSourceList / renderTargetList", "@Composable", "null", demoText("自定义左右列表整体渲染；通过 onCheck 更新目标值。")),

@@ -1,7 +1,8 @@
 package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -132,7 +133,7 @@ fun ResultPageAdvanced() {
                         icon = {
                             Text(
                                 text = resultMessage("demo.result.samples.customIcon", "底层逻辑是打通信息屏障，创建行业新生态。顶层设计时聚焦用户感知赛道，通过差异化和颗粒度达到引爆点。交付价值是在垂直领域采取复用大发达成持久收益。抽离透传归因分析作为抓手为产品赋能，体验度量作为闭环的评判标准。亮点是载体，优势是链路。思考整个生命周期，完善逻辑考虑资源倾斜。方法论是组合拳达到平台化标准。"),
-                                modifier = Modifier.width(300.dp),
+                                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
                                 color = NativeThemeDefaults.semantic.result.textColor,
                                 fontSize = 14.sp,
                                 lineHeight = 22.sp,
@@ -240,7 +241,7 @@ NativeResult(
     icon = {
         Text(
             text = "底层逻辑是打通信息屏障，创建行业新生态……",
-            modifier = Modifier.width(300.dp),
+            modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(),
         )
     },
 )

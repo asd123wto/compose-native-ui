@@ -1918,6 +1918,7 @@
       "651bae82": "Note: If you want grouped header to be fixed, you need to set width of all fixed columns, includes columns with `children`. If not it may not display normally.",
       "652a271a": "When in affix mode, Anchor can recieve addition props as same as Affix.",
       "652be74a": "Statechange callback, align on-update:checked",
+      "6558a837": "Responsive mode. Auto stacks the source and target panes below 640.dp; Off keeps the two-column layout.",
       "655957b4": "Minimum value -5, maximum value 3",
       "655d795f": "Current: H=${horizontalSize}dp / V=${verticalSize}dp / align=$alignMode",
       "656a89c8": "Loadingstate ()",
@@ -4257,6 +4258,7 @@
       "a44f6b9f": "Fires when an internal trigger changes the display state; Manual is controlled by external show."
     },
     "app": {
+      "brand": "NativeUI",
       "title": "NativeUI Docs",
       "subtitle": "Compose Desktop Component Library",
       "version": "Component version: {version}"
@@ -4265,9 +4267,14 @@
       "title": "Search Components",
       "subtitle": "Search Chinese or English names, press Enter to jump, Esc to close.",
       "placeholder": "Enter a component name, for example: Slider / Color Picker",
+      "placeholder.short": "Search",
       "empty": "No matching components"
     },
     "nav": {
+      "top": {
+        "overview": "Overview",
+        "components": "Components"
+      },
       "groups": {
         "general": "General Components(15)",
         "input": "Data Entry Components(21)",
@@ -5356,6 +5363,7 @@
           "status": "Current step status: Process / Finish / Error / Wait.",
           "size": "Steps size. Small maps to Naive small, Medium maps to Naive medium, and Tiny/Large map to the adjacent official sizes.",
           "vertical": "Whether to use vertical Steps.",
+          "responsive": "Responsive mode. Auto switches to vertical Steps below 520.dp; Off keeps the explicit vertical value.",
           "contentPlacement": "Content placement in horizontal mode: Right / Bottom. Vertical mode keeps Right semantics.",
           "onUpdateCurrent": "Callback for updating the current step. When set, non-disabled steps are clickable.",
           "finishIcon": "Steps-level finish status icon slot, corresponding to Naive's finish-icon slot.",
@@ -6728,6 +6736,7 @@
             "size": "Pagination item size. Tiny is kept for NativeUI size consistency.",
             "disabled": "Whether disabled.",
             "pageSlot": "Page item count, using the same algorithm as Naive createPageItemsInfo.",
+            "responsive": "Responsive mode. Auto hides the size picker / quick jumper on medium-narrow widths and uses simple mode on compact widths.",
             "displayOrder": "Display order of sections.",
             "showQuickJumpDropdown": "Whether ellipsis items show a jump-page dropdown on hover.",
             "onUpdatePage": "Called when current page changes.",

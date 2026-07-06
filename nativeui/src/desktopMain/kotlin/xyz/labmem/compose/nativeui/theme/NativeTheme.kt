@@ -6,36 +6,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import org.jetbrains.compose.resources.Font
-import xyz.labmem.compose.nativeui.generated.resources.Res
-import xyz.labmem.compose.nativeui.generated.resources.nativeui_main_regular
 
 @Composable
 private fun rememberNativeTypography(): Typography {
-    val nativeMainFont = Font(Res.font.nativeui_main_regular, weight = FontWeight.Normal)
-    return remember(nativeMainFont) {
-        val nativeMainFontFamily = FontFamily(nativeMainFont)
-        val base = Typography()
-        Typography(
-            displayLarge = base.displayLarge.copy(fontFamily = nativeMainFontFamily),
-            displayMedium = base.displayMedium.copy(fontFamily = nativeMainFontFamily),
-            displaySmall = base.displaySmall.copy(fontFamily = nativeMainFontFamily),
-            headlineLarge = base.headlineLarge.copy(fontFamily = nativeMainFontFamily),
-            headlineMedium = base.headlineMedium.copy(fontFamily = nativeMainFontFamily),
-            headlineSmall = base.headlineSmall.copy(fontFamily = nativeMainFontFamily),
-            titleLarge = base.titleLarge.copy(fontFamily = nativeMainFontFamily),
-            titleMedium = base.titleMedium.copy(fontFamily = nativeMainFontFamily),
-            titleSmall = base.titleSmall.copy(fontFamily = nativeMainFontFamily),
-            bodyLarge = base.bodyLarge.copy(fontFamily = nativeMainFontFamily),
-            bodyMedium = base.bodyMedium.copy(fontFamily = nativeMainFontFamily),
-            bodySmall = base.bodySmall.copy(fontFamily = nativeMainFontFamily),
-            labelLarge = base.labelLarge.copy(fontFamily = nativeMainFontFamily),
-            labelMedium = base.labelMedium.copy(fontFamily = nativeMainFontFamily),
-            labelSmall = base.labelSmall.copy(fontFamily = nativeMainFontFamily),
-        )
-    }
+    // Naive UI 依赖浏览器/系统字体栈，不内置 CJK 字体。
+    // Compose 侧保持同样策略，避免主包和安装包被完整字体显著撑大。
+    return remember { Typography() }
 }
 
 private val DefaultResolvedConfig = resolveNativeConfig(

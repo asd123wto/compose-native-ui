@@ -123,10 +123,6 @@ The HTML output is written to:
 nativeui/build/dokka/html/index.html
 ```
 
-Dokka currently requires running Gradle with JDK 21 in this workspace. The
-project compiles with the configured Kotlin JVM toolchain, but Dokka's Kotlin
-analysis does not parse the installed JDK 25 version string.
-
 ## AI Usage
 
 For AI agents or downstream projects that need reliable component usage rules,
