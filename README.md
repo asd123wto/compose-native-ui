@@ -6,7 +6,7 @@ NativeUI 是一个面向 Compose Desktop 的组件库，目标是在桌面端复
 
 ## Demo预览
 
-![NativeUI 浅色主题预览](rmimg/compose-nativeui-light.png)
+![NativeUI 浅色主题预览](/rmimg/compose-nativeui-light.png)
 
 ![NativeUI 深色主题预览](rmimg/compose-nativeui-black.png)
 
