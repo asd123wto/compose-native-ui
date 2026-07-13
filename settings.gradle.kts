@@ -33,4 +33,7 @@ rootProject.name = "try-compose-desktop"
 include(":nativeui")
 include(":nativeXIcons")
 include(":nativeTwemoji")
-include(":demo")
+include(":desktopDemo")
+include(":demoShared")
+include(":androidDemo")
+include(":webDemo")

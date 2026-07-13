@@ -1,6 +1,9 @@
 package xyz.labmem.compose.nativeui.components
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -11,6 +14,90 @@ import kotlin.test.assertTrue
  * @author ltty
  */
 class NativeFormValidationTest {
+    @Test
+    fun formItemsValidateConcurrentlyAndKeepRegistrationOrder() = runBlocking {
+        val firstStarted = CompletableDeferred<Unit>()
+        val secondStarted = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+
+        val validation = async {
+            validateNativeFormItemsConcurrently(
+                listOf(
+                    suspend {
+                        firstStarted.complete(Unit)
+                        release.await()
+                        NativeFormValidationResult(
+                            errors = listOf(
+                                NativeFormValidationError("first", "First", "first", NativeFormRuleLevel.Error),
+                            ),
+                        )
+                    },
+                    suspend {
+                        secondStarted.complete(Unit)
+                        release.await()
+                        NativeFormValidationResult(
+                            warnings = listOf(
+                                NativeFormValidationError("second", "Second", "second", NativeFormRuleLevel.Warning),
+                            ),
+                        )
+                    },
+                ),
+            )
+        }
+
+        withTimeout(1_000L) {
+            firstStarted.await()
+            secondStarted.await()
+        }
+        release.complete(Unit)
+
+        val result = validation.await()
+        assertEquals(listOf("first"), result.errors.map { it.message })
+        assertEquals(listOf("second"), result.warnings.map { it.message })
+    }
+
+    @Test
+    fun asyncRulesRunConcurrentlyWhenFirstIsDisabled() = runBlocking {
+        val firstStarted = CompletableDeferred<Unit>()
+        val secondStarted = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val validation = async {
+            validateNativeFormRules(
+                value = "value",
+                path = "field",
+                label = "Field",
+                rules = listOf(
+                    NativeFormRule(
+                        asyncValidator = { _, _ ->
+                            firstStarted.complete(Unit)
+                            release.await()
+                            "first"
+                        },
+                    ),
+                    NativeFormRule(
+                        asyncValidator = { _, _ ->
+                            secondStarted.complete(Unit)
+                            release.await()
+                            "second"
+                        },
+                    ),
+                ),
+                validateMessages = NativeFormValidateMessages(),
+                trigger = null,
+                first = false,
+                shouldRuleBeApplied = null,
+            )
+        }
+
+        withTimeout(1_000L) {
+            firstStarted.await()
+            secondStarted.await()
+        }
+        release.complete(Unit)
+
+        assertEquals(listOf("first", "second"), validation.await().errors.map { it.message })
+    }
+
     @Test
     fun triggerValidationOnlyAppliesMatchingTriggeredRules() = runBlocking {
         val rules = listOf(

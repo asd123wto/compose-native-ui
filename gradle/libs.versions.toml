@@ -1,7 +1,8 @@
 [versions]
 compose-plugin = "1.11.0"
+agp = "9.0.0"
 junit = "4.13.2"
-kotlin = "2.2.20"
+kotlin = "2.3.20"
 logback = "1.5.6"
 coroutines = "1.11.0"
 icu4j = "78.3"
@@ -10,6 +11,11 @@ zxing = "3.5.4"
 dokka = "2.0.0"
 vanniktechMavenPublish = "0.37.0"
 dorkboxSystemTray = "4.4"
+android-compileSdk = "36"
+android-minSdk = "24"
+androidsvg = "1.4"
+androidx-activity = "1.8.2"
+intlMessageFormat = "11.2.10"
 
 [libraries]
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
@@ -23,9 +29,13 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 dorkbox-system-tray = { module = "com.dorkbox:SystemTray", version.ref = "dorkboxSystemTray" }
+androidsvg = { module = "com.caverock:androidsvg", version.ref = "androidsvg" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 
 [plugins]
 jetbrainsCompose = { id = "org.jetbrains.compose", version.ref = "compose-plugin" }
+androidApplication = { id = "com.android.application", version.ref = "agp" }
+androidKmpLibrary = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

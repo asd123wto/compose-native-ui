@@ -1,4 +1,5 @@
 plugins {
+    alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlinMultiplatform)
@@ -7,7 +8,7 @@ plugins {
 }
 
 group = "xyz.labmem.compose"
-version = "0.2.0"
+version = "0.3.0"
 
 fun nonBlankGradleProperty(name: String): Boolean =
     providers.gradleProperty(name).map { it.isNotBlank() }.orElse(false).get()
@@ -19,6 +20,16 @@ val hasSigningCredentials = nonBlankGradleProperty("signingInMemoryKey") &&
 
 kotlin {
     jvm("desktop")
+    androidLibrary {
+        namespace = "xyz.labmem.compose.nativeui"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        androidResources.enable = true
+        withHostTest {}
+    }
+    wasmJs {
+        browser()
+    }
     jvmToolchain(21)
 
     sourceSets {
@@ -29,16 +40,25 @@ kotlin {
                 implementation(compose.material3)
                 implementation(compose.ui)
                 implementation(compose.components.resources)
-                implementation(compose.components.uiToolingPreview)
                 implementation(libs.kotlinx.coroutines.core)
-                implementation(libs.kotlinx.coroutines.swing)
             }
         }
         val desktopMain by getting {
             dependencies {
                 implementation(compose.desktop.common)
+                implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.icu4j)
                 implementation(libs.zxing.core)
+            }
+        }
+        val androidMain by getting {
+            dependencies {
+                implementation(libs.androidsvg)
+            }
+        }
+        val wasmJsMain by getting {
+            dependencies {
+                implementation(npm("intl-messageformat", libs.versions.intlMessageFormat.get()))
             }
         }
         val commonTest by getting {
@@ -94,8 +114,8 @@ mavenPublishing {
     }
 
     pom {
-        name.set("NativeUI Compose Desktop")
-        description.set("A Compose Desktop component library following Naive UI semantics and visual language.")
+        name.set("NativeUI Compose Multiplatform")
+        description.set("A Compose Multiplatform component library following Naive UI semantics and visual language.")
         inceptionYear.set("2026")
         url.set("https://gitee.com/notar_development_group/compose-desktop-ui")
         licenses {

@@ -57,6 +57,13 @@
     "now": "Now",
     "today": "Today",
     "confirm": "Confirm",
+    "timeLabel": "Time",
+    "startTimeLabel": "Start Time",
+    "endTimeLabel": "End Time",
+    "previousYear": "Previous Year",
+    "previousMonth": "Previous Month",
+    "nextMonth": "Next Month",
+    "nextYear": "Next Year",
     "dateFormat": "yyyy-MM-dd",
     "yearFormat": "yyyy",
     "monthFormat": "MMM",
@@ -122,7 +129,9 @@
   },
   "carousel": {
     "dots": "Carousel dots",
-    "page": "Carousel page {index}"
+    "page": "Carousel page {index}",
+    "previous": "Previous carousel page",
+    "next": "Next carousel page"
   },
   "heatmap": {
     "less": "Less",

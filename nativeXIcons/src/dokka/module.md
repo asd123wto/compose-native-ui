@@ -6,7 +6,14 @@ helpers used by NativeUI demo and applications.
 Import the module with:
 
 ```kotlin
-implementation("xyz.labmem.compose:nativexicons:0.2.0")
+implementation("xyz.labmem.compose:nativexicons:0.3.0")
 ```
 
-The desktop target variant is resolved automatically by Gradle metadata.
+Gradle metadata resolves the matching platform variant automatically.
+
+Desktop keeps the full packaged SVG registry and painter implementation. Android
+and Web/Wasm expose the same registry from the generated common manifest.
+Android painters load the bundled SVG asynchronously and rasterize through
+AndroidSVG. Web/Wasm painters load the stored zip bundle through Compose
+resources and render through Skiko SVGDOM. On Android/Web, a painter can be
+briefly `null` during the first asynchronous load.

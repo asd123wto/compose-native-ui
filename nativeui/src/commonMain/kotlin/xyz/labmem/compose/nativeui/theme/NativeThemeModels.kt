@@ -532,6 +532,24 @@ data class NativePopoverTokens(
  * @author ltty
  */
 @Immutable
+data class NativeTooltipTokens(
+    val color: Color,
+    val textColor: Color,
+    val boxShadow: Color,
+    val borderRadius: Dp,
+    val fontSize: TextUnit,
+    val lineHeight: TextUnit,
+    val paddingHorizontal: Dp,
+    val paddingVertical: Dp,
+    val space: Dp,
+    val spaceArrow: Dp,
+    val arrowHeight: Dp,
+)
+
+/**
+ * @author ltty
+ */
+@Immutable
 data class NativePopconfirmTokens(
     val fontSize: TextUnit,
     val iconSize: Dp,
@@ -1540,6 +1558,7 @@ data class NativeSemanticTokens(
     val modal: NativeModalTokens,
     val drawer: NativeDrawerTokens,
     val popover: NativePopoverTokens,
+    val tooltip: NativeTooltipTokens,
     val popconfirm: NativePopconfirmTokens,
     val split: NativeSplitTokens,
     val tree: NativeTreeTokens,

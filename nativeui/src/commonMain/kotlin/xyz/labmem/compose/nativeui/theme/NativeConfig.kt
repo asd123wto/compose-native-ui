@@ -85,6 +85,7 @@ data class NativeComponentThemeOverrides(
     val modal: ((NativeModalTokens) -> NativeModalTokens)? = null,
     val drawer: ((NativeDrawerTokens) -> NativeDrawerTokens)? = null,
     val popover: ((NativePopoverTokens) -> NativePopoverTokens)? = null,
+    val tooltip: ((NativeTooltipTokens) -> NativeTooltipTokens)? = null,
     val popconfirm: ((NativePopconfirmTokens) -> NativePopconfirmTokens)? = null,
     val split: ((NativeSplitTokens) -> NativeSplitTokens)? = null,
     val tree: ((NativeTreeTokens) -> NativeTreeTokens)? = null,
@@ -153,6 +154,16 @@ data class NativeButtonDefaults(
  */
 @Immutable
 data class NativeInputDefaults(
+    val size: NativeSize? = null,
+    val bordered: Boolean? = null,
+    val clearable: Boolean? = null,
+)
+
+/**
+ * @author ltty
+ */
+@Immutable
+data class NativeAutoCompleteDefaults(
     val size: NativeSize? = null,
     val bordered: Boolean? = null,
     val clearable: Boolean? = null,
@@ -307,6 +318,7 @@ data class NativeDynamicInputDefaults(
 data class NativeComponentDefaults(
     val button: NativeButtonDefaults? = null,
     val input: NativeInputDefaults? = null,
+    val autoComplete: NativeAutoCompleteDefaults? = null,
     val select: NativeSelectDefaults? = null,
     val tag: NativeTagDefaults? = null,
     val tabs: NativeTabsDefaults? = null,
@@ -326,6 +338,7 @@ data class NativeComponentDefaults(
     val inputOtp: NativeSizeComponentDefaults? = null,
     val colorPicker: NativeSizeComponentDefaults? = null,
     val rate: NativeSizeComponentDefaults? = null,
+    val descriptions: NativeSizeComponentDefaults? = null,
     val card: NativeCardDefaults? = null,
     val skeleton: NativeSkeletonDefaults? = null,
     val avatar: NativeAvatarDefaults? = null,
@@ -382,6 +395,20 @@ data class NativeDateLocale(
         get() = t("datePicker.today", "今天")
     val confirmText: String
         get() = t("datePicker.confirm", "确认")
+    val timeLabel: String
+        get() = t("datePicker.timeLabel", "时间")
+    val startTimeLabel: String
+        get() = t("datePicker.startTimeLabel", "开始时间")
+    val endTimeLabel: String
+        get() = t("datePicker.endTimeLabel", "结束时间")
+    val previousYearText: String
+        get() = t("datePicker.previousYear", "上一年")
+    val previousMonthText: String
+        get() = t("datePicker.previousMonth", "上个月")
+    val nextMonthText: String
+        get() = t("datePicker.nextMonth", "下个月")
+    val nextYearText: String
+        get() = t("datePicker.nextYear", "下一年")
 
     val dateFormat: String
         get() = t("datePicker.dateFormat", "yyyy-MM-dd")
@@ -626,6 +653,7 @@ internal fun NativeComponentThemeOverrides.merge(other: NativeComponentThemeOver
         modal = chainOverrides(modal, other.modal),
         drawer = chainOverrides(drawer, other.drawer),
         popover = chainOverrides(popover, other.popover),
+        tooltip = chainOverrides(tooltip, other.tooltip),
         popconfirm = chainOverrides(popconfirm, other.popconfirm),
         split = chainOverrides(split, other.split),
         tree = chainOverrides(tree, other.tree),
@@ -731,6 +759,7 @@ internal fun NativeComponentDefaults.merge(other: NativeComponentDefaults?): Nat
     return NativeComponentDefaults(
         button = button.merge(other.button),
         input = input.merge(other.input),
+        autoComplete = autoComplete.merge(other.autoComplete),
         select = select.merge(other.select),
         tag = tag.merge(other.tag),
         tabs = tabs.merge(other.tabs),
@@ -750,6 +779,7 @@ internal fun NativeComponentDefaults.merge(other: NativeComponentDefaults?): Nat
         inputOtp = inputOtp.merge(other.inputOtp),
         colorPicker = colorPicker.merge(other.colorPicker),
         rate = rate.merge(other.rate),
+        descriptions = descriptions.merge(other.descriptions),
         card = card.merge(other.card),
         skeleton = skeleton.merge(other.skeleton),
         avatar = avatar.merge(other.avatar),
@@ -773,6 +803,16 @@ private fun NativeDynamicInputDefaults?.merge(other: NativeDynamicInputDefaults?
 }
 
 private fun NativeInputDefaults?.merge(other: NativeInputDefaults?): NativeInputDefaults? {
+    if (this == null) return other
+    if (other == null) return this
+    return copy(
+        size = other.size ?: size,
+        bordered = other.bordered ?: bordered,
+        clearable = other.clearable ?: clearable,
+    )
+}
+
+private fun NativeAutoCompleteDefaults?.merge(other: NativeAutoCompleteDefaults?): NativeAutoCompleteDefaults? {
     if (this == null) return other
     if (other == null) return this
     return copy(
@@ -929,6 +969,7 @@ internal fun NativeSemanticTokens.applyOverrides(overrides: NativeComponentTheme
         modal = overrides.modal?.invoke(modal) ?: modal,
         drawer = overrides.drawer?.invoke(drawer) ?: drawer,
         popover = overrides.popover?.invoke(popover) ?: popover,
+        tooltip = overrides.tooltip?.invoke(tooltip) ?: tooltip,
         popconfirm = overrides.popconfirm?.invoke(popconfirm) ?: popconfirm,
         split = overrides.split?.invoke(split) ?: split,
         tree = overrides.tree?.invoke(tree) ?: tree,

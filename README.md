@@ -1,46 +1,51 @@
-# NativeUI Compose Desktop
+# NativeUI Compose Multiplatform
 
-NativeUI 是一个面向 Compose Desktop 的组件库，目标是在桌面端复刻 Naive UI 的组件语义、视觉语言和文档体验。当前组件库版本为 `v0.2`。
+NativeUI 是一个面向 Compose Multiplatform 的组件库，目标是在 Compose 生态中复刻 Naive UI 的组件语义、视觉语言和文档体验。当前已发布组件库版本为 `v0.3`。
 
 [English README](README-en.md)
 
 ## Demo预览
 
-![NativeUI 浅色主题预览](/rmimg/compose-nativeui-light.png)
+![NativeUI 浅色主题预览](rmimg/compose-nativeui-light.png)
 
 ![NativeUI 深色主题预览](rmimg/compose-nativeui-black.png)
 
 ## 模块
 
-- `nativeui`：组件库主体，包含组件实现、主题 token、默认 i18n 和桌面通用工具。
+- `nativeui`：组件库主体，包含组件实现、主题 token、默认 i18n 和多平台底座。
 - `nativeXIcons`：xicons 资源包，供 demo 与组件示例使用。
 - `nativeTwemoji`：Twemoji 资源包。
-- `demo`：交互式文档应用，包含组件示例、API 表和中英文文案。
+- `demoShared`：三端共享的完整文档页面、路由、示例代码、API 表、i18n 和平台 bridge。
+- `desktopDemo`：Desktop 宿主入口，附加启动页、系统托盘和原生窗口能力。
+- `androidDemo`：Android 宿主入口，展示与 Desktop 相同的完整组件文档。
+- `webDemo`：Web/Wasm 宿主入口，展示与 Desktop 相同的完整组件文档。
 
 ## 当前状态
 
-`v0.2` 在当前 Compose Desktop 范围内已经基本完成。demo 菜单覆盖了本项目选择接入的现代 Naive UI 组件集合。
+`v0.3` 是当前的 Compose Multiplatform 发布版本。Desktop 仍是视觉和交互的完整参考目标，三端共享组件实现与完整 demo 文档。
+
+v3 多端适配分支已经完成基础链路验证：`nativeui` 主体组件与完整 demo 文档已经迁入 common source set，并通过 Desktop、Android 和 Web/Wasm 编译/打包链路验证。三端共用 `demoShared` 中的真实文档页面和路由，不再维护独立的缩水版 Web/Android 文档框架。少数依赖宿主能力的功能仍按平台降级，例如 Android 平台原生取色器、Android 打开所在文件夹和部分日期/时区格式化。
 
 当前没有独立接入的 Naive 入口：
 
 - `Equation`：暂不实现。KaTeX DOM/HTML 的选择、复制和 CSS 兼容语义难以在 Compose Desktop 中等价还原。
 - `config-consumer`：语义并入 Config Provider 与本地配置 API。
-- `legacy-grid`、`legacy-transfer`：属于 Naive 旧兼容入口，不纳入 v0.2 现代组件面。
+- `legacy-grid`、`legacy-transfer`：属于 Naive 旧兼容入口，不纳入 v0.3 现代组件面。
 
 组件用法、API 和 Compose 差异说明以 demo 组件页与 Dokka API 文档为准。
 
 ## 环境要求
 
-`v0.2.0` 发布物使用以下环境构建并验证：
+当前源码分支使用以下环境构建并验证：
 
 | 项目 | 版本 |
 | --- | --- |
-| Kotlin | `2.2.20` |
+| Kotlin | `2.3.20` |
 | Compose Multiplatform | `1.11.0` |
 | JVM / JDK | `21` |
 | Gradle Wrapper | `9.4.1` |
 
-建议下游 Compose Desktop 项目使用不低于上述版本的 Kotlin、Compose Multiplatform 和 JDK。由于 Kotlin Multiplatform artifact 带有 Kotlin metadata，过低的 Kotlin 编译器版本可能无法解析依赖。
+建议下游 Compose Multiplatform 项目使用不低于上述版本的 Kotlin、Compose Multiplatform 和 JDK。由于 Kotlin Multiplatform artifact 带有 Kotlin metadata，过低的 Kotlin 编译器版本可能无法解析依赖。
 
 ## 快速开始
 
@@ -52,15 +57,23 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.labmem.compose:nativeui:0.2.0")
-    implementation("xyz.labmem.compose:nativexicons:0.2.0") // 可选：xicons 资源
-    implementation("xyz.labmem.compose:nativetwemoji:0.2.0") // 可选：Twemoji 资源
+    implementation("xyz.labmem.compose:nativeui:0.3.0")
+    implementation("xyz.labmem.compose:nativexicons:0.3.0") // 可选：xicons 资源
+    implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // 可选：Twemoji 资源
 }
 ```
 
 在本仓库内开发 demo 或组件时，也可以继续使用 `implementation(project(":nativeui"))`。
 
-`nativeui`、`nativexicons` 和 `nativetwemoji` 都是独立发布的 Kotlin Multiplatform 坐标。Compose Desktop 项目依赖根坐标即可，Gradle 会自动选择对应的 `*-desktop` 变体。
+`nativeui`、`nativexicons` 和 `nativetwemoji` 都是独立发布的 Kotlin Multiplatform 坐标。Compose Desktop、Android 与 Web/Wasm 项目依赖根坐标即可，Gradle 会自动选择对应平台变体；不要在普通应用中直接依赖 `*-desktop` 变体。
+
+资源包平台说明：
+
+| 模块 | Desktop | Android | Web/Wasm |
+| --- | --- | --- | --- |
+| `nativeui` | 完整参考目标。 | common 组件可编译，Android demo 可打包；图片加载、轻量预览和下载可通过 Android bridge 接入，外链、系统通知与 Upload 文件选择也走 Android bridge；Upload 默认打开支持 `content://` 与 http(s)，默认保存可把 `content://`、`file:` 和本地路径写入 Downloads/NativeUI，平台原生取色、图片分享、精细阴影等宿主能力仍存在降级。 | common 组件可编译，Wasm demo 可生成分发包；图片位图通过浏览器 fetch/decode 加载，SVG 通过 Skiko 栅格化，图片轻量预览可用；ColorPicker 预览块可调用浏览器原生取色器，Upload 可使用浏览器 input 选择文件，默认保存触发浏览器下载，默认打开会新开标签。 |
+| `nativexicons` | 打包 SVG registry 与 painter 完整可用。 | 打包 SVG registry 可用；painter 通过 AndroidSVG 异步栅格化，首次组合可能短暂为空。 | 打包 SVG registry 可用；painter 通过 Compose resources 读取 bundle，并用 Skiko SVGDOM 异步渲染。 |
+| `nativetwemoji` | 打包 Twemoji SVG registry 与 painter 完整可用。 | 打包 Twemoji registry 可用；painter 通过 AndroidSVG 异步栅格化，首次组合可能短暂为空。 | 打包 Twemoji registry 可用；painter 通过 Compose resources 读取 bundle，并用 Skiko SVGDOM 异步渲染。 |
 
 应用入口建议包一层 `NativeTheme` 或 `NativeConfigProvider`：
 
@@ -83,21 +96,36 @@ NativeTheme {
 ```kotlin
 import xyz.labmem.compose.nativeui.core.NativeUiVersion
 
-println(NativeUiVersion.DISPLAY_VERSION) // v0.2
+println(NativeUiVersion.DISPLAY_VERSION) // v0.3
 ```
 
 ## 文档
 
-启动 demo：
+启动 Desktop demo：
 
 ```bash
-bash ./gradlew :demo:run --console plain
+bash ./gradlew :desktopDemo:run --console plain
 ```
 
-打包 demo 安装包：
+启动 Web demo：
 
 ```bash
-bash ./gradlew :demo:packageDistributionForCurrentOS --console plain
+bash ./gradlew :webDemo:wasmJsBrowserDevelopmentRun --console plain --no-configuration-cache
+```
+
+构建或安装 Android demo：
+
+```bash
+bash ./gradlew :androidDemo:assembleDebug --console plain
+bash ./gradlew :androidDemo:installDebug --console plain
+```
+
+Android Debug APK 输出到 `androidDemo/build/outputs/apk/debug/androidDemo-debug.apk`。
+
+打包 Desktop demo 安装包：
+
+```bash
+bash ./gradlew :desktopDemo:packageDistributionForCurrentOS --console plain
 ```
 
 Compose Desktop 原生安装包需要在对应系统上构建：Linux 生成 `.deb`，Windows 生成 `.msi`，macOS 生成 `.dmg`。支持 RPM 的 Linux 环境可以额外传入 `-PnativeuiDemoEnableRpm=true` 生成 `.rpm`。

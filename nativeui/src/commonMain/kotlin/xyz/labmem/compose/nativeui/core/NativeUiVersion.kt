@@ -12,6 +12,6 @@ import xyz.labmem.compose.nativeui.core.NativeUiVersion.VERSION
  * @author ltty
  */
 object NativeUiVersion {
-    const val VERSION: String = "0.2.0"
-    const val DISPLAY_VERSION: String = "v0.2"
+    const val VERSION: String = "0.3.0"
+    const val DISPLAY_VERSION: String = "v0.3"
 }

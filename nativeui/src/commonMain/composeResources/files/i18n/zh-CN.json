@@ -57,6 +57,13 @@
     "now": "此刻",
     "today": "今天",
     "confirm": "确认",
+    "timeLabel": "时间",
+    "startTimeLabel": "开始时间",
+    "endTimeLabel": "结束时间",
+    "previousYear": "上一年",
+    "previousMonth": "上个月",
+    "nextMonth": "下个月",
+    "nextYear": "下一年",
     "dateFormat": "yyyy-MM-dd",
     "yearFormat": "yyyy年",
     "monthFormat": "MMM",
@@ -122,7 +129,9 @@
   },
   "carousel": {
     "dots": "轮播图指示点",
-    "page": "轮播图第 {index} 页"
+    "page": "轮播图第 {index} 页",
+    "previous": "上一张轮播图",
+    "next": "下一张轮播图"
   },
   "heatmap": {
     "less": "少",

@@ -1,7 +1,9 @@
 import org.gradle.jvm.tasks.Jar
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import java.security.MessageDigest
 
 plugins {
+    alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.jetbrainsCompose)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlinMultiplatform)
@@ -10,7 +12,7 @@ plugins {
 }
 
 group = "xyz.labmem.compose"
-version = "0.2.0"
+version = "0.3.0"
 
 fun nonBlankGradleProperty(name: String): Boolean =
     providers.gradleProperty(name).map { it.isNotBlank() }.orElse(false).get()
@@ -22,6 +24,8 @@ val hasSigningCredentials = nonBlankGradleProperty("signingInMemoryKey") &&
 
 val rawTwemojiDir = layout.projectDirectory.dir("src/desktopMain/resources/twemoji")
 val generatedBundleResourcesDir = layout.buildDirectory.dir("generated/twemojiBundleResources")
+val generatedComposeResourcesDir = layout.buildDirectory.dir("generated/twemojiComposeResources")
+val generatedManifestSourceDir = layout.buildDirectory.dir("generated/source/twemojiManifest/commonMain")
 val bundleZipName = "twemoji-bundle.zip"
 val bundleMetadataName = "twemoji-bundle.properties"
 
@@ -53,6 +57,49 @@ abstract class GenerateTwemojiBundleMetadataTask : org.gradle.api.DefaultTask() 
     }
 }
 
+@CacheableTask
+abstract class GenerateTwemojiManifestSourceTask : org.gradle.api.DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val manifestFile: RegularFileProperty
+
+    @get:OutputFile
+    abstract val outputFile: RegularFileProperty
+
+    @TaskAction
+    fun generateManifest() {
+        val normalized = manifestFile.get().asFile.readText(Charsets.UTF_8)
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .trimStart('\uFEFF')
+            .trimEnd()
+        val chunks = normalized.chunked(24_000)
+        val output = outputFile.get().asFile
+        output.parentFile.mkdirs()
+        output.writeText(
+            buildString {
+                appendLine("package xyz.labmem.compose.nativetwemoji")
+                appendLine()
+                appendLine("@Suppress(\"MaxLineLength\")")
+                appendLine("internal val NativeTwemojiGeneratedManifestLines: List<String> by lazy(LazyThreadSafetyMode.PUBLICATION) {")
+                appendLine("    NativeTwemojiGeneratedManifestChunks.flatMap { chunk ->")
+                appendLine("        chunk.lineSequence().filter { it.isNotBlank() }.toList()")
+                appendLine("    }")
+                appendLine("}")
+                appendLine()
+                appendLine("private val NativeTwemojiGeneratedManifestChunks = arrayOf(")
+                chunks.forEach { chunk ->
+                    appendLine("    \"\"\"")
+                    appendLine(chunk)
+                    appendLine("    \"\"\",")
+                }
+                appendLine(")")
+            },
+            Charsets.UTF_8,
+        )
+    }
+}
+
 val packageTwemojiBundle by tasks.registering(Zip::class) {
     group = "build"
     description = "Packages twemoji SVG resources into a single runtime bundle."
@@ -61,6 +108,7 @@ val packageTwemojiBundle by tasks.registering(Zip::class) {
     }
     archiveFileName.set(bundleZipName)
     destinationDirectory.set(generatedBundleResourcesDir)
+    entryCompression = ZipEntryCompression.STORED
     isReproducibleFileOrder = true
     isPreserveFileTimestamps = false
 }
@@ -74,17 +122,53 @@ val generateTwemojiBundleMetadata by tasks.registering(GenerateTwemojiBundleMeta
     outputFile.set(generatedBundleResourcesDir.map { it.file(bundleMetadataName) })
 }
 
+val prepareTwemojiComposeResources by tasks.registering(Sync::class) {
+    group = "build"
+    description = "Copies twemoji runtime bundle into Compose resources."
+    dependsOn(packageTwemojiBundle, generateTwemojiBundleMetadata)
+    into(generatedComposeResourcesDir)
+    from(packageTwemojiBundle.flatMap { it.archiveFile }) {
+        into("files/twemoji")
+    }
+    from(generateTwemojiBundleMetadata.flatMap { it.outputFile }) {
+        into("files/twemoji")
+    }
+}
+
+val generateTwemojiManifestSource by tasks.registering(GenerateTwemojiManifestSourceTask::class) {
+    group = "build"
+    description = "Generates synchronous common registry data for twemoji."
+    manifestFile.set(rawTwemojiDir.file("manifest.tsv"))
+    outputFile.set(
+        generatedManifestSourceDir.map {
+            it.file("xyz/labmem/compose/nativetwemoji/NativeTwemojiGeneratedManifest.kt")
+        },
+    )
+}
+
 kotlin {
     jvm("desktop")
+    androidLibrary {
+        namespace = "xyz.labmem.compose.nativetwemoji"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        androidResources.enable = true
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser()
+    }
     jvmToolchain(21)
 
     sourceSets {
         val commonMain by getting {
+            kotlin.srcDir(generatedManifestSourceDir)
             dependencies {
                 implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.material3)
                 implementation(compose.ui)
+                implementation(compose.components.resources)
                 implementation(libs.kotlinx.coroutines.core)
             }
         }
@@ -93,7 +177,17 @@ kotlin {
                 implementation(compose.desktop.common)
             }
         }
+        val androidMain by getting {
+            dependencies {
+                implementation(libs.androidsvg)
+            }
+        }
     }
+}
+
+compose.resources {
+    packageOfResClass = "xyz.labmem.compose.nativetwemoji.generated.resources"
+    customDirectory("commonMain", generatedComposeResourcesDir)
 }
 
 dokka {
@@ -127,8 +221,8 @@ mavenPublishing {
     }
 
     pom {
-        name.set("NativeTwemoji Compose Desktop")
-        description.set("A Compose Desktop Twemoji resource module for NativeUI.")
+        name.set("NativeTwemoji Compose Multiplatform")
+        description.set("A Compose Multiplatform Twemoji resource module for NativeUI.")
         inceptionYear.set("2026")
         url.set("https://gitee.com/notar_development_group/compose-desktop-ui")
         licenses {
@@ -171,6 +265,38 @@ tasks.named<Jar>("desktopJar") {
     from(generatedBundleResourcesDir) {
         exclude("twemoji/**")
     }
+}
+
+tasks.matching { it.name == "prepareComposeResourcesTaskForCommonMain" }.configureEach {
+    dependsOn(prepareTwemojiComposeResources)
+}
+
+// 发布任务会读取生成 manifest；不同 Gradle 插件生成的任务名大小写并不一致。
+tasks.matching { task ->
+    task.name.endsWith("sourcesJar", ignoreCase = true) ||
+        task.name.contains("dokka", ignoreCase = true)
+}.configureEach {
+    dependsOn(generateTwemojiManifestSource)
+}
+
+tasks.matching {
+    it.name == "copyNonXmlValueResourcesForCommonMain" ||
+        it.name == "convertXmlValueResourcesForCommonMain"
+}.configureEach {
+    dependsOn(prepareTwemojiComposeResources)
+}
+
+tasks.matching {
+    it.name == "processAndroidMainJavaRes" ||
+        it.name == "mergeAndroidMainJavaResource" ||
+        it.name == "syncAndroidMainLibJars" ||
+        it.name == "bundleAndroidMainAar"
+}.configureEach {
+    dependsOn(prepareTwemojiComposeResources)
+}
+
+tasks.matching { it.name.startsWith("compile") }.configureEach {
+    dependsOn(generateTwemojiManifestSource)
 }
 
 tasks.matching { it.name == "desktopRun" }.configureEach {

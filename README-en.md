@@ -1,45 +1,59 @@
-# NativeUI Compose Desktop
+# NativeUI Compose Multiplatform
 
-NativeUI is a Compose Desktop component library that follows Naive UI's component
-semantics, visual language and documentation style. The current component
-library version is `v0.2`.
+NativeUI is a Compose Multiplatform component library that follows Naive UI's
+component semantics, visual language and documentation style. The current
+published component library version is `v0.3`.
 
 [中文 README](README.md)
 
 This repository contains:
 
-- `nativeui`: component library, theme tokens, i18n defaults and shared desktop utilities.
+- `nativeui`: component library, theme tokens, i18n defaults and multiplatform foundation.
 - `nativeXIcons`: xicons resource bundle used by the demo and component examples.
 - `nativeTwemoji`: emoji resource bundle.
-- `demo`: interactive documentation app with component demos, API tables and i18n copy.
+- `demoShared`: complete documentation pages, routes, examples, API tables, i18n and platform bridges shared by all hosts.
+- `desktopDemo`: Desktop host with startup UI, system tray and native window integration.
+- `androidDemo`: Android host for the same complete component documentation used on Desktop.
+- `webDemo`: Web/Wasm host for the same complete component documentation used on Desktop.
 
 ## Status
 
-`v0.2` is feature-complete for the current Compose Desktop scope. The demo menu
-covers the modern Naive UI component set used by this project. The intentionally
-excluded Naive entries are:
+`v0.3` is the current Compose Multiplatform release. Desktop remains the full
+visual and interaction reference target, while the three hosts share component
+implementations and complete demo documentation.
+
+The v3 multiplatform branch has completed its baseline cross-platform build
+verification: `nativeui` component implementations and the complete demo
+documentation have been migrated into common source sets and verified through
+Desktop, Android and Web/Wasm build paths. All three hosts use the real pages
+and routes from `demoShared`; there is no separate reduced Web/Android
+documentation framework. Host-dependent capabilities still use documented
+platform fallbacks, including Android native color picking, Android
+open-containing-folder actions, and some date/time formatting.
+
+The intentionally excluded Naive entries are:
 
 - `Equation`: skipped for now because KaTeX DOM/HTML selection and copy semantics
   do not map cleanly to Compose Desktop.
 - `config-consumer`: covered by Config Provider and local config APIs.
 - `legacy-grid` and `legacy-transfer`: legacy Naive compatibility entries, not
-  part of the Compose v0.2 modern surface.
+  part of the Compose v0.3 modern surface.
 
 Use the demo component pages and Dokka API docs as the reference for usage,
 APIs and Compose compatibility notes.
 
 ## Requirements
 
-`v0.2.0` is built and verified with:
+The current source branch is built and verified with:
 
 | Item | Version |
 | --- | --- |
-| Kotlin | `2.2.20` |
+| Kotlin | `2.3.20` |
 | Compose Multiplatform | `1.11.0` |
 | JVM / JDK | `21` |
 | Gradle Wrapper | `9.4.1` |
 
-Downstream Compose Desktop projects should use Kotlin, Compose Multiplatform and
+Downstream Compose Multiplatform projects should use Kotlin, Compose Multiplatform and
 JDK versions no older than the versions above. Since Kotlin Multiplatform
 artifacts carry Kotlin metadata, older Kotlin compilers may fail to resolve the
 dependency.
@@ -55,9 +69,9 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.labmem.compose:nativeui:0.2.0")
-    implementation("xyz.labmem.compose:nativexicons:0.2.0") // optional xicons resources
-    implementation("xyz.labmem.compose:nativetwemoji:0.2.0") // optional Twemoji resources
+    implementation("xyz.labmem.compose:nativeui:0.3.0")
+    implementation("xyz.labmem.compose:nativexicons:0.3.0") // optional xicons resources
+    implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // optional emoji/result resources
 }
 ```
 
@@ -65,8 +79,17 @@ Inside this repository, demo and component development can still use
 `implementation(project(":nativeui"))`.
 
 `nativeui`, `nativexicons` and `nativetwemoji` are published as separate Kotlin
-Multiplatform coordinates. Compose Desktop consumers should depend on the root
-coordinates; Gradle selects the matching `*-desktop` variants automatically.
+Multiplatform coordinates. Compose Desktop, Android and Web/Wasm consumers
+should depend on the root coordinates; Gradle selects the matching platform
+variants automatically. Do not depend on `*-desktop` variants in ordinary apps.
+
+Resource package platform notes:
+
+| Module | Desktop | Android | Web/Wasm |
+| --- | --- | --- | --- |
+| `nativeui` | Full reference target. | Common components compile and the Android demo packages; image loading, lightweight preview and image download can be wired through Android bridges, as can external links, system notifications and Upload file picking. Upload default open supports `content://` and http(s), and default save can write readable `content://`, `file:` and local path sources to Downloads/NativeUI. Native color picking, image sharing and fine-grained shadows still use fallbacks. | Common components compile and the Wasm demo distribution builds; bitmap images load through browser fetch/decode, SVG sources rasterize through Skiko, and lightweight image preview works. ColorPicker preview can use the browser native color input, and Upload can use the browser file input picker. Default save triggers a browser download, and default open launches a new tab. |
+| `nativexicons` | Full packaged SVG registry and painter support. | Packaged SVG registry is available; painters rasterize asynchronously through AndroidSVG and may be briefly `null` during first composition. | Packaged SVG registry is available; painters load the resource bundle through Compose resources and render asynchronously through Skiko SVGDOM. |
+| `nativetwemoji` | Full packaged Twemoji SVG registry and painter support. | Packaged Twemoji registry is available; painters rasterize asynchronously through AndroidSVG and may be briefly `null` during first composition. | Packaged Twemoji registry is available; painters load the resource bundle through Compose resources and render asynchronously through Skiko SVGDOM. |
 
 Wrap application content with `NativeTheme` or `NativeConfigProvider`:
 
@@ -89,21 +112,37 @@ The current library version is available at:
 ```kotlin
 import xyz.labmem.compose.nativeui.core.NativeUiVersion
 
-println(NativeUiVersion.DISPLAY_VERSION) // v0.2
+println(NativeUiVersion.DISPLAY_VERSION) // v0.3
 ```
 
 ## Documentation
 
-Run the demo app:
+Run the Desktop demo:
 
 ```bash
-bash ./gradlew :demo:run --console plain
+bash ./gradlew :desktopDemo:run --console plain
 ```
 
-Build the demo installer for the current OS:
+Run the Web demo:
 
 ```bash
-bash ./gradlew :demo:packageDistributionForCurrentOS --console plain
+bash ./gradlew :webDemo:wasmJsBrowserDevelopmentRun --console plain --no-configuration-cache
+```
+
+Build or install the Android demo:
+
+```bash
+bash ./gradlew :androidDemo:assembleDebug --console plain
+bash ./gradlew :androidDemo:installDebug --console plain
+```
+
+The Android debug APK is written to
+`androidDemo/build/outputs/apk/debug/androidDemo-debug.apk`.
+
+Build the Desktop demo installer for the current OS:
+
+```bash
+bash ./gradlew :desktopDemo:packageDistributionForCurrentOS --console plain
 ```
 
 Compose Desktop native installers must be built on the matching OS: Linux

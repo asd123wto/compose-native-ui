@@ -4,6 +4,13 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
+### Kotlin / Web build state ###
+.kotlin/
+kotlin-js-store/
+
+### Local Android SDK configuration ###
+local.properties
+
 ### IntelliJ IDEA ###
 .idea/modules.xml
 .idea/jarRepositories.xml

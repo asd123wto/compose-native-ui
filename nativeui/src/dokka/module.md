@@ -1,7 +1,7 @@
-# Module NativeUI v0.2 API
+# Module NativeUI v0.3 API
 
-NativeUI is a Compose Desktop component library that follows Naive UI's public
-semantics while using Compose-native state, slot and controller patterns.
+NativeUI is a Compose Multiplatform component library that follows Naive UI's
+public semantics while using Compose-native state, slot and controller patterns.
 
 ## API Mapping
 
