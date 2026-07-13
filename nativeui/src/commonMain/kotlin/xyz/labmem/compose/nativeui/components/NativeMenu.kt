@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+import xyz.labmem.compose.nativeui.theme.nativeThemeColorAnimationSpec
 
 private val NativeMenuEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private const val NativeMenuSubmenuTransitionMillis = 300
@@ -631,7 +632,7 @@ private fun NativeHorizontalMenuItem(
             highlighted -> tokens.horizontalTextHover
             else -> tokens.horizontalText
         },
-        animationSpec = tween(NativeThemeDefaults.motion.durationFast, easing = NativeMenuEasing),
+        animationSpec = nativeThemeColorAnimationSpec(NativeThemeDefaults.motion.durationFast, NativeMenuEasing),
         label = "nativeMenuHorizontalIconColor",
     )
     val textColor by animateColorAsState(
@@ -641,7 +642,7 @@ private fun NativeHorizontalMenuItem(
             highlighted -> tokens.horizontalTextHover
             else -> tokens.horizontalText
         },
-        animationSpec = tween(NativeThemeDefaults.motion.durationFast, easing = NativeMenuEasing),
+        animationSpec = nativeThemeColorAnimationSpec(NativeThemeDefaults.motion.durationFast, NativeMenuEasing),
         label = "nativeMenuHorizontalTextColor",
     )
     Box(modifier = modifier.heightIn(min = 42.dp)) {
@@ -963,7 +964,7 @@ private fun NativeVerticalMenuItem(
             highlighted -> tokens.hoverBackground
             else -> tokens.hoverBackground.copy(alpha = 0f)
         },
-        animationSpec = tween(NativeThemeDefaults.motion.durationFast, easing = NativeMenuEasing),
+        animationSpec = nativeThemeColorAnimationSpec(NativeThemeDefaults.motion.durationFast, NativeMenuEasing),
         label = "nativeMenuVerticalOverlayColor",
     )
     val textColor by animateColorAsState(
@@ -974,7 +975,7 @@ private fun NativeVerticalMenuItem(
             highlighted -> tokens.textHover
             else -> tokens.text
         },
-        animationSpec = tween(NativeThemeDefaults.motion.durationFast, easing = NativeMenuEasing),
+        animationSpec = nativeThemeColorAnimationSpec(NativeThemeDefaults.motion.durationFast, NativeMenuEasing),
         label = "nativeMenuVerticalTextColor",
     )
     val iconColor by animateColorAsState(
@@ -985,7 +986,7 @@ private fun NativeVerticalMenuItem(
             highlighted -> tokens.iconHover
             else -> tokens.icon
         },
-        animationSpec = tween(NativeThemeDefaults.motion.durationFast, easing = NativeMenuEasing),
+        animationSpec = nativeThemeColorAnimationSpec(NativeThemeDefaults.motion.durationFast, NativeMenuEasing),
         label = "nativeMenuVerticalIconColor",
     )
     val arrowColor by animateColorAsState(
@@ -996,7 +997,7 @@ private fun NativeVerticalMenuItem(
             highlighted -> tokens.arrowHover
             else -> tokens.arrow
         },
-        animationSpec = tween(NativeThemeDefaults.motion.durationFast, easing = NativeMenuEasing),
+        animationSpec = nativeThemeColorAnimationSpec(NativeThemeDefaults.motion.durationFast, NativeMenuEasing),
         label = "nativeMenuVerticalArrowColor",
     )
 

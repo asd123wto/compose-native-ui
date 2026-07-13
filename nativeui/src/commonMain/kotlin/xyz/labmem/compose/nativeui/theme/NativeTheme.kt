@@ -1,11 +1,16 @@
 package xyz.labmem.compose.nativeui.theme
 
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
 
 @Composable
 private fun rememberNativeTypography(): Typography {
@@ -24,19 +29,25 @@ private val DefaultResolvedConfig = resolveNativeConfig(
     codeHighlighter = null,
 )
 
-private val LocalNativeResolvedConfig = staticCompositionLocalOf { DefaultResolvedConfig }
-private val LocalNativePalette = staticCompositionLocalOf { LightPalette }
-private val LocalNativeMetrics = staticCompositionLocalOf { DefaultMetrics }
-private val LocalNativeMotion = staticCompositionLocalOf { DefaultMotion }
-private val LocalNativeSemantic = staticCompositionLocalOf { buildSemanticTokens(LightPalette) }
-private val LocalNativeComponentDefaults = staticCompositionLocalOf { NativeComponentDefaults() }
-private val LocalNativeLocale = staticCompositionLocalOf { NativeLocale.zhCN() }
+// Theme values change together, but not every descendant reads every value. Dynamic
+// locals let Compose invalidate only the consumers of each value during a theme switch.
+private val LocalNativeResolvedConfig = compositionLocalOf { DefaultResolvedConfig }
+private val LocalNativePalette = compositionLocalOf { LightPalette }
+private val LocalNativeMetrics = compositionLocalOf { DefaultMetrics }
+private val LocalNativeMotion = compositionLocalOf { DefaultMotion }
+private val LocalNativeSemantic = compositionLocalOf { buildSemanticTokens(LightPalette) }
+private val LocalNativeComponentDefaults = compositionLocalOf { NativeComponentDefaults() }
+private val LocalNativeLocale = compositionLocalOf { NativeLocale.zhCN() }
+private val LocalNativeThemeChange = compositionLocalOf { false }
 
 @Composable
 private fun ProvideNativeTheme(
     resolved: NativeResolvedConfig,
     content: @Composable () -> Unit,
 ) {
+    var lastPalette by remember { mutableStateOf<NativePalette?>(null) }
+    val paletteChanged = lastPalette != null && lastPalette != resolved.palette
+    SideEffect { lastPalette = resolved.palette }
     val typography = rememberNativeTypography()
     val materialScheme = remember(resolved.palette) {
         if (resolved.palette.isDark) {
@@ -66,6 +77,7 @@ private fun ProvideNativeTheme(
         LocalNativeSemantic provides resolved.semantic,
         LocalNativeComponentDefaults provides resolved.componentDefaults,
         LocalNativeLocale provides resolved.locale,
+        LocalNativeThemeChange provides paletteChanged,
     ) {
         MaterialTheme(
             colorScheme = materialScheme,
@@ -109,6 +121,11 @@ fun NativeConfigProvider(
  * @author ltty
  */
 object NativeThemeDefaults {
+    /** True only in the composition that applies a new palette. */
+    val isThemeChange: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalNativeThemeChange.current
     val config: NativeResolvedConfig
         @Composable
         @ReadOnlyComposable
@@ -143,4 +160,14 @@ object NativeThemeDefaults {
         @Composable
         @ReadOnlyComposable
         get() = LocalNativeLocale.current
+}
+
+@Composable
+internal fun nativeThemeColorAnimationSpec(
+    durationMillis: Int,
+    easing: Easing,
+): FiniteAnimationSpec<Color> = if (NativeThemeDefaults.isThemeChange) {
+    snap()
+} else {
+    tween(durationMillis = durationMillis, easing = easing)
 }

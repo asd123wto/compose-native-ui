@@ -1,39 +1,11 @@
 package xyz.labmem.compose.nativeui.demo
 
-import org.jetbrains.skia.Data
-import org.jetbrains.skia.EncodedImageFormat
-import org.jetbrains.skia.Rect
-import org.jetbrains.skia.Surface
-import org.jetbrains.skia.svg.SVGDOM
-import org.jetbrains.skia.svg.SVGLength
-import org.jetbrains.skia.svg.SVGLengthUnit
-import org.jetbrains.skia.svg.SVGPreserveAspectRatio
-import org.jetbrains.skia.svg.SVGPreserveAspectRatioAlign
-import java.awt.BasicStroke
-import java.awt.BorderLayout
-import java.awt.Color
-import java.awt.Dimension
-import java.awt.Font
-import java.awt.Graphics
-import java.awt.Graphics2D
-import java.awt.GraphicsEnvironment
-import java.awt.RenderingHints
+import java.awt.*
 import java.awt.geom.RoundRectangle2D
-import java.io.ByteArrayInputStream
-import javax.imageio.ImageIO
-import javax.swing.BorderFactory
-import javax.swing.Box
-import javax.swing.BoxLayout
-import javax.swing.ImageIcon
-import javax.swing.JComponent
-import javax.swing.JLabel
-import javax.swing.JPanel
-import javax.swing.JWindow
-import javax.swing.SwingConstants
-import javax.swing.SwingUtilities
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import javax.swing.*
 import kotlin.math.roundToInt
 
 class StartupSplashHandle internal constructor(
@@ -124,8 +96,6 @@ class StartupSplashHandle internal constructor(
 }
 
 internal object StartupSplash {
-    private const val LogoResourcePath = "composeResources/xyz.labmem.compose.nativeui.generated.resources/drawable/logo_nativeui.svg"
-
     fun show(): StartupSplashHandle {
         if (GraphicsEnvironment.isHeadless()) {
             return StartupSplashHandle(null, null, null, null, null, null, null)
@@ -251,24 +221,7 @@ internal object StartupSplash {
     }
 
     private fun loadLogoIcon(size: Int): ImageIcon? {
-        return runCatching {
-            val stream = StartupSplash::class.java.classLoader.getResourceAsStream(LogoResourcePath) ?: return null
-            val svgBytes = stream.use { it.readBytes() }
-            val dom = SVGDOM(Data.makeFromBytes(svgBytes))
-            val surface = Surface.makeRasterN32Premul(size, size)
-            dom.root?.apply {
-                width = SVGLength(size.toFloat(), SVGLengthUnit.PX)
-                height = SVGLength(size.toFloat(), SVGLengthUnit.PX)
-                if (viewBox == null) {
-                    viewBox = Rect.makeXYWH(0f, 0f, size.toFloat(), size.toFloat())
-                }
-                preserveAspectRatio = SVGPreserveAspectRatio(SVGPreserveAspectRatioAlign.NONE)
-            }
-            dom.render(surface.canvas)
-            val pngBytes = surface.makeImageSnapshot().encodeToData(EncodedImageFormat.PNG)?.bytes ?: return null
-            val image = ImageIO.read(ByteArrayInputStream(pngBytes)) ?: return null
-            ImageIcon(image)
-        }.getOrNull()
+        return nativeUiLogoImage(size)?.let(::ImageIcon)
     }
 }
 

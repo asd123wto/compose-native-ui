@@ -6,7 +6,10 @@ import com.sun.jna.Native
 import com.sun.jna.Pointer
 import xyz.labmem.compose.nativeui.components.NativeSystemNotificationManager
 import xyz.labmem.compose.nativeui.components.NativeSystemNotificationType
-import java.awt.*
+import java.awt.EventQueue
+import java.awt.Image
+import java.awt.MenuItem
+import java.awt.PopupMenu
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.awt.image.BufferedImage
@@ -65,7 +68,7 @@ internal class DemoDesktopTrayController {
         if (isLinuxHost()) {
             return installAppIndicatorTray(timeoutMillis) ||
                 installDorkboxTrayWithTimeout(timeoutMillis) ||
-                installLinuxAwtTrayIfExplicitlyAllowed()
+                installAwtTray()
         }
         return installDorkboxTrayWithTimeout(timeoutMillis) || installAwtTray()
     }
@@ -157,11 +160,6 @@ internal class DemoDesktopTrayController {
             DorkboxSystemTray.AUTO_FIX_INCONSISTENCIES = true
             DorkboxSystemTray.FORCE_TRAY_TYPE = DorkboxSystemTray.TrayType.AutoDetect
             val tray = DorkboxSystemTray.get("NativeUI Demo") ?: return@runCatching false
-            if (isLinuxHost() && tray.type == DorkboxSystemTray.TrayType.Awt) {
-                StartupTrace.mark("desktop tray dorkbox awt skipped on linux")
-                tray.shutdown()
-                return@runCatching false
-            }
             tray.setImage(createTrayImage())
             tray.setTooltip("NativeUI Desktop")
             synchronized(this) {
@@ -207,15 +205,6 @@ internal class DemoDesktopTrayController {
         }.onFailure { error ->
             StartupTrace.mark("desktop tray dorkbox update failed=${error.javaClass.simpleName}")
         }
-    }
-
-    private fun installLinuxAwtTrayIfExplicitlyAllowed(): Boolean {
-        if (!isLinuxAwtFallbackAllowed()) {
-            StartupTrace.mark("desktop tray awt skipped on linux")
-            return false
-        }
-        StartupTrace.mark("desktop tray awt explicitly allowed on linux")
-        return installAwtTray()
     }
 
     private fun installAwtTray(): Boolean {
@@ -651,10 +640,6 @@ private fun isLinuxHost(): Boolean {
     return System.getProperty("os.name").contains("linux", ignoreCase = true)
 }
 
-private fun isLinuxAwtFallbackAllowed(): Boolean {
-    return System.getenv("NATIVEUI_DEMO_ALLOW_AWT_TRAY") == "1"
-}
-
 private fun Pointer?.isNullPointer(): Boolean {
     return this == null || Pointer.nativeValue(this) == 0L
 }
@@ -668,36 +653,19 @@ private fun createTrayPngIcon(): File {
         mkdirs()
     }
     val iconFile = File(iconDir, "$APP_INDICATOR_ICON_NAME.png")
-    if (!iconFile.isFile || iconFile.length() == 0L) {
-        ImageIO.write(createTrayBufferedImage(), "png", iconFile)
-    }
+    // 每次覆盖临时文件，避免升级后桌面环境继续显示旧托盘图标。
+    ImageIO.write(createTrayBufferedImage(), "png", iconFile)
     return iconFile
 }
 
 private fun createTrayBufferedImage(): BufferedImage {
-    val image = BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB)
-    val graphics = image.createGraphics()
-    graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-    drawNativeUiTrayIcon(graphics)
-    graphics.dispose()
-    return image
-}
-
-private fun drawNativeUiTrayIcon(graphics: Graphics2D) {
-    graphics.color = Color(242, 246, 255)
-    graphics.fillRoundRect(2, 2, 28, 28, 8, 8)
-    graphics.color = Color(104, 130, 255)
-    graphics.fillRoundRect(7, 7, 5, 18, 3, 3)
-    graphics.color = Color(255, 111, 191)
-    graphics.fillRoundRect(20, 7, 5, 18, 3, 3)
-    graphics.color = Color(42, 214, 153)
-    val x = intArrayOf(12, 17, 22, 17)
-    val y = intArrayOf(8, 8, 24, 24)
-    graphics.fillPolygon(x, y, x.size)
+    return nativeUiLogoImage(TRAY_ICON_SIZE)
+        ?: BufferedImage(TRAY_ICON_SIZE, TRAY_ICON_SIZE, BufferedImage.TYPE_INT_ARGB)
 }
 
 private const val APP_INDICATOR_ID = "nativeui-demo"
-private const val APP_INDICATOR_ICON_NAME = "nativeui-demo-tray"
+private const val APP_INDICATOR_ICON_NAME = "nativeui-demo-logo"
 private const val APP_INDICATOR_CATEGORY_APPLICATION_STATUS = 0
 private const val APP_INDICATOR_STATUS_PASSIVE = 0
 private const val APP_INDICATOR_STATUS_ACTIVE = 1
+private const val TRAY_ICON_SIZE = 64

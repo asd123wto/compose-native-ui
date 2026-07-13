@@ -48,6 +48,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+import xyz.labmem.compose.nativeui.theme.nativeThemeColorAnimationSpec
 
 private val NaiveEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private val NaiveEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
@@ -504,7 +505,7 @@ fun NativeButton(
             hovered -> hoverBackground
             else -> baseBackground
         },
-        animationSpec = tween(motion.durationMid, easing = NaiveEasing),
+        animationSpec = nativeThemeColorAnimationSpec(motion.durationMid, NaiveEasing),
         label = "nativeButtonBackground",
     )
     val foreground by animateColorAsState(
@@ -522,7 +523,7 @@ fun NativeButton(
             hovered && resolvedTone != NativeButtonTone.Default && (isGhostLikeButton || isTextButton) -> toneTokens.accentHover
             else -> defaultText
         },
-        animationSpec = tween(motion.durationMid, easing = NaiveEasing),
+        animationSpec = nativeThemeColorAnimationSpec(motion.durationMid, NaiveEasing),
         label = "nativeButtonForeground",
     )
     val staticBorderColor by animateColorAsState(
@@ -531,7 +532,7 @@ fun NativeButton(
             baseBorder.alpha <= 0f -> Color.Transparent
             else -> baseBorder
         },
-        animationSpec = tween(motion.durationMid, easing = NaiveEasing),
+        animationSpec = nativeThemeColorAnimationSpec(motion.durationMid, NaiveEasing),
         label = "nativeButtonStaticBorder",
     )
     val stateBorderColor by animateColorAsState(
@@ -546,7 +547,7 @@ fun NativeButton(
             hovered && resolvedTone != NativeButtonTone.Default -> toneTokens.accentHover
             else -> Color.Transparent
         },
-        animationSpec = tween(motion.durationMid, easing = NaiveEasing),
+        animationSpec = nativeThemeColorAnimationSpec(motion.durationMid, NaiveEasing),
         label = "nativeButtonStateBorder",
     )
     val dashedStrokeColor by animateColorAsState(
@@ -559,7 +560,7 @@ fun NativeButton(
             hovered -> toneTokens.accentHover.copy(alpha = if (palette.isDark) 0.94f else 0.86f)
             else -> toneTokens.accent.copy(alpha = if (palette.isDark) 0.9f else 0.8f)
         },
-        animationSpec = tween(motion.durationMid, easing = NaiveEasing),
+        animationSpec = nativeThemeColorAnimationSpec(motion.durationMid, NaiveEasing),
         label = "nativeButtonDashedBorder",
     )
     val minHeight = when (resolvedSize) {

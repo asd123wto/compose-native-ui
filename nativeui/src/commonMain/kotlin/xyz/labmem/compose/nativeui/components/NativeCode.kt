@@ -365,6 +365,8 @@ private val slashBlockCommentPattern = Regex("""(?s)/\*.*?\*/""")
 private val hashLineCommentPattern = Regex("""(?m)#[^\r\n]*""")
 private val sqlLineCommentPattern = Regex("""(?m)--[^\r\n]*""")
 private val htmlCommentPattern = Regex("""(?s)<!--.*?-->""")
+internal val nativeCodeShellVariablePattern =
+    Regex("""\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})""")
 private val cLikeCodeCommentPatterns = listOf(slashLineCommentPattern, slashBlockCommentPattern)
 private val hashCodeCommentPatterns = listOf(hashLineCommentPattern)
 private val emptyCodeCommentPatterns = emptyList<Regex>()
@@ -629,7 +631,7 @@ private val nativeCodeLanguageProfiles: Map<String, NativeCodeLanguageProfile> =
         literals = setOf("true", "false"),
         builtIns = commonCodeBuiltIns + setOf("awk", "cat", "cd", "curl", "echo", "grep", "jq", "mkdir", "printf", "sed", "test"),
         commentPatterns = hashCodeCommentPatterns,
-        builtInPatterns = listOf(NativeCodeRegex(Regex("""\$\{?[A-Za-z_][A-Za-z0-9_]*}?"""))),
+        builtInPatterns = listOf(NativeCodeRegex(nativeCodeShellVariablePattern)),
     ),
     "json" to NativeCodeLanguageProfile(
         keywords = emptySet(),

@@ -28,10 +28,8 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.painterResource
 import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.*
-import xyz.labmem.compose.nativeui.generated.resources.logo_nativeui
 import xyz.labmem.compose.nativeui.theme.NativeLocale
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.ranges.coerceAtLeast
@@ -331,6 +329,12 @@ fun RebuiltApp(
     var contentLoading by remember { mutableStateOf(false) }
     var warmedPageKeys by remember { mutableStateOf(setOf(PAGE_OVERVIEW)) }
     val messageHostState = remember { NativeMessageHostState() }
+    val pushMessage: (NativeMessageItem) -> Unit = remember(messageHostState) {
+        { item ->
+            messageHostState.create(item)
+            Unit
+        }
+    }
     var notificationPlacement by remember { mutableStateOf(NativeNotificationPlacement.TopRight) }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -382,10 +386,6 @@ fun RebuiltApp(
         startupSplash.close()
     }
 
-    fun pushMessage(item: NativeMessageItem) {
-        messageHostState.create(item)
-    }
-
     LaunchedEffect(selectedKey) {
         if (selectedKey == renderedKey) return@LaunchedEffect
         val firstVisit = selectedKey !in warmedPageKeys
@@ -430,7 +430,10 @@ fun RebuiltApp(
                     }
                     val showDesktopSidebar = maxWidth >= DOC_SIDEBAR_REVEAL_WIDTH
 
-                    CompositionLocalProvider(LocalNativeAdaptiveInfo provides adaptiveInfo) {
+                    CompositionLocalProvider(
+                        LocalNativeAdaptiveInfo provides adaptiveInfo,
+                        LocalDemoMessageDispatcher provides pushMessage,
+                    ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -506,7 +509,7 @@ fun RebuiltApp(
                                         if (isLazyDocPage(renderedKey)) {
                                             RenderDocPage(
                                                 pageKey = renderedKey,
-                                                onPushMessage = ::pushMessage,
+                                                onPushMessage = pushMessage,
                                                 messageHostState = messageHostState,
                                                 notificationHostState = notificationHostState,
                                                 notificationMaxHostState = notificationMaxHostState,
@@ -523,7 +526,7 @@ fun RebuiltApp(
                                                 ) { pageScrollState ->
                                                     RenderDocPage(
                                                         pageKey = renderedKey,
-                                                        onPushMessage = ::pushMessage,
+                                                        onPushMessage = pushMessage,
                                                         messageHostState = messageHostState,
                                                         notificationHostState = notificationHostState,
                                                         notificationMaxHostState = notificationMaxHostState,

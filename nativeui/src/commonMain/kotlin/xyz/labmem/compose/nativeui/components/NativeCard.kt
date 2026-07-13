@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.core.NativeCardSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+import xyz.labmem.compose.nativeui.theme.nativeThemeColorAnimationSpec
 
 private val NativeCardEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -91,7 +92,7 @@ fun NativeCard(
     val hovered by interactionSource.collectIsHoveredAsState()
     val backgroundColor by animateColorAsState(
         targetValue = if (embedded) tokens.colorEmbedded else tokens.color,
-        animationSpec = tween(motion.durationMid, easing = NativeCardEasing),
+        animationSpec = nativeThemeColorAnimationSpec(motion.durationMid, NativeCardEasing),
         label = "nativeCardBackground",
     )
     val borderColor by animateColorAsState(
@@ -100,7 +101,7 @@ fun NativeCard(
             targeted -> tokens.colorTarget
             else -> tokens.borderColor
         },
-        animationSpec = tween(motion.durationMid, easing = NativeCardEasing),
+        animationSpec = nativeThemeColorAnimationSpec(motion.durationMid, NativeCardEasing),
         label = "nativeCardBorder",
     )
     val elevation by animateDpAsState(

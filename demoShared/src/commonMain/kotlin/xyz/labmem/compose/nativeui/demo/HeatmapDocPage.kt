@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.components.*
+import xyz.labmem.compose.nativeui.core.LocalNativeAdaptiveInfo
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.*
 import kotlin.math.abs
@@ -101,6 +102,7 @@ private fun HeatmapBasicDemo() {
     var range by remember { mutableStateOf("recent") }
     val data = remember(range, now) { nativeHeatmapDemoData(range, now) }
     val stats = remember(data) { nativeHeatmapDemoStats(data) }
+    val compact = LocalNativeAdaptiveInfo.current.isCompact
     val yearOptions = remember {
         listOf("recent" to "最近一年", "2025" to "2025", "2024" to "2024", "2023" to "2023", "2022" to "2022")
     }
@@ -146,11 +148,26 @@ private fun HeatmapBasicDemo() {
                 value = size,
                 onValueChange = { size = it },
             )
-            NativeDivider(modifier = Modifier.height(20.dp), vertical = true)
-            HeatmapYearRadioGroup(
+            if (!compact) {
+                NativeDivider(modifier = Modifier.height(20.dp), vertical = true)
+                HeatmapYearRadioGroup(
+                    value = range,
+                    options = yearOptions,
+                    onValueChange = { range = it },
+                )
+            }
+        }
+        if (compact) {
+            NativeSelect(
+                modifier = Modifier.fillMaxWidth(),
+                options = yearOptions.map { (value, label) ->
+                    NativeSelectOption(
+                        label = if (value == "recent") heatmapMessage("controls.recent", label) else label,
+                        value = value,
+                    )
+                },
                 value = range,
-                options = yearOptions,
-                onValueChange = { range = it },
+                onValueChange = { range = it ?: "recent" },
             )
         }
         NativeAlert(

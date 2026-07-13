@@ -15,9 +15,27 @@ internal actual fun nativeNotifySystemNotification(
     content: String,
     type: NativeSystemNotificationType,
 ): Boolean {
-    if (nativeSystemNotificationIsLinuxHost()) {
-        return nativeNotifyWithNotifySend(title, content, type)
+    return nativeNotifyWithDesktopService(title, content, type) ||
+        nativeNotifyWithTrayIcon(title, content, type)
+}
+
+private fun nativeNotifyWithDesktopService(
+    title: String,
+    content: String,
+    type: NativeSystemNotificationType,
+): Boolean {
+    return when {
+        nativeSystemNotificationIsLinuxHost() -> nativeNotifyWithNotifySend(title, content, type)
+        nativeSystemNotificationIsMacHost() -> nativeNotifyWithAppleScript(title, content)
+        else -> false
     }
+}
+
+private fun nativeNotifyWithTrayIcon(
+    title: String,
+    content: String,
+    type: NativeSystemNotificationType,
+): Boolean {
     return try {
         if (!SystemTray.isSupported()) return false
         val tray = SystemTray.getSystemTray()
@@ -30,6 +48,11 @@ internal actual fun nativeNotifySystemNotification(
     } catch (_: Throwable) {
         false
     }
+}
+
+private fun nativeNotifyWithAppleScript(title: String, content: String): Boolean {
+    val script = "display notification ${nativeAppleScriptString(content)} with title ${nativeAppleScriptString(title)}"
+    return nativeRunNotificationCommand(listOf("osascript", "-e", script))
 }
 
 internal actual fun nativeSystemNotificationPermission(): NativeSystemNotificationPermission {
@@ -45,8 +68,8 @@ private fun nativeNotifyWithNotifySend(
     content: String,
     type: NativeSystemNotificationType,
 ): Boolean {
-    return try {
-        val process = ProcessBuilder(
+    return nativeRunNotificationCommand(
+        listOf(
             "notify-send",
             "-a",
             "NativeUI",
@@ -56,11 +79,30 @@ private fun nativeNotifyWithNotifySend(
             type.toNotifySendIcon(),
             title,
             content,
-        ).start()
-        process.waitFor(2, TimeUnit.SECONDS) && process.exitValue() == 0
+        ),
+    )
+}
+
+private fun nativeRunNotificationCommand(command: List<String>): Boolean {
+    return try {
+        val process = ProcessBuilder(command).start()
+        try {
+            process.waitFor(2, TimeUnit.SECONDS) && process.exitValue() == 0
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+        }
     } catch (_: Throwable) {
         false
     }
+}
+
+private fun nativeAppleScriptString(value: String): String {
+    return value
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
+        .replace('\n', ' ')
+        .replace('\r', ' ')
+        .let { "\"$it\"" }
 }
 
 private fun NativeSystemNotificationType.toTrayType(): TrayIcon.MessageType {
@@ -111,4 +153,8 @@ private fun NativeSystemNotificationType.toNotifySendIcon(): String {
 
 private fun nativeSystemNotificationIsLinuxHost(): Boolean {
     return System.getProperty("os.name").contains("linux", ignoreCase = true)
+}
+
+private fun nativeSystemNotificationIsMacHost(): Boolean {
+    return System.getProperty("os.name").contains("mac", ignoreCase = true)
 }

@@ -34,6 +34,12 @@ v3 多端适配分支已经完成基础链路验证：`nativeui` 主体组件与
 
 组件用法、API 和 Compose 差异说明以 demo 组件页与 Dokka API 文档为准。
 
+## 版本变化
+
+- `v0.3`：升级为 Compose Multiplatform，完整组件与 demo 文档共享于 Desktop、Android、Web/Wasm；宿主相关能力按平台提供降级实现。API：`nativeui`、`nativexicons`、`nativetwemoji` 根坐标现可解析三端变体，既有 Desktop 调用保持兼容。
+- `v0.2`：补充自适应布局和 Desktop 系统通知支持，Linux 优先使用 `notify-send`。API：新增 `NativeBreakpoint`、`NativeResponsiveMode`、`NativeAdaptiveInfo`、`LocalNativeAdaptiveInfo`、`nativeBreakpointForWidth`；`NativeSystemNotificationManager.notify` 签名不变。
+- `v0.1`：首个 Compose Desktop 发布，提供 Naive UI 风格组件、主题、i18n、图标资源和交互式文档。API：初始公开 API，无兼容性变更。
+
 ## 环境要求
 
 当前源码分支使用以下环境构建并验证：

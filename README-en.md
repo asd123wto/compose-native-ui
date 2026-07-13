@@ -42,6 +42,12 @@ The intentionally excluded Naive entries are:
 Use the demo component pages and Dokka API docs as the reference for usage,
 APIs and Compose compatibility notes.
 
+## Release Notes
+
+- `v0.3`: upgraded to Compose Multiplatform, with complete components and demo documentation shared by Desktop, Android and Web/Wasm; host-dependent capabilities use platform fallbacks. API: the `nativeui`, `nativexicons` and `nativetwemoji` root coordinates now resolve variants for all three targets; existing Desktop calls remain compatible.
+- `v0.2`: added adaptive layout support and Desktop system notifications, with `notify-send` preferred on Linux. API: added `NativeBreakpoint`, `NativeResponsiveMode`, `NativeAdaptiveInfo`, `LocalNativeAdaptiveInfo` and `nativeBreakpointForWidth`; the `NativeSystemNotificationManager.notify` signature is unchanged.
+- `v0.1`: first Compose Desktop release with Naive UI-style components, theming, i18n, icon resources and interactive documentation. API: initial public surface, with no prior compatibility change.
+
 ## Requirements
 
 The current source branch is built and verified with:

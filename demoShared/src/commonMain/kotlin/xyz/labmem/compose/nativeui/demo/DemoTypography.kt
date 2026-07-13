@@ -6,25 +6,23 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.font.FontFamily
-import org.jetbrains.compose.resources.Font
-import xyz.labmem.compose.nativeui.demo.generated.resources.Res
-import xyz.labmem.compose.nativeui.demo.generated.resources.droid_sans_fallback_full
 
 /**
- * 为 Android/Web 文档宿主提供内置 CJK 字体。
+ * 为跨端文档宿主提供内置拉丁/CJK 字体。
  *
- * Skiko/Wasm 的内置默认字体字形有限。字体只保留在 demo 模块，
+ * Skiko/Wasm 的内置默认字体字形有限。字体子集只保留在 demo 模块，
  * 避免使用 NativeUI 的业务项目被迫携带完整 CJK 字体。
  */
 @Composable
 internal fun DemoTypography(
     content: @Composable () -> Unit,
 ) {
-    val cjkFont = Font(Res.font.droid_sans_fallback_full)
-    val cjkFontFamily = remember(cjkFont) { FontFamily(cjkFont) }
+    val demoFont = rememberDemoFont()
+    val loadedDemoFont = demoFont ?: return
+    val demoFontFamily = remember(loadedDemoFont) { FontFamily(loadedDemoFont) }
     val baseTypography = MaterialTheme.typography
-    val typography = remember(baseTypography, cjkFontFamily) {
-        baseTypography.withFontFamily(cjkFontFamily)
+    val typography = remember(baseTypography, demoFontFamily) {
+        baseTypography.withFontFamily(demoFontFamily)
     }
 
     MaterialTheme(

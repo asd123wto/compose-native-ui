@@ -1,6 +1,9 @@
 package xyz.labmem.compose.nativeui.demo
 
-import androidx.compose.foundation.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -10,11 +13,12 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -76,6 +80,7 @@ internal class DocPageAnchorRegistry {
 
 internal val LocalDocPageAnchorRegistry = staticCompositionLocalOf<DocPageAnchorRegistry?> { null }
 internal val LocalDocPageAnchorState = staticCompositionLocalOf<NativeAnchorState?> { null }
+internal val LocalDemoMessageDispatcher = staticCompositionLocalOf<((NativeMessageItem) -> Unit)?> { null }
 
 @Composable
 private fun docAdaptiveHorizontalPadding(): Dp {
@@ -548,7 +553,6 @@ private fun rememberProgressiveCardCount(
     return revealCount
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun DocDemoCard(
     spec: DocDemoCardSpec,
@@ -559,6 +563,12 @@ internal fun DocDemoCard(
     val metrics = NativeThemeDefaults.metrics
     val codeShape = RoundedCornerShape(metrics.radiusMedium)
     var showCode by remember(spec.title) { mutableStateOf(false) }
+    val codeText = remember(spec) { spec.code() }
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+    val pushMessage = LocalDemoMessageDispatcher.current
+    val copiedMessage = demoText("已复制到剪贴板")
+    val copyFailedMessage = demoText("复制失败")
     val resolvedTitle = spec.titleKey
         ?.let { key -> NativeThemeDefaults.locale.demoMessage(key, fallback = spec.title) }
         ?: demoText(spec.title)
@@ -577,13 +587,42 @@ internal fun DocDemoCard(
             size = NativeCardSize.Small,
             targeted = targeted || targetedByAnchor,
             headerExtra = {
+                NativeTooltip(tooltip = demoText("复制代码")) {
+                    NativeButton(
+                        text = "",
+                        level = NativeButtonLevel.Text,
+                        size = NativeSize.Small,
+                        circle = true,
+                        icon = { DemoXIcon("ionicons5:CopyOutline", size = 15.dp, tint = palette.textMuted) },
+                        onClick = {
+                            // Web 剪贴板必须保留在原始点击回调内，否则浏览器会拒绝权限。
+                            runCatching { clipboardManager.setText(AnnotatedString(codeText)) }
+                                .onSuccess {
+                                    pushMessage?.invoke(
+                                        NativeMessageItem(
+                                            content = copiedMessage,
+                                            type = NativeMessageType.Success,
+                                        ),
+                                    )
+                                }
+                                .onFailure {
+                                    pushMessage?.invoke(
+                                        NativeMessageItem(
+                                            content = copyFailedMessage,
+                                            type = NativeMessageType.Error,
+                                        ),
+                                    )
+                                }
+                        },
+                    )
+                }
                 NativeTooltip(tooltip = if (showCode) demoText("隐藏代码") else demoText("查看代码")) {
                     NativeButton(
                         text = "",
                         level = NativeButtonLevel.Text,
                         size = NativeSize.Small,
                         circle = true,
-                        icon = { DocCodeGlyph(expanded = showCode, color = palette.textMuted) },
+                        icon = { DemoXIcon("ionicons5:CodeOutline", size = 15.dp, tint = palette.textMuted) },
                         onClick = { showCode = !showCode },
                     )
                 }
@@ -610,25 +649,21 @@ internal fun DocDemoCard(
                 }
             }
             NativeCollapseTransition(show = showCode) {
-                val codeText = remember(spec) { spec.code() }
-                val codeScrollState = rememberScrollState()
-                SelectionContainer {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(palette.cardAlt, codeShape)
-                            .border(1.dp, palette.border, codeShape)
-                            .padding(10.dp),
-                    ) {
-                        Text(
-                            text = codeText,
-                            modifier = Modifier.horizontalScroll(codeScrollState),
-                            color = palette.text,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            lineHeight = 20.sp,
-                        )
-                    }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(palette.cardAlt, codeShape)
+                        .border(1.dp, palette.border, codeShape)
+                        .padding(10.dp),
+                ) {
+                    NativeCode(
+                        code = codeText,
+                        modifier = Modifier.fillMaxWidth(),
+                        language = "kotlin",
+                        trim = false,
+                        fontSize = 12.sp,
+                        style = TextStyle(lineHeight = 20.sp),
+                    )
                 }
             }
         }
@@ -734,31 +769,6 @@ private fun docPageAnchorSlug(value: String): String {
     return slug.ifBlank {
         val hash = value.hashCode().toUInt().toString(16)
         "section-$hash"
-    }
-}
-
-@Composable
-private fun DocCodeGlyph(expanded: Boolean, color: Color) {
-    Canvas(modifier = Modifier.size(15.dp)) {
-        val stroke = 1.5f
-        val left = size.width * 0.18f
-        val right = size.width * 0.82f
-        val top = size.height * 0.24f
-        val mid = size.height * 0.5f
-        val bottom = size.height * 0.76f
-        if (expanded) {
-            drawLine(
-                color = color,
-                start = androidx.compose.ui.geometry.Offset(left, mid),
-                end = androidx.compose.ui.geometry.Offset(right, mid),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        } else {
-            drawLine(color, androidx.compose.ui.geometry.Offset(left, top), androidx.compose.ui.geometry.Offset(right, top), strokeWidth = stroke, cap = StrokeCap.Round)
-            drawLine(color, androidx.compose.ui.geometry.Offset(left, mid), androidx.compose.ui.geometry.Offset(right, mid), strokeWidth = stroke, cap = StrokeCap.Round)
-            drawLine(color, androidx.compose.ui.geometry.Offset(left, bottom), androidx.compose.ui.geometry.Offset(right, bottom), strokeWidth = stroke, cap = StrokeCap.Round)
-        }
     }
 }
 
