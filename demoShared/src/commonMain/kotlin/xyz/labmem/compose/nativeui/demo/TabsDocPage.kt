@@ -2,48 +2,19 @@ package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeButtonLevel
-import xyz.labmem.compose.nativeui.components.NativeButtonTone
-import xyz.labmem.compose.nativeui.components.NativeInputType
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeRadio
-import xyz.labmem.compose.nativeui.components.NativeRadioGroup
-import xyz.labmem.compose.nativeui.components.NativeTabs
-import xyz.labmem.compose.nativeui.components.NativeTabsContent
-import xyz.labmem.compose.nativeui.components.NativeTabsDisplayDirective
-import xyz.labmem.compose.nativeui.components.NativeTabsJustifyContent
-import xyz.labmem.compose.nativeui.components.NativeTabsPosition
-import xyz.labmem.compose.nativeui.components.NativeTabsSize
-import xyz.labmem.compose.nativeui.components.NativeTabsTrigger
-import xyz.labmem.compose.nativeui.components.NativeTabsType
-import xyz.labmem.compose.nativeui.components.NativeTextField
+import kotlinx.coroutines.delay
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
-import kotlinx.coroutines.delay
 
 private data class DemoTabItem(
     val id: Int,
@@ -1247,10 +1218,38 @@ fun TabsPageAdvanced(
             DocApiRow("autoScrollToSelected", "Boolean", "true", "Card 类型下选中项变化时，横向或纵向自动滚动到选中标签"),
             DocApiRow("autoScrollToEndOnAdd", "Boolean", "false", "Card 类型下标签数量增加时，横向或纵向自动滚动到新增标签"),
             DocApiRow("prefix / suffix", "@Composable (() -> Unit)?", "null", "对齐 Naive UI prefix / suffix slot，渲染在 tabs nav 两侧"),
+            DocApiRow(
+                "style",
+                "NativeTabsStyle",
+                "NativeTabsStyle()",
+                "v4 导航样式：root/nav/tab/label/close/add/indicator/prefix/suffix",
+                descriptionKey = "demo.customization.api.tabs.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeTabsInteractions",
+                "NativeTabsInteractions()",
+                "重复 part resolver 通过 index + label 获取稳定身份",
+                descriptionKey = "demo.customization.api.tabs.interactions",
+            ),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
         ),
         eventRows = listOf(
             DocApiRow("onValueChange / onSelectedChange", "(String) -> Unit / (Int) -> Unit", "-", "key 模型和 index 便利适配层的切换回调"),
+        ),
+    )
+
+    DocApiSection(
+        title = "Tabs 个性化 API",
+        titleKey = "demo.customization.api.tabs.title",
+        rows = listOf(
+            DocApiRow("NativeTabsPart", "enum", "-", "Root / Nav / Tab / Label / Close / Add / Indicator / Prefix / Suffix", descriptionKey = "demo.customization.api.tabs.parts"),
+            DocApiRow("NativeTabsPartScope", "data class", "-", "重复部位提供 part、index 和 label；固定部位 index=-1", descriptionKey = "demo.customization.api.tabs.scope"),
+            DocApiRow("NativeTabsPartState", "data class", "-", "提供 active、closable、type、position 与通用交互状态", descriptionKey = "demo.customization.api.tabs.state"),
+            DocApiRow("event order", "behavior", "-", "选择/新增/关闭先执行，再派发命中 part -> root；consume 不撤销内置行为", descriptionKey = "demo.customization.api.tabs.dispatch"),
+            DocApiRow("focus", "behavior", "-", "Tab/Close/Add 报告真实焦点；root 汇总导航焦点，其他部位不伪造 focus", descriptionKey = "demo.customization.api.tabs.focus"),
+            DocApiRow("content boundary", "behavior", "-", "NativeTabsContent 是独立内容 API，不属于导航 anatomy", descriptionKey = "demo.customization.api.tabs.content"),
+            DocApiRow("platform", "Desktop / Android / Web", "-", "次键释放触发 context click；触屏使用独立 long press，滚动会取消待处理手势", descriptionKey = "demo.customization.api.tabs.platform"),
         ),
     )
 

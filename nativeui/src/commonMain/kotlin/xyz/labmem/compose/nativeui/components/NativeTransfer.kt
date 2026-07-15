@@ -20,17 +20,24 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.*
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativeui.theme.NativeTransferTokens
@@ -55,6 +62,286 @@ data class NativeTransferOption(
 enum class NativeTransferListSide {
     Source,
     Target,
+}
+
+/** Stable public anatomy exposed by [NativeTransfer]. */
+enum class NativeTransferPart {
+    Root,
+    SourcePanel,
+    TargetPanel,
+    Header,
+    Filter,
+    List,
+    Item,
+    Checkbox,
+    Label,
+    Close,
+    Empty,
+}
+
+/** Stable identity for fixed panel parts and repeated Transfer option parts. */
+@Stable
+data class NativeTransferPartScope(
+    val part: NativeTransferPart,
+    val side: NativeTransferListSide? = null,
+    val optionValue: Any? = null,
+)
+
+/** Common part state plus Transfer-specific side, option identity, and checked state. */
+@Stable
+data class NativeTransferPartState(
+    val scope: NativeTransferPartScope,
+    val state: NativePartState,
+    val checked: Boolean = false,
+) {
+    val part: NativeTransferPart get() = scope.part
+    val side: NativeTransferListSide? get() = scope.side
+    val optionValue: Any? get() = scope.optionValue
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+}
+
+/** Resolves a Transfer part modifier from stable identity and state. */
+@Stable
+fun interface NativeTransferPartStyle {
+    @Composable
+    fun resolve(state: NativeTransferPartState): Modifier
+}
+
+/** Resolves handlers for a fixed-side or repeated Transfer part. */
+@Stable
+fun interface NativeTransferPartInteractions {
+    fun resolve(scope: NativeTransferPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for Transfer's public anatomy. */
+@Immutable
+data class NativeTransferStyle(
+    val root: NativeTransferPartStyle? = null,
+    val sourcePanel: NativeTransferPartStyle? = null,
+    val targetPanel: NativeTransferPartStyle? = null,
+    val header: NativeTransferPartStyle? = null,
+    val filter: NativeTransferPartStyle? = null,
+    val list: NativeTransferPartStyle? = null,
+    val item: NativeTransferPartStyle? = null,
+    val checkbox: NativeTransferPartStyle? = null,
+    val label: NativeTransferPartStyle? = null,
+    val close: NativeTransferPartStyle? = null,
+    val empty: NativeTransferPartStyle? = null,
+)
+
+/** Semantic handlers for Transfer's fixed and repeated public parts. */
+@Immutable
+data class NativeTransferInteractions(
+    val root: NativeInteractions? = null,
+    val sourcePanel: NativeTransferPartInteractions? = null,
+    val targetPanel: NativeTransferPartInteractions? = null,
+    val header: NativeTransferPartInteractions? = null,
+    val filter: NativeTransferPartInteractions? = null,
+    val list: NativeTransferPartInteractions? = null,
+    val item: NativeTransferPartInteractions? = null,
+    val checkbox: NativeTransferPartInteractions? = null,
+    val label: NativeTransferPartInteractions? = null,
+    val close: NativeTransferPartInteractions? = null,
+    val empty: NativeTransferPartInteractions? = null,
+)
+
+internal fun NativeTransferStyle.resolve(part: NativeTransferPart): NativeTransferPartStyle? = when (part) {
+    NativeTransferPart.Root -> root
+    NativeTransferPart.SourcePanel -> sourcePanel
+    NativeTransferPart.TargetPanel -> targetPanel
+    NativeTransferPart.Header -> header
+    NativeTransferPart.Filter -> filter
+    NativeTransferPart.List -> list
+    NativeTransferPart.Item -> item
+    NativeTransferPart.Checkbox -> checkbox
+    NativeTransferPart.Label -> label
+    NativeTransferPart.Close -> close
+    NativeTransferPart.Empty -> empty
+}
+
+internal fun NativeTransferInteractions.resolve(scope: NativeTransferPartScope): NativeInteractions? = when (scope.part) {
+    NativeTransferPart.Root -> root
+    NativeTransferPart.SourcePanel -> sourcePanel?.resolve(scope)
+    NativeTransferPart.TargetPanel -> targetPanel?.resolve(scope)
+    NativeTransferPart.Header -> header?.resolve(scope)
+    NativeTransferPart.Filter -> filter?.resolve(scope)
+    NativeTransferPart.List -> list?.resolve(scope)
+    NativeTransferPart.Item -> item?.resolve(scope)
+    NativeTransferPart.Checkbox -> checkbox?.resolve(scope)
+    NativeTransferPart.Label -> label?.resolve(scope)
+    NativeTransferPart.Close -> close?.resolve(scope)
+    NativeTransferPart.Empty -> empty?.resolve(scope)
+}
+
+internal fun nativeTransferPartState(
+    scope: NativeTransferPartScope,
+    disabled: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    checked: Boolean = false,
+): NativeTransferPartState = NativeTransferPartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = checked,
+    ),
+    checked = checked,
+)
+
+internal fun dispatchNativeTransferOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    dispatchNativeInteraction(part, root, kind, event)
+    return true
+}
+
+private val NativeTransferRootScope = NativeTransferPartScope(NativeTransferPart.Root)
+
+private fun nativeTransferScope(
+    part: NativeTransferPart,
+    side: NativeTransferListSide,
+    optionValue: Any? = null,
+): NativeTransferPartScope = NativeTransferPartScope(part, side, optionValue)
+
+private class NativeTransferCustomizationRuntime {
+    val tracker = NativePartInteractionTracker(NativeTransferRootScope)
+    val focusedScopes = mutableStateMapOf<NativeTransferPartScope, Unit>()
+    private val mountedScopes = linkedSetOf<NativeTransferPartScope>()
+    private val clickableScopes = linkedSetOf<NativeTransferPartScope>()
+
+    fun mount(scope: NativeTransferPartScope) {
+        mountedScopes += scope
+    }
+
+    fun unmount(scope: NativeTransferPartScope) {
+        mountedScopes -= scope
+        clickableScopes -= scope
+        focusedScopes.remove(scope)
+        tracker.retainParts(mountedScopes)
+    }
+
+    fun setClickable(scope: NativeTransferPartScope, clickable: Boolean) {
+        if (clickable) clickableScopes += scope else clickableScopes -= scope
+    }
+
+    fun setFocused(scope: NativeTransferPartScope, focused: Boolean) {
+        if (focused) focusedScopes[scope] = Unit else focusedScopes.remove(scope)
+    }
+
+    fun ownerScope(scope: NativeTransferPartScope): NativeTransferPartScope = when (scope.part) {
+        NativeTransferPart.Checkbox,
+        NativeTransferPart.Label,
+        NativeTransferPart.Close -> scope.copy(part = NativeTransferPart.Item)
+        else -> scope
+    }
+
+    fun isHandledByClickable(scope: NativeTransferPartScope): Boolean {
+        return scope in clickableScopes || ownerScope(scope) in clickableScopes
+    }
+}
+
+private class NativeTransferGestureState {
+    var pressedScope by mutableStateOf<NativeTransferPartScope?>(null)
+    var pendingPrimaryScope by mutableStateOf<NativeTransferPartScope?>(null)
+    var pendingPressPosition by mutableStateOf<Offset?>(null)
+    var primaryGestureActive by mutableStateOf(false)
+    var longPressJob by mutableStateOf<Job?>(null)
+    var longPressFired by mutableStateOf(false)
+}
+
+private class NativeTransferCustomizationContext(
+    val style: NativeTransferStyle,
+    val interactions: NativeTransferInteractions,
+    val runtime: NativeTransferCustomizationRuntime,
+    val enabled: Boolean,
+    val pressedScope: NativeTransferPartScope?,
+    val onActivate: (NativeTransferPartScope, () -> Unit) -> Unit,
+    val onFocusChange: (NativeTransferPartScope, Boolean) -> Unit,
+) {
+    fun isFocused(scope: NativeTransferPartScope): Boolean = scope in runtime.focusedScopes
+}
+
+@Composable
+private fun nativeTransferPartTargetModifier(
+    modifier: Modifier,
+    runtime: NativeTransferCustomizationRuntime,
+    scope: NativeTransferPartScope,
+    enabled: Boolean,
+    hovered: Boolean,
+    interactions: NativeTransferInteractions,
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    if (!enabled) return modifier
+    val currentHovered by rememberUpdatedState(hovered)
+    val currentInteractions by rememberUpdatedState(interactions)
+    DisposableEffect(runtime, scope) {
+        runtime.mount(scope)
+        onDispose {
+            if (currentHovered) currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+            runtime.unmount(scope)
+        }
+    }
+    return Modifier
+        .onGloballyPositioned { runtime.tracker.updatePartBounds(scope, it) }
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            onHoverChange(true)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(true)
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            onHoverChange(false)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+        }
+        .then(modifier)
+}
+
+@Composable
+private fun nativeTransferCustomizedModifier(
+    modifier: Modifier,
+    customization: NativeTransferCustomizationContext,
+    scope: NativeTransferPartScope,
+    disabled: Boolean,
+    hovered: Boolean,
+    checked: Boolean = false,
+    pressed: Boolean = customization.pressedScope == scope,
+    focused: Boolean = customization.isFocused(scope),
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    val state = nativeTransferPartState(
+        scope = scope,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        checked = checked,
+    )
+    val styleModifier = customization.style.resolve(scope.part)?.resolve(state) ?: Modifier
+    return nativeTransferPartTargetModifier(
+        modifier = modifier.then(styleModifier),
+        runtime = customization.runtime,
+        scope = scope,
+        enabled = customization.enabled &&
+            (customization.style.resolve(scope.part) != null || customization.interactions.resolve(scope) != null),
+        hovered = hovered,
+        interactions = customization.interactions,
+        onHoverChange = onHoverChange,
+    )
 }
 
 /**
@@ -175,6 +462,8 @@ fun NativeTransfer(
     renderTargetLabel: (@Composable (NativeTransferRenderLabelState) -> Unit)? = null,
     renderSourceList: (@Composable (NativeTransferRenderListState) -> Unit)? = null,
     renderTargetList: (@Composable (NativeTransferRenderListState) -> Unit)? = null,
+    style: NativeTransferStyle = NativeTransferStyle(),
+    interactions: NativeTransferInteractions = NativeTransferInteractions(),
 ) {
     val transferDefaults = NativeThemeDefaults.componentDefaults.transfer
     val formFieldState = rememberNativeFormFieldState(
@@ -188,6 +477,13 @@ fun NativeTransfer(
     val spec = nativeTransferSizeSpec(resolvedSize)
     val tokens = NativeThemeDefaults.semantic.transfer
     val locale = NativeThemeDefaults.locale
+    val hasCustomization = style != NativeTransferStyle() || interactions != NativeTransferInteractions()
+    val customizationRuntime = remember { NativeTransferCustomizationRuntime() }
+    val gestureState = remember { NativeTransferGestureState() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    var rootHovered by remember { mutableStateOf(false) }
 
     var uncontrolledValue by remember { mutableStateOf(nativeTransferNormalizeValue(defaultValue.orEmpty())) }
     val controlledMode = nativeTransferIsControlled(value, controlled)
@@ -277,7 +573,230 @@ fun NativeTransfer(
         commit(next)
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    fun scopeDisabled(scope: NativeTransferPartScope): Boolean {
+        if (resolvedDisabled) return true
+        return scope.optionValue?.let { optionMap[it]?.disabled } == true
+    }
+
+    fun dispatchPartInteraction(
+        snapshot: NativePartPointerSnapshot<NativeTransferPartScope>,
+        kind: NativeInteractionKind,
+        builtIn: (() -> Unit)? = null,
+    ): NativePointerEvent {
+        val event = snapshot.toEvent()
+        dispatchNativeTransferOperation(
+            enabled = !scopeDisabled(snapshot.part),
+            builtIn = builtIn,
+            part = currentInteractions.resolve(snapshot.part),
+            root = currentInteractions.root,
+            kind = kind,
+            event = event,
+        )
+        return event
+    }
+
+    fun cancelPendingGesture(resetLongPress: Boolean) {
+        gestureState.longPressJob?.cancel()
+        gestureState.longPressJob = null
+        customizationRuntime.tracker.cancelPending()
+        gestureState.pressedScope = null
+        gestureState.pendingPrimaryScope = null
+        gestureState.pendingPressPosition = null
+        gestureState.primaryGestureActive = false
+        if (resetLongPress) gestureState.longPressFired = false
+    }
+
+    fun performPrimaryClick(
+        ownerScope: NativeTransferPartScope,
+        builtIn: () -> Unit,
+    ) {
+        if (!hasCustomization) {
+            builtIn()
+            return
+        }
+        val captured = customizationRuntime.tracker.takePrimaryOrKeyboard()
+        val snapshot = if (
+            captured.button == NativePointerButton.Keyboard &&
+            captured.part == NativeTransferRootScope
+        ) {
+            captured.copy(part = ownerScope)
+        } else {
+            captured
+        }
+        gestureState.pendingPrimaryScope = null
+        gestureState.pendingPressPosition = null
+        gestureState.primaryGestureActive = false
+        gestureState.pressedScope = null
+        if (gestureState.longPressFired) {
+            gestureState.longPressFired = false
+            return
+        }
+        dispatchPartInteraction(snapshot, NativeInteractionKind.Click, builtIn)
+        if (!scopeDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
+            dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+        }
+    }
+
+    fun updateFocusedScope(scope: NativeTransferPartScope, focused: Boolean) {
+        if (!hasCustomization) return
+        val rootWasFocused = customizationRuntime.focusedScopes.isNotEmpty()
+        val changed = (scope in customizationRuntime.focusedScopes) != focused
+        if (!changed) return
+        customizationRuntime.setFocused(scope, focused)
+        currentInteractions.resolve(scope)?.onFocusChange?.invoke(focused)
+        val rootIsFocused = customizationRuntime.focusedScopes.isNotEmpty()
+        if (rootWasFocused != rootIsFocused) {
+            currentInteractions.root?.onFocusChange?.invoke(rootIsFocused)
+        }
+    }
+
+    LaunchedEffect(hasCustomization, resolvedDisabled, options, interactions) {
+        cancelPendingGesture(resetLongPress = true)
+        if (!hasCustomization) {
+            rootHovered = false
+            customizationRuntime.focusedScopes.clear()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { cancelPendingGesture(resetLongPress = true) }
+    }
+
+    val rootGestureModifier = if (hasCustomization) {
+        Modifier
+            .onGloballyPositioned(customizationRuntime.tracker::updateRootCoordinates)
+            .nativeOnPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                cancelPendingGesture(resetLongPress = true)
+                val snapshot = customizationRuntime.tracker.snapshot(pointerEvent)
+                if (scopeDisabled(snapshot.part)) return@nativeOnPointerEvent
+                when (snapshot.button) {
+                    NativePointerButton.Secondary -> {
+                        customizationRuntime.tracker.rememberContext(snapshot)
+                        gestureState.pressedScope = snapshot.part
+                        gestureState.pendingPressPosition = snapshot.position
+                    }
+                    NativePointerButton.Primary,
+                    NativePointerButton.Touch -> {
+                        customizationRuntime.tracker.rememberPrimary(snapshot)
+                        gestureState.pressedScope = snapshot.part
+                        gestureState.pendingPrimaryScope = snapshot.part
+                        gestureState.pendingPressPosition = snapshot.position
+                        gestureState.primaryGestureActive = true
+                        if (
+                            currentInteractions.resolve(snapshot.part)?.onLongPress != null ||
+                            currentInteractions.root?.onLongPress != null
+                        ) {
+                            gestureState.longPressJob = customizationScope.launch {
+                                delay(500L)
+                                if (gestureState.primaryGestureActive && !scopeDisabled(snapshot.part)) {
+                                    gestureState.longPressFired = true
+                                    dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                                }
+                            }
+                        }
+                    }
+                    else -> cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Move, pass = PointerEventPass.Final) { pointerEvent ->
+                val origin = gestureState.pendingPressPosition ?: return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull()
+                val currentScope = gestureState.pendingPrimaryScope ?: gestureState.pressedScope
+                if (
+                    currentScope?.let(::scopeDisabled) == true ||
+                    shouldCancelNativePointerGesture(
+                        pressPosition = origin,
+                        currentPosition = change?.position,
+                        consumed = change?.isConsumed ?: true,
+                        touchSlop = touchSlop,
+                    )
+                ) {
+                    cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                gestureState.longPressJob?.cancel()
+                gestureState.longPressJob = null
+                val contextSnapshot = customizationRuntime.tracker.takeContext()
+                if (contextSnapshot != null) {
+                    val event = dispatchPartInteraction(contextSnapshot, NativeInteractionKind.ContextClick)
+                    val suppressDefault = event.isConsumed ||
+                        currentInteractions.resolve(contextSnapshot.part).suppressesDefaultContextMenu() ||
+                        currentInteractions.root.suppressesDefaultContextMenu()
+                    if (suppressDefault) pointerEvent.changes.forEach { it.consume() }
+                    customizationRuntime.tracker.cancelPrimary()
+                    gestureState.pendingPrimaryScope = null
+                    gestureState.longPressFired = false
+                } else {
+                    val primaryScope = gestureState.pendingPrimaryScope
+                    if (primaryScope != null && !customizationRuntime.isHandledByClickable(primaryScope)) {
+                        val snapshot = customizationRuntime.tracker.takePrimaryOrKeyboard()
+                        if (!gestureState.longPressFired) {
+                            dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
+                            if (!scopeDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
+                                dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+                            }
+                        }
+                        gestureState.pendingPrimaryScope = null
+                        gestureState.longPressFired = false
+                    }
+                }
+                gestureState.pressedScope = null
+                gestureState.pendingPressPosition = null
+                gestureState.primaryGestureActive = false
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                cancelPendingGesture(resetLongPress = true)
+            }
+    } else {
+        Modifier
+    }
+
+    val rootState = nativeTransferPartState(
+        scope = NativeTransferRootScope,
+        disabled = resolvedDisabled,
+        hovered = rootHovered,
+        pressed = gestureState.pressedScope != null,
+        focused = customizationRuntime.focusedScopes.isNotEmpty(),
+        checked = mergedValue.isNotEmpty(),
+    )
+    val rootStyleModifier = style.root?.resolve(rootState) ?: Modifier
+    val rootTargetModifier = nativeTransferPartTargetModifier(
+        modifier = Modifier,
+        runtime = customizationRuntime,
+        scope = NativeTransferRootScope,
+        enabled = hasCustomization && (style.root != null || interactions.root != null),
+        hovered = rootHovered,
+        interactions = interactions,
+        onHoverChange = { rootHovered = it },
+    )
+    val customization = NativeTransferCustomizationContext(
+        style = style,
+        interactions = interactions,
+        runtime = customizationRuntime,
+        enabled = hasCustomization,
+        pressedScope = gestureState.pressedScope,
+        onActivate = ::performPrimaryClick,
+        onFocusChange = ::updateFocusedScope,
+    )
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(rootGestureModifier)
+            .then(rootTargetModifier)
+            .then(rootStyleModifier),
+    ) {
         val stacked = nativeTransferResolveStacked(responsive = responsive, width = maxWidth)
         if (stacked) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -306,6 +825,7 @@ fun NativeTransfer(
                     clearAllText = locale.transferClearAllText,
                     spec = spec,
                     tokens = tokens,
+                    customization = customization,
                     virtualScroll = virtualScroll,
                     renderLabel = renderSourceLabel,
                     renderList = renderSourceList,
@@ -340,6 +860,7 @@ fun NativeTransfer(
                     clearAllText = locale.transferClearAllText,
                     spec = spec,
                     tokens = tokens,
+                    customization = customization,
                     virtualScroll = virtualScroll,
                     renderLabel = renderTargetLabel,
                     renderList = renderTargetList,
@@ -381,6 +902,7 @@ fun NativeTransfer(
                     clearAllText = locale.transferClearAllText,
                     spec = spec,
                     tokens = tokens,
+                    customization = customization,
                     virtualScroll = virtualScroll,
                     renderLabel = renderSourceLabel,
                     renderList = renderSourceList,
@@ -415,6 +937,7 @@ fun NativeTransfer(
                     clearAllText = locale.transferClearAllText,
                     spec = spec,
                     tokens = tokens,
+                    customization = customization,
                     virtualScroll = virtualScroll,
                     renderLabel = renderTargetLabel,
                     renderList = renderTargetList,
@@ -468,6 +991,7 @@ private fun NativeTransferPanel(
     clearAllText: String,
     spec: NativeTransferSizeSpec,
     tokens: NativeTransferTokens,
+    customization: NativeTransferCustomizationContext,
     virtualScroll: Boolean,
     renderLabel: (@Composable (NativeTransferRenderLabelState) -> Unit)?,
     renderList: (@Composable (NativeTransferRenderListState) -> Unit)?,
@@ -479,6 +1003,19 @@ private fun NativeTransferPanel(
 ) {
     val metrics = NativeThemeDefaults.metrics
     val radius = metrics.radiusSmall
+    val panelScope = remember(side) {
+        nativeTransferScope(
+            part = if (side == NativeTransferListSide.Source) {
+                NativeTransferPart.SourcePanel
+            } else {
+                NativeTransferPart.TargetPanel
+            },
+            side = side,
+        )
+    }
+    val listScope = remember(side) { nativeTransferScope(NativeTransferPart.List, side) }
+    var panelHovered by remember { mutableStateOf(false) }
+    var listHovered by remember { mutableStateOf(false) }
     val shape = when {
         stacked && side == NativeTransferListSide.Source -> RoundedCornerShape(
             topStart = radius,
@@ -510,10 +1047,18 @@ private fun NativeTransferPanel(
     }
 
     Column(
-        modifier = modifier
-            .clip(shape)
-            .background(tokens.listBackground)
-            .nativeTransferPanelBorder(side, stacked, tokens, radius),
+        modifier = nativeTransferCustomizedModifier(
+            modifier = modifier
+                .clip(shape)
+                .background(tokens.listBackground)
+                .nativeTransferPanelBorder(side, stacked, tokens, radius),
+            customization = customization,
+            scope = panelScope,
+            disabled = disabled,
+            hovered = panelHovered,
+            checked = targetValueSet.isNotEmpty(),
+            onHoverChange = { panelHovered = it },
+        ),
     ) {
         NativeTransferHeader(
             side = side,
@@ -530,6 +1075,7 @@ private fun NativeTransferPanel(
             clearAllText = clearAllText,
             spec = spec,
             tokens = tokens,
+            customization = customization,
             onCheckAll = onCheckAll,
             onUncheckAll = onUncheckAll,
             onClearAll = onClearAll,
@@ -541,16 +1087,26 @@ private fun NativeTransferPanel(
         ) {
             if (filterable) {
                 NativeTransferFilter(
+                    side = side,
                     value = filterValue,
                     placeholder = filterPlaceholder,
                     disabled = disabled,
+                    customization = customization,
                     onValueChange = onFilterChange,
                 )
             }
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
+                modifier = nativeTransferCustomizedModifier(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    customization = customization,
+                    scope = listScope,
+                    disabled = disabled,
+                    hovered = listHovered,
+                    checked = targetValueSet.isNotEmpty(),
+                    onHoverChange = { listHovered = it },
+                ),
             ) {
                 if (renderList != null) {
                     val state = NativeTransferRenderListState(
@@ -573,6 +1129,7 @@ private fun NativeTransferPanel(
                         disabled = disabled,
                         spec = spec,
                         tokens = tokens,
+                        customization = customization,
                         virtualScroll = virtualScroll,
                         renderLabel = renderLabel,
                         onItemChecked = onItemChecked,
@@ -659,6 +1216,7 @@ private fun NativeTransferHeader(
     clearAllText: String,
     spec: NativeTransferSizeSpec,
     tokens: NativeTransferTokens,
+    customization: NativeTransferCustomizationContext,
     onCheckAll: () -> Unit,
     onUncheckAll: () -> Unit,
     onClearAll: () -> Unit,
@@ -666,11 +1224,30 @@ private fun NativeTransferHeader(
     val locale = NativeThemeDefaults.locale
     val titleColor = if (disabled) tokens.headerTextDisabled else tokens.headerText
     val extraColor = if (disabled) tokens.headerExtraTextDisabled else tokens.headerExtraText
+    val scope = remember(side) { nativeTransferScope(NativeTransferPart.Header, side) }
+    var hovered by remember { mutableStateOf(false) }
+    val buttonInteractions = if (customization.enabled) {
+        NativeButtonInteractions(
+            root = NativeInteractions(
+                onFocusChange = { focused -> customization.onFocusChange(scope, focused) },
+            ),
+        )
+    } else {
+        NativeButtonInteractions()
+    }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = spec.headerHeight)
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+        modifier = nativeTransferCustomizedModifier(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = spec.headerHeight)
+                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+            customization = customization,
+            scope = scope,
+            disabled = disabled,
+            hovered = hovered,
+            checked = if (side == NativeTransferListSide.Source) allChecked else selectedCount > 0,
+            onHoverChange = { hovered = it },
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -698,8 +1275,11 @@ private fun NativeTransferHeader(
                     tertiary = true,
                     disabled = disabled || canNotSelectAnything,
                     onClick = {
-                        if (allChecked) onUncheckAll() else onCheckAll()
+                        customization.onActivate(scope) {
+                            if (allChecked) onUncheckAll() else onCheckAll()
+                        }
                     },
+                    interactions = buttonInteractions,
                 )
             }
             NativeTransferListSide.Target -> {
@@ -709,7 +1289,8 @@ private fun NativeTransferHeader(
                         size = spec.buttonSize,
                         tertiary = true,
                         disabled = disabled,
-                        onClick = onClearAll,
+                        onClick = { customization.onActivate(scope, onClearAll) },
+                        interactions = buttonInteractions,
                     )
                 }
             }
@@ -729,15 +1310,26 @@ private fun NativeTransferHeader(
 
 @Composable
 private fun NativeTransferFilter(
+    side: NativeTransferListSide,
     value: String,
     placeholder: String?,
     disabled: Boolean,
+    customization: NativeTransferCustomizationContext,
     onValueChange: (String) -> Unit,
 ) {
+    val scope = remember(side) { nativeTransferScope(NativeTransferPart.Filter, side) }
+    var hovered by remember { mutableStateOf(false) }
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+        modifier = nativeTransferCustomizedModifier(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+            customization = customization,
+            scope = scope,
+            disabled = disabled,
+            hovered = hovered,
+            onHoverChange = { hovered = it },
+        ),
     ) {
         NativeTextField(
             value = value,
@@ -747,6 +1339,15 @@ private fun NativeTransferFilter(
             size = NativeSize.Small,
             disabled = disabled,
             clearable = true,
+            interactions = if (customization.enabled) {
+                NativeInputInteractions(
+                    input = NativeInteractions(
+                        onFocusChange = { focused -> customization.onFocusChange(scope, focused) },
+                    ),
+                )
+            } else {
+                NativeInputInteractions()
+            },
             slots = NativeFieldSlots(
                 clearIconPlaceholder = {
                     NativeTransferSearchIcon(
@@ -768,12 +1369,25 @@ private fun NativeTransferList(
     disabled: Boolean,
     spec: NativeTransferSizeSpec,
     tokens: NativeTransferTokens,
+    customization: NativeTransferCustomizationContext,
     virtualScroll: Boolean,
     renderLabel: (@Composable (NativeTransferRenderLabelState) -> Unit)?,
     onItemChecked: (NativeTransferOption, Boolean) -> Unit,
 ) {
     if (options.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val scope = remember(side) { nativeTransferScope(NativeTransferPart.Empty, side) }
+        var hovered by remember { mutableStateOf(false) }
+        Box(
+            modifier = nativeTransferCustomizedModifier(
+                modifier = Modifier.fillMaxSize(),
+                customization = customization,
+                scope = scope,
+                disabled = disabled,
+                hovered = hovered,
+                onHoverChange = { hovered = it },
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
             NativeEmpty(
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -796,6 +1410,7 @@ private fun NativeTransferList(
                 disabled = disabled || option.disabled,
                 spec = spec,
                 tokens = tokens,
+                customization = customization,
                 renderLabel = renderLabel,
                 onItemChecked = onItemChecked,
             )
@@ -812,6 +1427,7 @@ private fun NativeTransferList(
                         disabled = disabled || option.disabled,
                         spec = spec,
                         tokens = tokens,
+                        customization = customization,
                         renderLabel = renderLabel,
                         onItemChecked = onItemChecked,
                     )
@@ -831,11 +1447,26 @@ private fun NativeTransferListItem(
     disabled: Boolean,
     spec: NativeTransferSizeSpec,
     tokens: NativeTransferTokens,
+    customization: NativeTransferCustomizationContext,
     renderLabel: (@Composable (NativeTransferRenderLabelState) -> Unit)?,
     onItemChecked: (NativeTransferOption, Boolean) -> Unit,
 ) {
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
+    val itemScope = remember(side, option.value) {
+        nativeTransferScope(NativeTransferPart.Item, side, option.value)
+    }
+    val checkboxScope = remember(side, option.value) {
+        nativeTransferScope(NativeTransferPart.Checkbox, side, option.value)
+    }
+    val labelScope = remember(side, option.value) {
+        nativeTransferScope(NativeTransferPart.Label, side, option.value)
+    }
+    val closeScope = remember(side, option.value) {
+        nativeTransferScope(NativeTransferPart.Close, side, option.value)
+    }
     var hovered by remember { mutableStateOf(false) }
+    var checkboxHovered by remember { mutableStateOf(false) }
+    var labelHovered by remember { mutableStateOf(false) }
     val motion = NativeThemeDefaults.motion
     val hoverOverlayAlpha by animateFloatAsState(
         targetValue = if (hovered && !disabled) 1f else 0f,
@@ -850,12 +1481,33 @@ private fun NativeTransferListItem(
         animationSpec = tween(motion.durationMid, easing = NativeTransferEasing),
     )
     val interactive = !disabled
+    DisposableEffect(customization.runtime, itemScope, checkboxScope, closeScope, customization.enabled, side, showSelected, interactive) {
+        customization.runtime.setClickable(
+            itemScope,
+            customization.enabled && side == NativeTransferListSide.Source && interactive,
+        )
+        customization.runtime.setClickable(
+            checkboxScope,
+            customization.enabled && side == NativeTransferListSide.Source && showSelected && interactive,
+        )
+        customization.runtime.setClickable(
+            closeScope,
+            customization.enabled && side == NativeTransferListSide.Target && interactive,
+        )
+        onDispose {
+            customization.runtime.setClickable(itemScope, false)
+            customization.runtime.setClickable(checkboxScope, false)
+            customization.runtime.setClickable(closeScope, false)
+        }
+    }
     val clickableModifier = if (side == NativeTransferListSide.Source) {
         Modifier.clickable(
             enabled = interactive,
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
-            onClick = { onItemChecked(option, !checked) },
+            onClick = {
+                customization.onActivate(itemScope) { onItemChecked(option, !checked) }
+            },
         )
     } else {
         Modifier
@@ -863,25 +1515,33 @@ private fun NativeTransferListItem(
     val itemRadius = NativeThemeDefaults.metrics.radiusSmall
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = spec.itemHeight)
-            .then(
-                if (supportsMouseHover) {
-                    Modifier
-                        .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
-                        .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
-                        .pointerHoverIcon(
-                            if (side == NativeTransferListSide.Source) {
-                                nativeClickablePointerIcon(interactive)
-                            } else {
-                                PointerIcon.Default
-                            },
-                        )
-                } else Modifier,
-            )
-            .then(clickableModifier)
-            .padding(horizontal = 4.dp),
+        modifier = nativeTransferCustomizedModifier(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = spec.itemHeight)
+                .then(
+                    if (supportsMouseHover) {
+                        Modifier
+                            .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
+                            .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
+                            .pointerHoverIcon(
+                                if (side == NativeTransferListSide.Source) {
+                                    nativeClickablePointerIcon(interactive)
+                                } else {
+                                    PointerIcon.Default
+                                },
+                            )
+                    } else Modifier,
+                )
+                .then(clickableModifier)
+                .padding(horizontal = 4.dp),
+            customization = customization,
+            scope = itemScope,
+            disabled = disabled,
+            hovered = hovered,
+            checked = checked,
+            onHoverChange = { hovered = it },
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -905,12 +1565,32 @@ private fun NativeTransferListItem(
                     checked = checked,
                     disabled = disabled,
                     focusable = false,
-                    onUpdateChecked = { onItemChecked(option, it as Boolean) },
-                    modifier = Modifier.padding(end = 8.dp),
+                    onUpdateChecked = {
+                        customization.onActivate(checkboxScope) {
+                            onItemChecked(option, it as Boolean)
+                        }
+                    },
+                    modifier = nativeTransferCustomizedModifier(
+                        modifier = Modifier.padding(end = 8.dp),
+                        customization = customization,
+                        scope = checkboxScope,
+                        disabled = disabled,
+                        hovered = checkboxHovered,
+                        checked = checked,
+                        onHoverChange = { checkboxHovered = it },
+                    ),
                 )
             }
             Box(
-                modifier = Modifier.weight(1f),
+                modifier = nativeTransferCustomizedModifier(
+                    modifier = Modifier.weight(1f),
+                    customization = customization,
+                    scope = labelScope,
+                    disabled = disabled,
+                    hovered = labelHovered,
+                    checked = checked,
+                    onHoverChange = { labelHovered = it },
+                ),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 val labelState = NativeTransferRenderLabelState(
@@ -939,7 +1619,13 @@ private fun NativeTransferListItem(
                     enabled = !supportsMouseHover || closeAlpha > 0.01f,
                     supportsMouseHover = supportsMouseHover,
                     tokens = tokens,
-                    onClick = { onItemChecked(option, false) },
+                    customization = customization,
+                    scope = closeScope,
+                    disabled = disabled,
+                    checked = checked,
+                    onClick = {
+                        customization.onActivate(closeScope) { onItemChecked(option, false) }
+                    },
                 )
             } else if (side == NativeTransferListSide.Target) {
                 Spacer(modifier = Modifier.width(20.dp))
@@ -955,6 +1641,10 @@ private fun NativeTransferCloseButton(
     enabled: Boolean,
     supportsMouseHover: Boolean,
     tokens: NativeTransferTokens,
+    customization: NativeTransferCustomizationContext,
+    scope: NativeTransferPartScope,
+    disabled: Boolean,
+    checked: Boolean,
     onClick: () -> Unit,
 ) {
     var hovered by remember { mutableStateOf(false) }
@@ -977,28 +1667,40 @@ private fun NativeTransferCloseButton(
         animationSpec = tween(motion.durationMid, easing = NativeTransferEasing),
     )
     Box(
-        modifier = modifier
-            .size(20.dp)
-            .background(background, RoundedCornerShape(10.dp))
-            .then(
-                if (supportsMouseHover) {
-                    Modifier
-                        .nativeOnPointerEvent(PointerEventType.Enter) { if (enabled) hovered = true }
-                        .nativeOnPointerEvent(PointerEventType.Exit) {
-                            hovered = false
-                            pressed = false
-                        }
-                        .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
-                } else Modifier,
-            )
-            .nativeOnPointerEvent(PointerEventType.Press) { if (enabled) pressed = true }
-            .nativeOnPointerEvent(PointerEventType.Release) { pressed = false }
-            .clickable(
-                enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
+        modifier = nativeTransferCustomizedModifier(
+            modifier = modifier
+                .size(20.dp)
+                .background(background, RoundedCornerShape(10.dp))
+                .then(
+                    if (supportsMouseHover) {
+                        Modifier
+                            .nativeOnPointerEvent(PointerEventType.Enter) { if (enabled) hovered = true }
+                            .nativeOnPointerEvent(PointerEventType.Exit) {
+                                hovered = false
+                                pressed = false
+                            }
+                            .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
+                    } else Modifier,
+                )
+                .nativeOnPointerEvent(PointerEventType.Press) { if (enabled) pressed = true }
+                .nativeOnPointerEvent(PointerEventType.Release) { pressed = false }
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClick,
+                ),
+            customization = customization,
+            scope = scope,
+            disabled = disabled,
+            hovered = hovered,
+            pressed = pressed || customization.pressedScope == scope,
+            checked = checked,
+            onHoverChange = {
+                hovered = it
+                if (!it) pressed = false
+            },
+        ),
         contentAlignment = Alignment.Center,
     ) {
         NativeTransferCloseIcon(color = iconColor, modifier = Modifier.size(16.dp))

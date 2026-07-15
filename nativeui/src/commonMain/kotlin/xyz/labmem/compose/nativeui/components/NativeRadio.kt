@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -52,6 +54,102 @@ import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 private val NativeRadioEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+
+/** Stable public anatomy exposed by [NativeRadio]. */
+enum class NativeRadioPart {
+    Root,
+    Indicator,
+    Mark,
+    Label,
+}
+
+/** Radio-specific part state. */
+@Stable
+data class NativeRadioPartState(
+    val part: NativeRadioPart,
+    val state: NativePartState,
+    val checked: Boolean,
+) {
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+}
+
+/** Resolves a Radio part modifier from the current state. */
+@Stable
+fun interface NativeRadioPartStyle {
+    @Composable
+    fun resolve(state: NativeRadioPartState): Modifier
+}
+
+/** Per-instance visual overrides for Radio's public anatomy. */
+@Immutable
+data class NativeRadioStyle(
+    val root: NativeRadioPartStyle? = null,
+    val indicator: NativeRadioPartStyle? = null,
+    val mark: NativeRadioPartStyle? = null,
+    val label: NativeRadioPartStyle? = null,
+)
+
+/** Semantic handlers for Radio's public anatomy. */
+@Immutable
+data class NativeRadioInteractions(
+    val root: NativeInteractions? = null,
+    val indicator: NativeInteractions? = null,
+    val mark: NativeInteractions? = null,
+    val label: NativeInteractions? = null,
+)
+
+internal fun NativeRadioStyle.resolve(part: NativeRadioPart): NativeRadioPartStyle? = when (part) {
+    NativeRadioPart.Root -> root
+    NativeRadioPart.Indicator -> indicator
+    NativeRadioPart.Mark -> mark
+    NativeRadioPart.Label -> label
+}
+
+internal fun NativeRadioInteractions.resolve(part: NativeRadioPart): NativeInteractions? = when (part) {
+    NativeRadioPart.Root -> root
+    NativeRadioPart.Indicator -> indicator
+    NativeRadioPart.Mark -> mark
+    NativeRadioPart.Label -> label
+}
+
+internal fun nativeRadioPartState(
+    part: NativeRadioPart,
+    disabled: Boolean,
+    hovered: Boolean,
+    pressed: Boolean,
+    focused: Boolean,
+    checked: Boolean,
+): NativeRadioPartState = NativeRadioPartState(
+    part = part,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = checked,
+    ),
+    checked = checked,
+)
+
+internal fun dispatchNativeRadioOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    dispatchNativeInteraction(part, root, kind, event)
+    return true
+}
 
 internal val NativeRadioNameSemanticsKey = SemanticsPropertyKey<String>("NativeRadioName")
 internal var SemanticsPropertyReceiver.nativeRadioName by NativeRadioNameSemanticsKey
@@ -354,6 +452,8 @@ fun NativeRadio(
     modifier: Modifier = Modifier,
     onUpdateChecked: ((Boolean) -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
+    style: NativeRadioStyle = NativeRadioStyle(),
+    interactions: NativeRadioInteractions = NativeRadioInteractions(),
     content: (@Composable () -> Unit)? = null,
 ) {
     val motion = NativeThemeDefaults.motion
@@ -368,12 +468,20 @@ fun NativeRadio(
     )
     val spec = nativeRadioSpec(size ?: group?.size ?: formFieldState.size)
     val interactionSource = remember { MutableInteractionSource() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     val hovered = if (supportsMouseHover) interactionSource.collectIsHoveredAsState().value else false
     val pressed by interactionSource.collectIsPressedAsState()
     val focusRequester = remember { FocusRequester() }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
+    var indicatorHovered by remember { mutableStateOf(false) }
+    var markHovered by remember { mutableStateOf(false) }
+    var labelHovered by remember { mutableStateOf(false) }
+    val customizationDispatcher = remember {
+        NativePartInteractionDispatcher(NativeRadioPart.Root)
+    }
     var uncontrolledChecked by remember { mutableStateOf(defaultChecked) }
 
     val mergedDisabled = (disabled == true) || (group?.disabled == true) || formFieldState.disabled
@@ -382,6 +490,38 @@ fun NativeRadio(
         group != null -> group.value == value
         checked != null -> checked
         else -> uncontrolledChecked
+    }
+    val hasCustomization = style != NativeRadioStyle() || interactions != NativeRadioInteractions()
+    customizationDispatcher.enabled = interactive
+    customizationDispatcher.resolveInteractions = interactions::resolve
+    val pressedPart = customizationDispatcher.pressedPart
+
+    fun partState(part: NativeRadioPart, partHovered: Boolean): NativeRadioPartState {
+        return nativeRadioPartState(
+            part = part,
+            disabled = mergedDisabled,
+            hovered = partHovered,
+            pressed = if (part == NativeRadioPart.Root) pressed else pressedPart == part,
+            focused = focused,
+            checked = checkedState,
+        )
+    }
+
+    @Composable
+    fun Modifier.radioPart(
+        part: NativeRadioPart,
+        hovered: Boolean,
+        onHoverChange: (Boolean) -> Unit,
+    ): Modifier {
+        val styleModifier = style.resolve(part)?.resolve(partState(part, hovered)) ?: Modifier
+        val targetEnabled = style.resolve(part) != null || interactions.resolve(part) != null
+        return styleModifier.then(this).then(
+            if (hasCustomization && targetEnabled) {
+                Modifier.nativePartInteractionTarget(customizationDispatcher, part, onHoverChange)
+            } else {
+                Modifier
+            },
+        )
     }
     val mergedName = nativeRadioResolvedName(name, group?.name)
     val itemKey = remember { Any() }
@@ -401,6 +541,14 @@ fun NativeRadio(
         }
     }
 
+    fun activate() {
+        if (hasCustomization) {
+            customizationDispatcher.performClick(NativeRadioPart.Root, ::select)
+        } else {
+            select()
+        }
+    }
+
     bindNativeRadioController(
         controller = controller,
         enabled = focusable && interactive,
@@ -412,7 +560,7 @@ fun NativeRadio(
         key = itemKey,
         enabled = focusable && interactive,
         focusAction = focusRequester::requestFocus,
-        selectAction = ::select,
+        selectAction = ::activate,
     )
 
     val dotBackground by animateColorAsState(
@@ -460,9 +608,23 @@ fun NativeRadio(
 
     Row(
         modifier = modifier
+            .radioPart(NativeRadioPart.Root, hovered) {}
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(customizationDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(customizationDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            )
             .pointerHoverIcon(nativeClickablePointerIcon(interactive))
             .onFocusChanged {
-                focused = it.hasFocus
+                val nextFocused = it.hasFocus
+                if (focused != nextFocused) {
+                    focused = nextFocused
+                    interactions.root?.onFocusChange?.invoke(nextFocused)
+                }
             }
             .onPreviewKeyEvent { event ->
                 nativeRadioHandleKeyEvent(
@@ -471,7 +633,7 @@ fun NativeRadio(
                     itemKey = itemKey,
                     interactive = interactive,
                     focusable = focusable,
-                    select = ::select,
+                    select = ::activate,
                 )
             }
             .focusRequester(focusRequester)
@@ -486,14 +648,16 @@ fun NativeRadio(
                 role = Role.RadioButton,
                 indication = null,
                 interactionSource = interactionSource,
-                onClick = ::select,
+                onClick = ::activate,
             )
             .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(spec.dotSize),
+            modifier = Modifier
+                .size(spec.dotSize)
+                .radioPart(NativeRadioPart.Indicator, indicatorHovered) { indicatorHovered = it },
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -516,6 +680,7 @@ fun NativeRadio(
             Box(
                 modifier = Modifier
                     .size(spec.innerDotSize)
+                    .radioPart(NativeRadioPart.Mark, markHovered) { markHovered = it }
                     .graphicsLayer(
                         scaleX = 0.8f + dotScale * 0.2f,
                         scaleY = 0.8f + dotScale * 0.2f,
@@ -530,7 +695,9 @@ fun NativeRadio(
 
         if (label != null || content != null) {
             Box(
-                modifier = Modifier.widthIn(min = 1.dp),
+                modifier = Modifier
+                    .widthIn(min = 1.dp)
+                    .radioPart(NativeRadioPart.Label, labelHovered) { labelHovered = it },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (content != null) {

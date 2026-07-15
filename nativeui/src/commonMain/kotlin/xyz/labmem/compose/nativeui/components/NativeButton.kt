@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -34,8 +35,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,10 +48,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativeui.theme.nativeThemeColorAnimationSpec
 
@@ -137,6 +144,33 @@ data class NativeButtonPressRepeat(
     val intervalMillis: Long = 100L,
     val onRepeat: () -> Unit,
 )
+
+/** Per-instance visual overrides for the Button's stable public parts. */
+@Immutable
+data class NativeButtonStyle(
+    val root: NativePartStyle? = null,
+    val label: NativePartStyle? = null,
+    val icon: NativePartStyle? = null,
+)
+
+/**
+ * Semantic handlers for the public button parts. Only [root] owns focus;
+ * label and icon handlers observe pointer interactions without becoming focus targets.
+ */
+@Immutable
+data class NativeButtonInteractions(
+    val root: NativeInteractions? = null,
+    val label: NativeInteractions? = null,
+    val icon: NativeInteractions? = null,
+)
+
+private enum class NativeButtonPartTarget {
+    Root,
+    Label,
+    LeadingIcon,
+    TrailingIcon,
+    CircleIcon,
+}
 
 private val LocalNativeButtonGroupSize = staticCompositionLocalOf<NativeSize?> { null }
 private val LocalNativeButtonGroupWaveOverflowPadding = staticCompositionLocalOf<Dp?> { null }
@@ -254,6 +288,8 @@ fun NativeButton(
     tag: String? = null,
     tagOnHover: Boolean = false,
     previewState: NativeButtonPreviewState? = null,
+    style: NativeButtonStyle = NativeButtonStyle(),
+    interactions: NativeButtonInteractions = NativeButtonInteractions(),
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     content: (@Composable RowScope.() -> Unit)? = null,
@@ -357,6 +393,60 @@ fun NativeButton(
         NativeButtonPreviewState.Pressed -> true
         null -> pressedActual || keyPressed
         else -> false
+    }
+    var focused by remember { mutableStateOf(false) }
+    var labelHovered by remember { mutableStateOf(false) }
+    var iconHovered by remember { mutableStateOf(false) }
+    val interactionTracker = remember { NativePartInteractionTracker(NativeButtonPartTarget.Root) }
+    var longPressJob by remember { mutableStateOf<Job?>(null) }
+    var longPressFired by remember { mutableStateOf(false) }
+    var pendingPressPosition by remember { mutableStateOf<Offset?>(null) }
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+
+    fun partInteractions(part: NativeButtonPartTarget): NativeInteractions? {
+        return when (part) {
+            NativeButtonPartTarget.Root -> interactions.root
+            NativeButtonPartTarget.Label -> interactions.label
+            NativeButtonPartTarget.LeadingIcon,
+            NativeButtonPartTarget.TrailingIcon,
+            NativeButtonPartTarget.CircleIcon -> interactions.icon
+        }
+    }
+
+    fun dispatchPartInteraction(
+        snapshot: NativePartPointerSnapshot<NativeButtonPartTarget>,
+        kind: NativeInteractionKind,
+    ): NativePointerEvent {
+        val event = snapshot.toEvent()
+        dispatchNativeInteraction(
+            part = partInteractions(snapshot.part),
+            root = interactions.root,
+            kind = kind,
+            event = event,
+        )
+        return event
+    }
+
+    fun cancelPendingGesture(resetLongPress: Boolean) {
+        longPressJob?.cancel()
+        longPressJob = null
+        interactionTracker.cancelPending()
+        pendingPressPosition = null
+        if (resetLongPress) longPressFired = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { cancelPendingGesture(resetLongPress = true) }
+    }
+    LaunchedEffect(enabledNow, loading, interactions) {
+        keyPressed = false
+        cancelPendingGesture(resetLongPress = true)
+        if (!enabledNow) {
+            if (labelHovered) interactions.label?.onHoverChange?.invoke(false)
+            if (iconHovered) interactions.icon?.onHoverChange?.invoke(false)
+            labelHovered = false
+            iconHovered = false
+        }
     }
 
     val toneTokens = color?.let { custom ->
@@ -705,6 +795,21 @@ fun NativeButton(
         }
     }
 
+    fun performPrimaryClick() {
+        if (longPressFired) {
+            longPressFired = false
+            interactionTracker.takePrimaryOrKeyboard()
+            return
+        }
+        onClick()
+        playReleaseWave()
+        val snapshot = interactionTracker.takePrimaryOrKeyboard()
+        dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
+        if (interactionTracker.isDoubleClick(snapshot)) {
+            dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+        }
+    }
+
     val leftSlot = if (icon == null) {
         leading
     } else if (iconPlacement == NativeButtonIconPlacement.Left) {
@@ -729,6 +834,164 @@ fun NativeButton(
     val contentMinHeight = if (iconOnlyTextButton) 0.dp else minHeight
     val contentHorizontalPadding = if (effectiveCircle || iconOnlyTextButton) 0.dp else horizontalPadding
     val contentVerticalPadding = if (effectiveCircle || iconOnlyTextButton) 0.dp else verticalPadding
+    val rootPartState = NativePartState(
+        enabled = enabledNow,
+        disabled = !enabledNow,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+    )
+    val labelPartState = rootPartState.copy(hovered = labelHovered)
+    val iconPartState = rootPartState.copy(hovered = iconHovered)
+    val rootStyleModifier = style.root?.resolve(rootPartState) ?: Modifier
+    val labelStyleModifier = style.label?.resolve(labelPartState) ?: Modifier
+    val iconStyleModifier = style.icon?.resolve(iconPartState) ?: Modifier
+    val hasCustomization = style != NativeButtonStyle() || interactions != NativeButtonInteractions()
+    val hasLabelCustomization = style.label != null || interactions.label != null
+    val hasIconCustomization = style.icon != null || interactions.icon != null
+    val circlePartTarget = when {
+        !effectiveCircle -> null
+        loading -> NativeButtonPartTarget.CircleIcon
+        content != null -> NativeButtonPartTarget.Label
+        icon != null || leading != null -> NativeButtonPartTarget.CircleIcon
+        text.isNotEmpty() -> NativeButtonPartTarget.Label
+        trailing != null -> NativeButtonPartTarget.CircleIcon
+        else -> null
+    }
+    val activePartTargets = buildSet {
+        if (hasLabelCustomization) {
+            if (effectiveCircle) {
+                if (circlePartTarget == NativeButtonPartTarget.Label) add(NativeButtonPartTarget.Label)
+            } else if (content != null || text.isNotEmpty()) {
+                add(NativeButtonPartTarget.Label)
+            }
+        }
+        if (hasIconCustomization) {
+            if (effectiveCircle) {
+                if (circlePartTarget == NativeButtonPartTarget.CircleIcon) add(NativeButtonPartTarget.CircleIcon)
+            } else {
+                if (showLeftSlot) add(NativeButtonPartTarget.LeadingIcon)
+                if (showRightSlot) add(NativeButtonPartTarget.TrailingIcon)
+            }
+        }
+    }
+    SideEffect {
+        interactionTracker.retainParts(activePartTargets)
+    }
+
+    fun Modifier.buttonPartTarget(
+        part: NativeButtonPartTarget,
+        onHoverChange: (Boolean) -> Unit,
+    ): Modifier {
+        val enabled = when (part) {
+            NativeButtonPartTarget.Root -> style.root != null || interactions.root != null
+            NativeButtonPartTarget.Label -> style.label != null || interactions.label != null
+            NativeButtonPartTarget.LeadingIcon,
+            NativeButtonPartTarget.TrailingIcon,
+            NativeButtonPartTarget.CircleIcon -> style.icon != null || interactions.icon != null
+        }
+        if (!enabled) return this
+        return Modifier
+            .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                if (enabledNow) {
+                    onHoverChange(true)
+                    partInteractions(part)?.onHoverChange?.invoke(true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                onHoverChange(false)
+                partInteractions(part)?.onHoverChange?.invoke(false)
+            }
+            .then(this)
+    }
+
+    var rootHoverInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(hovered) {
+        if (rootHoverInitialized) {
+            interactions.root?.onHoverChange?.invoke(hovered)
+        } else {
+            rootHoverInitialized = true
+        }
+    }
+    val rootCustomizationModifier = if (hasCustomization) {
+        Modifier
+            .onGloballyPositioned(interactionTracker::updateRootCoordinates)
+            .nativeOnPointerEvent(PointerEventType.Press) { pointerEvent ->
+                if (!enabledNow || loading) return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull() ?: return@nativeOnPointerEvent
+                if (
+                    shouldCancelNativePointerGesture(
+                        pressPosition = change.position,
+                        currentPosition = change.position,
+                        consumed = change.isConsumed,
+                        touchSlop = touchSlop,
+                    )
+                ) return@nativeOnPointerEvent
+                val snapshot = interactionTracker.snapshot(pointerEvent)
+                when (snapshot.button) {
+                    NativePointerButton.Secondary -> {
+                        interactionTracker.rememberContext(snapshot)
+                        pendingPressPosition = snapshot.position
+                    }
+                    NativePointerButton.Primary,
+                    NativePointerButton.Touch -> {
+                        interactionTracker.rememberPrimary(snapshot)
+                        pendingPressPosition = snapshot.position
+                        longPressFired = false
+                        longPressJob?.cancel()
+                        val partLongPress = partInteractions(snapshot.part)?.onLongPress
+                        val rootLongPress = interactions.root?.onLongPress
+                        if (partLongPress != null || rootLongPress != null) {
+                            longPressJob = scope.launch {
+                                delay(500L)
+                                longPressFired = true
+                                dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                            }
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Move, pass = PointerEventPass.Final) { pointerEvent ->
+                val origin = pendingPressPosition ?: return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull()
+                if (
+                    shouldCancelNativePointerGesture(
+                        pressPosition = origin,
+                        currentPosition = change?.position,
+                        consumed = change?.isConsumed ?: true,
+                        touchSlop = touchSlop,
+                    )
+                ) {
+                    cancelPendingGesture(resetLongPress = false)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Release) { pointerEvent ->
+                longPressJob?.cancel()
+                longPressJob = null
+                pendingPressPosition = null
+                val releaseConsumed = pointerEvent.changes.any { it.isConsumed }
+                if (releaseConsumed) {
+                    interactionTracker.cancelPrimary()
+                    longPressFired = false
+                }
+                val snapshot = interactionTracker.takeContext()
+                if (snapshot != null && !releaseConsumed && enabledNow && !loading) {
+                    val event = dispatchPartInteraction(snapshot, NativeInteractionKind.ContextClick)
+                    val suppressDefault = event.isConsumed ||
+                        partInteractions(snapshot.part).suppressesDefaultContextMenu() ||
+                        interactions.root.suppressesDefaultContextMenu()
+                    if (suppressDefault) pointerEvent.changes.forEach { it.consume() }
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                cancelPendingGesture(resetLongPress = true)
+            }
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier
             .zIndex(resolvedZIndex)
@@ -761,8 +1024,11 @@ fun NativeButton(
                         spotColor = subtleShadowColor,
                     )
                     .background(background, shape)
-                    .focusable(enabled = focusable && enabledNow)
                     .onFocusChanged { state ->
+                        if (focused != state.isFocused) {
+                            focused = state.isFocused
+                            interactions.root?.onFocusChange?.invoke(state.isFocused)
+                        }
                         if (!state.isFocused) keyPressed = false
                     }
                     .onPreviewKeyEvent { event ->
@@ -778,8 +1044,7 @@ fun NativeButton(
                                 val shouldClick = keyPressed
                                 keyPressed = false
                                 if (shouldClick) {
-                                    onClick()
-                                    playReleaseWave()
+                                    performPrimaryClick()
                                     clickTriggerActivation?.invoke()
                                 }
                                 true
@@ -787,6 +1052,7 @@ fun NativeButton(
                             else -> false
                         }
                     }
+                    .focusable(enabled = focusable && enabledNow)
                     .hoverable(
                         interactionSource = interactionSource,
                         enabled = true,
@@ -797,10 +1063,7 @@ fun NativeButton(
                                 enabled = enabledNow && !loading,
                                 interactionSource = interactionSource,
                                 indication = null,
-                                onClick = {
-                                    onClick()
-                                    playReleaseWave()
-                                },
+                                onClick = ::performPrimaryClick,
                             )
                         } else {
                             Modifier.pointerInput(enabledNow, loading, pressRepeat) {
@@ -824,8 +1087,7 @@ fun NativeButton(
                                             if (released) {
                                                 interactionSource.emit(PressInteraction.Release(press))
                                                 if (!repeated) {
-                                                    onClick()
-                                                    playReleaseWave()
+                                                    performPrimaryClick()
                                                 }
                                             } else {
                                                 interactionSource.emit(PressInteraction.Cancel(press))
@@ -837,6 +1099,8 @@ fun NativeButton(
                         },
                     )
                     .pointerHoverIcon(nativeClickablePointerIcon(enabledNow && !loading))
+                    .then(rootCustomizationModifier)
+                    .then(rootStyleModifier)
                     .then(if (contentMinHeight > 0.dp) Modifier.defaultMinSize(minHeight = contentMinHeight) else Modifier)
                     .drawWithContent {
                     drawContent()
@@ -943,15 +1207,54 @@ fun NativeButton(
                         LocalContentColor provides foreground,
                     ) {
                         when {
-                            loading -> NativeButtonSpinner(size = iconSize, color = foreground, spinProps = spinProps)
+                            loading -> if (hasIconCustomization) {
+                                Box(
+                                    modifier = iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.CircleIcon) {
+                                        iconHovered = it
+                                    },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    NativeButtonSpinner(size = iconSize, color = foreground, spinProps = spinProps)
+                                }
+                            } else {
+                                NativeButtonSpinner(size = iconSize, color = foreground, spinProps = spinProps)
+                            }
                             content != null -> Row(
+                                modifier = labelStyleModifier.buttonPartTarget(NativeButtonPartTarget.Label) {
+                                    labelHovered = it
+                                },
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                                 content = content,
                             )
-                            icon != null -> icon()
-                            leading != null -> leading()
+                            icon != null -> if (hasIconCustomization) {
+                                Box(
+                                    modifier = iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.CircleIcon) {
+                                        iconHovered = it
+                                    },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    icon()
+                                }
+                            } else {
+                                icon()
+                            }
+                            leading != null -> if (hasIconCustomization) {
+                                Box(
+                                    modifier = iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.CircleIcon) {
+                                        iconHovered = it
+                                    },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    leading()
+                                }
+                            } else {
+                                leading()
+                            }
                             text.isNotEmpty() -> Text(
+                                modifier = labelStyleModifier.buttonPartTarget(NativeButtonPartTarget.Label) {
+                                    labelHovered = it
+                                },
                                 text = text,
                                 color = foreground,
                                 fontWeight = labelFontWeight,
@@ -960,7 +1263,18 @@ fun NativeButton(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            trailing != null -> trailing()
+                            trailing != null -> if (hasIconCustomization) {
+                                Box(
+                                    modifier = iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.CircleIcon) {
+                                        iconHovered = it
+                                    },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    trailing()
+                                }
+                            } else {
+                                trailing()
+                            }
                         }
                     }
                 }
@@ -973,6 +1287,13 @@ fun NativeButton(
                     horizontalArrangement = Arrangement.spacedBy(contentGap, Alignment.CenterHorizontally),
                 ) {
                     NativeButtonVisualSlot(
+                        modifier = if (showLeftSlot) {
+                            iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.LeadingIcon) {
+                                iconHovered = it
+                            }
+                        } else {
+                            Modifier
+                        },
                         visible = showLeftSlot,
                         loading = loadingOnLeft,
                         iconSize = iconSize,
@@ -1028,10 +1349,27 @@ fun NativeButton(
                             LocalNativeButtonContentColor provides foreground,
                             LocalContentColor provides foreground,
                         ) {
-                            content()
+                            if (style.label != null || interactions.label != null) {
+                                Row(
+                                    modifier = labelStyleModifier.buttonPartTarget(NativeButtonPartTarget.Label) {
+                                        labelHovered = it
+                                    },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(
+                                        contentGap,
+                                        Alignment.CenterHorizontally,
+                                    ),
+                                    content = content,
+                                )
+                            } else {
+                                content()
+                            }
                         }
                     } else if (text.isNotEmpty()) {
                         Text(
+                            modifier = labelStyleModifier.buttonPartTarget(NativeButtonPartTarget.Label) {
+                                labelHovered = it
+                            },
                             text = text,
                             color = foreground,
                             fontWeight = labelFontWeight,
@@ -1041,6 +1379,13 @@ fun NativeButton(
                         )
                     }
                     NativeButtonVisualSlot(
+                        modifier = if (showRightSlot) {
+                            iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.TrailingIcon) {
+                                iconHovered = it
+                            }
+                        } else {
+                            Modifier
+                        },
                         visible = showRightSlot,
                         loading = loadingOnRight,
                         iconSize = iconSize,
@@ -1072,6 +1417,7 @@ private fun NativeButtonSpinner(
 
 @Composable
 private fun NativeButtonVisualSlot(
+    modifier: Modifier = Modifier,
     visible: Boolean,
     loading: Boolean,
     iconSize: Dp,
@@ -1095,7 +1441,7 @@ private fun NativeButtonVisualSlot(
             label = "nativeButtonIconSwitch",
         ) { isLoading ->
             Box(
-                modifier = Modifier.size(iconSize),
+                modifier = Modifier.size(iconSize).then(modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 if (isLoading) {

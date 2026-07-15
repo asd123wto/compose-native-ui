@@ -47,15 +47,30 @@ internal data class DemoDesktopTrayMenuState(
     val onExit: () -> Unit,
 )
 
-internal class DemoDesktopTrayController {
-    private enum class Backend {
-        None,
-        AppIndicator,
-        Dorkbox,
-        Awt,
-    }
+internal enum class DemoDesktopTrayBackend {
+    None,
+    AppIndicator,
+    Dorkbox,
+    Awt,
+}
 
-    private var backend = Backend.None
+internal fun demoDesktopTrayBackends(osName: String): List<DemoDesktopTrayBackend> {
+    return if (osName.contains("linux", ignoreCase = true)) {
+        listOf(
+            DemoDesktopTrayBackend.AppIndicator,
+            DemoDesktopTrayBackend.Dorkbox,
+            DemoDesktopTrayBackend.Awt,
+        )
+    } else {
+        listOf(
+            DemoDesktopTrayBackend.Dorkbox,
+            DemoDesktopTrayBackend.Awt,
+        )
+    }
+}
+
+internal class DemoDesktopTrayController {
+    private var backend = DemoDesktopTrayBackend.None
     private var appIndicatorTray: AppIndicatorTrayBackend? = null
     private var dorkboxTray: DorkboxSystemTray? = null
     private var awtTrayIcon: AwtTrayIcon? = null
@@ -64,22 +79,26 @@ internal class DemoDesktopTrayController {
     private var menuState: DemoDesktopTrayMenuState? = null
 
     fun install(timeoutMillis: Long = 3_500L): Boolean {
-        if (backend != Backend.None) return true
-        if (isLinuxHost()) {
-            return installAppIndicatorTray(timeoutMillis) ||
-                installDorkboxTrayWithTimeout(timeoutMillis) ||
-                installAwtTray()
+        if (backend != DemoDesktopTrayBackend.None) return true
+        for (candidate in demoDesktopTrayBackends(System.getProperty("os.name").orEmpty())) {
+            val installed = when (candidate) {
+                DemoDesktopTrayBackend.AppIndicator -> installAppIndicatorTray(timeoutMillis)
+                DemoDesktopTrayBackend.Dorkbox -> installDorkboxTrayWithTimeout(timeoutMillis)
+                DemoDesktopTrayBackend.Awt -> installAwtTray()
+                DemoDesktopTrayBackend.None -> false
+            }
+            if (installed || backend != DemoDesktopTrayBackend.None) return true
         }
-        return installDorkboxTrayWithTimeout(timeoutMillis) || installAwtTray()
+        return false
     }
 
     fun update(state: DemoDesktopTrayMenuState) {
         menuState = state
         when (backend) {
-            Backend.AppIndicator -> appIndicatorTray?.update(state)
-            Backend.Dorkbox -> updateDorkboxTray(state)
-            Backend.Awt -> updateAwtTray(state)
-            Backend.None -> Unit
+            DemoDesktopTrayBackend.AppIndicator -> appIndicatorTray?.update(state)
+            DemoDesktopTrayBackend.Dorkbox -> updateDorkboxTray(state)
+            DemoDesktopTrayBackend.Awt -> updateAwtTray(state)
+            DemoDesktopTrayBackend.None -> Unit
         }
     }
 
@@ -97,16 +116,16 @@ internal class DemoDesktopTrayController {
 
     fun dispose() {
         when (backend) {
-            Backend.AppIndicator -> appIndicatorTray?.dispose()
-            Backend.Dorkbox -> runCatching {
+            DemoDesktopTrayBackend.AppIndicator -> appIndicatorTray?.dispose()
+            DemoDesktopTrayBackend.Dorkbox -> runCatching {
                 dorkboxTray?.shutdown()
             }
-            Backend.Awt -> disposeAwtTray()
-            Backend.None -> Unit
+            DemoDesktopTrayBackend.Awt -> disposeAwtTray()
+            DemoDesktopTrayBackend.None -> Unit
         }
         appIndicatorTray = null
         dorkboxTray = null
-        backend = Backend.None
+        backend = DemoDesktopTrayBackend.None
     }
 
     private fun installAppIndicatorTray(timeoutMillis: Long): Boolean {
@@ -121,12 +140,12 @@ internal class DemoDesktopTrayController {
             return false
         }
         synchronized(this) {
-            if (backend != Backend.None) {
+            if (backend != DemoDesktopTrayBackend.None) {
                 tray.dispose()
                 return false
             }
             appIndicatorTray = tray
-            backend = Backend.AppIndicator
+            backend = DemoDesktopTrayBackend.AppIndicator
             StartupTrace.mark("desktop tray backend=appindicator")
         }
         menuState?.let(tray::update)
@@ -134,17 +153,20 @@ internal class DemoDesktopTrayController {
     }
 
     private fun installDorkboxTrayWithTimeout(timeoutMillis: Long): Boolean {
+        val cancelled = AtomicBoolean(false)
         val executor = Executors.newSingleThreadExecutor { task ->
             Thread(task, "NativeUI Dorkbox Tray Init").apply {
                 isDaemon = true
             }
         }
         val future = executor.submit<Boolean> {
-            installDorkboxTray()
+            installDorkboxTray(cancelled)
         }
         return try {
             future.get(timeoutMillis, TimeUnit.MILLISECONDS)
         } catch (_: TimeoutException) {
+            cancelled.set(true)
+            future.cancel(true)
             StartupTrace.mark("desktop tray dorkbox timeout=${timeoutMillis}ms")
             false
         } catch (error: Throwable) {
@@ -155,20 +177,24 @@ internal class DemoDesktopTrayController {
         }
     }
 
-    private fun installDorkboxTray(): Boolean {
+    private fun installDorkboxTray(cancelled: AtomicBoolean): Boolean {
         return runCatching {
             DorkboxSystemTray.AUTO_FIX_INCONSISTENCIES = true
             DorkboxSystemTray.FORCE_TRAY_TYPE = DorkboxSystemTray.TrayType.AutoDetect
             val tray = DorkboxSystemTray.get("NativeUI Demo") ?: return@runCatching false
+            if (cancelled.get()) {
+                tray.shutdown()
+                return@runCatching false
+            }
             tray.setImage(createTrayImage())
             tray.setTooltip("NativeUI Desktop")
             synchronized(this) {
-                if (backend != Backend.None) {
+                if (cancelled.get() || backend != DemoDesktopTrayBackend.None) {
                     tray.shutdown()
                     return@runCatching false
                 }
                 dorkboxTray = tray
-                backend = Backend.Dorkbox
+                backend = DemoDesktopTrayBackend.Dorkbox
                 StartupTrace.mark("desktop tray backend=dorkbox type=${tray.type}")
                 true
             }
@@ -227,12 +253,12 @@ internal class DemoDesktopTrayController {
             runCatching {
                 AwtSystemTray.getSystemTray().add(icon)
                 synchronized(this) {
-                    if (backend != Backend.None) {
+                    if (backend != DemoDesktopTrayBackend.None) {
                         AwtSystemTray.getSystemTray().remove(icon)
                         return@runCatching false
                     }
                     awtTrayIcon = icon
-                    backend = Backend.Awt
+                    backend = DemoDesktopTrayBackend.Awt
                     StartupTrace.mark("desktop tray backend=awt")
                     true
                 }
@@ -308,11 +334,6 @@ internal class DemoDesktopTrayController {
         }
     }
 
-    companion object {
-        fun isSupported(): Boolean {
-            return true
-        }
-    }
 }
 
 private class AppIndicatorTrayBackend(

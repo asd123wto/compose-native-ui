@@ -34,11 +34,10 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.*
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -51,6 +50,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.NativeFieldSlots
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.NativeStatus
@@ -94,6 +96,104 @@ enum class NativeInputType {
 enum class NativePasswordShowOn {
     Click,
     MouseDown,
+}
+
+/** Per-instance visual overrides for Input's stable public anatomy. */
+@Immutable
+data class NativeInputStyle(
+    val root: NativePartStyle? = null,
+    val input: NativePartStyle? = null,
+    val prefix: NativePartStyle? = null,
+    val suffix: NativePartStyle? = null,
+    val clear: NativePartStyle? = null,
+    val passwordToggle: NativePartStyle? = null,
+    val count: NativePartStyle? = null,
+)
+
+/**
+ * Semantic handlers for Input's stable public anatomy.
+ *
+ * The real text input is the only child part that owns focus. Other child
+ * parts expose pointer interactions without becoming customization focus targets.
+ */
+@Immutable
+data class NativeInputInteractions(
+    val root: NativeInteractions? = null,
+    val input: NativeInteractions? = null,
+    val prefix: NativeInteractions? = null,
+    val suffix: NativeInteractions? = null,
+    val clear: NativeInteractions? = null,
+    val passwordToggle: NativeInteractions? = null,
+    val count: NativeInteractions? = null,
+)
+
+private enum class NativeInputPartTarget {
+    Root,
+    Input,
+    Prefix,
+    Suffix,
+    Clear,
+    PasswordToggle,
+    Count,
+}
+
+internal enum class NativeInputOperation {
+    Edit,
+    Clear,
+    Focus,
+    Select,
+    SemanticInteraction,
+}
+
+internal fun nativeInputAllowsOperation(
+    operation: NativeInputOperation,
+    disabled: Boolean,
+    readOnly: Boolean,
+    loading: Boolean,
+): Boolean {
+    // Loading is deliberately state-only for Input; it never disables these operations.
+    return when (operation) {
+        NativeInputOperation.Edit,
+        NativeInputOperation.Clear -> !disabled && !readOnly
+        NativeInputOperation.Focus,
+        NativeInputOperation.Select,
+        NativeInputOperation.SemanticInteraction -> !disabled
+    }
+}
+
+internal fun nativeInputPartState(
+    disabled: Boolean,
+    readOnly: Boolean,
+    loading: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+): NativePartState {
+    return NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        loading = loading,
+        readonly = readOnly,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+    )
+}
+
+internal fun dispatchNativeInputInteraction(
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+    builtIn: (() -> Unit)? = null,
+) {
+    builtIn?.invoke()
+    dispatchNativeInteraction(
+        part = part,
+        root = root,
+        kind = kind,
+        event = event,
+    )
 }
 
 /**
@@ -343,6 +443,8 @@ fun NativeTextField(
     passivelyActivated: Boolean = false,
     onKeyUp: ((Key) -> Boolean)? = null,
     loadingBeforeSuffix: Boolean = true,
+    style: NativeInputStyle = NativeInputStyle(),
+    interactions: NativeInputInteractions = NativeInputInteractions(),
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
@@ -369,6 +471,29 @@ fun NativeTextField(
     var wrapperFocused by remember { mutableStateOf(false) }
     var passivelyActivatedState by remember(passivelyActivated) { mutableStateOf(!passivelyActivated) }
     var pendingInnerFocus by remember(passivelyActivated) { mutableStateOf(false) }
+    var inputHovered by remember { mutableStateOf(false) }
+    var prefixHovered by remember { mutableStateOf(false) }
+    var suffixHovered by remember { mutableStateOf(false) }
+    var clearHovered by remember { mutableStateOf(false) }
+    var passwordToggleHovered by remember { mutableStateOf(false) }
+    var countHovered by remember { mutableStateOf(false) }
+    var rootPointerPressed by remember { mutableStateOf(false) }
+    var pressedPart by remember { mutableStateOf<NativeInputPartTarget?>(null) }
+    val interactionTracker = remember { NativePartInteractionTracker(NativeInputPartTarget.Root) }
+    val interactionCoroutineScope = rememberCoroutineScope()
+    var longPressJob by remember { mutableStateOf<Job?>(null) }
+    var longPressFired by remember { mutableStateOf(false) }
+    var pendingPressPosition by remember { mutableStateOf<Offset?>(null) }
+    var pendingPrimarySnapshot by remember {
+        mutableStateOf<NativePartPointerSnapshot<NativeInputPartTarget>?>(null)
+    }
+    var pendingContextSnapshot by remember {
+        mutableStateOf<NativePartPointerSnapshot<NativeInputPartTarget>?>(null)
+    }
+    var primaryGestureActive by remember { mutableStateOf(false) }
+    var suppressedBuiltInClickPart by remember { mutableStateOf<NativeInputPartTarget?>(null) }
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
 
     val resolvedType = when {
         password -> NativeInputType.Password
@@ -381,6 +506,36 @@ fun NativeTextField(
     val resolvedClearable = clearable ?: inputDefaults?.clearable ?: false
     val loadingDefined = loading != null
     val loadingActive = loading == true
+    val canEdit = nativeInputAllowsOperation(
+        operation = NativeInputOperation.Edit,
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+    )
+    val canClear = nativeInputAllowsOperation(
+        operation = NativeInputOperation.Clear,
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+    )
+    val allowsFocus = nativeInputAllowsOperation(
+        operation = NativeInputOperation.Focus,
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+    )
+    val canSelect = nativeInputAllowsOperation(
+        operation = NativeInputOperation.Select,
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+    )
+    val canDispatchOperations = nativeInputAllowsOperation(
+        operation = NativeInputOperation.SemanticInteraction,
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+    )
     val multiline = resolvedType == NativeInputType.Textarea || !singleLine
     val inputGroupContext = LocalNativeInputGroupContext.current
     val inputGroupItemKey = remember { Any() }
@@ -535,7 +690,81 @@ fun NativeTextField(
     var lastInputFocusState by remember { mutableStateOf<Boolean?>(null) }
     var focusValueSnapshot by remember { mutableStateOf(displayValue) }
     val currentText = if (multiline) multilineState.text.toString() else fieldValue.text
-    val showClear = resolvedClearable && currentText.isNotEmpty() && (focused || hovered) && !resolvedDisabled && !readOnly
+    val showClear = resolvedClearable && currentText.isNotEmpty() && (focused || hovered) && canClear
+
+    fun partInteractions(part: NativeInputPartTarget): NativeInteractions? {
+        return when (part) {
+            NativeInputPartTarget.Root -> currentInteractions.root
+            NativeInputPartTarget.Input -> currentInteractions.input
+            NativeInputPartTarget.Prefix -> currentInteractions.prefix
+            NativeInputPartTarget.Suffix -> currentInteractions.suffix
+            NativeInputPartTarget.Clear -> currentInteractions.clear
+            NativeInputPartTarget.PasswordToggle -> currentInteractions.passwordToggle
+            NativeInputPartTarget.Count -> currentInteractions.count
+        }
+    }
+
+    fun dispatchPartInteraction(
+        snapshot: NativePartPointerSnapshot<NativeInputPartTarget>,
+        kind: NativeInteractionKind,
+        builtIn: (() -> Unit)? = null,
+    ): NativePointerEvent {
+        val event = snapshot.toEvent()
+        dispatchNativeInputInteraction(
+            part = partInteractions(snapshot.part),
+            root = currentInteractions.root,
+            kind = kind,
+            event = event,
+            builtIn = builtIn,
+        )
+        return event
+    }
+
+    fun cancelPendingGesture(resetLongPress: Boolean) {
+        longPressJob?.cancel()
+        longPressJob = null
+        interactionTracker.cancelPending()
+        pendingPressPosition = null
+        pendingPrimarySnapshot = null
+        pendingContextSnapshot = null
+        primaryGestureActive = false
+        rootPointerPressed = false
+        pressedPart = null
+        if (resetLongPress) longPressFired = false
+    }
+
+    fun performPrimaryInteraction(
+        snapshot: NativePartPointerSnapshot<NativeInputPartTarget>,
+        builtIn: (() -> Unit)? = null,
+    ) {
+        dispatchPartInteraction(snapshot, NativeInteractionKind.Click, builtIn)
+        if (interactionTracker.isDoubleClick(snapshot)) {
+            dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+        }
+    }
+
+    fun performBuiltInPartInteraction(
+        part: NativeInputPartTarget,
+        builtIn: () -> Unit,
+    ) {
+        val pending = pendingPrimarySnapshot?.takeIf { it.part == part }
+        pendingPrimarySnapshot = null
+        primaryGestureActive = false
+        val suppressClick = longPressFired || suppressedBuiltInClickPart == part
+        suppressedBuiltInClickPart = null
+        if (!canDispatchOperations || suppressClick) return
+        val snapshot = pending ?: NativePartPointerSnapshot(
+            part = part,
+            position = Offset.Zero,
+            button = NativePointerButton.Keyboard,
+            modifiers = NativeKeyModifiers(),
+        )
+        performPrimaryInteraction(snapshot = snapshot, builtIn = builtIn)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { cancelPendingGesture(resetLongPress = true) }
+    }
 
     LaunchedEffect(displayValue) {
         if (multiline) {
@@ -633,30 +862,39 @@ fun NativeTextField(
                 formFieldState.triggerChange()
             }
         }
+        if (previous != focusedActual) {
+            val inputFocusInteractions = currentInteractions.input
+            inputFocusInteractions?.onFocusChange?.invoke(focusedActual)
+            if (inputFocusInteractions !== currentInteractions.root) {
+                currentInteractions.root?.onFocusChange?.invoke(focusedActual)
+            }
+        }
+    }
+
+    fun performClear() {
+        if (!canClear) return
+        if (multiline) {
+            syncingMultilineState = true
+            multilineState.edit {
+                replace(0, length, "")
+                selection = TextRange.Zero
+            }
+            lastAcceptedMultilineText = ""
+        } else {
+            fieldValue = TextFieldValue("")
+        }
+        onClear?.invoke()
+        onValueChange("")
+        formFieldState.triggerInput()
+        formFieldState.triggerChange()
     }
 
     LaunchedEffect(controller, resolvedDisabled, readOnly, multiline) {
         controller?.clearAction = {
-            if (!resolvedDisabled && !readOnly) {
-                if (multiline) {
-                    syncingMultilineState = true
-                    multilineState.edit {
-                        replace(0, length, "")
-                        selection = TextRange.Zero
-                    }
-                    lastAcceptedMultilineText = ""
-                } else {
-                    val cleared = TextFieldValue("")
-                    fieldValue = cleared
-                }
-                onClear?.invoke()
-                onValueChange("")
-                formFieldState.triggerInput()
-                formFieldState.triggerChange()
-            }
+            performClear()
         }
         controller?.focusAction = {
-            if (!resolvedDisabled) {
+            if (allowsFocus) {
                 if (passivelyActivated) {
                     wrapperFocusRequester.requestFocus()
                 } else {
@@ -666,7 +904,7 @@ fun NativeTextField(
         }
         controller?.blurAction = { focusManager.clearFocus(force = true) }
         controller?.selectAllAction = {
-            if (!resolvedDisabled) {
+            if (canSelect) {
                 if (multiline) {
                     val text = multilineState.text.toString()
                     multilineState.edit { selection = TextRange(0, text.length) }
@@ -677,7 +915,7 @@ fun NativeTextField(
             }
         }
         controller?.scrollToEndAction = {
-            if (!resolvedDisabled) {
+            if (canSelect) {
                 if (multiline) {
                     val end = multilineState.text.length
                     multilineState.edit { selection = TextRange(end) }
@@ -690,13 +928,13 @@ fun NativeTextField(
             }
         }
         controller?.scrollToTopAction = {
-            if (multiline) {
+            if (canSelect && multiline) {
                 multilineState.edit { selection = TextRange.Zero }
                 focusRequester.requestFocus()
             }
         }
         controller?.scrollToBottomAction = {
-            if (multiline) {
+            if (canSelect && multiline) {
                 val end = multilineState.text.length
                 multilineState.edit { selection = TextRange(end) }
                 focusRequester.requestFocus()
@@ -729,7 +967,7 @@ fun NativeTextField(
     val textContentScrollable = multiline && (!autosize || maxRowsValue != null)
     val hasTextareaOverflow = textContentScrollable && textScrollState.maxValue > 0
     val showTextareaScrollbar = hasTextareaOverflow && hovered
-    val canResizeTextarea = multiline && !autosize && resizable && !resolvedDisabled && !readOnly
+    val canResizeTextarea = multiline && !autosize && resizable && canEdit
     val countTextStyle = MaterialTheme.typography.bodySmall.merge(
         TextStyle(
             color = if (resolvedDisabled) palette.textDisabled else palette.textMuted,
@@ -758,6 +996,256 @@ fun NativeTextField(
         Modifier.width(singleAutosizeWidth)
     } else {
         Modifier.fillMaxWidth()
+    }
+    val passwordToggleOn = showPasswordOn ?: if (showPasswordToggle) NativePasswordShowOn.Click else null
+    val hasPasswordToggle = passwordToggleOn != null &&
+        resolvedType == NativeInputType.Password &&
+        !loadingActive
+    val partInteractionValues = listOf(
+        interactions.root,
+        interactions.input,
+        interactions.prefix,
+        interactions.suffix,
+        interactions.clear,
+        interactions.passwordToggle,
+        interactions.count,
+    )
+    val hasPrimaryInteractionCallbacks = partInteractionValues.any {
+        it?.onClick != null || it?.onDoubleClick != null
+    }
+    val hasCustomization = style != NativeInputStyle() || interactions != NativeInputInteractions()
+    val activePartTargets = buildSet {
+        if (style.input != null || interactions.input != null) add(NativeInputPartTarget.Input)
+        if (prefixSlot != null && (style.prefix != null || interactions.prefix != null)) {
+            add(NativeInputPartTarget.Prefix)
+        }
+        if (slots.suffix != null && (style.suffix != null || interactions.suffix != null)) {
+            add(NativeInputPartTarget.Suffix)
+        }
+        if (showClear && (style.clear != null || interactions.clear != null || hasPrimaryInteractionCallbacks)) {
+            add(NativeInputPartTarget.Clear)
+        }
+        if (
+            hasPasswordToggle &&
+            (style.passwordToggle != null || interactions.passwordToggle != null || hasPrimaryInteractionCallbacks)
+        ) {
+            add(NativeInputPartTarget.PasswordToggle)
+        }
+        if (showCount && (style.count != null || interactions.count != null)) {
+            add(NativeInputPartTarget.Count)
+        }
+    }
+    val interactionGestureSignature = partInteractionValues.flatMap { value ->
+        listOf(
+            value?.onClick != null,
+            value?.onDoubleClick != null,
+            value?.onContextClick != null,
+            value?.onLongPress != null,
+            value?.contextMenuBehavior,
+        )
+    }
+    SideEffect {
+        interactionTracker.retainParts(activePartTargets)
+    }
+    LaunchedEffect(resolvedDisabled, activePartTargets, interactionGestureSignature) {
+        cancelPendingGesture(resetLongPress = true)
+        suppressedBuiltInClickPart = null
+        if (NativeInputPartTarget.Input !in activePartTargets) inputHovered = false
+        if (NativeInputPartTarget.Prefix !in activePartTargets) prefixHovered = false
+        if (NativeInputPartTarget.Suffix !in activePartTargets) suffixHovered = false
+        if (NativeInputPartTarget.Clear !in activePartTargets) clearHovered = false
+        if (NativeInputPartTarget.PasswordToggle !in activePartTargets) passwordToggleHovered = false
+        if (NativeInputPartTarget.Count !in activePartTargets) countHovered = false
+    }
+
+    val rootCustomizationHovered = when (previewState) {
+        NativeInputPreviewState.Hover,
+        NativeInputPreviewState.Focused -> true
+        null -> pointerHovered
+    }
+    val rootPartState = nativeInputPartState(
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+        hovered = rootCustomizationHovered,
+        pressed = rootPointerPressed,
+        focused = focused,
+    )
+    val inputPartState = nativeInputPartState(
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+        hovered = inputHovered,
+        pressed = pressedPart == NativeInputPartTarget.Input,
+        focused = focused,
+    )
+    val prefixPartState = nativeInputPartState(
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+        hovered = prefixHovered,
+        pressed = pressedPart == NativeInputPartTarget.Prefix,
+    )
+    val suffixPartState = nativeInputPartState(
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+        hovered = suffixHovered,
+        pressed = pressedPart == NativeInputPartTarget.Suffix,
+    )
+    val clearPartState = nativeInputPartState(
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+        hovered = clearHovered,
+        pressed = pressedPart == NativeInputPartTarget.Clear,
+    )
+    val passwordTogglePartState = nativeInputPartState(
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+        hovered = passwordToggleHovered,
+        pressed = pressedPart == NativeInputPartTarget.PasswordToggle,
+    )
+    val countPartState = nativeInputPartState(
+        disabled = resolvedDisabled,
+        readOnly = readOnly,
+        loading = loadingActive,
+        hovered = countHovered,
+        pressed = pressedPart == NativeInputPartTarget.Count,
+    )
+    val rootStyleModifier = style.root?.resolve(rootPartState) ?: Modifier
+    val inputStyleModifier = style.input?.resolve(inputPartState) ?: Modifier
+    val prefixStyleModifier = style.prefix?.resolve(prefixPartState) ?: Modifier
+    val suffixStyleModifier = style.suffix?.resolve(suffixPartState) ?: Modifier
+    val clearStyleModifier = style.clear?.resolve(clearPartState) ?: Modifier
+    val passwordToggleStyleModifier = style.passwordToggle?.resolve(passwordTogglePartState) ?: Modifier
+    val countStyleModifier = style.count?.resolve(countPartState) ?: Modifier
+
+    fun Modifier.inputPartTarget(
+        part: NativeInputPartTarget,
+        onHoverChange: (Boolean) -> Unit,
+    ): Modifier {
+        if (part !in activePartTargets) return this
+        return Modifier
+            .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                onHoverChange(true)
+                partInteractions(part)?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                onHoverChange(false)
+                partInteractions(part)?.onHoverChange?.invoke(false)
+            }
+            .then(this)
+    }
+
+    val rootCustomizationModifier = if (hasCustomization) {
+        Modifier
+            .onGloballyPositioned(interactionTracker::updateRootCoordinates)
+            .nativeOnPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) { pointerEvent ->
+                if (!canDispatchOperations) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                cancelPendingGesture(resetLongPress = true)
+                suppressedBuiltInClickPart = null
+                val snapshot = interactionTracker.snapshot(pointerEvent)
+                when (snapshot.button) {
+                    NativePointerButton.Secondary -> {
+                        pendingContextSnapshot = snapshot
+                        pendingPressPosition = snapshot.position
+                        rootPointerPressed = true
+                        pressedPart = snapshot.part
+                    }
+                    NativePointerButton.Primary,
+                    NativePointerButton.Touch -> {
+                        pendingPrimarySnapshot = snapshot
+                        pendingPressPosition = snapshot.position
+                        primaryGestureActive = true
+                        rootPointerPressed = true
+                        pressedPart = snapshot.part
+                        if (
+                            partInteractions(snapshot.part)?.onLongPress != null ||
+                            currentInteractions.root?.onLongPress != null
+                        ) {
+                            longPressJob = interactionCoroutineScope.launch {
+                                delay(500L)
+                                if (primaryGestureActive && canDispatchOperations) {
+                                    longPressFired = true
+                                    dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                                }
+                            }
+                        }
+                    }
+                    else -> cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Move, pass = PointerEventPass.Final) { pointerEvent ->
+                val origin = pendingPressPosition ?: return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull()
+                if (
+                    shouldCancelNativePointerGesture(
+                        pressPosition = origin,
+                        currentPosition = change?.position,
+                        consumed = change?.isConsumed ?: true,
+                        touchSlop = touchSlop,
+                    )
+                ) {
+                    cancelPendingGesture(resetLongPress = true)
+                    suppressedBuiltInClickPart = null
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { pointerEvent ->
+                if (!canDispatchOperations || pointerEvent.changes.firstOrNull() == null) {
+                    cancelPendingGesture(resetLongPress = true)
+                    suppressedBuiltInClickPart = null
+                    return@nativeOnPointerEvent
+                }
+                longPressJob?.cancel()
+                longPressJob = null
+                val contextSnapshot = pendingContextSnapshot
+                val primarySnapshot = if (primaryGestureActive) pendingPrimarySnapshot else null
+                val suppressPrimaryClick = longPressFired
+                val builtInTarget = primarySnapshot?.part == NativeInputPartTarget.Clear ||
+                    primarySnapshot?.part == NativeInputPartTarget.PasswordToggle
+                if (suppressPrimaryClick && builtInTarget) {
+                    suppressedBuiltInClickPart = primarySnapshot?.part
+                }
+                pendingContextSnapshot = null
+                pendingPrimarySnapshot = null
+                pendingPressPosition = null
+                primaryGestureActive = false
+                rootPointerPressed = false
+                pressedPart = null
+                longPressFired = false
+
+                if (contextSnapshot != null) {
+                    val event = dispatchPartInteraction(contextSnapshot, NativeInteractionKind.ContextClick)
+                    val suppressDefault = event.isConsumed ||
+                        partInteractions(contextSnapshot.part).suppressesDefaultContextMenu() ||
+                        currentInteractions.root.suppressesDefaultContextMenu()
+                    if (suppressDefault) pointerEvent.changes.forEach { it.consume() }
+                } else if (
+                    primarySnapshot != null &&
+                    !suppressPrimaryClick &&
+                    !builtInTarget &&
+                    hasPrimaryInteractionCallbacks
+                ) {
+                    performPrimaryInteraction(primarySnapshot)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                cancelPendingGesture(resetLongPress = true)
+                suppressedBuiltInClickPart = null
+            }
+    } else {
+        Modifier
     }
 
     Box(
@@ -798,8 +1286,18 @@ fun NativeTextField(
                     else -> false
                 }
             }
-            .nativeOnPointerEvent(PointerEventType.Enter) { pointerHovered = true }
-            .nativeOnPointerEvent(PointerEventType.Exit) { pointerHovered = false }
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                if (!pointerHovered) {
+                    pointerHovered = true
+                    currentInteractions.root?.onHoverChange?.invoke(true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                if (pointerHovered) {
+                    pointerHovered = false
+                    currentInteractions.root?.onHoverChange?.invoke(false)
+                }
+            }
             .nativeOnPointerEvent(PointerEventType.Press) {
                 if (passivelyActivated && !inputActivated && !resolvedDisabled) {
                     wrapperFocusRequester.requestFocus()
@@ -827,6 +1325,8 @@ fun NativeTextField(
                     )
                 }
             }
+            .then(rootStyleModifier)
+            .then(rootCustomizationModifier)
             .then(
                 when {
                     !multiline -> Modifier.height(singleMinHeight)
@@ -860,7 +1360,12 @@ fun NativeTextField(
                     verticalAlignment = Alignment.Top,
                 ) {
                     prefixSlot?.let {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 2.dp)) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = prefixStyleModifier
+                                .inputPartTarget(NativeInputPartTarget.Prefix) { prefixHovered = it }
+                                .padding(top = 2.dp),
+                        ) {
                             it()
                         }
                     }
@@ -868,6 +1373,8 @@ fun NativeTextField(
                     Box(
                         modifier = Modifier
                             .weight(1f)
+                            .then(inputStyleModifier)
+                            .inputPartTarget(NativeInputPartTarget.Input) { inputHovered = it }
                             .clipToBounds(),
                         contentAlignment = Alignment.TopStart,
                     ) {
@@ -924,26 +1431,26 @@ fun NativeTextField(
 
                     if (resolvedClearable) {
                         ClearButton(
+                            modifier = clearStyleModifier
+                                .inputPartTarget(NativeInputPartTarget.Clear) { clearHovered = it },
                             tokens = inputTokens,
                             visible = showClear,
                             icon = slots.clearIcon,
                             placeholder = slots.clearIconPlaceholder,
-                            ) {
-                                syncingMultilineState = true
-                                multilineState.edit {
-                                    replace(0, length, "")
-                                    selection = TextRange.Zero
-                                }
-                                lastAcceptedMultilineText = ""
-                                onClear?.invoke()
-                                onValueChange("")
-                                formFieldState.triggerInput()
-                                formFieldState.triggerChange()
+                        ) {
+                            performBuiltInPartInteraction(NativeInputPartTarget.Clear) {
+                                performClear()
                             }
+                        }
                     }
 
                     slots.suffix?.let {
-                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(top = 2.dp)) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = suffixStyleModifier
+                                .inputPartTarget(NativeInputPartTarget.Suffix) { suffixHovered = it }
+                                .padding(top = 2.dp),
+                        ) {
                             it()
                         }
                     }
@@ -965,6 +1472,8 @@ fun NativeTextField(
                         style = countTextStyle,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
+                            .then(countStyleModifier)
+                            .inputPartTarget(NativeInputPartTarget.Count) { countHovered = it }
                             .padding(
                                 end = (if (canResizeTextarea) 8.dp else 0.dp) + if (hasTextareaOverflow) 3.dp else 0.dp,
                                 bottom = (verticalPadding - 5.dp).coerceAtLeast(0.dp),
@@ -976,7 +1485,7 @@ fun NativeTextField(
             BasicTextField(
                 value = fieldValue,
                 onValueChange = { nextFieldValue ->
-                    if (resolvedDisabled || readOnly) return@BasicTextField
+                    if (!canEdit) return@BasicTextField
 
                     val nextRawValue = nextFieldValue.text
                     val transformed = when (resolvedType) {
@@ -1051,13 +1560,20 @@ fun NativeTextField(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 prefixSlot?.let {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = prefixStyleModifier
+                                            .inputPartTarget(NativeInputPartTarget.Prefix) { prefixHovered = it },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
                                         it()
                                     }
                                 }
 
                                 Box(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .then(inputStyleModifier)
+                                        .inputPartTarget(NativeInputPartTarget.Input) { inputHovered = it },
                                     contentAlignment = textBoxAlignment,
                                 ) {
                                     if (fieldValue.text.isEmpty() && resolvedPlaceholder.isNotEmpty()) {
@@ -1075,22 +1591,26 @@ fun NativeTextField(
 
                                 if (resolvedClearable) {
                                     ClearButton(
+                                        modifier = clearStyleModifier
+                                            .inputPartTarget(NativeInputPartTarget.Clear) { clearHovered = it },
                                         tokens = inputTokens,
                                         visible = showClear,
                                         icon = slots.clearIcon,
                                         placeholder = slots.clearIconPlaceholder,
                                     ) {
-                                        fieldValue = TextFieldValue("")
-                                        onClear?.invoke()
-                                        onValueChange("")
-                                        formFieldState.triggerInput()
-                                        formFieldState.triggerChange()
+                                        performBuiltInPartInteraction(NativeInputPartTarget.Clear) {
+                                            performClear()
+                                        }
                                     }
                                 }
 
                                 if (!loadingBeforeSuffix) {
                                     slots.suffix?.let {
-                                        Box(contentAlignment = Alignment.Center) {
+                                        Box(
+                                            modifier = suffixStyleModifier
+                                                .inputPartTarget(NativeInputPartTarget.Suffix) { suffixHovered = it },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
                                             it()
                                         }
                                     }
@@ -1102,7 +1622,11 @@ fun NativeTextField(
 
                                 if (loadingBeforeSuffix) {
                                     slots.suffix?.let {
-                                        Box(contentAlignment = Alignment.Center) {
+                                        Box(
+                                            modifier = suffixStyleModifier
+                                                .inputPartTarget(NativeInputPartTarget.Suffix) { suffixHovered = it },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
                                             it()
                                         }
                                     }
@@ -1113,17 +1637,29 @@ fun NativeTextField(
                                         text = countText,
                                         color = palette.textMuted,
                                         fontSize = 12.sp,
+                                        modifier = countStyleModifier
+                                            .inputPartTarget(NativeInputPartTarget.Count) { countHovered = it },
                                     )
                                 }
 
-                                val passwordToggleOn = showPasswordOn ?: if (showPasswordToggle) NativePasswordShowOn.Click else null
-                                if (passwordToggleOn != null && resolvedType == NativeInputType.Password && !loadingActive) {
+                                if (hasPasswordToggle && passwordToggleOn != null) {
                                     PasswordToggleButton(
+                                        modifier = passwordToggleStyleModifier
+                                            .inputPartTarget(NativeInputPartTarget.PasswordToggle) {
+                                                passwordToggleHovered = it
+                                            },
+                                        enabled = canDispatchOperations,
                                         visible = passwordVisible,
                                         showOn = passwordToggleOn,
                                         visibleIcon = passwordVisibleIcon,
                                         invisibleIcon = passwordInvisibleIcon,
-                                        onToggle = { passwordVisible = !passwordVisible },
+                                        onClick = {
+                                            performBuiltInPartInteraction(NativeInputPartTarget.PasswordToggle) {
+                                                if (passwordToggleOn == NativePasswordShowOn.Click) {
+                                                    passwordVisible = !passwordVisible
+                                                }
+                                            }
+                                        },
                                         onPressChange = { pressed -> passwordVisible = pressed },
                                     )
                                 }
@@ -1205,6 +1741,8 @@ fun NativeTextArea(
     controller: NativeInputController? = null,
     passivelyActivated: Boolean = false,
     onKeyUp: ((Key) -> Boolean)? = null,
+    style: NativeInputStyle = NativeInputStyle(),
+    interactions: NativeInputInteractions = NativeInputInteractions(),
 ) {
     NativeTextField(
         value = value,
@@ -1245,6 +1783,8 @@ fun NativeTextArea(
         controller = controller,
         passivelyActivated = passivelyActivated,
         onKeyUp = onKeyUp,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -1738,29 +2278,34 @@ private fun TextareaResizeHandle(modifier: Modifier = Modifier, color: Color) {
 
 @Composable
 private fun ClearButton(
+    modifier: Modifier = Modifier,
     tokens: NativeInputTokens,
     visible: Boolean,
     icon: (@Composable () -> Unit)? = null,
     placeholder: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    NativeFieldClearButton(
-        tokens = tokens,
-        visible = visible,
-        icon = icon,
-        placeholder = placeholder,
-        onClick = onClick,
-    )
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        NativeFieldClearButton(
+            tokens = tokens,
+            visible = visible,
+            icon = icon,
+            placeholder = placeholder,
+            onClick = onClick,
+        )
+    }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun PasswordToggleButton(
+    modifier: Modifier = Modifier,
+    enabled: Boolean,
     visible: Boolean,
     showOn: NativePasswordShowOn,
     visibleIcon: (@Composable () -> Unit)?,
     invisibleIcon: (@Composable () -> Unit)?,
-    onToggle: () -> Unit,
+    onClick: () -> Unit,
     onPressChange: (Boolean) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -1771,23 +2316,28 @@ private fun PasswordToggleButton(
         hovered -> EyeHideHoverIcon
         else -> EyeHideIcon
     }
-    val actionModifier = when (showOn) {
+    val actionModifier = if (!enabled) {
+        Modifier
+    } else when (showOn) {
         NativePasswordShowOn.Click -> Modifier.clickable(
             interactionSource = interactionSource,
             indication = null,
-            onClick = onToggle,
+            onClick = onClick,
         )
         NativePasswordShowOn.MouseDown -> Modifier
             .nativeOnPointerEvent(PointerEventType.Press) { onPressChange(true) }
-            .nativeOnPointerEvent(PointerEventType.Release) { onPressChange(false) }
+            .nativeOnPointerEvent(PointerEventType.Release) {
+                onPressChange(false)
+                onClick()
+            }
             .nativeOnPointerEvent(PointerEventType.Exit) { onPressChange(false) }
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(16.dp)
             .then(actionModifier)
-            .pointerHoverIcon(PointerIcon.Hand),
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         val customIcon = if (visible) visibleIcon else invisibleIcon

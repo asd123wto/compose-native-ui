@@ -489,6 +489,8 @@ fun CheckboxPageAdvanced(
             checkboxApiRow(locale, "checkbox", "size", "size", "NativeSize?", "null", "继承 Group、FormItem 或全局默认，最终 Medium。"),
             checkboxApiRow(locale, "checkbox", "value", "value", "Any?", "null", "在 CheckboxGroup 中作为选项身份。"),
             checkboxApiRow(locale, "checkbox", "controller", "controller", "NativeCheckboxController?", "null", "focus/blur controller；一个 controller 绑定一个活动项。"),
+            checkboxApiRow(locale, "checkbox", "style", "style", "NativeCheckboxStyle", "NativeCheckboxStyle()", "v4 单实例样式，覆盖 root/box/mark/label。"),
+            checkboxApiRow(locale, "checkbox", "interactions", "interactions", "NativeCheckboxInteractions", "NativeCheckboxInteractions()", "为公开 part 绑定跨平台语义事件。"),
             checkboxApiRow(locale, "checkbox", "content", "content", "@Composable (() -> Unit)?", "null", "默认内容 slot，优先于 label。"),
         ),
         eventRows = listOf(
@@ -523,6 +525,8 @@ fun CheckboxPageAdvanced(
             checkboxApiRow(locale, "types", "blur", "NativeCheckboxController.blur()", "() -> Unit", "-", "移除当前复选框焦点。"),
             checkboxApiRow(locale, "types", "actionType", "NativeCheckboxGroupMeta.actionType", "Check / Uncheck", "-", "本次组操作类型。"),
             checkboxApiRow(locale, "types", "metaValue", "NativeCheckboxGroupMeta.value", "Any", "-", "本次变更的选项值。"),
+            checkboxApiRow(locale, "types", "parts", "NativeCheckboxPart", "enum", "-", "稳定 anatomy：Root / Box / Mark / Label。"),
+            checkboxApiRow(locale, "types", "partState", "NativeCheckboxPartState", "data class", "-", "提供 checked、indeterminate 与通用交互状态。"),
         ),
     )
 
@@ -540,6 +544,7 @@ fun CheckboxPageAdvanced(
             checkboxUsageRow(locale, "touch"),
             checkboxUsageRow(locale, "rtl"),
             checkboxUsageRow(locale, "platform"),
+            checkboxUsageRow(locale, "customization"),
             checkboxUsageRow(locale, "performance"),
         ),
     )
@@ -582,6 +587,7 @@ private fun checkboxUsageFallback(key: String): String = when (key) {
     "touch" -> "Android 和触屏 Web 不收集 hover 或安装 pointer cursor，保留 pressed 动画和整行点击区域。"
     "rtl" -> "Compose Row 自动镜像 checkbox 与 label 顺序；check mark 几何本身无需镜像。"
     "platform" -> "三端共享状态、键盘和三态 semantics；Desktop/鼠标 Web 有 hover，Android/触屏 Web 仅 pressed。"
+    "customization" -> "切换先执行，再按命中 part -> root 派发；consume 不撤销切换。disabled 不派发操作事件，焦点回调仅 root。"
     "performance" -> "Group 用 Set 做成员判断；大组选项放进 LazyColumn 并使用稳定 key，避免一次组合全部项。"
     else -> key
 }

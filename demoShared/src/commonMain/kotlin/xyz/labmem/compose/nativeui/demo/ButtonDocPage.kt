@@ -621,6 +621,29 @@ fun ButtonPageAdvanced() {
             DocApiRow("tone / level", "NativeButtonTone / NativeButtonLevel", "Default / Solid", "旧版兼容参数（建议新代码优先使用 type + secondary/tertiary/quaternary 等）"),
             DocApiRow("leading / trailing", "@Composable (() -> Unit)?", "null", "旧版前后插槽兼容"),
             DocApiRow("enabled", "Boolean", "true", "旧版兼容开关，最终状态为 enabled && !disabled"),
+            DocApiRow("style", "NativeButtonStyle", "NativeButtonStyle()", "为 root、label、icon 提供读取 NativePartState 的单实例样式。", descriptionKey = "demo.customization.api.button.style"),
+            DocApiRow("interactions", "NativeButtonInteractions", "NativeButtonInteractions()", "为 root、label、icon 绑定操作与 hover 事件；focus callback 当前仅 root。", descriptionKey = "demo.customization.api.button.interactions"),
+        ),
+        eventRows = listOf(
+            DocApiRow("onClick / part events", "() -> Unit / NativePointerEvent", "-", "主 onClick 先执行，再按命中 part -> root 派发；consume 只阻止继续到 root。", descriptionKey = "demo.customization.api.button.dispatch"),
+            DocApiRow("disabled / loading", "Boolean", "false", "disabled 不派发操作事件且没有活动 hover/focus；loading 保留 hover/focus 但阻止操作事件。", descriptionKey = "demo.customization.api.button.disabledLoading"),
+            DocApiRow("focus", "(Boolean) -> Unit", "null", "onFocusChange 当前只在 root 派发；label/icon 可读取镜像的 focused 样式状态。", descriptionKey = "demo.customization.api.button.focus"),
+            DocApiRow("context action", "platform semantic", "KeepDefault", "Desktop/鼠标 Web 在次键释放时触发；Android/触屏使用独立长按。Compose Web 的 KeepDefault 无法恢复浏览器菜单。", descriptionKey = "demo.customization.api.button.platform"),
+        ),
+    )
+
+    DocApiSection(
+        title = "NativeButtonBehavior API",
+        titleKey = "demo.customization.api.button.behaviorTitle",
+        rows = listOf(
+            DocApiRow("modifier", "Modifier", "Modifier", "headless 按钮的布局、绘制和语义宿主。", descriptionKey = "demo.customization.api.button.behaviorModifier"),
+            DocApiRow("enabled / loading", "Boolean", "true / false", "共同决定是否允许操作事件。", descriptionKey = "demo.customization.api.button.behaviorEnabled"),
+            DocApiRow("focusable / keyboard", "Boolean", "true", "控制焦点与 Enter/Space 键盘触发。", descriptionKey = "demo.customization.api.button.behaviorKeyboard"),
+            DocApiRow("interactions", "NativeInteractions", "NativeInteractions()", "绑定 primitive root 的跨平台语义事件。", descriptionKey = "demo.customization.api.button.behaviorInteractions"),
+            DocApiRow("content", "BoxScope.(NativePartState) -> Unit", "-", "完全由调用方绘制，读取当前 hover、pressed、focused 等状态。", descriptionKey = "demo.customization.api.button.behaviorContent"),
+        ),
+        eventRows = listOf(
+            DocApiRow("onClick", "() -> Unit", "-", "主点击先调用 onClick，再派发 interactions.onClick；右键/长按不会调用它。", descriptionKey = "demo.customization.api.button.behaviorClick"),
         ),
     )
 

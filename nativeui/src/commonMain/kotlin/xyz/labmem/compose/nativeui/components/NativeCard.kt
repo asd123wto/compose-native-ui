@@ -11,24 +11,36 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.NativeCardSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativeui.theme.nativeThemeColorAnimationSpec
 
@@ -58,6 +70,46 @@ data class NativeCardSegmented(
     }
 }
 
+/** Per-instance visual overrides for the Card's stable public parts. */
+@Immutable
+data class NativeCardStyle(
+    val root: NativePartStyle? = null,
+    val header: NativePartStyle? = null,
+    val content: NativePartStyle? = null,
+    val footer: NativePartStyle? = null,
+    val action: NativePartStyle? = null,
+)
+
+/**
+ * Semantic handlers for the Card's public parts.
+ *
+ * Only [root] can own focus in P1. Child parts receive pointer interactions
+ * without becoming independent keyboard focus targets.
+ */
+@Immutable
+data class NativeCardInteractions(
+    val root: NativeInteractions? = null,
+    val header: NativeInteractions? = null,
+    val content: NativeInteractions? = null,
+    val footer: NativeInteractions? = null,
+    val action: NativeInteractions? = null,
+)
+
+/** State and resolved visual modifier supplied to a custom Card header. */
+@Stable
+class NativeCardHeaderScope internal constructor(
+    val state: NativePartState,
+    val modifier: Modifier,
+)
+
+private enum class NativeCardPartTarget {
+    Root,
+    Header,
+    Content,
+    Footer,
+    Action,
+}
+
 @Composable
 fun NativeCard(
     modifier: Modifier = Modifier,
@@ -78,6 +130,9 @@ fun NativeCard(
     footer: (@Composable BoxScope.() -> Unit)? = null,
     action: (@Composable BoxScope.() -> Unit)? = null,
     targeted: Boolean = false,
+    headerScoped: (@Composable NativeCardHeaderScope.() -> Unit)? = null,
+    style: NativeCardStyle = NativeCardStyle(),
+    interactions: NativeCardInteractions = NativeCardInteractions(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -90,6 +145,73 @@ fun NativeCard(
     val shape = RoundedCornerShape(metrics.radiusMedium)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    var focused by remember { mutableStateOf(false) }
+    var keyPressed by remember { mutableStateOf(false) }
+    var rootPointerPressed by remember { mutableStateOf(false) }
+    var pressedPart by remember { mutableStateOf<NativeCardPartTarget?>(null) }
+    var headerHovered by remember { mutableStateOf(false) }
+    var contentHovered by remember { mutableStateOf(false) }
+    var footerHovered by remember { mutableStateOf(false) }
+    var actionHovered by remember { mutableStateOf(false) }
+    val interactionTracker = remember { NativePartInteractionTracker(NativeCardPartTarget.Root) }
+    val coroutineScope = rememberCoroutineScope()
+    var longPressJob by remember { mutableStateOf<Job?>(null) }
+    var longPressFired by remember { mutableStateOf(false) }
+    var pendingPressPosition by remember { mutableStateOf<Offset?>(null) }
+    var primaryGestureActive by remember { mutableStateOf(false) }
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+
+    fun partInteractions(part: NativeCardPartTarget): NativeInteractions? {
+        return when (part) {
+            NativeCardPartTarget.Root -> currentInteractions.root
+            NativeCardPartTarget.Header -> currentInteractions.header
+            NativeCardPartTarget.Content -> currentInteractions.content
+            NativeCardPartTarget.Footer -> currentInteractions.footer
+            NativeCardPartTarget.Action -> currentInteractions.action
+        }
+    }
+
+    fun dispatchPartInteraction(
+        snapshot: NativePartPointerSnapshot<NativeCardPartTarget>,
+        kind: NativeInteractionKind,
+    ): NativePointerEvent {
+        val event = snapshot.toEvent()
+        dispatchNativeInteraction(
+            part = partInteractions(snapshot.part),
+            root = currentInteractions.root,
+            kind = kind,
+            event = event,
+        )
+        return event
+    }
+
+    fun cancelPendingGesture(resetLongPress: Boolean) {
+        longPressJob?.cancel()
+        longPressJob = null
+        interactionTracker.cancelPending()
+        pendingPressPosition = null
+        primaryGestureActive = false
+        rootPointerPressed = false
+        pressedPart = null
+        if (resetLongPress) longPressFired = false
+    }
+
+    fun performPrimaryClick(snapshot: NativePartPointerSnapshot<NativeCardPartTarget>) {
+        dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
+        if (interactionTracker.isDoubleClick(snapshot)) {
+            dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+        }
+    }
+
+    fun performRootKeyboardClick() {
+        cancelPendingGesture(resetLongPress = true)
+        performPrimaryClick(interactionTracker.takePrimaryOrKeyboard())
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { cancelPendingGesture(resetLongPress = true) }
+    }
     val backgroundColor by animateColorAsState(
         targetValue = if (embedded) tokens.colorEmbedded else tokens.color,
         animationSpec = nativeThemeColorAnimationSpec(motion.durationMid, NativeCardEasing),
@@ -110,16 +232,261 @@ fun NativeCard(
         label = "nativeCardShadow",
     )
     val padding = nativeCardPadding(resolvedSize)
-    val hasHeader = title != null || header != null || headerExtra != null || closable
+    val hasHeader = title != null || header != null || headerScoped != null || headerExtra != null || closable
+    val partInteractionValues = listOf(
+        interactions.root,
+        interactions.header,
+        interactions.content,
+        interactions.footer,
+        interactions.action,
+    )
+    val hasPrimaryInteractionCallbacks = partInteractionValues.any {
+        it?.onClick != null || it?.onDoubleClick != null
+    }
+    val rootHasClickSemantics = interactions.root?.onClick != null
+    val rootFocusable = rootHasClickSemantics || interactions.root?.onFocusChange != null
+    val hasCustomization = style != NativeCardStyle() ||
+        interactions != NativeCardInteractions() ||
+        headerScoped != null
+    val activePartTargets = buildSet {
+        if (hasHeader && (style.header != null || interactions.header != null || headerScoped != null)) {
+            add(NativeCardPartTarget.Header)
+        }
+        if (style.content != null || interactions.content != null) {
+            add(NativeCardPartTarget.Content)
+        }
+        if (footer != null && (style.footer != null || interactions.footer != null)) {
+            add(NativeCardPartTarget.Footer)
+        }
+        if (action != null && (style.action != null || interactions.action != null)) {
+            add(NativeCardPartTarget.Action)
+        }
+    }
+    val interactionGestureSignature = partInteractionValues.flatMap { value ->
+        listOf(
+            value?.onClick != null,
+            value?.onDoubleClick != null,
+            value?.onContextClick != null,
+            value?.onLongPress != null,
+        )
+    } + rootFocusable
+    SideEffect {
+        interactionTracker.retainParts(activePartTargets)
+    }
+    LaunchedEffect(hasCustomization, activePartTargets, interactionGestureSignature) {
+        cancelPendingGesture(resetLongPress = true)
+        if (NativeCardPartTarget.Header !in activePartTargets) headerHovered = false
+        if (NativeCardPartTarget.Content !in activePartTargets) contentHovered = false
+        if (NativeCardPartTarget.Footer !in activePartTargets) footerHovered = false
+        if (NativeCardPartTarget.Action !in activePartTargets) actionHovered = false
+        if (!rootFocusable) {
+            focused = false
+            keyPressed = false
+        }
+    }
+    val rootPartState = NativePartState(
+        hovered = hovered,
+        pressed = rootPointerPressed || keyPressed,
+        focused = focused,
+    )
+    val headerPartState = rootPartState.copy(
+        hovered = headerHovered,
+        pressed = pressedPart == NativeCardPartTarget.Header,
+        focused = false,
+    )
+    val contentPartState = rootPartState.copy(
+        hovered = contentHovered,
+        pressed = pressedPart == NativeCardPartTarget.Content,
+        focused = false,
+    )
+    val footerPartState = rootPartState.copy(
+        hovered = footerHovered,
+        pressed = pressedPart == NativeCardPartTarget.Footer,
+        focused = false,
+    )
+    val actionPartState = rootPartState.copy(
+        hovered = actionHovered,
+        pressed = pressedPart == NativeCardPartTarget.Action,
+        focused = false,
+    )
+    val rootStyleModifier = style.root?.resolve(rootPartState) ?: Modifier
+    val headerStyleModifier = style.header?.resolve(headerPartState) ?: Modifier
+    val contentStyleModifier = style.content?.resolve(contentPartState) ?: Modifier
+    val footerStyleModifier = style.footer?.resolve(footerPartState) ?: Modifier
+    val actionStyleModifier = style.action?.resolve(actionPartState) ?: Modifier
+
+    fun Modifier.cardPartTarget(
+        part: NativeCardPartTarget,
+        onHoverChange: (Boolean) -> Unit,
+    ): Modifier {
+        if (part !in activePartTargets) return this
+        return Modifier
+            .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                onHoverChange(true)
+                partInteractions(part)?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                onHoverChange(false)
+                partInteractions(part)?.onHoverChange?.invoke(false)
+            }
+            .then(this)
+    }
+
+    var rootHoverInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(hovered) {
+        if (rootHoverInitialized) {
+            currentInteractions.root?.onHoverChange?.invoke(hovered)
+        } else {
+            rootHoverInitialized = true
+        }
+    }
+    val rootCustomizationModifier = if (hasCustomization) {
+        Modifier
+            .then(
+                if (rootFocusable) {
+                    Modifier
+                        .onFocusChanged { state ->
+                            if (focused != state.isFocused) {
+                                focused = state.isFocused
+                                currentInteractions.root?.onFocusChange?.invoke(state.isFocused)
+                            }
+                            if (!state.isFocused) keyPressed = false
+                        }
+                        .onPreviewKeyEvent { event ->
+                            if (!rootHasClickSemantics) return@onPreviewKeyEvent false
+                            val trigger = event.key == Key.Enter ||
+                                event.key == Key.NumPadEnter ||
+                                event.key == Key.Spacebar
+                            if (!trigger) return@onPreviewKeyEvent false
+                            when (event.type) {
+                                KeyEventType.KeyDown -> {
+                                    keyPressed = true
+                                    true
+                                }
+                                KeyEventType.KeyUp -> {
+                                    val shouldClick = keyPressed
+                                    keyPressed = false
+                                    if (shouldClick) performRootKeyboardClick()
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                        .then(
+                            if (rootHasClickSemantics) {
+                                Modifier.semantics {
+                                    role = Role.Button
+                                    onClick {
+                                        performRootKeyboardClick()
+                                        true
+                                    }
+                                }
+                            } else {
+                                Modifier
+                            },
+                        )
+                        .focusable()
+                } else {
+                    Modifier
+                }
+            )
+            .onGloballyPositioned(interactionTracker::updateRootCoordinates)
+            .nativeOnPointerEvent(PointerEventType.Press, pass = PointerEventPass.Final) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                cancelPendingGesture(resetLongPress = true)
+                val snapshot = interactionTracker.snapshot(pointerEvent)
+                when (snapshot.button) {
+                    NativePointerButton.Secondary -> {
+                        interactionTracker.rememberContext(snapshot)
+                        pendingPressPosition = snapshot.position
+                        rootPointerPressed = true
+                        pressedPart = snapshot.part
+                    }
+                    NativePointerButton.Primary,
+                    NativePointerButton.Touch -> {
+                        interactionTracker.rememberPrimary(snapshot)
+                        pendingPressPosition = snapshot.position
+                        primaryGestureActive = true
+                        rootPointerPressed = true
+                        pressedPart = snapshot.part
+                        longPressFired = false
+                        if (
+                            partInteractions(snapshot.part)?.onLongPress != null ||
+                            currentInteractions.root?.onLongPress != null
+                        ) {
+                            longPressJob = coroutineScope.launch {
+                                delay(500L)
+                                if (primaryGestureActive) {
+                                    longPressFired = true
+                                    dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                                }
+                            }
+                        }
+                    }
+                    else -> cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Move, pass = PointerEventPass.Final) { pointerEvent ->
+                val origin = pendingPressPosition ?: return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull()
+                if (shouldCancelNativePointerGesture(origin, change?.position, change?.isConsumed ?: true, touchSlop)) {
+                    cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                longPressJob?.cancel()
+                longPressJob = null
+                val contextSnapshot = interactionTracker.takeContext()
+                val primarySnapshot = if (primaryGestureActive) {
+                    interactionTracker.takePrimaryOrKeyboard()
+                } else {
+                    null
+                }
+                val suppressPrimaryClick = longPressFired
+                interactionTracker.cancelPending()
+                pendingPressPosition = null
+                primaryGestureActive = false
+                rootPointerPressed = false
+                pressedPart = null
+                longPressFired = false
+
+                if (contextSnapshot != null) {
+                    val event = dispatchPartInteraction(contextSnapshot, NativeInteractionKind.ContextClick)
+                    val suppressDefault = event.isConsumed ||
+                        partInteractions(contextSnapshot.part).suppressesDefaultContextMenu() ||
+                        currentInteractions.root.suppressesDefaultContextMenu()
+                    if (suppressDefault) pointerEvent.changes.forEach { it.consume() }
+                } else if (primarySnapshot != null && !suppressPrimaryClick && hasPrimaryInteractionCallbacks) {
+                    performPrimaryClick(primarySnapshot)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                cancelPendingGesture(resetLongPress = true)
+            }
+    } else {
+        Modifier
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .hoverable(interactionSource = interactionSource, enabled = hoverable)
+            .hoverable(interactionSource = interactionSource, enabled = hoverable || hasCustomization)
             .shadow(elevation = elevation, shape = shape, ambientColor = tokens.boxShadow, spotColor = tokens.boxShadow)
             .background(backgroundColor, shape)
             .border(1.dp, borderColor, shape)
-            .clip(shape),
+            .then(rootStyleModifier)
+            .clip(shape)
+            .then(rootCustomizationModifier),
     ) {
         if (cover != null) {
             Box(
@@ -141,7 +508,9 @@ fun NativeCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (headerScoped == null) headerStyleModifier else Modifier)
                     .then(headerModifier)
+                    .cardPartTarget(NativeCardPartTarget.Header) { headerHovered = it }
                     .padding(
                         start = padding.left,
                         top = padding.top,
@@ -152,7 +521,13 @@ fun NativeCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    if (header != null) {
+                    if (headerScoped != null) {
+                        val headerScope = NativeCardHeaderScope(
+                            state = headerPartState,
+                            modifier = headerStyleModifier,
+                        )
+                        headerScoped.invoke(headerScope)
+                    } else if (header != null) {
                         header()
                     } else if (title != null) {
                         Text(
@@ -178,6 +553,7 @@ fun NativeCard(
         }
 
         NativeCardContent(
+            modifier = contentStyleModifier.cardPartTarget(NativeCardPartTarget.Content) { contentHovered = it },
             textColor = tokens.textColor,
             hasHeader = hasHeader,
             segmented = segmented.content,
@@ -190,6 +566,7 @@ fun NativeCard(
 
         if (footer != null) {
             NativeCardArea(
+                modifier = footerStyleModifier.cardPartTarget(NativeCardPartTarget.Footer) { footerHovered = it },
                 segmented = segmented.footer,
                 padding = padding,
                 borderColor = tokens.borderColor,
@@ -203,6 +580,7 @@ fun NativeCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .cardPartTarget(NativeCardPartTarget.Action) { actionHovered = it }
                     .then(
                         if (segmented.action) {
                             Modifier.border(top = 1.dp, color = tokens.borderColor)
@@ -211,6 +589,7 @@ fun NativeCard(
                         },
                     )
                     .background(tokens.actionColor)
+                    .then(actionStyleModifier)
                     .padding(start = padding.left, end = padding.left, top = padding.bottom, bottom = padding.bottom),
                 content = action,
             )
@@ -220,6 +599,7 @@ fun NativeCard(
 
 @Composable
 private fun NativeCardContent(
+    modifier: Modifier = Modifier,
     textColor: Color,
     hasHeader: Boolean,
     segmented: NativeCardSegment,
@@ -233,7 +613,7 @@ private fun NativeCardContent(
         segmented == NativeCardSegment.None && hasHeader -> 0.dp
         else -> padding.bottom
     }
-    val areaModifier = Modifier
+    val areaModifier = modifier
         .fillMaxWidth()
         .then(if (contentScrollable) Modifier.height(contentHeight ?: 220.dp) else Modifier)
         .then(
@@ -301,6 +681,7 @@ private fun NativeCardContentColumn(
 
 @Composable
 private fun NativeCardArea(
+    modifier: Modifier = Modifier,
     segmented: NativeCardSegment,
     padding: NativeCardPadding,
     borderColor: Color,
@@ -314,7 +695,7 @@ private fun NativeCardArea(
         Modifier
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(
                 if (segmented != NativeCardSegment.None && hasPrevious) {

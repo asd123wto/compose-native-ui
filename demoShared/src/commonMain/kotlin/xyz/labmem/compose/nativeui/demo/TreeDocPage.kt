@@ -1,20 +1,9 @@
 package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -25,28 +14,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeButtonLevel
-import xyz.labmem.compose.nativeui.components.NativeDropdown
-import xyz.labmem.compose.nativeui.components.NativeDropdownNode
-import xyz.labmem.compose.nativeui.components.NativeDropdownOption
-import xyz.labmem.compose.nativeui.components.NativeDropdownPlacement
-import xyz.labmem.compose.nativeui.components.NativeDropdownTrigger
-import xyz.labmem.compose.nativeui.components.NativeIcon
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeSwitch
-import xyz.labmem.compose.nativeui.components.NativeTextField
-import xyz.labmem.compose.nativeui.components.NativeTree
-import xyz.labmem.compose.nativeui.components.NativeTreeCheckStrategy
-import xyz.labmem.compose.nativeui.components.NativeTreeCheckboxPlacement
-import xyz.labmem.compose.nativeui.components.NativeTreeClickBehavior
-import xyz.labmem.compose.nativeui.components.NativeTreeDropEvent
-import xyz.labmem.compose.nativeui.components.NativeTreeNodeProps
-import xyz.labmem.compose.nativeui.components.NativeTreeOption
-import xyz.labmem.compose.nativeui.components.NativeTreeScrollPosition
-import xyz.labmem.compose.nativeui.components.nativeTreeOptionsFromMaps
-import xyz.labmem.compose.nativeui.components.rememberNativeTreeController
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeDropPosition
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -382,6 +350,20 @@ fun TreePageAdvanced(
             DocApiRow("nodeProps", "(NativeTreeOption) -> NativeTreeNodeProps", "null", "节点点击、双击、右键事件。"),
             DocApiRow("overrideDefaultNodeClickBehavior", "(NativeTreeOption) -> NativeTreeClickBehavior", "null", "覆盖默认节点点击行为。"),
             DocApiRow(
+                "style",
+                "NativeTreeStyle",
+                "NativeTreeStyle()",
+                "v4 单实例样式；支持 root/node/switcher/checkbox/prefix/label/suffix/dropIndicator/empty。",
+                descriptionKey = "demo.customization.api.tree.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeTreeInteractions",
+                "NativeTreeInteractions()",
+                "为公开 part 绑定语义事件；重复节点通过 nodeKey + level 提供稳定身份。",
+                descriptionKey = "demo.customization.api.tree.interactions",
+            ),
+            DocApiRow(
                 "controller",
                 "NativeTreeController?",
                 "null",
@@ -397,6 +379,13 @@ fun TreePageAdvanced(
             DocApiRow("onUpdateSelectedKeys", "(List<Any>, List<NativeTreeOption?>, NativeTreeSelectMeta) -> Unit", "null", "选中状态变化回调。"),
             DocApiRow("onDragStart / onDragEnter / onDragOver / onDragLeave / onDragEnd", "(NativeTreeOption) -> Unit", "null", "拖拽阶段事件。"),
             DocApiRow("onDrop", "(NativeTreeDropEvent) -> Unit", "null", "拖拽落点回调。"),
+            DocApiRow(
+                "v4 事件顺序",
+                "built-in -> nodeProps -> part -> root",
+                "-",
+                "选择、勾选或展开和兼容 nodeProps 先执行；consume 只停止 part 到 root，拖拽释放不派发误点击。",
+                descriptionKey = "demo.customization.api.tree.dispatch",
+            ),
         ),
     )
 
@@ -412,6 +401,13 @@ fun TreePageAdvanced(
             DocApiRow("NativeTreeOption.prefix / suffix", "@Composable (() -> Unit)?", "null", "节点前缀 / 后缀 slot。"),
             DocApiRow("nativeTreeOptionsFromMaps", "List<Map<String, Any?>> -> List<NativeTreeOption>", "-", "把自定义字段名的数据转换为 NativeTreeOption，支持 key、label、children、disabled、checkboxDisabled、isLeaf 字段映射。"),
             DocApiRow("NativeTreeRenderState", "option / checked / selected", "-", "renderLabel、renderPrefix、renderSuffix 的渲染状态。"),
+            DocApiRow(
+                "NativeTreePartScope / NativeTreePartState",
+                "part / nodeKey / level / state",
+                "-",
+                "Tree anatomy 与节点状态；额外提供 checked、indeterminate、highlighted、pending、isLeaf、checkboxDisabled、dragging、dropPosition。",
+                descriptionKey = "demo.customization.api.tree.state",
+            ),
             DocApiRow("NativeTreeSpinProps", "strokeWidth / color / scale", "2.dp / null / 1f", "异步加载中图标的线宽、颜色和缩放。"),
             DocApiRow("NativeTreeWatchProp", "DefaultCheckedKeys / DefaultSelectedKeys / DefaultExpandedKeys", "-", "指定非受控默认值变化时需要同步的字段。"),
             DocApiRow("NativeDropInfo.phase", "NativeDropPhase", "Drag / Drop", "拖拽悬浮和最终放下会分别进行 allowDrop 校验。"),

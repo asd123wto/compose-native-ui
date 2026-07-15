@@ -9,25 +9,39 @@ import java.util.concurrent.TimeUnit
 
 private var nativeSystemNotificationTrayIcon: TrayIcon? = null
 
+internal enum class NativeDesktopNotificationBackend {
+    NotifySend,
+    AppleScript,
+    TrayIcon,
+}
+
 @Synchronized
 internal actual fun nativeNotifySystemNotification(
     title: String,
     content: String,
     type: NativeSystemNotificationType,
 ): Boolean {
-    return nativeNotifyWithDesktopService(title, content, type) ||
-        nativeNotifyWithTrayIcon(title, content, type)
+    return nativeDesktopNotificationBackends(System.getProperty("os.name").orEmpty()).any { backend ->
+        when (backend) {
+            NativeDesktopNotificationBackend.NotifySend -> nativeNotifyWithNotifySend(title, content, type)
+            NativeDesktopNotificationBackend.AppleScript -> nativeNotifyWithAppleScript(title, content)
+            NativeDesktopNotificationBackend.TrayIcon -> nativeNotifyWithTrayIcon(title, content, type)
+        }
+    }
 }
 
-private fun nativeNotifyWithDesktopService(
-    title: String,
-    content: String,
-    type: NativeSystemNotificationType,
-): Boolean {
+internal fun nativeDesktopNotificationBackends(osName: String): List<NativeDesktopNotificationBackend> {
+    val normalized = osName.lowercase()
     return when {
-        nativeSystemNotificationIsLinuxHost() -> nativeNotifyWithNotifySend(title, content, type)
-        nativeSystemNotificationIsMacHost() -> nativeNotifyWithAppleScript(title, content)
-        else -> false
+        "linux" in normalized -> listOf(
+            NativeDesktopNotificationBackend.NotifySend,
+            NativeDesktopNotificationBackend.TrayIcon,
+        )
+        "mac" in normalized || "darwin" in normalized -> listOf(
+            NativeDesktopNotificationBackend.AppleScript,
+            NativeDesktopNotificationBackend.TrayIcon,
+        )
+        else -> listOf(NativeDesktopNotificationBackend.TrayIcon)
     }
 }
 
@@ -149,12 +163,4 @@ private fun NativeSystemNotificationType.toNotifySendIcon(): String {
         NativeSystemNotificationType.Warning -> "dialog-warning"
         NativeSystemNotificationType.Error -> "dialog-error"
     }
-}
-
-private fun nativeSystemNotificationIsLinuxHost(): Boolean {
-    return System.getProperty("os.name").contains("linux", ignoreCase = true)
-}
-
-private fun nativeSystemNotificationIsMacHost(): Boolean {
-    return System.getProperty("os.name").contains("mac", ignoreCase = true)
 }

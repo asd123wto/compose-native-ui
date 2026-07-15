@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +42,105 @@ import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 private val NativeCheckboxEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+
+/** Stable public anatomy exposed by [NativeCheckbox]. */
+enum class NativeCheckboxPart {
+    Root,
+    Box,
+    Mark,
+    Label,
+}
+
+/** Checkbox-specific part state. */
+@Stable
+data class NativeCheckboxPartState(
+    val part: NativeCheckboxPart,
+    val state: NativePartState,
+    val checked: Boolean,
+    val indeterminate: Boolean,
+) {
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+}
+
+/** Resolves a Checkbox part modifier from the current state. */
+@Stable
+fun interface NativeCheckboxPartStyle {
+    @Composable
+    fun resolve(state: NativeCheckboxPartState): Modifier
+}
+
+/** Per-instance visual overrides for Checkbox's public anatomy. */
+@Immutable
+data class NativeCheckboxStyle(
+    val root: NativeCheckboxPartStyle? = null,
+    val box: NativeCheckboxPartStyle? = null,
+    val mark: NativeCheckboxPartStyle? = null,
+    val label: NativeCheckboxPartStyle? = null,
+)
+
+/** Semantic handlers for Checkbox's public anatomy. */
+@Immutable
+data class NativeCheckboxInteractions(
+    val root: NativeInteractions? = null,
+    val box: NativeInteractions? = null,
+    val mark: NativeInteractions? = null,
+    val label: NativeInteractions? = null,
+)
+
+internal fun NativeCheckboxStyle.resolve(part: NativeCheckboxPart): NativeCheckboxPartStyle? = when (part) {
+    NativeCheckboxPart.Root -> root
+    NativeCheckboxPart.Box -> box
+    NativeCheckboxPart.Mark -> mark
+    NativeCheckboxPart.Label -> label
+}
+
+internal fun NativeCheckboxInteractions.resolve(part: NativeCheckboxPart): NativeInteractions? = when (part) {
+    NativeCheckboxPart.Root -> root
+    NativeCheckboxPart.Box -> box
+    NativeCheckboxPart.Mark -> mark
+    NativeCheckboxPart.Label -> label
+}
+
+internal fun nativeCheckboxPartState(
+    part: NativeCheckboxPart,
+    disabled: Boolean,
+    hovered: Boolean,
+    pressed: Boolean,
+    focused: Boolean,
+    checked: Boolean,
+    indeterminate: Boolean,
+): NativeCheckboxPartState = NativeCheckboxPartState(
+    part = part,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = checked || indeterminate,
+    ),
+    checked = checked,
+    indeterminate = indeterminate,
+)
+
+internal fun dispatchNativeCheckboxOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    dispatchNativeInteraction(part, root, kind, event)
+    return true
+}
 
 private data class NativeCheckboxSpec(
     val boxSize: Dp,
@@ -264,6 +365,8 @@ fun NativeCheckbox(
     onUpdateChecked: ((Any) -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     controller: NativeCheckboxController? = null,
+    style: NativeCheckboxStyle = NativeCheckboxStyle(),
+    interactions: NativeCheckboxInteractions = NativeCheckboxInteractions(),
     content: (@Composable () -> Unit)? = null,
 ) {
     val motion = NativeThemeDefaults.motion
@@ -276,10 +379,18 @@ fun NativeCheckbox(
         defaultSize = checkboxDefaults?.size ?: NativeSize.Medium,
     )
     val interactionSource = remember { MutableInteractionSource() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     val hovered = if (supportsMouseHover) interactionSource.collectIsHoveredAsState().value else false
     val pressed by interactionSource.collectIsPressedAsState()
     var focused by remember { mutableStateOf(false) }
+    var boxHovered by remember { mutableStateOf(false) }
+    var markHovered by remember { mutableStateOf(false) }
+    var labelHovered by remember { mutableStateOf(false) }
+    val customizationDispatcher = remember {
+        NativePartInteractionDispatcher(NativeCheckboxPart.Root)
+    }
     val focusRequester = remember { FocusRequester() }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
 
@@ -301,6 +412,39 @@ fun NativeCheckbox(
     val limitedByGroup = inGroup && !groupState.canToggle(checkedState)
     val effectiveDisabled = (disabled ?: groupState?.disabled ?: formFieldState.disabled) || limitedByGroup
     val interactive = !effectiveDisabled
+    val hasCustomization = style != NativeCheckboxStyle() || interactions != NativeCheckboxInteractions()
+    customizationDispatcher.enabled = interactive
+    customizationDispatcher.resolveInteractions = interactions::resolve
+    val pressedPart = customizationDispatcher.pressedPart
+
+    fun partState(part: NativeCheckboxPart, partHovered: Boolean): NativeCheckboxPartState {
+        return nativeCheckboxPartState(
+            part = part,
+            disabled = effectiveDisabled,
+            hovered = partHovered,
+            pressed = if (part == NativeCheckboxPart.Root) pressed else pressedPart == part,
+            focused = focused,
+            checked = checkedState,
+            indeterminate = indeterminate,
+        )
+    }
+
+    @Composable
+    fun Modifier.checkboxPart(
+        part: NativeCheckboxPart,
+        hovered: Boolean,
+        onHoverChange: (Boolean) -> Unit,
+    ): Modifier {
+        val styleModifier = style.resolve(part)?.resolve(partState(part, hovered)) ?: Modifier
+        val targetEnabled = style.resolve(part) != null || interactions.resolve(part) != null
+        return styleModifier.then(this).then(
+            if (hasCustomization && targetEnabled) {
+                Modifier.nativePartInteractionTarget(customizationDispatcher, part, onHoverChange)
+            } else {
+                Modifier
+            },
+        )
+    }
 
     val controllerBinding = remember { NativeCheckboxControllerBinding() }
     controllerBinding.enabled = focusable && interactive
@@ -392,6 +536,16 @@ fun NativeCheckbox(
 
     Row(
         modifier = modifier
+            .checkboxPart(NativeCheckboxPart.Root, hovered) {}
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(customizationDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(customizationDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 if (supportsMouseHover) {
                     Modifier.pointerHoverIcon(nativeClickablePointerIcon(interactive))
@@ -400,14 +554,22 @@ fun NativeCheckbox(
                 },
             )
             .onFocusChanged {
-                focused = it.hasFocus
+                val nextFocused = it.hasFocus
+                if (focused != nextFocused) {
+                    focused = nextFocused
+                    interactions.root?.onFocusChange?.invoke(nextFocused)
+                }
             }
             .onPreviewKeyEvent { event ->
                 if (!interactive || !focusable) return@onPreviewKeyEvent false
                 when {
                     event.type == KeyEventType.KeyDown && event.key == Key.Spacebar -> true
                     event.type == KeyEventType.KeyUp && (event.key == Key.Spacebar || event.key == Key.Enter) -> {
-                        toggle()
+                        if (hasCustomization) {
+                            customizationDispatcher.performClick(NativeCheckboxPart.Root, ::toggle)
+                        } else {
+                            toggle()
+                        }
                         true
                     }
                     else -> false
@@ -421,14 +583,22 @@ fun NativeCheckbox(
                 role = Role.Checkbox,
                 indication = null,
                 interactionSource = interactionSource,
-                onClick = ::toggle,
+                onClick = {
+                    if (hasCustomization) {
+                        customizationDispatcher.performClick(NativeCheckboxPart.Root, ::toggle)
+                    } else {
+                        toggle()
+                    }
+                },
             )
             .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.size(spec.boxSize),
+            modifier = Modifier
+                .size(spec.boxSize)
+                .checkboxPart(NativeCheckboxPart.Box, boxHovered) { boxHovered = it },
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -451,6 +621,7 @@ fun NativeCheckbox(
             Box(
                 modifier = Modifier
                     .size(spec.boxSize - 3.dp)
+                    .checkboxPart(NativeCheckboxPart.Mark, markHovered) { markHovered = it }
                     .drawWithCache {
                         val cacheSize = this.size
                         val checkPath = Path().apply {
@@ -504,7 +675,9 @@ fun NativeCheckbox(
 
         if (label != null || content != null) {
             Box(
-                modifier = Modifier.widthIn(min = 1.dp),
+                modifier = Modifier
+                    .widthIn(min = 1.dp)
+                    .checkboxPart(NativeCheckboxPart.Label, labelHovered) { labelHovered = it },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 if (content != null) {

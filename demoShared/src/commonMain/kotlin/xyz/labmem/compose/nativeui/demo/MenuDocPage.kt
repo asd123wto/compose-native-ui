@@ -23,6 +23,7 @@ import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 @Composable
 fun MenuPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
+    val locale = NativeThemeDefaults.locale
     DocPageHeader(
         title = "菜单 Menu",
         subtitle = "没有吃的。",
@@ -62,11 +63,16 @@ fun MenuPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
             DocApiRow("renderExtra", "@Composable (NativeMenuNode) -> Unit", "null", "批量自定义额外内容渲染"),
             DocApiRow("expandIcon", "@Composable (NativeMenuOption, Boolean) -> Unit", "null", "批量自定义展开图标"),
             DocApiRow("controller", "NativeMenuController?", "null", "实例控制器，支持 showOption / deriveResponsiveState"),
+            DocApiRow("style", "NativeMenuStyle", "NativeMenuStyle()", locale.demoMessage("demo.customization.api.menu.style"), descriptionKey = "demo.customization.api.menu.style"),
+            DocApiRow("interactions", "NativeMenuInteractions", "NativeMenuInteractions()", locale.demoMessage("demo.customization.api.menu.interactions"), descriptionKey = "demo.customization.api.menu.interactions"),
         ),
         eventRows = listOf(
             DocApiRow("onUpdateValue", "((Any, NativeMenuOption) -> Unit)?", "null", "选中项变化回调"),
             DocApiRow("onSelect", "((Any, NativeMenuOption) -> Unit)?", "null", "兼容 Naive UI 旧事件名，选中项变化时同样触发"),
             DocApiRow("onUpdateExpandedKeys", "((List<Any>) -> Unit)?", "null", "展开项变化回调"),
+            DocApiRow("v4 事件顺序", "built-in -> part -> root", "-", locale.demoMessage("demo.customization.api.menu.dispatch"), descriptionKey = "demo.customization.api.menu.dispatch"),
+            DocApiRow("v4 状态边界", "disabled / selected / expanded", "-", locale.demoMessage("demo.customization.api.menu.state"), descriptionKey = "demo.customization.api.menu.state"),
+            DocApiRow("v4 平台映射", "Desktop / Web / Android", "-", locale.demoMessage("demo.customization.api.menu.platform"), descriptionKey = "demo.customization.api.menu.platform"),
         ),
     )
 

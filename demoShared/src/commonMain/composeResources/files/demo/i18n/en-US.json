@@ -27,7 +27,7 @@
       "notification": {
         "button": "System Notice",
         "sampleTitle": "NativeUI Desktop",
-        "sampleMessage": "This is a system notification from the Compose Desktop tray."
+        "sampleMessage": "This is a system notification from Compose Desktop."
       }
     },
     "startup": {
@@ -318,6 +318,8 @@
           "value": "Selected value; prefer a stable String, Number, or Boolean.",
           "controller": "Controls focus/blur for this Radio; one controller belongs to one active owner.",
           "modifier": "Compose modifier applied to the complete clickable row.",
+          "style": "v4 per-instance style for root/indicator/mark/label.",
+          "interactions": "Binds cross-platform semantic events to public parts.",
           "content": "Custom label content with priority over label.",
           "onUpdateChecked": "Emits true when changing from unselected to selected; selecting the current item emits nothing.",
           "onCheckedChange": "Compose compatibility callback dispatched with onUpdateChecked."
@@ -359,7 +361,9 @@
           "platform": "Click, touch pressed feedback, hardware keyboard, and semantics are shared; touch-only targets skip hover collection.",
           "name": "Canvas creates no HTML or Android native radio input, so standalone radios with the same name do not become mutually exclusive.",
           "performance": "Each item keeps stable interaction, focus, and group registration state; use stable keys and limit simultaneous composition for large dynamic sets.",
-          "tiny": "Compose extension size outside Naive UI's official small, medium, and large set."
+          "tiny": "Compose extension size outside Naive UI's official small, medium, and large set.",
+          "parts": "Stable parts are Root/Indicator/Mark/Label; state includes checked and shared interaction fields.",
+          "customization": "Selection runs first, followed by the hit part and root; consume does not undo selection, and disabled suppresses operations."
         }
       }
     },
@@ -425,6 +429,8 @@
           "size": "Inherits Group, FormItem, or global defaults and finally uses Medium.",
           "value": "Option identity inside CheckboxGroup.",
           "controller": "focus/blur controller; one controller owns one active item.",
+          "style": "v4 per-instance style for root/box/mark/label.",
+          "interactions": "Binds cross-platform semantic events to public parts.",
           "content": "Default content slot, taking priority over label."
         },
         "checkboxEvents": {
@@ -448,7 +454,9 @@
           "focus": "Focuses the current interactive checkbox.",
           "blur": "Clears focus from the current checkbox.",
           "actionType": "The current group operation type.",
-          "metaValue": "The option value changed by this operation."
+          "metaValue": "The option value changed by this operation.",
+          "parts": "Stable anatomy: Root / Box / Mark / Label.",
+          "partState": "Exposes checked, indeterminate and shared interaction state."
         }
       },
       "usage": {
@@ -463,6 +471,7 @@
         "touch": "Android and touch Web do not collect hover or install a pointer cursor. Press animation and the full-row hit target remain.",
         "rtl": "Compose Row mirrors checkbox and label order automatically; check-mark geometry itself does not need mirroring.",
         "platform": "All targets share state, keyboard, and tri-state semantics. Desktop/mouse Web have hover; Android/touch Web use press only.",
+        "customization": "Toggle runs first, followed by the hit part and root; consume does not undo it. Disabled suppresses operations, and focus callbacks are root-only.",
         "performance": "Group uses a Set for membership. Put large option sets in LazyColumn with stable keys instead of composing every item."
       }
     },
@@ -4795,6 +4804,238 @@
       "subtitle": "Compose Desktop Component Library",
       "version": "Component version: {version}"
     },
+    "customization": {
+      "title": "Customization",
+      "subtitle": "Build your own design system with theme tokens, public parts, semantic interactions and primitives.",
+      "supportedTitle": "Supported Components",
+      "supportedDescription": "This list is generated from the demo registry and contains only completed, verified components.",
+      "empty": "No completed customizable components yet.",
+      "platformNote": "Desktop and pointer Web fire on secondary release; Android/touch uses the separate long-press callback. Compose Web suppresses the canvas browser menu globally, so KeepDefault cannot restore it.",
+      "anatomyNote": "Styles and events are only guaranteed for the public parts listed above.",
+      "event": { "label": "Event", "waiting": "Waiting" },
+      "components": {
+        "button": { "summary": "Supports root, label and icon, with tokens, state styles, semantic events and a headless primitive." },
+        "card": { "summary": "Supports root, header, content, footer and action, including a scoped header and part events." },
+        "input": { "summary": "Supports root, input, prefix, suffix, clear, passwordToggle and count, including readonly/loading boundaries." },
+        "select": { "summary": "Supports trigger, value, clear, arrow, menu, option, group, header and action; options use stable value identity." },
+        "menu": { "summary": "Supports root, item, icon, label, extra, arrow, group and divider; repeated parts expose key/type/level." },
+        "transfer": { "summary": "Supports root, both panels, header/filter/list and keyed item/checkbox/label/close/empty; repeated parts use side + optionValue." },
+        "data-table": { "summary": "Supports root/table/header/headerCell/body/row/cell/selection/expand/expandedRow/summary/loading/empty/pagination; repeated parts use rowKey + columnKey." },
+        "tree": { "summary": "Supports root, node, switcher, checkbox, prefix, label, suffix, dropIndicator and empty; repeated parts use nodeKey + level." },
+        "checkbox": { "summary": "Supports root, box, mark and label, including checked, indeterminate, focus and part events." },
+        "radio": { "summary": "Supports root, indicator, mark and label while preserving RadioGroup selection and keyboard semantics." },
+        "switch": { "summary": "Supports root, rail, thumb, icon, checkedContent and uncheckedContent; loading suppresses operations." },
+        "tabs": { "summary": "Supports root, nav, tab, label, close, add, indicator, prefix and suffix; repeated parts use index + label." }
+      },
+      "button": {
+        "card": { "title": "Button Customization", "description": "One component card covers tokens, root/label/icon, semantic events and a headless primitive." },
+        "tokens": { "title": "Scoped Brand Tokens", "description": "Override Button tokens only inside the NativeConfigProvider subtree." },
+        "style": { "title": "Root / Label / Icon State Styles", "description": "Public part styles resolve hover, pressed, focused and disabled states." },
+        "interactions": { "title": "Public Part Events", "description": "A label double click targets the part first; context click and long press stay separate." },
+        "primitive": { "title": "Headless Primitive", "description": "NativeButtonBehavior keeps focus, keyboard and semantics while the caller draws the visual." },
+        "labels": {
+          "brand": "Brand Button",
+          "secondary": "Secondary",
+          "inspect": "Inspect State",
+          "disabled": "Disabled",
+          "interaction": "Context / Double",
+          "pressed": "Pressed",
+          "headless": "Headless Button"
+        },
+        "events": {
+          "click": "Button primary click",
+          "context": "Button context click",
+          "longPress": "Button long press",
+          "labelDouble": "label double click",
+          "primitiveClick": "primitive primary click",
+          "primitiveContext": "primitive context click",
+          "primitiveLong": "primitive long press"
+        }
+      },
+      "card": {
+        "card": { "title": "Card Customization", "description": "One component card covers tokens, five public parts, event propagation and a scoped header." },
+        "tokens": { "title": "Scoped Card Tokens", "description": "Override surface, border, title and action inside the current Provider subtree." },
+        "style": { "title": "Five Public Part Styles", "description": "Root, header, content, footer and action resolve state styles independently." },
+        "interactions": { "title": "Part -> Root Events", "description": "A header double click targets header first; consume stops propagation to root." },
+        "slot": { "title": "Scoped Header Slot", "description": "Attach scope.modifier to the custom header root and read the part state." },
+        "labels": {
+          "brand": "Brand Card",
+          "action": "Action",
+          "providerContent": "Only this Provider subtree changes.",
+          "styled": "Public Anatomy",
+          "footer": "Footer",
+          "content": "Content",
+          "interaction": "Double-click the title or context-click the card",
+          "scoped": "Custom Header",
+          "hover": "Hover",
+          "rest": "Rest",
+          "slotContent": "The slot keeps the public part style."
+        },
+        "events": {
+          "rootClick": "Card root primary click",
+          "context": "Card context click",
+          "longPress": "Card long press",
+          "headerDouble": "header double click"
+        }
+      },
+      "input": {
+        "card": { "title": "Input Customization", "description": "Covers Input tokens, seven public parts and readonly/loading interaction boundaries." },
+        "tokens": { "title": "Scoped Input Tokens", "description": "Use independent borders, backgrounds and focus rings in this Provider subtree." },
+        "style": { "title": "Seven Public Part State Styles", "description": "Root, input, prefix, suffix, clear, passwordToggle and count resolve state separately." },
+        "interactions": { "title": "Input Part Events", "description": "Prefix double click and root context/long press are separate; readonly remains focusable and selectable." },
+        "labels": { "placeholder": "Enter text" },
+        "events": { "context": "Input root context click", "long": "Input root long press", "prefix": "prefix double click" }
+      },
+      "select": {
+        "card": { "title": "Select Customization", "description": "Covers trigger/menu, fixed child parts and options with stable value identity." },
+        "tokens": { "title": "Scoped Select Tokens", "description": "Override menu and option colors only for this Select subtree." },
+        "style": { "title": "Trigger / Menu / Option State Styles", "description": "Selected, pending, expanded and keyed option state can be drawn independently." },
+        "interactions": { "title": "Keyed Option Events", "description": "Option callbacks read a stable value; built-in selection runs before propagation to menu." },
+        "events": { "trigger": "Select trigger context click", "option": "option double click", "menuLong": "Select menu long press" }
+      },
+      "menu": {
+        "card": { "title": "Menu Customization", "description": "Covers eight public parts and supplies stable key/type/level identity to repeated item events." },
+        "tokens": { "title": "Scoped Menu Tokens", "description": "Use independent active, hover and divider colors in this Provider subtree." },
+        "style": { "title": "Keyed Item / Label / Group Styles", "description": "Selected, expanded, childActive and level feed the component-specific part state." },
+        "interactions": { "title": "Stable Item Identity Events", "description": "Item and label callbacks read nodeKey, nodeType and level; consume only stops propagation to root." },
+        "events": { "root": "Menu root context click" }
+      },
+      "transfer": {
+        "card": { "title": "Transfer Customization", "description": "Covers both-panel anatomy, checked/side state and side + optionValue interaction identity." },
+        "tokens": { "title": "Scoped Transfer Tokens", "description": "Override border, list background, hover and close-button colors only in this Provider subtree." },
+        "style": { "title": "Panel And Keyed Item State Styles", "description": "item/checkbox/label/close can read side, checked, disabled, hovered and optionValue." },
+        "interactions": { "title": "side + optionValue Events", "description": "Selection or removal runs first, then the hit part; consume only stops propagation to root." },
+        "events": { "root": "Transfer root context click", "long": "Transfer root long press" }
+      },
+      "dataTable": {
+        "card": { "title": "DataTable Customization", "description": "Covers 14 public parts, rowKey + columnKey identity, and selection, row, and cell events." },
+        "tokens": { "title": "Scoped DataTable Tokens", "description": "Override header, row hover, striped and border colors only in this Provider subtree." },
+        "style": { "title": "Row/Cell State Styles", "description": "Rows use stable rowKey and cells use rowKey + columnKey; virtualization and fixed columns preserve the same identity." },
+        "interactions": { "title": "rowKey + columnKey Events", "description": "Selection, expansion, sorting and rowProps/onRowClick run first, followed by the hit part; loading suppresses operation events." },
+        "events": { "root": "DataTable root context click", "long": "DataTable root long press" }
+      },
+      "tree": {
+        "card": { "title": "Tree Customization", "description": "Covers nine public parts, nodeKey + level identity, and node/drag-drop state." },
+        "tokens": { "title": "Scoped Tree Tokens", "description": "Override hover, active, arrow and drop-indicator colors only in this Provider subtree." },
+        "style": { "title": "Keyed Node State Styles", "description": "node/label/checkbox can read selected, expanded, checked, indeterminate, pending, highlighted and level." },
+        "interactions": { "title": "nodeKey + level Events", "description": "Selection/check/expand and nodeProps run first, followed by the hit part; drag release never fires an accidental click." },
+        "events": { "root": "Tree root context click", "long": "Tree root long press" }
+      },
+      "checkbox": {
+        "card": { "title": "Checkbox Customization", "description": "Covers root/box/mark/label with checked, indeterminate and focus state." },
+        "tokens": { "title": "Scoped Checkbox Tokens", "description": "Override the checked box, border and focus ring only in this Provider subtree." },
+        "style": { "title": "Box / Mark / Label State Styles", "description": "Style resolvers can read checked, indeterminate, hover, pressed and focused state." },
+        "interactions": { "title": "Label / Root Events", "description": "The toggle completes first, then the hit part runs; label consume stops propagation to root." },
+        "labels": { "brand": "Brand Checkbox", "styled": "Inspect State", "interactive": "Click / Context / Long Press" },
+        "events": { "context": "Checkbox context click", "long": "Checkbox long press" }
+      },
+      "radio": {
+        "card": { "title": "Radio Customization", "description": "Covers root/indicator/mark/label while preserving RadioGroup selection and keyboard semantics." },
+        "tokens": { "title": "Scoped Radio Tokens", "description": "Use independent selected-dot, border and focus colors in this Provider subtree." },
+        "style": { "title": "Indicator / Mark State Styles", "description": "Selected, hover, pressed and focus state are available to all four public parts." },
+        "interactions": { "title": "Indicator / Root Events", "description": "RadioGroup selection updates first, followed by indicator and root; disabled items dispatch no operations." },
+        "labels": { "interactive": "Select And Inspect Events" },
+        "events": { "long": "Radio long press" }
+      },
+      "switch": {
+        "card": { "title": "Switch Customization", "description": "Covers root/rail/thumb/icon/checkedContent/uncheckedContent and makes loading suppression explicit." },
+        "tokens": { "title": "Scoped Switch Tokens", "description": "Replace the active rail, thumb and focus colors in this Provider subtree." },
+        "style": { "title": "Rail / Thumb / Content State Styles", "description": "checked, loading, hover, pressed and focus can drive every public part." },
+        "interactions": { "title": "Thumb / Root Events", "description": "The value toggles first, followed by the hit part; loading and disabled both suppress operations." },
+        "events": { "context": "Switch context click", "long": "Switch long press" }
+      },
+      "tabs": {
+        "card": { "title": "Tabs Customization", "description": "Covers navigation anatomy and identifies repeated tab, label and close parts with index + label." },
+        "tokens": { "title": "Scoped Tabs Tokens", "description": "Replace indicator and Segment track colors in this Provider subtree." },
+        "style": { "title": "Tab / Label / Indicator State Styles", "description": "Each repeated part can read index, label, active, closable, hover, pressed and focus." },
+        "interactions": { "title": "Tab Identity And Close Events", "description": "Selection or close runs first, then the index + label part, followed by root propagation." },
+        "events": { "context": "Tabs root context click", "long": "Tabs root long press" }
+      },
+      "api": {
+        "button": {
+          "style": "Provides per-instance root, label and icon styles that read NativePartState.",
+          "interactions": "Binds action and hover events to root, label and icon; focus callbacks are currently root-only.",
+          "dispatch": "Primary onClick runs first, then the hit part and root; consume only stops propagation to root.",
+          "disabledLoading": "disabled suppresses action events and active hover/focus; loading keeps hover/focus state but suppresses action events.",
+          "focus": "onFocusChange currently fires only on root; label/icon styles read mirrored focused state.",
+          "platform": "Desktop/pointer Web fires on secondary release; Android/touch uses a separate long press. Compose Web KeepDefault cannot restore the browser menu.",
+          "behaviorTitle": "NativeButtonBehavior API",
+          "behaviorModifier": "Layout, drawing and semantic host for the headless button.",
+          "behaviorEnabled": "enabled and loading jointly decide whether action events are allowed.",
+          "behaviorKeyboard": "Controls focus and Enter/Space keyboard activation.",
+          "behaviorInteractions": "Binds platform-neutral events to the primitive root.",
+          "behaviorContent": "Fully rendered by the caller with access to hover, pressed, focused and other state.",
+          "behaviorClick": "A primary action calls onClick before interactions.onClick; context and long press do not call it."
+        },
+        "card": {
+          "headerScoped": "Header slot with state and modifier, used to retain header part styles.",
+          "style": "Provides state styles for root, header, content, footer and action.",
+          "interactions": "Binds action and hover events to public parts; focus callbacks are currently root-only.",
+          "events": "Dispatches to the hit part, then root; consume only stops this NativeUI propagation.",
+          "focus": "onFocusChange currently fires only on root; child parts neither dispatch focus nor expose an independent focused=true state.",
+          "stateBoundary": "Card has no disabled/loading state; controls inside it own those boundaries.",
+          "platform": "Desktop/pointer Web fires on secondary release; Android/touch uses a separate long press. Compose Web KeepDefault cannot restore the browser menu."
+        },
+        "input": {
+          "style": "v4 per-instance styles for root, input, prefix, suffix, clear, passwordToggle and count.",
+          "interactions": "Binds cross-platform click, double click, context click, long press, hover and focus events to seven public parts.",
+          "dispatch": "Built-in clear/password-toggle behavior runs first; consume only stops propagation from the part to root.",
+          "state": "disabled blocks action events; readonly blocks editing and clear while keeping focus, selection and context; loading is state-only.",
+          "platform": "Secondary release fires context click; touch uses a separate long press. Compose Web KeepDefault cannot restore the canvas browser menu."
+        },
+        "select": {
+          "style": "v4 per-instance styles for trigger/value/clear/arrow and menu/option/group/header/action.",
+          "interactions": "Fixed parts use NativeInteractions; option/group resolvers read a stable value or group key.",
+          "dispatch": "Trigger children propagate to trigger and popup children to menu; built-in clear/select/popup behavior runs first.",
+          "state": "disabled blocks action events; loading enters part state while preserving existing Select popup, keyboard and Form behavior.",
+          "platform": "Secondary release fires context click; touch uses a separate long press. Compose Web KeepDefault cannot restore the canvas browser menu."
+        },
+        "menu": {
+          "style": "v4 per-instance styles for root/item/icon/label/extra/arrow/group/divider; repeated parts read nodeKey, nodeType, level and state.",
+          "interactions": "Root uses fixed handlers; other parts resolve handlers from stable node identity.",
+          "dispatch": "Selection/expansion runs first, followed by the hit part and root; consume only stops further propagation.",
+          "state": "A disabled Menu or ancestor group blocks actions; part state keeps selected, expanded and childActive.",
+          "platform": "Secondary release fires context click; touch uses a separate long press. Dropdown rows keep Dropdown anatomy and are not reported as Menu parts."
+        },
+        "transfer": {
+          "style": "v4 per-instance styles for root/sourcePanel/targetPanel/header/filter/list/item/checkbox/label/close/empty.",
+          "interactions": "Fixed and repeated parts read side from NativeTransferPartScope; option child parts also read optionValue.",
+          "dispatch": "Selection, unselection or close removal runs first, followed by the hit part and root; consume never rolls back built-in changes.",
+          "state": "A disabled Transfer or disabled option blocks action events; part state keeps checked/selected, hovered, pressed and focus.",
+          "platform": "Secondary release fires context click; touch uses a separate long press. Target close buttons stay visible on Android/touch Web."
+        },
+        "dataTable": {
+          "style": "v4 per-instance styles for root/table/header/headerCell/body/row/cell/selection/expand/expandedRow/summary/loading/empty/pagination.",
+          "interactions": "Fixed and repeated parts read rowKey, columnKey and rowIndex from NativeDataTablePartScope.",
+          "dispatch": "Selection, expansion, sorting, filtering and rowProps/onRowClick run first, followed by the hit part and root; consume never rolls back built-in behavior.",
+          "state": "Part state exposes checked, sorting, filtered, striped, fixed and columnType; loading blocks operation events.",
+          "platform": "Secondary release fires context click; touch uses a separate long press. Existing rowProps.onContextMenu remains compatible."
+        },
+        "tree": {
+          "style": "v4 per-instance styles for root/node/switcher/checkbox/prefix/label/suffix/dropIndicator/empty.",
+          "interactions": "Repeated parts read nodeKey and level from NativeTreePartScope.",
+          "dispatch": "Selection, checking, expansion and nodeProps run first, followed by the hit part and root; drag release never dispatches an accidental click.",
+          "state": "Part state exposes checked, indeterminate, highlighted, pending, isLeaf, checkboxDisabled, dragging and dropPosition.",
+          "platform": "Secondary release fires context click; touch uses a separate long press. Existing nodeProps.onSecondaryClick remains compatible."
+        },
+        "switch": {
+          "parts": "Root / Rail / Thumb / Icon / CheckedContent / UncheckedContent.",
+          "state": "Exposes checked, loading and shared interaction state."
+        },
+        "tabs": {
+          "title": "Tabs Customization API",
+          "style": "v4 navigation styles for root/nav/tab/label/close/add/indicator/prefix/suffix.",
+          "interactions": "Repeated-part resolvers receive stable index + label identity.",
+          "parts": "Root / Nav / Tab / Label / Close / Add / Indicator / Prefix / Suffix.",
+          "scope": "Repeated parts expose part, index and label; fixed parts use index=-1.",
+          "state": "Exposes active, closable, type, position and shared interaction state.",
+          "dispatch": "Selection/add/close runs first, followed by the hit part and root; consume does not undo built-in behavior.",
+          "focus": "Tab/Close/Add report real focus; root aggregates navigation focus and other parts do not fabricate it.",
+          "content": "NativeTabsContent is a separate content API and is not part of navigation anatomy.",
+          "platform": "Secondary release fires context click; touch uses a separate long press, and scrolling cancels pending gestures."
+        }
+      }
+    },
     "search": {
       "title": "Search Components",
       "subtitle": "Search Chinese or English names, press Enter to jump, Esc to close.",
@@ -4815,7 +5056,7 @@
         "feedback": "Feedback Components(16)",
         "layout": "Layout Components(5)",
         "utility": "Utility Components(4)",
-        "config": "Config Components(3)"
+        "config": "Config Components(4)"
       },
       "items": {
         "overview": "Overview",
@@ -4911,7 +5152,8 @@
         "virtual-list": "Virtual List",
         "config-provider": "Config Provider",
         "element": "Element",
-        "global-style": "Global Style"
+        "global-style": "Global Style",
+        "customization": "Customization"
       }
     },
     "alert": {
@@ -6902,7 +7144,9 @@
           "props": {
             "value": "A non-null value is automatically controlled; controlled=true makes null a controlled unchecked value.",
             "controlled": "Explicit controlled mode, required to represent value=null.",
-            "defaultValue": "Initializes uncontrolled state only on the first composition."
+            "defaultValue": "Initializes uncontrolled state only on the first composition.",
+            "style": "v4 per-instance style for root/rail/thumb/icon/checkedContent/uncheckedContent.",
+            "interactions": "Binds cross-platform semantic events to public parts."
           },
           "usage": {
             "stateOwnership": "Controlled and uncontrolled interactions both maintain the internal shadow, while controlled display always follows value.",
@@ -6910,6 +7154,7 @@
             "keyboard": "Space commits on key-up. loading blocks toggling but remains focusable; disabled is not focusable.",
             "semantics": "Exposes Role.Switch, ToggleableState, disabled, and an accessible onClick action.",
             "platform": "Desktop and mouse Web show pointer cursors; Android and touch-only Web install no hover cursor.",
+            "customization": "Toggle runs first, followed by the hit part and root; loading/disabled suppress operations, and focus callbacks are root-only.",
             "performance": "Interaction, animation, and input state stay local to one component; place large switch sets in a Lazy list."
           }
         }
@@ -7047,6 +7292,10 @@
       "global-style": {
         "title": "Global Style",
         "subtitle": "Use Global Style to sync the theme from Config Provider to root content."
+      },
+      "customization": {
+        "title": "Customization",
+        "subtitle": "Build your own design system with theme tokens, public parts, semantic interactions and primitives."
       },
       "collapse-transition": {
         "title": "Collapse Transition",

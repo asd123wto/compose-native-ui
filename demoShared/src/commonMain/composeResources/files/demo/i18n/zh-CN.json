@@ -27,7 +27,7 @@
       "notification": {
         "button": "系统通知",
         "sampleTitle": "NativeUI Desktop",
-        "sampleMessage": "这是一条来自 Compose Desktop 托盘的系统通知。"
+        "sampleMessage": "这是一条来自 Compose Desktop 的系统通知。"
       }
     },
     "startup": {
@@ -318,6 +318,8 @@
           "value": "选中值；推荐使用稳定的 String、Number 或 Boolean。",
           "controller": "控制当前 Radio 的 focus/blur；一个 controller 只绑定一个活动 owner。",
           "modifier": "应用到完整可点击行的 Compose modifier。",
+          "style": "v4 单实例样式，覆盖 root/indicator/mark/label。",
+          "interactions": "为公开 part 绑定跨平台语义事件。",
           "content": "自定义标签内容，优先级高于 label。",
           "onUpdateChecked": "从未选中变为选中时回调 true；再次选择当前项不回调。",
           "onCheckedChange": "与 onUpdateChecked 同步派发的 Compose 兼容回调。"
@@ -359,7 +361,9 @@
           "platform": "共享点击、触摸 pressed、硬件键盘与 semantics；纯触屏平台跳过 hover 状态收集。",
           "name": "Canvas 不创建 HTML/Android 原生 radio input，同 name 的独立 Radio 不会自动互斥。",
           "performance": "每项只保留稳定 interaction、focus 和组注册；大动态集合应使用稳定 key 并限制同时组合数量。",
-          "tiny": "Compose 扩展尺寸，不属于 Naive UI 官方 small/medium/large。"
+          "tiny": "Compose 扩展尺寸，不属于 Naive UI 官方 small/medium/large。",
+          "parts": "稳定 part 为 Root/Indicator/Mark/Label；状态提供 checked 与通用交互字段。",
+          "customization": "选择先执行，再按命中 part -> root 派发；consume 不撤销选择，disabled 不派发操作事件。"
         }
       }
     },
@@ -425,6 +429,8 @@
           "size": "继承 Group、FormItem 或全局默认，最终 Medium。",
           "value": "在 CheckboxGroup 中作为选项身份。",
           "controller": "focus/blur controller；一个 controller 绑定一个活动项。",
+          "style": "v4 单实例样式，覆盖 root/box/mark/label。",
+          "interactions": "为公开 part 绑定跨平台语义事件。",
           "content": "默认内容 slot，优先于 label。"
         },
         "checkboxEvents": {
@@ -448,7 +454,9 @@
           "focus": "聚焦当前可交互复选框。",
           "blur": "移除当前复选框焦点。",
           "actionType": "本次组操作类型。",
-          "metaValue": "本次变更的选项值。"
+          "metaValue": "本次变更的选项值。",
+          "parts": "稳定 anatomy：Root / Box / Mark / Label。",
+          "partState": "提供 checked、indeterminate 与通用交互状态。"
         }
       },
       "usage": {
@@ -463,6 +471,7 @@
         "touch": "Android 和触屏 Web 不收集 hover 或安装 pointer cursor，保留 pressed 动画和整行点击区域。",
         "rtl": "Compose Row 自动镜像 checkbox 与 label 顺序；check mark 几何本身无需镜像。",
         "platform": "三端共享状态、键盘和三态 semantics；Desktop/鼠标 Web 有 hover，Android/触屏 Web 仅 pressed。",
+        "customization": "切换先执行，再按命中 part -> root 派发；consume 不撤销切换。disabled 不派发操作事件，焦点回调仅 root。",
         "performance": "Group 用 Set 做成员判断；大组选项放进 LazyColumn 并使用稳定 key，避免一次组合全部项。"
       }
     },
@@ -772,6 +781,238 @@
       "subtitle": "Compose Desktop 组件库",
       "version": "组件版本：{version}"
     },
+    "customization": {
+      "title": "自定义样式 Customization",
+      "subtitle": "使用主题 token、公开 part、语义交互和 primitive 构建自己的设计系统。",
+      "supportedTitle": "当前支持组件",
+      "supportedDescription": "以下清单由 demo 注册表生成，仅包含已经完成并验证的组件。",
+      "empty": "尚无已完成的个性化组件。",
+      "platformNote": "Desktop 与鼠标 Web 在次键释放时触发；Android/触屏使用独立长按。Compose Web 全局阻止 canvas 浏览器菜单，KeepDefault 无法恢复。",
+      "anatomyNote": "样式与事件只保证作用于上方列出的公开 part。",
+      "event": { "label": "事件", "waiting": "等待操作" },
+      "components": {
+        "button": { "summary": "支持 root、label、icon；提供 token、状态样式、语义事件与 headless primitive。" },
+        "card": { "summary": "支持 root、header、content、footer、action；提供 scoped header 与 part 事件。" },
+        "input": { "summary": "支持 root、input、prefix、suffix、clear、passwordToggle、count；覆盖 readonly/loading 边界。" },
+        "select": { "summary": "支持 trigger、value、clear、arrow、menu、option、group、header、action；option 使用稳定 value identity。" },
+        "menu": { "summary": "支持 root、item、icon、label、extra、arrow、group、divider；重复 part 提供 key/type/level。" },
+        "transfer": { "summary": "支持 root、双面板、header/filter/list 与 keyed item/checkbox/label/close/empty；重复 part 使用 side + optionValue。" },
+        "data-table": { "summary": "支持 root/table/header/headerCell/body/row/cell/selection/expand/expandedRow/summary/loading/empty/pagination；重复 part 使用 rowKey + columnKey。" },
+        "tree": { "summary": "支持 root、node、switcher、checkbox、prefix、label、suffix、dropIndicator、empty；重复 part 使用 nodeKey + level。" },
+        "checkbox": { "summary": "支持 root、box、mark、label；覆盖 checked、indeterminate、focus 与 part 事件。" },
+        "radio": { "summary": "支持 root、indicator、mark、label；保持 RadioGroup 的选择与键盘语义。" },
+        "switch": { "summary": "支持 root、rail、thumb、icon、checkedContent、uncheckedContent；loading 时禁止操作。" },
+        "tabs": { "summary": "支持 root、nav、tab、label、close、add、indicator、prefix、suffix；重复 part 使用 index + label。" }
+      },
+      "button": {
+        "card": { "title": "Button 个性化", "description": "同一张组件卡覆盖 token、root/label/icon、语义事件和 headless primitive。" },
+        "tokens": { "title": "局部品牌 token", "description": "仅覆盖 NativeConfigProvider 子树内的 Button token。" },
+        "style": { "title": "root / label / icon 状态样式", "description": "悬浮、按下、焦点和禁用状态分别解析公开 part 样式。" },
+        "interactions": { "title": "公开 part 语义事件", "description": "label 双击先命中 part；次键点击与长按保持独立。" },
+        "primitive": { "title": "Headless primitive", "description": "NativeButtonBehavior 保留焦点、键盘与语义，视觉完全由调用方绘制。" },
+        "labels": {
+          "brand": "品牌按钮",
+          "secondary": "次要按钮",
+          "inspect": "查看状态",
+          "disabled": "禁用",
+          "interaction": "右键 / 双击",
+          "pressed": "按下",
+          "headless": "Headless Button"
+        },
+        "events": {
+          "click": "Button 主点击",
+          "context": "Button 右键",
+          "longPress": "Button 长按",
+          "labelDouble": "label 双击",
+          "primitiveClick": "primitive 主点击",
+          "primitiveContext": "primitive 右键",
+          "primitiveLong": "primitive 长按"
+        }
+      },
+      "card": {
+        "card": { "title": "Card 个性化", "description": "同一张组件卡覆盖 token、五个公开 part、事件传播和 scoped header。" },
+        "tokens": { "title": "局部 Card token", "description": "覆盖当前 Provider 子树的表面、边框、标题和 action。" },
+        "style": { "title": "五个公开 part 的样式", "description": "root、header、content、footer 与 action 独立解析状态样式。" },
+        "interactions": { "title": "part -> root 事件", "description": "header 双击先命中 header；consume 后不再传播到 root。" },
+        "slot": { "title": "Scoped header slot", "description": "将 scope.modifier 挂到自定义 header 根节点，并读取 part state。" },
+        "labels": {
+          "brand": "品牌卡片",
+          "action": "操作区",
+          "providerContent": "仅影响当前 Provider 子树。",
+          "styled": "公开 anatomy",
+          "footer": "底部",
+          "content": "内容区",
+          "interaction": "双击标题或右键卡片",
+          "scoped": "自定义 header",
+          "hover": "悬浮",
+          "rest": "静止",
+          "slotContent": "slot 保留公开 part 样式。"
+        },
+        "events": {
+          "rootClick": "Card root 主点击",
+          "context": "Card 右键",
+          "longPress": "Card 长按",
+          "headerDouble": "header 双击"
+        }
+      },
+      "input": {
+        "card": { "title": "Input 个性化", "description": "覆盖 Input token、七个公开 part 与 readonly/loading 交互边界。" },
+        "tokens": { "title": "局部 Input token", "description": "当前 Provider 子树使用独立边框、背景与焦点环。" },
+        "style": { "title": "七个公开 part 的状态样式", "description": "root/input/prefix/suffix/clear/passwordToggle/count 分别解析状态。" },
+        "interactions": { "title": "Input part 语义事件", "description": "prefix 双击和 root 次键/长按独立派发；readonly 仍可聚焦与选择。" },
+        "labels": { "placeholder": "输入内容" },
+        "events": { "context": "Input root 右键", "long": "Input root 长按", "prefix": "prefix 双击" }
+      },
+      "select": {
+        "card": { "title": "Select 个性化", "description": "覆盖 trigger/menu、固定子部位与带 value identity 的 option。" },
+        "tokens": { "title": "局部 Select token", "description": "只覆盖当前 Select 菜单与选项颜色。" },
+        "style": { "title": "trigger / menu / option 状态样式", "description": "selected、pending、expanded 与 keyed option state 可独立绘制。" },
+        "interactions": { "title": "keyed option 事件", "description": "option 回调读取稳定 value；内置选择先执行，再传播到 menu。" },
+        "events": { "trigger": "Select trigger 右键", "option": "option 双击", "menuLong": "Select menu 长按" }
+      },
+      "menu": {
+        "card": { "title": "Menu 个性化", "description": "覆盖八个公开 part，并让重复 item 事件携带稳定 key/type/level。" },
+        "tokens": { "title": "局部 Menu token", "description": "当前 Provider 子树使用独立 active、hover 与 divider 色。" },
+        "style": { "title": "keyed item / label / group 样式", "description": "selected、expanded、childActive 与 level 进入专属 part state。" },
+        "interactions": { "title": "稳定 item identity 事件", "description": "item/label 回调可读取 nodeKey、nodeType 与 level，consume 只停止传播到 root。" },
+        "events": { "root": "Menu root 右键" }
+      },
+      "transfer": {
+        "card": { "title": "Transfer 个性化", "description": "覆盖双面板 anatomy、checked/side 状态与 side + optionValue 交互 identity。" },
+        "tokens": { "title": "局部 Transfer token", "description": "只覆盖当前 Provider 子树的边框、列表背景、hover 与关闭按钮颜色。" },
+        "style": { "title": "面板与 keyed item 状态样式", "description": "item/checkbox/label/close 可读取 side、checked、disabled、hovered 与 optionValue。" },
+        "interactions": { "title": "side + optionValue 事件", "description": "选择或移除先执行，再派发命中 part；consume 只阻止继续传播到 root。" },
+        "events": { "root": "Transfer root 右键", "long": "Transfer root 长按" }
+      },
+      "dataTable": {
+        "card": { "title": "DataTable 个性化", "description": "覆盖 14 个公开 part、rowKey + columnKey 身份，以及选择、行与单元格事件。" },
+        "tokens": { "title": "局部 DataTable token", "description": "只覆盖当前 Provider 子树的表头、行 hover、斑马纹和边框颜色。" },
+        "style": { "title": "row/cell 状态样式", "description": "row 使用稳定 rowKey，cell 使用 rowKey + columnKey；虚拟滚动和固定列也保持相同身份。" },
+        "interactions": { "title": "rowKey + columnKey 事件", "description": "选择、展开、排序和 rowProps/onRowClick 先执行，再派发命中 part；loading 时不派发操作事件。" },
+        "events": { "root": "DataTable root 右键", "long": "DataTable root 长按" }
+      },
+      "tree": {
+        "card": { "title": "Tree 个性化", "description": "覆盖九个公开 part、nodeKey + level 身份和节点/拖放状态。" },
+        "tokens": { "title": "局部 Tree token", "description": "只覆盖当前 Provider 子树的 hover、active、箭头与拖放标记颜色。" },
+        "style": { "title": "keyed node 状态样式", "description": "node/label/checkbox 可读取 selected、expanded、checked、indeterminate、pending、highlighted 与 level。" },
+        "interactions": { "title": "nodeKey + level 事件", "description": "选择/勾选/展开和 nodeProps 先执行，再派发命中 part；拖拽释放不会误触发点击。" },
+        "events": { "root": "Tree root 右键", "long": "Tree root 长按" }
+      },
+      "checkbox": {
+        "card": { "title": "Checkbox 个性化", "description": "覆盖 root/box/mark/label，包含 checked、indeterminate 与焦点状态。" },
+        "tokens": { "title": "局部 Checkbox token", "description": "只覆盖当前 Provider 子树的选中框、边框与焦点环。" },
+        "style": { "title": "box / mark / label 状态样式", "description": "样式解析器可以读取 checked、indeterminate、hover、pressed 与 focused。" },
+        "interactions": { "title": "label / root 事件", "description": "切换先完成，再派发命中 part；label consume 后不再传播到 root。" },
+        "labels": { "brand": "品牌复选框", "styled": "检查状态", "interactive": "点击 / 右键 / 长按" },
+        "events": { "context": "Checkbox 右键", "long": "Checkbox 长按" }
+      },
+      "radio": {
+        "card": { "title": "Radio 个性化", "description": "覆盖 root/indicator/mark/label，并保持 RadioGroup 的选择与键盘语义。" },
+        "tokens": { "title": "局部 Radio token", "description": "当前 Provider 内使用独立的选中圆点、边框和焦点颜色。" },
+        "style": { "title": "indicator / mark 状态样式", "description": "选中、悬浮、按下和焦点状态分别传入四个公开 part。" },
+        "interactions": { "title": "indicator / root 事件", "description": "选择先写入 RadioGroup，再派发 indicator 与 root；禁用项不会派发操作事件。" },
+        "labels": { "interactive": "选择并观察事件" },
+        "events": { "long": "Radio 长按" }
+      },
+      "switch": {
+        "card": { "title": "Switch 个性化", "description": "覆盖 root/rail/thumb/icon/checkedContent/uncheckedContent，并明确 loading 禁止操作。" },
+        "tokens": { "title": "局部 Switch token", "description": "当前 Provider 内替换激活 rail、thumb 与焦点颜色。" },
+        "style": { "title": "rail / thumb / content 状态样式", "description": "checked、loading、hover、pressed 与 focus 可驱动各个公开 part。" },
+        "interactions": { "title": "thumb / root 事件", "description": "值切换先执行，再派发命中 part；loading 与 disabled 都不派发操作事件。" },
+        "events": { "context": "Switch 右键", "long": "Switch 长按" }
+      },
+      "tabs": {
+        "card": { "title": "Tabs 个性化", "description": "覆盖导航 anatomy，并通过 index + label 标识重复 tab、label 与 close。" },
+        "tokens": { "title": "局部 Tabs token", "description": "当前 Provider 内替换 indicator 与 Segment 轨道颜色。" },
+        "style": { "title": "tab / label / indicator 状态样式", "description": "每个重复部位都可读取 index、label、active、closable、hover、pressed 与 focus。" },
+        "interactions": { "title": "tab identity 与 close 事件", "description": "选择或关闭先执行，再派发 index + label 对应的 part，最后传播到 root。" },
+        "events": { "context": "Tabs root 右键", "long": "Tabs root 长按" }
+      },
+      "api": {
+        "button": {
+          "style": "为 root、label、icon 提供读取 NativePartState 的单实例样式。",
+          "interactions": "为 root、label、icon 绑定操作与 hover 事件；focus callback 当前仅 root。",
+          "dispatch": "主 onClick 先执行，再按命中 part -> root 派发；consume 只阻止继续到 root。",
+          "disabledLoading": "disabled 不派发操作事件且没有活动 hover/focus；loading 保留 hover/focus 但阻止操作事件。",
+          "focus": "onFocusChange 当前只在 root 派发；label/icon 可读取镜像的 focused 样式状态。",
+          "platform": "Desktop/鼠标 Web 在次键释放时触发；Android/触屏使用独立长按。Compose Web 的 KeepDefault 无法恢复浏览器菜单。",
+          "behaviorTitle": "NativeButtonBehavior API",
+          "behaviorModifier": "headless 按钮的布局、绘制和语义宿主。",
+          "behaviorEnabled": "enabled 与 loading 共同决定是否允许操作事件。",
+          "behaviorKeyboard": "控制焦点与 Enter/Space 键盘触发。",
+          "behaviorInteractions": "绑定 primitive root 的跨平台语义事件。",
+          "behaviorContent": "完全由调用方绘制，读取当前 hover、pressed、focused 等状态。",
+          "behaviorClick": "主点击先调用 onClick，再派发 interactions.onClick；右键/长按不会调用它。"
+        },
+        "card": {
+          "headerScoped": "带 state 与 modifier 的 header slot；用于保留 header part 样式。",
+          "style": "为 root、header、content、footer、action 提供状态样式。",
+          "interactions": "为公开 part 绑定操作与 hover 事件；focus callback 当前仅 root。",
+          "events": "先派发命中 part，再到 root；consume 只阻止这次 NativeUI 内部传播。",
+          "focus": "onFocusChange 当前只在 root 派发；子 part 不派发 focus，也没有独立 focused=true 状态。",
+          "stateBoundary": "Card 没有 disabled/loading 状态；内部控件自行管理这些边界。",
+          "platform": "Desktop/鼠标 Web 在次键释放时触发；Android/触屏使用独立长按。Compose Web 的 KeepDefault 无法恢复浏览器菜单。"
+        },
+        "input": {
+          "style": "v4 单实例样式：root / input / prefix / suffix / clear / passwordToggle / count。",
+          "interactions": "为七个公开 part 绑定跨平台 click、double click、context click、long press、hover 与 focus 事件。",
+          "dispatch": "clear/password toggle 等内置行为先执行；consume 只阻止 part 继续传播到 root。",
+          "state": "disabled 阻止操作事件；readonly 禁止编辑与 clear 但保留焦点、选择和 context；loading 只进入样式状态，不全局禁用。",
+          "platform": "次键释放触发 context click；触屏使用独立 long press。Compose Web KeepDefault 无法恢复 canvas 浏览器菜单。"
+        },
+        "select": {
+          "style": "v4 单实例样式：trigger/value/clear/arrow 与 menu/option/group/header/action。",
+          "interactions": "固定 part 使用 NativeInteractions；option/group 通过 resolver 读取稳定 value/group key。",
+          "dispatch": "触发器传播到 trigger，弹层项传播到 menu；内置 clear/select/popup 行为先执行。",
+          "state": "disabled 阻止操作事件；loading 进入 part state 并保持现有 Select popup/keyboard/Form 语义。",
+          "platform": "次键释放触发 context click；触屏使用独立 long press。Compose Web KeepDefault 无法恢复 canvas 浏览器菜单。"
+        },
+        "menu": {
+          "style": "v4 单实例样式：root/item/icon/label/extra/arrow/group/divider。重复 part 读取 nodeKey、nodeType、level 与状态。",
+          "interactions": "root 使用固定事件；其余 part 通过 resolver 读取稳定节点 identity。",
+          "dispatch": "选择/展开先执行，再按命中 part -> root 派发；consume 只阻止继续传播。",
+          "state": "disabled 菜单或祖先 group 阻止操作事件；part state 保留 selected、expanded 与 childActive。",
+          "platform": "次键释放触发 context click；触屏使用独立 long press。Dropdown 内的行属于 Dropdown anatomy，不伪装成 Menu part。"
+        },
+        "transfer": {
+          "style": "v4 单实例样式：root/sourcePanel/targetPanel/header/filter/list/item/checkbox/label/close/empty。",
+          "interactions": "固定 part 与重复 part 都通过 NativeTransferPartScope 读取 side；选项子部位额外读取 optionValue。",
+          "dispatch": "选择、取消选择或关闭移除先执行，再按命中 part -> root 派发；consume 不撤销内置变更。",
+          "state": "disabled Transfer 或 disabled option 阻止操作事件；part state 保留 checked/selected、hovered、pressed 与 focus。",
+          "platform": "次键释放触发 context click；触屏使用独立 long press。目标侧关闭按钮在 Android/触屏 Web 常显。"
+        },
+        "dataTable": {
+          "style": "v4 单实例样式：root/table/header/headerCell/body/row/cell/selection/expand/expandedRow/summary/loading/empty/pagination。",
+          "interactions": "固定与重复 part 都通过 NativeDataTablePartScope 读取 rowKey、columnKey 与 rowIndex。",
+          "dispatch": "选择、展开、排序、筛选与 rowProps/onRowClick 先执行，再按命中 part -> root 派发；consume 不撤销内置行为。",
+          "state": "part state 提供 checked、sorting、filtered、striped、fixed 与 columnType；loading 阻止操作事件。",
+          "platform": "次键释放触发 context click；触屏使用独立 long press。既有 rowProps.onContextMenu 保持兼容。"
+        },
+        "tree": {
+          "style": "v4 单实例样式：root/node/switcher/checkbox/prefix/label/suffix/dropIndicator/empty。",
+          "interactions": "重复 part 通过 NativeTreePartScope 读取 nodeKey 与 level。",
+          "dispatch": "选择、勾选、展开与 nodeProps 先执行，再按命中 part -> root 派发；拖拽释放不派发误点击。",
+          "state": "part state 提供 checked、indeterminate、highlighted、pending、isLeaf、checkboxDisabled、dragging 与 dropPosition。",
+          "platform": "次键释放触发 context click；触屏使用独立 long press。既有 nodeProps.onSecondaryClick 保持兼容。"
+        },
+        "switch": {
+          "parts": "Root / Rail / Thumb / Icon / CheckedContent / UncheckedContent。",
+          "state": "提供 checked、loading 与通用交互状态。"
+        },
+        "tabs": {
+          "title": "Tabs 个性化 API",
+          "style": "v4 导航样式：root/nav/tab/label/close/add/indicator/prefix/suffix。",
+          "interactions": "重复 part resolver 通过 index + label 获取稳定身份。",
+          "parts": "Root / Nav / Tab / Label / Close / Add / Indicator / Prefix / Suffix。",
+          "scope": "重复部位提供 part、index 和 label；固定部位 index=-1。",
+          "state": "提供 active、closable、type、position 与通用交互状态。",
+          "dispatch": "选择/新增/关闭先执行，再派发命中 part -> root；consume 不撤销内置行为。",
+          "focus": "Tab/Close/Add 报告真实焦点；root 汇总导航焦点，其他部位不伪造 focus。",
+          "content": "NativeTabsContent 是独立内容 API，不属于导航 anatomy。",
+          "platform": "次键释放触发 context click；触屏使用独立 long press，滚动会取消待处理手势。"
+        }
+      }
+    },
     "search": {
       "title": "搜索组件",
       "subtitle": "支持中文、英文名称查询，回车跳转，Esc 关闭。",
@@ -792,7 +1033,7 @@
         "feedback": "反馈组件(16)",
         "layout": "布局组件(5)",
         "utility": "工具组件(4)",
-        "config": "配置组件(3)"
+        "config": "配置组件(4)"
       },
       "items": {
         "overview": "概览 Overview",
@@ -888,7 +1129,8 @@
         "virtual-list": "虚拟列表 Virtual List",
         "config-provider": "全局化配置 Config Provider",
         "element": "元素 Element",
-        "global-style": "全局样式 Global Style"
+        "global-style": "全局样式 Global Style",
+        "customization": "自定义样式 Customization"
       }
     },
     "alert": {
@@ -2879,7 +3121,9 @@
           "props": {
             "value": "非 null 自动受控；controlled=true 时 null 表示受控未选中。",
             "controlled": "显式受控模式，用于表达 value=null。",
-            "defaultValue": "只在首次组合初始化非受控状态。"
+            "defaultValue": "只在首次组合初始化非受控状态。",
+            "style": "v4 单实例样式，覆盖 root/rail/thumb/icon/checkedContent/uncheckedContent。",
+            "interactions": "为公开 part 绑定跨平台语义事件。"
           },
           "usage": {
             "stateOwnership": "受控和非受控交互都维护内部 shadow；受控显示始终由 value 决定。",
@@ -2887,6 +3131,7 @@
             "keyboard": "Space 在 key-up 提交；loading 阻止切换但仍可聚焦，disabled 不可聚焦。",
             "semantics": "暴露 Role.Switch、ToggleableState、disabled 和可访问 onClick。",
             "platform": "Desktop 与鼠标 Web 显示指针光标；Android 和纯触屏 Web 不安装 hover cursor。",
+            "customization": "切换先执行，再按命中 part -> root 派发；loading/disabled 不派发操作事件，焦点回调仅 root。",
             "performance": "Interaction、动画与输入状态保持在单个组件内；大量开关应放入 Lazy 列表。"
           }
         }
@@ -3024,6 +3269,10 @@
       "global-style": {
         "title": "全局样式 Global Style",
         "subtitle": "通过 Global Style 将 Config Provider 提供的主题同步到根内容。"
+      },
+      "customization": {
+        "title": "自定义样式 Customization",
+        "subtitle": "使用主题 token、公开 part、语义交互和 primitive 构建自己的设计系统。"
       },
       "collapse-transition": {
         "title": "折叠渐变 Collapse Transition",

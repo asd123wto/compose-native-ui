@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
@@ -28,11 +29,15 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativeui.theme.nativeThemeColorAnimationSpec
@@ -92,12 +97,302 @@ enum class NativeMenuMode {
     Horizontal,
 }
 
+/** Stable public anatomy exposed by [NativeMenu]. */
+enum class NativeMenuPart {
+    Root,
+    Item,
+    Icon,
+    Label,
+    Extra,
+    Arrow,
+    Group,
+    Divider,
+}
+
+/** Identifies the kind of keyed menu node associated with a public part. */
+enum class NativeMenuNodeType {
+    Root,
+    Option,
+    Group,
+    Divider,
+    Overflow,
+}
+
+/**
+ * Stable identity supplied to repeated Menu part interaction resolvers.
+ *
+ * [nodeKey] is the key from the caller's [NativeMenuNode]. It is null only
+ * for the root and the responsive overflow trigger, whose [nodeType] is
+ * [NativeMenuNodeType.Overflow]. Dropdown rows rendered from a collapsed or
+ * horizontal Menu are intentionally outside this Menu anatomy.
+ */
+@Stable
+data class NativeMenuPartScope(
+    val part: NativeMenuPart,
+    val nodeKey: Any?,
+    val nodeType: NativeMenuNodeType,
+    val level: Int,
+)
+
+/** Common part state plus the keyed Menu identity and Menu-specific context. */
+@Stable
+data class NativeMenuPartState(
+    val scope: NativeMenuPartScope,
+    val state: NativePartState,
+    val mode: NativeMenuMode,
+    val collapsed: Boolean,
+    val childActive: Boolean = false,
+) {
+    val part: NativeMenuPart get() = scope.part
+    val nodeKey: Any? get() = scope.nodeKey
+    val nodeType: NativeMenuNodeType get() = scope.nodeType
+    val level: Int get() = scope.level
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val readonly: Boolean get() = state.readonly
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one repeated Menu part's visual modifier from its keyed state. */
+@Stable
+fun interface NativeMenuPartStyle {
+    @Composable
+    fun resolve(state: NativeMenuPartState): Modifier
+}
+
+/** Resolves semantic handlers for one keyed Menu part. */
+@Stable
+fun interface NativeMenuPartInteractions {
+    fun resolve(scope: NativeMenuPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for the Menu's stable public parts. */
+@Immutable
+data class NativeMenuStyle(
+    val root: NativeMenuPartStyle? = null,
+    val item: NativeMenuPartStyle? = null,
+    val icon: NativeMenuPartStyle? = null,
+    val label: NativeMenuPartStyle? = null,
+    val extra: NativeMenuPartStyle? = null,
+    val arrow: NativeMenuPartStyle? = null,
+    val group: NativeMenuPartStyle? = null,
+    val divider: NativeMenuPartStyle? = null,
+)
+
+/**
+ * Semantic handlers for Menu anatomy.
+ *
+ * Repeated parts resolve handlers from [NativeMenuPartScope], so callbacks can
+ * identify the actual node key and type without relying on string part names.
+ */
+@Immutable
+data class NativeMenuInteractions(
+    val root: NativeInteractions? = null,
+    val item: NativeMenuPartInteractions? = null,
+    val icon: NativeMenuPartInteractions? = null,
+    val label: NativeMenuPartInteractions? = null,
+    val extra: NativeMenuPartInteractions? = null,
+    val arrow: NativeMenuPartInteractions? = null,
+    val group: NativeMenuPartInteractions? = null,
+    val divider: NativeMenuPartInteractions? = null,
+)
+
 /**
  * @author ltty
  */
 enum class NativeMenuWatchProp {
     DefaultValue,
     DefaultExpandedKeys,
+}
+
+internal fun NativeMenuStyle.resolve(part: NativeMenuPart): NativeMenuPartStyle? {
+    return when (part) {
+        NativeMenuPart.Root -> root
+        NativeMenuPart.Item -> item
+        NativeMenuPart.Icon -> icon
+        NativeMenuPart.Label -> label
+        NativeMenuPart.Extra -> extra
+        NativeMenuPart.Arrow -> arrow
+        NativeMenuPart.Group -> group
+        NativeMenuPart.Divider -> divider
+    }
+}
+
+internal fun NativeMenuInteractions.resolve(scope: NativeMenuPartScope): NativeInteractions? {
+    return when (scope.part) {
+        NativeMenuPart.Root -> root
+        NativeMenuPart.Item -> item?.resolve(scope)
+        NativeMenuPart.Icon -> icon?.resolve(scope)
+        NativeMenuPart.Label -> label?.resolve(scope)
+        NativeMenuPart.Extra -> extra?.resolve(scope)
+        NativeMenuPart.Arrow -> arrow?.resolve(scope)
+        NativeMenuPart.Group -> group?.resolve(scope)
+        NativeMenuPart.Divider -> divider?.resolve(scope)
+    }
+}
+
+internal fun nativeMenuPartState(
+    scope: NativeMenuPartScope,
+    mode: NativeMenuMode,
+    collapsed: Boolean,
+    disabled: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    childActive: Boolean = false,
+): NativeMenuPartState {
+    return NativeMenuPartState(
+        scope = scope,
+        state = NativePartState(
+            enabled = !disabled,
+            disabled = disabled,
+            hovered = hovered,
+            pressed = pressed,
+            focused = focused,
+            selected = selected,
+            expanded = expanded,
+        ),
+        mode = mode,
+        collapsed = collapsed,
+        childActive = childActive,
+    )
+}
+
+internal fun dispatchNativeMenuOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    dispatchNativeInteraction(
+        part = part,
+        root = root,
+        kind = kind,
+        event = event,
+    )
+    return true
+}
+
+private val NativeMenuRootPartScope = NativeMenuPartScope(
+    part = NativeMenuPart.Root,
+    nodeKey = null,
+    nodeType = NativeMenuNodeType.Root,
+    level = -1,
+)
+
+private class NativeMenuCustomizationRuntime {
+    val tracker = NativePartInteractionTracker(NativeMenuRootPartScope)
+    val focusedScopes = mutableStateMapOf<NativeMenuPartScope, Unit>()
+    val popupExpandedScopes = mutableStateMapOf<NativeMenuPartScope, Unit>()
+    private val mountedScopes = linkedSetOf<NativeMenuPartScope>()
+    private val clickableScopes = linkedSetOf<NativeMenuPartScope>()
+
+    fun mount(scope: NativeMenuPartScope) {
+        mountedScopes += scope
+    }
+
+    fun unmount(scope: NativeMenuPartScope) {
+        mountedScopes -= scope
+        clickableScopes -= scope
+        focusedScopes.remove(scope)
+        popupExpandedScopes.remove(scope)
+        tracker.retainParts(mountedScopes)
+    }
+
+    fun setFocused(scope: NativeMenuPartScope, focused: Boolean) {
+        if (focused) focusedScopes[scope] = Unit else focusedScopes.remove(scope)
+    }
+
+    fun setPopupExpanded(scope: NativeMenuPartScope, expanded: Boolean) {
+        if (expanded) popupExpandedScopes[scope] = Unit else popupExpandedScopes.remove(scope)
+    }
+
+    fun setClickable(scope: NativeMenuPartScope, clickable: Boolean) {
+        if (clickable) clickableScopes += scope else clickableScopes -= scope
+    }
+
+    fun isHandledByClickable(scope: NativeMenuPartScope): Boolean {
+        return ownerScope(scope) in clickableScopes
+    }
+
+    fun ownerScope(scope: NativeMenuPartScope): NativeMenuPartScope {
+        val ownerPart = when (scope.nodeType) {
+            NativeMenuNodeType.Option,
+            NativeMenuNodeType.Overflow -> NativeMenuPart.Item
+            NativeMenuNodeType.Group -> NativeMenuPart.Group
+            NativeMenuNodeType.Divider -> NativeMenuPart.Divider
+            NativeMenuNodeType.Root -> NativeMenuPart.Root
+        }
+        return scope.withPart(ownerPart)
+    }
+}
+
+private fun nativeMenuScope(
+    part: NativeMenuPart,
+    node: NativeMenuNode,
+    level: Int,
+): NativeMenuPartScope {
+    val nodeType = when (node) {
+        is NativeMenuOption -> NativeMenuNodeType.Option
+        is NativeMenuGroupOption -> NativeMenuNodeType.Group
+        is NativeMenuDividerOption -> NativeMenuNodeType.Divider
+    }
+    return NativeMenuPartScope(
+        part = part,
+        nodeKey = node.key,
+        nodeType = nodeType,
+        level = level,
+    )
+}
+
+private fun NativeMenuPartScope.withPart(part: NativeMenuPart): NativeMenuPartScope {
+    return copy(part = part)
+}
+
+@Composable
+private fun nativeMenuTargetModifier(
+    modifier: Modifier,
+    runtime: NativeMenuCustomizationRuntime,
+    scope: NativeMenuPartScope,
+    enabled: Boolean,
+    hovered: Boolean,
+    interactions: NativeMenuInteractions,
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    if (!enabled) return modifier
+    val currentHovered by rememberUpdatedState(hovered)
+    val currentInteractions by rememberUpdatedState(interactions)
+    DisposableEffect(runtime, scope) {
+        runtime.mount(scope)
+        onDispose {
+            if (currentHovered) {
+                currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+            }
+            runtime.unmount(scope)
+        }
+    }
+    return Modifier
+        .onGloballyPositioned { runtime.tracker.updatePartBounds(scope, it) }
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            onHoverChange(true)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(true)
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            onHoverChange(false)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+        }
+        .then(modifier)
 }
 
 /**
@@ -150,6 +445,8 @@ fun NativeMenu(
     onSelect: ((key: Any, item: NativeMenuOption) -> Unit)? = null,
     onUpdateExpandedKeys: ((List<Any>) -> Unit)? = null,
     watchProps: Set<NativeMenuWatchProp> = emptySet(),
+    style: NativeMenuStyle = NativeMenuStyle(),
+    interactions: NativeMenuInteractions = NativeMenuInteractions(),
 ) {
     if (!show) return
 
@@ -182,6 +479,107 @@ fun NativeMenu(
     val resolvedInverted = inverted ?: NativeThemeDefaults.componentDefaults.menu?.inverted ?: false
     val resolvedCollapsed = collapsed ?: LocalNativeLayoutSiderCollapsed.current ?: false
     val resolvedRootIndent = rootIndent ?: indent
+    val hasCustomization = style != NativeMenuStyle() || interactions != NativeMenuInteractions()
+    val customizationRuntime = remember { NativeMenuCustomizationRuntime() }
+    val nodeDisabledMap = remember(options, disabled) { buildMenuDisabledMap(options, disabled) }
+    val coroutineScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    var rootHovered by remember { mutableStateOf(false) }
+    var pressedScope by remember { mutableStateOf<NativeMenuPartScope?>(null) }
+    var pendingPrimaryScope by remember { mutableStateOf<NativeMenuPartScope?>(null) }
+    var pendingPressPosition by remember { mutableStateOf<Offset?>(null) }
+    var primaryGestureActive by remember { mutableStateOf(false) }
+    var longPressJob by remember { mutableStateOf<Job?>(null) }
+    var longPressFired by remember { mutableStateOf(false) }
+
+    fun scopeDisabled(scope: NativeMenuPartScope): Boolean {
+        return when (scope.nodeType) {
+            NativeMenuNodeType.Root,
+            NativeMenuNodeType.Overflow -> disabled
+            else -> nodeDisabledMap[scope.nodeKey] ?: disabled
+        }
+    }
+
+    fun dispatchPartInteraction(
+        snapshot: NativePartPointerSnapshot<NativeMenuPartScope>,
+        kind: NativeInteractionKind,
+        builtIn: (() -> Unit)? = null,
+    ): NativePointerEvent {
+        val event = snapshot.toEvent()
+        dispatchNativeMenuOperation(
+            enabled = !scopeDisabled(snapshot.part),
+            builtIn = builtIn,
+            part = currentInteractions.resolve(snapshot.part),
+            root = currentInteractions.root,
+            kind = kind,
+            event = event,
+        )
+        return event
+    }
+
+    fun cancelPendingGesture(resetLongPress: Boolean) {
+        longPressJob?.cancel()
+        longPressJob = null
+        customizationRuntime.tracker.cancelPending()
+        pressedScope = null
+        pendingPrimaryScope = null
+        pendingPressPosition = null
+        primaryGestureActive = false
+        if (resetLongPress) longPressFired = false
+    }
+
+    fun performPrimaryClick(
+        ownerScope: NativeMenuPartScope,
+        builtIn: () -> Unit,
+    ) {
+        if (!hasCustomization) {
+            builtIn()
+            return
+        }
+        val captured = customizationRuntime.tracker.takePrimaryOrKeyboard()
+        val snapshot = if (
+            captured.button == NativePointerButton.Keyboard &&
+            captured.part == NativeMenuRootPartScope
+        ) {
+            captured.copy(part = ownerScope)
+        } else {
+            captured
+        }
+        pendingPrimaryScope = null
+        pendingPressPosition = null
+        primaryGestureActive = false
+        pressedScope = null
+        if (longPressFired) {
+            longPressFired = false
+            return
+        }
+        dispatchPartInteraction(
+            snapshot = snapshot,
+            kind = NativeInteractionKind.Click,
+            builtIn = builtIn,
+        )
+        if (!scopeDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
+            dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+        }
+    }
+
+    fun updateFocusedScope(scope: NativeMenuPartScope, focused: Boolean) {
+        if (!hasCustomization) return
+        val rootWasFocused = customizationRuntime.focusedScopes.isNotEmpty()
+        val changed = (scope in customizationRuntime.focusedScopes) != focused
+        if (!changed) return
+        customizationRuntime.setFocused(scope, focused)
+        currentInteractions.resolve(scope)?.onFocusChange?.invoke(focused)
+        val rootIsFocused = customizationRuntime.focusedScopes.isNotEmpty()
+        if (rootWasFocused != rootIsFocused) {
+            currentInteractions.root?.onFocusChange?.invoke(rootIsFocused)
+        }
+    }
+
+    fun updatePopupExpandedScope(scope: NativeMenuPartScope, expanded: Boolean) {
+        if (hasCustomization) customizationRuntime.setPopupExpanded(scope, expanded)
+    }
 
     fun currentExpandedKeys(): List<Any> {
         return (expandedKeys ?: innerExpanded).distinct()
@@ -259,6 +657,19 @@ fun NativeMenu(
         }
     }
 
+    LaunchedEffect(hasCustomization, disabled, options, mode, resolvedCollapsed, interactions) {
+        cancelPendingGesture(resetLongPress = true)
+        if (!hasCustomization) {
+            rootHovered = false
+            customizationRuntime.focusedScopes.clear()
+            customizationRuntime.popupExpandedScopes.clear()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { cancelPendingGesture(resetLongPress = true) }
+    }
+
     DisposableEffect(controller) {
         onDispose {
             controller?.showOptionAction = null
@@ -266,7 +677,137 @@ fun NativeMenu(
         }
     }
 
+    val rootState = nativeMenuPartState(
+        scope = NativeMenuRootPartScope,
+        mode = mode,
+        collapsed = resolvedCollapsed,
+        disabled = disabled,
+        hovered = rootHovered,
+        pressed = pressedScope != null,
+        focused = customizationRuntime.focusedScopes.isNotEmpty(),
+        selected = mergedValue != null,
+        expanded = mergedExpanded.isNotEmpty() || customizationRuntime.popupExpandedScopes.isNotEmpty(),
+    )
+    val rootStyleModifier = style.root?.resolve(rootState) ?: Modifier
+    val rootCustomizationModifier = if (hasCustomization) {
+        Modifier
+            .onGloballyPositioned(customizationRuntime.tracker::updateRootCoordinates)
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                if (!rootHovered) {
+                    rootHovered = true
+                    currentInteractions.root?.onHoverChange?.invoke(true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                cancelPendingGesture(resetLongPress = true)
+                val snapshot = customizationRuntime.tracker.snapshot(pointerEvent)
+                if (scopeDisabled(snapshot.part)) return@nativeOnPointerEvent
+                when (snapshot.button) {
+                    NativePointerButton.Secondary -> {
+                        customizationRuntime.tracker.rememberContext(snapshot)
+                        pressedScope = snapshot.part
+                        pendingPressPosition = snapshot.position
+                    }
+                    NativePointerButton.Primary,
+                    NativePointerButton.Touch -> {
+                        customizationRuntime.tracker.rememberPrimary(snapshot)
+                        pressedScope = snapshot.part
+                        pendingPrimaryScope = snapshot.part
+                        pendingPressPosition = snapshot.position
+                        primaryGestureActive = true
+                        longPressFired = false
+                        if (
+                            currentInteractions.resolve(snapshot.part)?.onLongPress != null ||
+                            currentInteractions.root?.onLongPress != null
+                        ) {
+                            longPressJob = coroutineScope.launch {
+                                delay(500L)
+                                if (primaryGestureActive && !scopeDisabled(snapshot.part)) {
+                                    longPressFired = true
+                                    dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                                }
+                            }
+                        }
+                    }
+                    else -> cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Move, pass = PointerEventPass.Final) { pointerEvent ->
+                val origin = pendingPressPosition ?: return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull()
+                val currentScope = pendingPrimaryScope ?: pressedScope
+                if (
+                    currentScope?.let(::scopeDisabled) == true ||
+                    shouldCancelNativePointerGesture(
+                        pressPosition = origin,
+                        currentPosition = change?.position,
+                        consumed = change?.isConsumed ?: true,
+                        touchSlop = touchSlop,
+                    )
+                ) {
+                    cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                longPressJob?.cancel()
+                longPressJob = null
+                val contextSnapshot = customizationRuntime.tracker.takeContext()
+                if (contextSnapshot != null) {
+                    val event = dispatchPartInteraction(contextSnapshot, NativeInteractionKind.ContextClick)
+                    val suppressDefault = event.isConsumed ||
+                        currentInteractions.resolve(contextSnapshot.part).suppressesDefaultContextMenu() ||
+                        currentInteractions.root.suppressesDefaultContextMenu()
+                    if (suppressDefault) pointerEvent.changes.forEach { it.consume() }
+                    customizationRuntime.tracker.cancelPrimary()
+                    pendingPrimaryScope = null
+                    longPressFired = false
+                } else {
+                    val primaryScope = pendingPrimaryScope
+                    if (
+                        primaryScope != null &&
+                        !customizationRuntime.isHandledByClickable(primaryScope)
+                    ) {
+                        val snapshot = customizationRuntime.tracker.takePrimaryOrKeyboard()
+                        if (!longPressFired) {
+                            dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
+                            if (
+                                !scopeDisabled(snapshot.part) &&
+                                customizationRuntime.tracker.isDoubleClick(snapshot)
+                            ) {
+                                dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+                            }
+                        }
+                        pendingPrimaryScope = null
+                        longPressFired = false
+                    }
+                }
+                pressedScope = null
+                pendingPressPosition = null
+                primaryGestureActive = false
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                if (rootHovered) {
+                    rootHovered = false
+                    currentInteractions.root?.onHoverChange?.invoke(false)
+                }
+                cancelPendingGesture(resetLongPress = true)
+            }
+    } else {
+        Modifier
+    }
     val containerModifier = modifier
+        .then(rootStyleModifier)
+        .then(rootCustomizationModifier)
 
     if (mode == NativeMenuMode.Horizontal) {
         SideEffect {
@@ -290,6 +831,14 @@ fun NativeMenu(
             renderLabel = renderLabel,
             renderIcon = renderIcon,
             renderExtra = renderExtra,
+            style = style,
+            interactions = interactions,
+            customizationRuntime = customizationRuntime,
+            customizationEnabled = hasCustomization,
+            pressedScope = pressedScope,
+            onActivate = ::performPrimaryClick,
+            onFocusChange = ::updateFocusedScope,
+            onPopupExpandedChange = ::updatePopupExpandedScope,
             onSelect = { key, item -> setValue(key, item) },
         )
     } else {
@@ -321,6 +870,7 @@ fun NativeMenu(
                 options.forEach { node ->
                     NativeVerticalMenuNode(
                         node = node,
+                        level = 0,
                         parentPaddingStart = null,
                         insideGroup = false,
                         selectedKey = mergedValue,
@@ -339,10 +889,18 @@ fun NativeMenu(
                         renderIcon = renderIcon,
                         renderExtra = renderExtra,
                         expandIcon = expandIcon,
+                        style = style,
+                        interactions = interactions,
+                        customizationRuntime = customizationRuntime,
+                        customizationEnabled = hasCustomization,
+                        pressedScope = pressedScope,
                         optionMap = optionMap,
                         menuContentCoordinates = menuContentCoordinates,
                         onOptionPositioned = onVerticalOptionPositioned,
                         onToggleExpand = ::toggleExpand,
+                        onActivate = ::performPrimaryClick,
+                        onFocusChange = ::updateFocusedScope,
+                        onPopupExpandedChange = ::updatePopupExpandedScope,
                         onSelect = { key, item -> setValue(key, item) },
                     )
                 }
@@ -380,6 +938,14 @@ private fun NativeHorizontalMenu(
     renderLabel: (@Composable (NativeMenuNode) -> Unit)?,
     renderIcon: (@Composable (NativeMenuOption) -> Unit)?,
     renderExtra: (@Composable (NativeMenuNode) -> Unit)?,
+    style: NativeMenuStyle,
+    interactions: NativeMenuInteractions,
+    customizationRuntime: NativeMenuCustomizationRuntime,
+    customizationEnabled: Boolean,
+    pressedScope: NativeMenuPartScope?,
+    onActivate: (NativeMenuPartScope, () -> Unit) -> Unit,
+    onFocusChange: (NativeMenuPartScope, Boolean) -> Unit,
+    onPopupExpandedChange: (NativeMenuPartScope, Boolean) -> Unit,
     onSelect: (Any, NativeMenuOption) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -419,7 +985,14 @@ private fun NativeHorizontalMenu(
             is NativeMenuDividerOption -> false
         }
     }
-    val overflowNode = remember { NativeMenuOption(key = "__native-menu-overflow", label = "...") }
+    val overflowScope = remember {
+        NativeMenuPartScope(
+            part = NativeMenuPart.Item,
+            nodeKey = null,
+            nodeType = NativeMenuNodeType.Overflow,
+            level = 0,
+        )
+    }
 
     Row(
         modifier = modifier
@@ -443,12 +1016,23 @@ private fun NativeHorizontalMenu(
                 renderLabel = renderLabel,
                 renderIcon = renderIcon,
                 renderExtra = renderExtra,
+                style = style,
+                interactions = interactions,
+                customizationRuntime = customizationRuntime,
+                customizationEnabled = customizationEnabled,
+                pressedScope = pressedScope,
+                onActivate = onActivate,
+                onFocusChange = onFocusChange,
+                onPopupExpandedChange = onPopupExpandedChange,
                 onMeasured = { width -> itemWidths[node.key] = width },
                 onSelect = onSelect,
             )
         }
         if (overflowNodes.isNotEmpty()) {
             var dropdownShow by remember { mutableStateOf(false) }
+            DisposableEffect(overflowScope, customizationEnabled) {
+                onDispose { onPopupExpandedChange(overflowScope, false) }
+            }
             NativeDropdown(
                 options = menuNodesToDropdown(overflowNodes),
                 value = selectedKey,
@@ -457,7 +1041,10 @@ private fun NativeHorizontalMenu(
                 size = dropdownSize,
                 inverted = inverted,
                 disabled = disabled,
-                onShowChange = { dropdownShow = it },
+                onShowChange = {
+                    dropdownShow = it
+                    onPopupExpandedChange(overflowScope, it)
+                },
                 optionTextSizeOverride = NativeMenuDropdownOptionTextSize,
                 optionIconSizeOverride = NativeMenuDropdownOptionIconSize,
                 onSelect = { key, _ ->
@@ -465,9 +1052,12 @@ private fun NativeHorizontalMenu(
                 },
             ) {
                 NativeHorizontalMenuItem(
-                    node = overflowNode,
-                    text = overflowNode.label,
-                    selected = overflowActive,
+                    node = null,
+                    scope = overflowScope,
+                    text = "...",
+                    selected = false,
+                    childActive = overflowActive,
+                    expanded = dropdownShow,
                     disabled = disabled,
                     inverted = inverted,
                     iconSize = iconSize,
@@ -475,8 +1065,15 @@ private fun NativeHorizontalMenu(
                     renderLabel = null,
                     leading = null,
                     trailing = null,
-                    modifier = Modifier.onSizeChanged { itemWidths[overflowNode.key] = it.width },
-                    onClick = {},
+                    style = style,
+                    interactions = interactions,
+                    customizationRuntime = customizationRuntime,
+                    customizationEnabled = customizationEnabled,
+                    pressedScope = pressedScope,
+                    modifier = Modifier.onSizeChanged { itemWidths["__native-menu-overflow"] = it.width },
+                    onActivate = onActivate,
+                    onFocusChange = onFocusChange,
+                    builtInClick = {},
                 )
             }
         }
@@ -497,13 +1094,25 @@ private fun NativeHorizontalMenuNode(
     renderLabel: (@Composable (NativeMenuNode) -> Unit)?,
     renderIcon: (@Composable (NativeMenuOption) -> Unit)?,
     renderExtra: (@Composable (NativeMenuNode) -> Unit)?,
+    style: NativeMenuStyle,
+    interactions: NativeMenuInteractions,
+    customizationRuntime: NativeMenuCustomizationRuntime,
+    customizationEnabled: Boolean,
+    pressedScope: NativeMenuPartScope?,
+    onActivate: (NativeMenuPartScope, () -> Unit) -> Unit,
+    onFocusChange: (NativeMenuPartScope, Boolean) -> Unit,
+    onPopupExpandedChange: (NativeMenuPartScope, Boolean) -> Unit,
     onMeasured: (Int) -> Unit,
     onSelect: (Any, NativeMenuOption) -> Unit,
 ) {
     when (node) {
         is NativeMenuDividerOption -> Unit
         is NativeMenuGroupOption -> {
+            val groupScope = remember(node.key) { nativeMenuScope(NativeMenuPart.Group, node, level = 0) }
             var dropdownShow by remember { mutableStateOf(false) }
+            DisposableEffect(groupScope, customizationEnabled) {
+                onDispose { onPopupExpandedChange(groupScope, false) }
+            }
             NativeDropdown(
                 options = node.children.map { menuOptionToDropdown(it) },
                 value = selectedKey,
@@ -512,7 +1121,10 @@ private fun NativeHorizontalMenuNode(
                 size = dropdownSize,
                 inverted = inverted,
                 disabled = disabled,
-                onShowChange = { dropdownShow = it },
+                onShowChange = {
+                    dropdownShow = it
+                    onPopupExpandedChange(groupScope, it)
+                },
                 optionTextSizeOverride = NativeMenuDropdownOptionTextSize,
                 optionIconSizeOverride = NativeMenuDropdownOptionIconSize,
                 onSelect = { key, _ ->
@@ -521,10 +1133,13 @@ private fun NativeHorizontalMenuNode(
             ) {
                 NativeHorizontalMenuItem(
                     node = node,
+                    scope = groupScope,
                     text = node.label,
-                    selected = node.children.any { child ->
+                    selected = false,
+                    childActive = node.children.any { child ->
                         child.key == selectedKey || selectedKey in descendantsMap[child.key].orEmpty()
                     },
+                    expanded = dropdownShow,
                     disabled = disabled || node.disabled,
                     inverted = inverted,
                     iconSize = iconSize,
@@ -532,14 +1147,23 @@ private fun NativeHorizontalMenuNode(
                     renderLabel = renderLabel,
                     leading = node.icon?.let { icon -> { icon() } },
                     trailing = node.extra,
+                    style = style,
+                    interactions = interactions,
+                    customizationRuntime = customizationRuntime,
+                    customizationEnabled = customizationEnabled,
+                    pressedScope = pressedScope,
                     modifier = Modifier.onSizeChanged { onMeasured(it.width) },
-                    onClick = {},
+                    onActivate = onActivate,
+                    onFocusChange = onFocusChange,
+                    builtInClick = {},
                 )
             }
         }
         is NativeMenuOption -> {
             val hasChildren = node.children.any { it.show }
-            val active = selectedKey == node.key || selectedKey in descendantsMap[node.key].orEmpty()
+            val selected = selectedKey == node.key
+            val childActive = selectedKey in descendantsMap[node.key].orEmpty()
+            val itemScope = remember(node.key) { nativeMenuScope(NativeMenuPart.Item, node, level = 0) }
             val leading: (@Composable () -> Unit)? = when {
                 renderIcon != null -> ({ renderIcon(node) })
                 node.icon != null -> ({ node.icon.invoke() })
@@ -549,22 +1173,35 @@ private fun NativeHorizontalMenuNode(
             val item = @Composable {
                 NativeHorizontalMenuItem(
                     node = node,
+                    scope = itemScope,
                     text = node.label,
-                    selected = active,
+                    selected = selected,
+                    childActive = childActive,
+                    expanded = false,
                     disabled = disabled || node.disabled,
                     inverted = inverted,
                     iconSize = iconSize,
                     renderLabel = renderLabel,
                     leading = leading,
                     trailing = trailing,
+                    style = style,
+                    interactions = interactions,
+                    customizationRuntime = customizationRuntime,
+                    customizationEnabled = customizationEnabled,
+                    pressedScope = pressedScope,
                     modifier = Modifier.onSizeChanged { onMeasured(it.width) },
-                    onClick = {
+                    onActivate = onActivate,
+                    onFocusChange = onFocusChange,
+                    builtInClick = {
                         if (!hasChildren && !disabled && !node.disabled) onSelect(node.key, node)
                     },
                 )
             }
             if (hasChildren) {
                 var dropdownShow by remember { mutableStateOf(false) }
+                DisposableEffect(itemScope, customizationEnabled) {
+                    onDispose { onPopupExpandedChange(itemScope, false) }
+                }
                 NativeDropdown(
                     options = menuNodesToDropdown(node.children),
                     value = selectedKey,
@@ -573,7 +1210,10 @@ private fun NativeHorizontalMenuNode(
                     size = dropdownSize,
                     inverted = inverted,
                     disabled = disabled || node.disabled,
-                    onShowChange = { dropdownShow = it },
+                    onShowChange = {
+                        dropdownShow = it
+                        onPopupExpandedChange(itemScope, it)
+                    },
                     optionTextSizeOverride = NativeMenuDropdownOptionTextSize,
                     optionIconSizeOverride = NativeMenuDropdownOptionIconSize,
                     onSelect = { key, _ ->
@@ -582,8 +1222,11 @@ private fun NativeHorizontalMenuNode(
                     content = {
                         NativeHorizontalMenuItem(
                             node = node,
+                            scope = itemScope,
                             text = node.label,
-                            selected = active,
+                            selected = selected,
+                            childActive = childActive,
+                            expanded = dropdownShow,
                             disabled = disabled || node.disabled,
                             inverted = inverted,
                             iconSize = iconSize,
@@ -591,8 +1234,15 @@ private fun NativeHorizontalMenuNode(
                             renderLabel = renderLabel,
                             leading = leading,
                             trailing = trailing,
+                            style = style,
+                            interactions = interactions,
+                            customizationRuntime = customizationRuntime,
+                            customizationEnabled = customizationEnabled,
+                            pressedScope = pressedScope,
                             modifier = Modifier.onSizeChanged { onMeasured(it.width) },
-                            onClick = {
+                            onActivate = onActivate,
+                            onFocusChange = onFocusChange,
+                            builtInClick = {
                                 if (!hasChildren && !disabled && !node.disabled) onSelect(node.key, node)
                             },
                         )
@@ -607,9 +1257,12 @@ private fun NativeHorizontalMenuNode(
 
 @Composable
 private fun NativeHorizontalMenuItem(
-    node: NativeMenuNode,
+    node: NativeMenuNode?,
+    scope: NativeMenuPartScope,
     text: String,
     selected: Boolean,
+    childActive: Boolean,
+    expanded: Boolean,
     disabled: Boolean,
     inverted: Boolean,
     iconSize: Dp,
@@ -617,14 +1270,61 @@ private fun NativeHorizontalMenuItem(
     renderLabel: (@Composable (NativeMenuNode) -> Unit)?,
     leading: (@Composable (() -> Unit))?,
     trailing: (@Composable (() -> Unit))?,
+    style: NativeMenuStyle,
+    interactions: NativeMenuInteractions,
+    customizationRuntime: NativeMenuCustomizationRuntime,
+    customizationEnabled: Boolean,
+    pressedScope: NativeMenuPartScope?,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+    onActivate: (NativeMenuPartScope, () -> Unit) -> Unit,
+    onFocusChange: (NativeMenuPartScope, Boolean) -> Unit,
+    builtInClick: () -> Unit,
 ) {
     val tokens = menuTokens(inverted)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val focused by interactionSource.collectIsFocusedAsState()
+    var itemHovered by remember { mutableStateOf(false) }
+    var iconHovered by remember { mutableStateOf(false) }
+    var labelHovered by remember { mutableStateOf(false) }
+    var extraHovered by remember { mutableStateOf(false) }
     val highlighted = forceHighlighted || hovered || focused
+    val iconScope = remember(scope) { scope.withPart(NativeMenuPart.Icon) }
+    val labelScope = remember(scope) { scope.withPart(NativeMenuPart.Label) }
+    val extraScope = remember(scope) { scope.withPart(NativeMenuPart.Extra) }
+    val ownerPressed = pressedScope?.let(customizationRuntime::ownerScope) == scope
+
+    fun partState(
+        partScope: NativeMenuPartScope,
+        partHovered: Boolean,
+        partPressed: Boolean = pressedScope == partScope,
+    ): NativeMenuPartState = nativeMenuPartState(
+        scope = partScope,
+        mode = NativeMenuMode.Horizontal,
+        collapsed = false,
+        disabled = disabled,
+        hovered = partHovered,
+        pressed = partPressed,
+        focused = scope in customizationRuntime.focusedScopes,
+        selected = selected,
+        expanded = expanded,
+        childActive = childActive,
+    )
+
+    val itemStyleModifier = style.resolve(scope.part)?.resolve(
+        partState(scope, itemHovered, ownerPressed),
+    ) ?: Modifier
+    val iconStyleModifier = style.icon?.resolve(partState(iconScope, iconHovered)) ?: Modifier
+    val labelStyleModifier = style.label?.resolve(partState(labelScope, labelHovered)) ?: Modifier
+    val extraStyleModifier = style.extra?.resolve(partState(extraScope, extraHovered)) ?: Modifier
+
+    DisposableEffect(customizationRuntime, scope, customizationEnabled) {
+        customizationRuntime.setClickable(scope, customizationEnabled)
+        onDispose { customizationRuntime.setClickable(scope, false) }
+    }
+    LaunchedEffect(focused, customizationEnabled) {
+        if (customizationEnabled) onFocusChange(scope, focused)
+    }
     val iconColor by animateColorAsState(
         targetValue = when {
             disabled -> tokens.horizontalText.copy(alpha = 0.45f)
@@ -647,40 +1347,103 @@ private fun NativeHorizontalMenuItem(
     )
     Box(modifier = modifier.heightIn(min = 42.dp)) {
         Row(
-            modifier = Modifier
+            modifier = nativeMenuTargetModifier(
+                modifier = Modifier
+                    .then(itemStyleModifier),
+                runtime = customizationRuntime,
+                scope = scope,
+                enabled = customizationEnabled &&
+                    (style.resolve(scope.part) != null || interactions.resolve(scope) != null),
+                hovered = itemHovered,
+                interactions = interactions,
+                onHoverChange = { itemHovered = it },
+            )
                 .heightIn(min = 42.dp)
                 .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                 .clickable(
                     enabled = !disabled,
                     interactionSource = interactionSource,
                     indication = null,
-                ) { onClick() }
+                ) { onActivate(scope, builtInClick) }
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) {
-                Box(modifier = Modifier.size(iconSize), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier
+                            .size(iconSize)
+                            .then(iconStyleModifier),
+                        runtime = customizationRuntime,
+                        scope = iconScope,
+                        enabled = customizationEnabled &&
+                            (style.icon != null || interactions.resolve(iconScope) != null),
+                        hovered = iconHovered,
+                        interactions = interactions,
+                        onHoverChange = { iconHovered = it },
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     CompositionLocalProvider(LocalContentColor provides iconColor) {
                         leading()
                     }
                 }
             }
-            if (renderLabel != null) {
-                NativeMenuNoWrapLabel {
+            if (renderLabel != null && node != null) {
+                NativeMenuNoWrapLabel(
+                    modifier = nativeMenuTargetModifier(
+                        modifier = labelStyleModifier,
+                        runtime = customizationRuntime,
+                        scope = labelScope,
+                        enabled = customizationEnabled &&
+                            (style.label != null || interactions.resolve(labelScope) != null),
+                        hovered = labelHovered,
+                        interactions = interactions,
+                        onHoverChange = { labelHovered = it },
+                    ),
+                ) {
                     CompositionLocalProvider(LocalContentColor provides textColor) {
                         renderLabel(node)
                     }
                 }
             } else {
-                NativeEllipsis(
-                    text = text,
-                    color = textColor,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
-                )
+                Box(
+                    modifier = nativeMenuTargetModifier(
+                        modifier = labelStyleModifier,
+                        runtime = customizationRuntime,
+                        scope = labelScope,
+                        enabled = customizationEnabled &&
+                            (style.label != null || interactions.resolve(labelScope) != null),
+                        hovered = labelHovered,
+                        interactions = interactions,
+                        onHoverChange = { labelHovered = it },
+                    ),
+                ) {
+                    NativeEllipsis(
+                        text = text,
+                        color = textColor,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Normal,
+                    )
+                }
             }
-            trailing?.invoke()
+            if (trailing != null) {
+                Box(
+                    modifier = nativeMenuTargetModifier(
+                        modifier = extraStyleModifier,
+                        runtime = customizationRuntime,
+                        scope = extraScope,
+                        enabled = customizationEnabled &&
+                            (style.extra != null || interactions.resolve(extraScope) != null),
+                        hovered = extraHovered,
+                        interactions = interactions,
+                        onHoverChange = { extraHovered = it },
+                    ),
+                ) {
+                    trailing()
+                }
+            }
         }
     }
 }
@@ -688,6 +1451,7 @@ private fun NativeHorizontalMenuItem(
 @Composable
 private fun NativeVerticalMenuNode(
     node: NativeMenuNode,
+    level: Int,
     parentPaddingStart: Dp?,
     insideGroup: Boolean,
     selectedKey: Any?,
@@ -706,10 +1470,18 @@ private fun NativeVerticalMenuNode(
     renderIcon: (@Composable (NativeMenuOption) -> Unit)?,
     renderExtra: (@Composable (NativeMenuNode) -> Unit)?,
     expandIcon: (@Composable (NativeMenuOption, Boolean) -> Unit)?,
+    style: NativeMenuStyle,
+    interactions: NativeMenuInteractions,
+    customizationRuntime: NativeMenuCustomizationRuntime,
+    customizationEnabled: Boolean,
+    pressedScope: NativeMenuPartScope?,
     optionMap: Map<Any, NativeMenuOption>,
     menuContentCoordinates: LayoutCoordinates?,
     onOptionPositioned: ((key: Any, top: Int, bottom: Int) -> Unit)?,
     onToggleExpand: (Any) -> Unit,
+    onActivate: (NativeMenuPartScope, () -> Unit) -> Unit,
+    onFocusChange: (NativeMenuPartScope, Boolean) -> Unit,
+    onPopupExpandedChange: (NativeMenuPartScope, Boolean) -> Unit,
     onSelect: (Any, NativeMenuOption) -> Unit,
 ) {
     if (!node.show) return
@@ -726,8 +1498,29 @@ private fun NativeVerticalMenuNode(
     when (node) {
         is NativeMenuDividerOption -> {
             if (!collapsed || !isRoot) {
+                val dividerScope = remember(node.key, level) {
+                    nativeMenuScope(NativeMenuPart.Divider, node, level)
+                }
+                var dividerHovered by remember { mutableStateOf(false) }
+                val dividerState = nativeMenuPartState(
+                    scope = dividerScope,
+                    mode = NativeMenuMode.Vertical,
+                    collapsed = collapsed,
+                    disabled = disabled,
+                    hovered = dividerHovered,
+                    pressed = pressedScope == dividerScope,
+                )
                 Box(
-                    modifier = Modifier
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier.then(style.divider?.resolve(dividerState) ?: Modifier),
+                        runtime = customizationRuntime,
+                        scope = dividerScope,
+                        enabled = customizationEnabled &&
+                            (style.divider != null || interactions.resolve(dividerScope) != null),
+                        hovered = dividerHovered,
+                        interactions = interactions,
+                        onHoverChange = { dividerHovered = it },
+                    )
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 6.dp)
                         .height(1.dp)
@@ -738,9 +1531,46 @@ private fun NativeVerticalMenuNode(
 
         is NativeMenuGroupOption -> {
             val mergedGroupDisabled = disabled || node.disabled
+            val groupScope = remember(node.key, level) {
+                nativeMenuScope(NativeMenuPart.Group, node, level)
+            }
+            val iconScope = remember(groupScope) { groupScope.withPart(NativeMenuPart.Icon) }
+            val labelScope = remember(groupScope) { groupScope.withPart(NativeMenuPart.Label) }
+            val extraScope = remember(groupScope) { groupScope.withPart(NativeMenuPart.Extra) }
+            var groupHovered by remember { mutableStateOf(false) }
+            var iconHovered by remember { mutableStateOf(false) }
+            var labelHovered by remember { mutableStateOf(false) }
+            var extraHovered by remember { mutableStateOf(false) }
+            val childActive = node.children.any { child ->
+                child.key == selectedKey || selectedKey in descendantsMap[child.key].orEmpty()
+            }
+            fun groupPartState(
+                scope: NativeMenuPartScope,
+                hovered: Boolean,
+            ) = nativeMenuPartState(
+                scope = scope,
+                mode = NativeMenuMode.Vertical,
+                collapsed = collapsed,
+                disabled = mergedGroupDisabled,
+                hovered = hovered,
+                pressed = pressedScope == scope,
+                selected = false,
+                childActive = childActive,
+            )
             if (!collapsed) {
                 Row(
-                    modifier = Modifier
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier.then(
+                            style.group?.resolve(groupPartState(groupScope, groupHovered)) ?: Modifier,
+                        ),
+                        runtime = customizationRuntime,
+                        scope = groupScope,
+                        enabled = customizationEnabled &&
+                            (style.group != null || interactions.resolve(groupScope) != null),
+                        hovered = groupHovered,
+                        interactions = interactions,
+                        onHoverChange = { groupHovered = it },
+                    )
                         .fillMaxWidth()
                         .heightIn(min = 36.dp)
                         .graphicsLayer(alpha = if (mergedGroupDisabled) 0.45f else 1f)
@@ -749,28 +1579,83 @@ private fun NativeVerticalMenuNode(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     node.icon?.let { icon ->
-                        Box(modifier = Modifier.size(14.dp), contentAlignment = Alignment.Center) { icon() }
+                        Box(
+                            modifier = nativeMenuTargetModifier(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .then(style.icon?.resolve(groupPartState(iconScope, iconHovered)) ?: Modifier),
+                                runtime = customizationRuntime,
+                                scope = iconScope,
+                                enabled = customizationEnabled &&
+                                    (style.icon != null || interactions.resolve(iconScope) != null),
+                                hovered = iconHovered,
+                                interactions = interactions,
+                                onHoverChange = { iconHovered = it },
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) { icon() }
                     }
                     if (renderLabel != null) {
-                        NativeMenuNoWrapLabel(modifier = Modifier.weight(1f)) {
+                        NativeMenuNoWrapLabel(
+                            modifier = nativeMenuTargetModifier(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .then(style.label?.resolve(groupPartState(labelScope, labelHovered)) ?: Modifier),
+                                runtime = customizationRuntime,
+                                scope = labelScope,
+                                enabled = customizationEnabled &&
+                                    (style.label != null || interactions.resolve(labelScope) != null),
+                                hovered = labelHovered,
+                                interactions = interactions,
+                                onHoverChange = { labelHovered = it },
+                            ),
+                        ) {
                             CompositionLocalProvider(LocalContentColor provides tokens.groupText) {
                                 renderLabel(node)
                             }
                         }
                     } else {
-                        NativeEllipsis(
-                            text = node.label,
-                            color = tokens.groupText,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Normal,
-                        )
+                        Box(
+                            modifier = nativeMenuTargetModifier(
+                                modifier = style.label?.resolve(groupPartState(labelScope, labelHovered)) ?: Modifier,
+                                runtime = customizationRuntime,
+                                scope = labelScope,
+                                enabled = customizationEnabled &&
+                                    (style.label != null || interactions.resolve(labelScope) != null),
+                                hovered = labelHovered,
+                                interactions = interactions,
+                                onHoverChange = { labelHovered = it },
+                            ),
+                        ) {
+                            NativeEllipsis(
+                                text = node.label,
+                                color = tokens.groupText,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Normal,
+                            )
+                        }
                     }
-                    renderExtra?.invoke(node) ?: node.extra?.invoke()
+                    val groupExtra = renderExtra?.let { renderer -> @Composable { renderer(node) } } ?: node.extra
+                    if (groupExtra != null) {
+                        Box(
+                            modifier = nativeMenuTargetModifier(
+                                modifier = style.extra?.resolve(groupPartState(extraScope, extraHovered)) ?: Modifier,
+                                runtime = customizationRuntime,
+                                scope = extraScope,
+                                enabled = customizationEnabled &&
+                                    (style.extra != null || interactions.resolve(extraScope) != null),
+                                hovered = extraHovered,
+                                interactions = interactions,
+                                onHoverChange = { extraHovered = it },
+                            ),
+                        ) { groupExtra() }
+                    }
                 }
             }
             node.children.forEach { child ->
                 NativeVerticalMenuNode(
                     node = child,
+                    level = level + 1,
                     parentPaddingStart = paddingStart,
                     insideGroup = true,
                     selectedKey = selectedKey,
@@ -789,10 +1674,18 @@ private fun NativeVerticalMenuNode(
                     renderIcon = renderIcon,
                     renderExtra = renderExtra,
                     expandIcon = expandIcon,
+                    style = style,
+                    interactions = interactions,
+                    customizationRuntime = customizationRuntime,
+                    customizationEnabled = customizationEnabled,
+                    pressedScope = pressedScope,
                     optionMap = optionMap,
                     menuContentCoordinates = menuContentCoordinates,
                     onOptionPositioned = onOptionPositioned,
                     onToggleExpand = onToggleExpand,
+                    onActivate = onActivate,
+                    onFocusChange = onFocusChange,
+                    onPopupExpandedChange = onPopupExpandedChange,
                     onSelect = onSelect,
                 )
             }
@@ -804,10 +1697,17 @@ private fun NativeVerticalMenuNode(
             val selectedLeaf = !hasChildren && selectedKey == node.key
             val selectedDescendant = selectedKey in descendantsMap[node.key].orEmpty()
             val dropdownWrappedRoot = collapsed && isRoot && hasChildren
+            val itemScope = remember(node.key, level) {
+                nativeMenuScope(NativeMenuPart.Item, node, level)
+            }
             var dropdownShow by remember { mutableStateOf(false) }
+            DisposableEffect(itemScope, customizationEnabled) {
+                onDispose { onPopupExpandedChange(itemScope, false) }
+            }
             val menuItem = @Composable {
                 NativeVerticalMenuItem(
                     option = node,
+                    scope = itemScope,
                     selectedLeaf = selectedLeaf,
                     selectedDescendant = selectedDescendant,
                     expanded = expanded,
@@ -823,9 +1723,16 @@ private fun NativeVerticalMenuNode(
                     renderIcon = renderIcon,
                     renderExtra = renderExtra,
                     expandIcon = expandIcon,
+                    style = style,
+                    interactions = interactions,
+                    customizationRuntime = customizationRuntime,
+                    customizationEnabled = customizationEnabled,
+                    pressedScope = pressedScope,
                     menuContentCoordinates = menuContentCoordinates,
                     onPositioned = { top, bottom -> onOptionPositioned?.invoke(node.key, top, bottom) },
-                    onClick = {
+                    onActivate = onActivate,
+                    onFocusChange = onFocusChange,
+                    builtInClick = {
                         if (hasChildren && !(collapsed && isRoot)) onToggleExpand(node.key)
                         else if (!hasChildren && !disabled && !node.disabled) onSelect(node.key, node)
                     },
@@ -841,7 +1748,10 @@ private fun NativeVerticalMenuNode(
                     size = dropdownSize,
                     inverted = inverted,
                     disabled = disabled || node.disabled,
-                    onShowChange = { dropdownShow = it },
+                    onShowChange = {
+                        dropdownShow = it
+                        onPopupExpandedChange(itemScope, it)
+                    },
                     optionTextSizeOverride = NativeMenuDropdownOptionTextSize,
                     optionIconSizeOverride = NativeMenuDropdownOptionIconSize,
                     onSelect = { key, _ ->
@@ -862,6 +1772,7 @@ private fun NativeVerticalMenuNode(
                         node.children.forEach { child ->
                             NativeVerticalMenuNode(
                                 node = child,
+                                level = level + 1,
                                 parentPaddingStart = paddingStart,
                                 insideGroup = false,
                                 selectedKey = selectedKey,
@@ -880,10 +1791,18 @@ private fun NativeVerticalMenuNode(
                                 renderIcon = renderIcon,
                                 renderExtra = renderExtra,
                                 expandIcon = expandIcon,
+                                style = style,
+                                interactions = interactions,
+                                customizationRuntime = customizationRuntime,
+                                customizationEnabled = customizationEnabled,
+                                pressedScope = pressedScope,
                                 optionMap = optionMap,
                                 menuContentCoordinates = menuContentCoordinates,
                                 onOptionPositioned = onOptionPositioned,
                                 onToggleExpand = onToggleExpand,
+                                onActivate = onActivate,
+                                onFocusChange = onFocusChange,
+                                onPopupExpandedChange = onPopupExpandedChange,
                                 onSelect = onSelect,
                             )
                         }
@@ -897,6 +1816,7 @@ private fun NativeVerticalMenuNode(
 @Composable
 private fun NativeVerticalMenuItem(
     option: NativeMenuOption,
+    scope: NativeMenuPartScope,
     selectedLeaf: Boolean,
     selectedDescendant: Boolean,
     expanded: Boolean,
@@ -912,16 +1832,64 @@ private fun NativeVerticalMenuItem(
     renderIcon: (@Composable (NativeMenuOption) -> Unit)?,
     renderExtra: (@Composable (NativeMenuNode) -> Unit)?,
     expandIcon: (@Composable (NativeMenuOption, Boolean) -> Unit)?,
+    style: NativeMenuStyle,
+    interactions: NativeMenuInteractions,
+    customizationRuntime: NativeMenuCustomizationRuntime,
+    customizationEnabled: Boolean,
+    pressedScope: NativeMenuPartScope?,
     menuContentCoordinates: LayoutCoordinates?,
     onPositioned: ((top: Int, bottom: Int) -> Unit)?,
-    onClick: () -> Unit,
+    onActivate: (NativeMenuPartScope, () -> Unit) -> Unit,
+    onFocusChange: (NativeMenuPartScope, Boolean) -> Unit,
+    builtInClick: () -> Unit,
 ) {
     val tokens = menuTokens(inverted)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val focused by interactionSource.collectIsFocusedAsState()
+    var itemHovered by remember { mutableStateOf(false) }
+    var iconHovered by remember { mutableStateOf(false) }
+    var labelHovered by remember { mutableStateOf(false) }
+    var extraHovered by remember { mutableStateOf(false) }
+    var arrowHovered by remember { mutableStateOf(false) }
     val highlighted = forceHighlighted || hovered || focused
     val hasChildren = option.children.any { it.show }
+    val iconScope = remember(scope) { scope.withPart(NativeMenuPart.Icon) }
+    val labelScope = remember(scope) { scope.withPart(NativeMenuPart.Label) }
+    val extraScope = remember(scope) { scope.withPart(NativeMenuPart.Extra) }
+    val arrowScope = remember(scope) { scope.withPart(NativeMenuPart.Arrow) }
+    val ownerPressed = pressedScope?.let(customizationRuntime::ownerScope) == scope
+
+    fun partState(
+        partScope: NativeMenuPartScope,
+        partHovered: Boolean,
+        partPressed: Boolean = pressedScope == partScope,
+    ): NativeMenuPartState = nativeMenuPartState(
+        scope = partScope,
+        mode = NativeMenuMode.Vertical,
+        collapsed = collapsed,
+        disabled = disabled,
+        hovered = partHovered,
+        pressed = partPressed,
+        focused = scope in customizationRuntime.focusedScopes,
+        selected = selectedLeaf,
+        expanded = expanded,
+        childActive = selectedDescendant,
+    )
+
+    val itemStyleModifier = style.item?.resolve(partState(scope, itemHovered, ownerPressed)) ?: Modifier
+    val iconStyleModifier = style.icon?.resolve(partState(iconScope, iconHovered)) ?: Modifier
+    val labelStyleModifier = style.label?.resolve(partState(labelScope, labelHovered)) ?: Modifier
+    val extraStyleModifier = style.extra?.resolve(partState(extraScope, extraHovered)) ?: Modifier
+    val arrowStyleModifier = style.arrow?.resolve(partState(arrowScope, arrowHovered)) ?: Modifier
+
+    DisposableEffect(customizationRuntime, scope, customizationEnabled) {
+        customizationRuntime.setClickable(scope, customizationEnabled)
+        onDispose { customizationRuntime.setClickable(scope, false) }
+    }
+    LaunchedEffect(focused, customizationEnabled) {
+        if (customizationEnabled) onFocusChange(scope, focused)
+    }
     val maxIconSize = collapsedIconSize.coerceAtLeast(iconSize)
     val iconSlotPresent = renderIcon != null || option.icon != null
     val targetPaddingStart = if (collapsed) {
@@ -1020,7 +1988,16 @@ private fun NativeVerticalMenuItem(
                 .background(overlayColor, RoundedCornerShape(6.dp)),
         )
         Row(
-            modifier = Modifier
+            modifier = nativeMenuTargetModifier(
+                modifier = Modifier.then(itemStyleModifier),
+                runtime = customizationRuntime,
+                scope = scope,
+                enabled = customizationEnabled &&
+                    (style.item != null || interactions.resolve(scope) != null),
+                hovered = itemHovered,
+                interactions = interactions,
+                onHoverChange = { itemHovered = it },
+            )
                 .fillMaxWidth()
                 .heightIn(min = rowMinHeight)
                 .graphicsLayer(alpha = if (disabled) 0.45f else 1f)
@@ -1029,17 +2006,45 @@ private fun NativeVerticalMenuItem(
                     enabled = !disabled,
                     interactionSource = interactionSource,
                     indication = null,
-                ) { onClick() }
+                ) { onActivate(scope, builtInClick) }
                 .padding(start = animatedPaddingStart, end = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             when {
-                renderIcon != null -> Box(modifier = Modifier.size(animatedIconSize), contentAlignment = Alignment.Center) {
+                renderIcon != null -> Box(
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier
+                            .size(animatedIconSize)
+                            .then(iconStyleModifier),
+                        runtime = customizationRuntime,
+                        scope = iconScope,
+                        enabled = customizationEnabled &&
+                            (style.icon != null || interactions.resolve(iconScope) != null),
+                        hovered = iconHovered,
+                        interactions = interactions,
+                        onHoverChange = { iconHovered = it },
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     CompositionLocalProvider(LocalContentColor provides iconColor) {
                         renderIcon(option)
                     }
                 }
-                option.icon != null -> Box(modifier = Modifier.size(animatedIconSize), contentAlignment = Alignment.Center) {
+                option.icon != null -> Box(
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier
+                            .size(animatedIconSize)
+                            .then(iconStyleModifier),
+                        runtime = customizationRuntime,
+                        scope = iconScope,
+                        enabled = customizationEnabled &&
+                            (style.icon != null || interactions.resolve(iconScope) != null),
+                        hovered = iconHovered,
+                        interactions = interactions,
+                        onHoverChange = { iconHovered = it },
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     CompositionLocalProvider(LocalContentColor provides iconColor) {
                         option.icon.invoke()
                     }
@@ -1050,10 +2055,20 @@ private fun NativeVerticalMenuItem(
             }
             if (renderLabel != null) {
                 NativeMenuNoWrapLabel(
-                    modifier = Modifier
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier
                         .weight(1f)
                         .height(rowMinHeight)
-                        .graphicsLayer(alpha = labelAlpha),
+                            .graphicsLayer(alpha = labelAlpha)
+                            .then(labelStyleModifier),
+                        runtime = customizationRuntime,
+                        scope = labelScope,
+                        enabled = customizationEnabled &&
+                            (style.label != null || interactions.resolve(labelScope) != null),
+                        hovered = labelHovered,
+                        interactions = interactions,
+                        onHoverChange = { labelHovered = it },
+                    ),
                 ) {
                     CompositionLocalProvider(LocalContentColor provides textColor) {
                         renderLabel(option)
@@ -1061,11 +2076,21 @@ private fun NativeVerticalMenuItem(
                 }
             } else {
                 Box(
-                    modifier = Modifier
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier
                         .weight(1f)
                         .height(rowMinHeight)
                         .clipToBounds()
-                        .graphicsLayer(alpha = labelAlpha),
+                            .graphicsLayer(alpha = labelAlpha)
+                            .then(labelStyleModifier),
+                        runtime = customizationRuntime,
+                        scope = labelScope,
+                        enabled = customizationEnabled &&
+                            (style.label != null || interactions.resolve(labelScope) != null),
+                        hovered = labelHovered,
+                        interactions = interactions,
+                        onHoverChange = { labelHovered = it },
+                    ),
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     CompositionLocalProvider(LocalContentColor provides textColor) {
@@ -1078,11 +2103,40 @@ private fun NativeVerticalMenuItem(
                     }
                 }
             }
-            Box(modifier = Modifier.graphicsLayer(alpha = labelAlpha)) {
-                renderExtra?.invoke(option) ?: option.extra?.invoke()
+            val extraContent: (@Composable () -> Unit)? = renderExtra?.let { renderer ->
+                { renderer(option) }
+            } ?: option.extra
+            if (extraContent != null) {
+                Box(
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier
+                            .graphicsLayer(alpha = labelAlpha)
+                            .then(extraStyleModifier),
+                        runtime = customizationRuntime,
+                        scope = extraScope,
+                        enabled = customizationEnabled &&
+                            (style.extra != null || interactions.resolve(extraScope) != null),
+                        hovered = extraHovered,
+                        interactions = interactions,
+                        onHoverChange = { extraHovered = it },
+                    ),
+                ) { extraContent() }
             }
             if (hasChildren) {
-                Box(modifier = Modifier.graphicsLayer(alpha = labelAlpha)) {
+                Box(
+                    modifier = nativeMenuTargetModifier(
+                        modifier = Modifier
+                            .graphicsLayer(alpha = labelAlpha)
+                            .then(arrowStyleModifier),
+                        runtime = customizationRuntime,
+                        scope = arrowScope,
+                        enabled = customizationEnabled &&
+                            (style.arrow != null || interactions.resolve(arrowScope) != null),
+                        hovered = arrowHovered,
+                        interactions = interactions,
+                        onHoverChange = { arrowHovered = it },
+                    ),
+                ) {
                     if (expandIcon != null) {
                         expandIcon(option, expanded)
                     } else {
@@ -1298,6 +2352,30 @@ private fun buildMenuParentMap(nodes: List<NativeMenuNode>): Map<Any, Any?> {
         }
     }
     visit(nodes, null)
+    return result
+}
+
+private fun buildMenuDisabledMap(
+    nodes: List<NativeMenuNode>,
+    rootDisabled: Boolean,
+): Map<Any, Boolean> {
+    val result = linkedMapOf<Any, Boolean>()
+    fun visit(nodeList: List<NativeMenuNode>, parentDisabled: Boolean) {
+        nodeList.forEach { node ->
+            val nodeDisabled = when (node) {
+                is NativeMenuOption -> parentDisabled || node.disabled
+                is NativeMenuGroupOption -> parentDisabled || node.disabled
+                is NativeMenuDividerOption -> parentDisabled
+            }
+            result[node.key] = nodeDisabled
+            when (node) {
+                is NativeMenuOption -> visit(node.children, nodeDisabled)
+                is NativeMenuGroupOption -> visit(node.children, nodeDisabled)
+                is NativeMenuDividerOption -> Unit
+            }
+        }
+    }
+    visit(nodes, rootDisabled)
     return result
 }
 

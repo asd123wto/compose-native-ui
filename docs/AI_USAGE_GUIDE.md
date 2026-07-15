@@ -1092,13 +1092,254 @@ important contract. Use standard Compose `Modifier` and lambdas for layout.
 
 ### General Components
 
+#### Customization Foundation
+
+- State/style APIs: `NativePartState` and `NativePartStyle`.
+- Semantic event APIs: `NativeInteractions`, `NativePointerEvent`,
+  `NativePointerButton`, `NativeKeyModifiers`, and
+  `NativeContextMenuBehavior(KeepDefault, SuppressDefault)`.
+- A part handler runs before the component root handler. Calling
+  `NativePointerEvent.consume()` stops only NativeUI part-to-root propagation;
+  it does not cancel an already-run component callback or a browser default.
+- `NativePointerEvent.position` is relative to the customized component root.
+  Desktop and pointer Web context actions fire on secondary release, Android
+  uses the separate long-press callback, and keyboard activation uses
+  `Keyboard`.
+- Registering `onContextClick` does not implicitly consume the Compose pointer
+  event. Set `contextMenuBehavior = SuppressDefault` or consume the event when
+  the application owns the context action. Compose Web currently suppresses
+  the canvas browser menu globally, so `KeepDefault` cannot restore it.
+- In the P1 Button/Card APIs, `onFocusChange` is root-only. Button label/icon
+  styles mirror root focus; Card child parts do not expose an independent
+  focused state. Child focus callbacks are not dispatched.
+- Component style objects only target documented public parts. They do not
+  expose or stabilize internal layout wrappers.
+
+```kotlin
+var eventText by remember { mutableStateOf("-") }
+
+NativeButton(
+    text = "Inspect",
+    style = NativeButtonStyle(
+        root = NativePartStyle { state ->
+            Modifier.background(
+                if (state.pressed) Color(0xFF115E59) else Color(0xFF0F766E),
+                RoundedCornerShape(10.dp),
+            )
+        },
+        label = NativePartStyle { state ->
+            Modifier.alpha(if (state.disabled) 0.5f else 1f)
+        },
+    ),
+    interactions = NativeButtonInteractions(
+        root = NativeInteractions(
+            onContextClick = { event ->
+                eventText = "context"
+                event.consume()
+            },
+            onLongPress = { eventText = "long press" },
+            contextMenuBehavior = NativeContextMenuBehavior.SuppressDefault,
+        ),
+    ),
+    onClick = { eventText = "click" },
+)
+
+NativeButtonBehavior(
+    modifier = Modifier
+        .background(Color.Black, RoundedCornerShape(6.dp))
+        .padding(horizontal = 14.dp, vertical = 9.dp),
+    interactions = NativeInteractions(
+        onDoubleClick = { eventText = "primitive double click" },
+    ),
+    onClick = { eventText = "primitive click" },
+) { state ->
+    Text(if (state.pressed) "Pressed" else "Headless", color = Color.White)
+}
+```
+
+P2 adds component-specific anatomy for Input, Select, and Menu. Input uses the
+shared `NativePartState`; Select and Menu use keyed component-specific states so
+repeated options/items expose stable identity without string part names.
+
+- Input: `NativeInputStyle` and `NativeInputInteractions` expose `root`,
+  `input`, `prefix`, `suffix`, `clear`, `passwordToggle`, and `count`. Only the
+  real input owns focus. `readonly` blocks edit/clear but keeps focus, selection,
+  and context interactions. `loading` is state-only; `disabled` blocks actions.
+- Select: `NativeSelectStyle` and `NativeSelectInteractions` expose `trigger`,
+  `value`, `clear`, `arrow`, `menu`, `option`, `group`, `header`, and `action`.
+  The stable anatomy enum is `NativeSelectPart`, and `NativeSelectNodeType`
+  distinguishes fixed nodes, options, created options, and groups.
+  `NativeSelectPartStyle` reads `NativeSelectPartState`; option/group event
+  resolvers receive `NativeSelectPartScope.key`. Trigger children propagate to
+  trigger, while popup children propagate to menu. Built-in clear/select/popup
+  behavior runs before semantic handlers.
+- Menu: `NativeMenuStyle` and `NativeMenuInteractions` expose `root`, `item`,
+  `icon`, `label`, `extra`, `arrow`, `group`, and `divider`.
+  The stable anatomy enum is `NativeMenuPart`, while `NativeMenuNodeType`
+  distinguishes root, option, group, divider, and responsive overflow nodes.
+  `NativeMenuPartStyle` reads `NativeMenuPartState`; event resolvers receive
+  `NativeMenuPartScope(nodeKey, nodeType, level)`. Selection/expansion runs
+  before part then root handlers. Rows rendered inside Dropdown use Dropdown
+  anatomy and are not reported as Menu parts.
+
+```kotlin
+NativeTextField(
+    value = name,
+    onValueChange = { name = it },
+    clearable = true,
+    style = NativeInputStyle(
+        root = NativePartStyle { state ->
+            Modifier.border(
+                if (state.focused) 2.dp else 1.dp,
+                Color(0xFF0F766E),
+                RoundedCornerShape(6.dp),
+            )
+        },
+    ),
+    interactions = NativeInputInteractions(
+        prefix = NativeInteractions(onDoubleClick = { it.consume() }),
+        root = NativeInteractions(
+            onContextClick = { it.consume() },
+            onLongPress = { openInputActions() },
+            contextMenuBehavior = NativeContextMenuBehavior.SuppressDefault,
+        ),
+    ),
+)
+
+NativeSelect(
+    options = cityOptions,
+    value = city,
+    onValueChange = { city = it },
+    style = NativeSelectStyle(
+        trigger = NativeSelectPartStyle { state ->
+            Modifier.alpha(if (state.expanded) 1f else 0.9f)
+        },
+        option = NativeSelectPartStyle { state ->
+            Modifier.background(if (state.selected) selectedColor else Color.Transparent)
+        },
+    ),
+    interactions = NativeSelectInteractions(
+        option = NativeSelectPartInteractions { scope ->
+            NativeInteractions(onContextClick = { openCityActions(scope.key) })
+        },
+    ),
+)
+
+NativeMenu(
+    options = navigation,
+    value = selectedKey,
+    onUpdateValue = { key, _ -> selectedKey = key },
+    style = NativeMenuStyle(
+        item = NativeMenuPartStyle { state ->
+            Modifier.background(if (state.selected) selectedColor else Color.Transparent)
+        },
+        label = NativeMenuPartStyle { state ->
+            Modifier.padding(start = (state.level * 2).dp)
+        },
+    ),
+    interactions = NativeMenuInteractions(
+        item = NativeMenuPartInteractions { scope ->
+            NativeInteractions(onContextClick = { openMenuActions(scope.nodeKey) })
+        },
+    ),
+)
+```
+
+P4 adds typed per-instance customization to Checkbox, Radio, Switch, and Tabs.
+All four keep the standard order: built-in behavior, hit part, then root.
+`consume()` only stops the final part-to-root step.
+
+- Checkbox: `NativeCheckboxPart(Root, Box, Mark, Label)`,
+  `NativeCheckboxPartState`, `NativeCheckboxPartStyle`,
+  `NativeCheckboxStyle`, and `NativeCheckboxInteractions`. State includes
+  `checked` and `indeterminate`. Disabled items dispatch no operation events;
+  focus callbacks are root-only while child styles mirror root focus.
+- Radio: `NativeRadioPart(Root, Indicator, Mark, Label)`,
+  `NativeRadioPartState`, `NativeRadioPartStyle`, `NativeRadioStyle`, and
+  `NativeRadioInteractions`. Selection and RadioGroup updates run before part
+  handlers. This P4 anatomy applies to `NativeRadio`; `NativeRadioButton`
+  retains its existing API.
+- Switch: `NativeSwitchPart(Root, Rail, Thumb, Icon, CheckedContent,
+  UncheckedContent)`, `NativeSwitchPartState`, `NativeSwitchPartStyle`,
+  `NativeSwitchStyle`, and `NativeSwitchInteractions`. Loading enters part
+  state and suppresses operations, just like disabled, but remains focusable.
+- Tabs: `NativeTabsPart`, `NativeTabsPartScope`, `NativeTabsPartState`,
+  `NativeTabsPartStyle`, `NativeTabsPartInteractions`, `NativeTabsStyle`, and
+  `NativeTabsInteractions`. Repeated tab/label/close/indicator parts use
+  `index + label` identity. Tab, Close, and Add expose real focus; root reports
+  whether any navigation control is focused. `NativeTabsContent` is a separate
+  content API and is not part of the navigation anatomy. Scrolling cancels a
+  pending click or long press.
+
+```kotlin
+NativeCheckbox(
+    checked = accepted,
+    onCheckedChange = { accepted = it },
+    style = NativeCheckboxStyle(
+        box = NativeCheckboxPartStyle { state ->
+            Modifier.border(if (state.focused) 2.dp else 1.dp, accent)
+        },
+    ),
+    interactions = NativeCheckboxInteractions(
+        label = NativeInteractions(onClick = { it.consume() }),
+    ),
+)
+
+NativeRadio(
+    checked = selected,
+    onCheckedChange = { selected = it },
+    style = NativeRadioStyle(
+        indicator = NativeRadioPartStyle { state ->
+            Modifier.alpha(if (state.checked) 1f else 0.7f)
+        },
+    ),
+    interactions = NativeRadioInteractions(
+        indicator = NativeInteractions(onContextClick = { it.consume() }),
+    ),
+)
+
+NativeSwitch(
+    value = enabled,
+    onUpdateValue = { enabled = it as Boolean },
+    style = NativeSwitchStyle(
+        thumb = NativeSwitchPartStyle { state ->
+            Modifier.border(if (state.pressed) 2.dp else 1.dp, accent)
+        },
+    ),
+    interactions = NativeSwitchInteractions(
+        thumb = NativeInteractions(onClick = { it.consume() }),
+    ),
+)
+
+NativeTabs(
+    items = sections,
+    selectedIndex = selectedIndex,
+    onSelectedChange = { selectedIndex = it },
+    style = NativeTabsStyle(
+        tab = NativeTabsPartStyle { state ->
+            Modifier.background(if (state.active) selectedColor else Color.Transparent)
+        },
+    ),
+    interactions = NativeTabsInteractions(
+        tab = NativeTabsPartInteractions { scope ->
+            NativeInteractions(onClick = {
+                println("${scope.index}/${scope.label}")
+                it.consume()
+            })
+        },
+    ),
+)
+```
+
 #### Button
 
-- `NativeButton(text, modifier, type, tone, level, secondary, tertiary, quaternary, ghost, textMode, color, textColor, size, bordered, strong, dashed, block, round, circle, disabled, enabled, focusable, keyboard, loading, attrType, tagName, iconPlacement, icon, spinProps, pressRepeat, waveOverflowPadding, tag, tagOnHover, previewState, leading, trailing, content, onClick)`
+- `NativeButton(text, modifier, type, tone, level, secondary, tertiary, quaternary, ghost, textMode, color, textColor, size, bordered, strong, dashed, block, round, circle, disabled, enabled, focusable, keyboard, loading, attrType, tagName, iconPlacement, icon, spinProps, pressRepeat, waveOverflowPadding, tag, tagOnHover, previewState, style, interactions, leading, trailing, content, onClick)`
 - `NativeButtonGroup(modifier, vertical, size, waveOverflowPadding, content)`
+- `NativeButtonBehavior(modifier, enabled, loading, focusable, keyboard, interactions, onClick, content)`
 - Enums/models: `NativeButtonType`, `NativeButtonTone`, `NativeButtonLevel`,
   `NativeButtonAttrType`, `NativeButtonIconPlacement`, `NativeButtonSpinProps`,
-  `NativeButtonPressRepeat`, `NativeButtonPreviewState`.
+  `NativeButtonPressRepeat`, `NativeButtonPreviewState`, `NativeButtonStyle`,
+  `NativeButtonInteractions`.
 - Prefer `tone = NativeButtonTone.*` plus `level = NativeButtonLevel.*` for new
   code. `type` preserves the familiar Naive shorthand, while `secondary`,
   `tertiary`, `quaternary`, `ghost`, and `textMode` are compatibility shortcuts
@@ -1106,6 +1347,13 @@ important contract. Use standard Compose `Modifier` and lambdas for layout.
 - `loading` suppresses click and repeat input. `pressRepeat` calls `onClick` for
   a short tap; after the hold threshold it calls `onRepeat` at the configured
   interval and does not add a release click.
+- `disabled` suppresses action events and active hover/focus. `loading` keeps
+  hover/focus state but suppresses click, double-click, context-click, and
+  long-press actions. A primary action calls the
+  existing `onClick` first, then the hit part and root interaction handlers.
+  `consume()` on the part prevents only the root interaction handler.
+- `onFocusChange` currently fires only on `interactions.root`; label and icon
+  styles receive the root's mirrored focus state.
 - `NativeButtonPreviewState` forces a visual Hover or Pressed state for docs and
   screenshot fixtures. It is not business state and must not drive behavior.
 - `attrType` and `tagName` are compatibility metadata only; they do not create
@@ -1251,8 +1499,9 @@ NativeHr()
 
 #### Card
 
-- `NativeCard(modifier, title, size, bordered, embedded, segmented, hoverable, closable, contentScrollable, contentHeight, headerModifier, onClose, cover, header, headerExtra, footer, action, targeted, content)`
-- Models: `NativeCardSegmented`, `NativeCardSegment`, `NativeCardSize`.
+- `NativeCard(modifier, title, size, bordered, embedded, segmented, hoverable, closable, contentScrollable, contentHeight, headerModifier, onClose, cover, header, headerExtra, footer, action, targeted, headerScoped, style, interactions, content)`
+- Models: `NativeCardSegmented`, `NativeCardSegment`, `NativeCardSize`,
+  `NativeCardStyle`, `NativeCardInteractions`, and `NativeCardHeaderScope`.
 - `cover`, `header`, `headerExtra`, `footer`, `action`, and the trailing content
   lambda are independent Compose slots. If `header` is provided, it replaces
   the text rendered from `title`.
@@ -1263,6 +1512,69 @@ NativeHr()
   fallback is `220.dp`, but an explicit height makes nested layouts predictable.
 - `closable` only renders the close control. The application owns visibility
   state and removes the card from composition in `onClose`.
+- `style` and `interactions` target `root`, `header`, `content`, `footer`, and
+  `action`. The hit part runs first, then root unless the part calls `consume()`.
+  Card has no disabled/loading state; controls placed inside it own those states.
+- Card focus callbacks are currently root-only. Desktop and pointer Web context
+  actions fire on secondary release, while Android/touch uses `onLongPress`.
+  Compose Web suppresses the canvas browser menu globally, so `KeepDefault`
+  cannot restore it.
+- `headerScoped` takes priority over `header`. Apply its `modifier` to the
+  custom header root so the `NativePartStyle` remains attached, and read
+  `state` for part-local hover/pressed visuals; Card root owns focus.
+
+```kotlin
+var cardEvent by remember { mutableStateOf("-") }
+
+NativeCard(
+    headerScoped = {
+        Row(
+            modifier = modifier.fillMaxWidth().padding(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("Custom header")
+            Text(if (state.hovered) "Hover" else "Rest")
+        }
+    },
+    footer = { Text("Footer") },
+    action = { Text("Action") },
+    style = NativeCardStyle(
+        root = NativePartStyle { state ->
+            Modifier.border(
+                2.dp,
+                if (state.hovered) Color(0xFF0891B2) else Color(0xFF64748B),
+                RoundedCornerShape(8.dp),
+            )
+        },
+        header = NativePartStyle { state ->
+            Modifier.background(
+                if (state.hovered) Color(0xFFECFEFF) else Color(0xFFF8FAFC),
+            )
+        },
+        content = NativePartStyle { Modifier.background(Color.White) },
+        footer = NativePartStyle { Modifier.background(Color(0xFFF1F5F9)) },
+        action = NativePartStyle { Modifier.background(Color(0xFFFFF7ED)) },
+    ),
+    interactions = NativeCardInteractions(
+        root = NativeInteractions(
+            onContextClick = {
+                cardEvent = "card context"
+                it.consume()
+            },
+            onLongPress = { cardEvent = "card long press" },
+            contextMenuBehavior = NativeContextMenuBehavior.SuppressDefault,
+        ),
+        header = NativeInteractions(
+            onDoubleClick = {
+                cardEvent = "header double click"
+                it.consume()
+            },
+        ),
+    ),
+) {
+    Text("Event: $cardEvent")
+}
+```
 
 ```kotlin
 var cardVisible by remember { mutableStateOf(true) }
@@ -2065,10 +2377,13 @@ Box(Modifier.fillMaxSize()) {
 
 #### Tabs
 
-- `NativeTabs(panes, value, onValueChange, modifier, type, size, position, fullWidth, justifyContent, trigger, beforeChange, indicatorVersion, addable, addableDisabled, onAdd, closable, onClose, autoScrollToSelected, autoScrollToEndOnAdd, barWidth, tabMinWidth, tabsPadding, tabModifier, addTabModifier, prefix, suffix)`
-- `NativeTabs(items, selectedIndex, onSelectedChange, disabledIndices, closableIndices, tabContent, ...)`
+- `NativeTabs(panes, value, onValueChange, modifier, type, size, position, fullWidth, justifyContent, trigger, beforeChange, indicatorVersion, addable, addableDisabled, onAdd, closable, onClose, autoScrollToSelected, autoScrollToEndOnAdd, barWidth, tabMinWidth, tabsPadding, tabModifier, addTabModifier, prefix, suffix, style, interactions)`
+- `NativeTabs(items, selectedIndex, onSelectedChange, disabledIndices, closableIndices, tabContent, style, interactions, ...)`
 - `NativeTabsContent(panes/items, value/selectedIndex, animated, placement, displayDirective, panePadding, content)`
 - Models: `NativeTabPane`.
+- Customization: `NativeTabsPart`, `NativeTabsPartScope`,
+  `NativeTabsPartState`, `NativeTabsPartStyle`,
+  `NativeTabsPartInteractions`, `NativeTabsStyle`, `NativeTabsInteractions`.
 - Enums: `NativeTabsType(Bar, Line, Segment, Card)`,
   `NativeTabsSize(Small, Medium, Large)`,
   `NativeTabsTrigger(Click, Hover)`,
@@ -3291,6 +3606,8 @@ fun NativeCheckbox(
     onUpdateChecked: ((Any) -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     controller: NativeCheckboxController? = null,
+    style: NativeCheckboxStyle = NativeCheckboxStyle(),
+    interactions: NativeCheckboxInteractions = NativeCheckboxInteractions(),
     content: (@Composable () -> Unit)? = null,
 )
 
@@ -3496,6 +3813,8 @@ fun NativeRadio(
     modifier: Modifier = Modifier,
     onUpdateChecked: ((Boolean) -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
+    style: NativeRadioStyle = NativeRadioStyle(),
+    interactions: NativeRadioInteractions = NativeRadioInteractions(),
     content: (@Composable () -> Unit)? = null,
 )
 
@@ -3707,6 +4026,8 @@ fun NativeSwitch(
     checkedIcon: (@Composable () -> Unit)? = null,
     uncheckedIcon: (@Composable () -> Unit)? = null,
     onUpdateValue: ((Any) -> Unit)? = null,
+    style: NativeSwitchStyle = NativeSwitchStyle(),
+    interactions: NativeSwitchInteractions = NativeSwitchInteractions(),
 )
 ```
 
@@ -4944,6 +5265,8 @@ fun NativeTransfer(
     renderTargetLabel: (@Composable (NativeTransferRenderLabelState) -> Unit)? = null,
     renderSourceList: (@Composable (NativeTransferRenderListState) -> Unit)? = null,
     renderTargetList: (@Composable (NativeTransferRenderListState) -> Unit)? = null,
+    style: NativeTransferStyle = NativeTransferStyle(),
+    interactions: NativeTransferInteractions = NativeTransferInteractions(),
 )
 ```
 
@@ -4956,6 +5279,16 @@ Models:
 - `NativeTransferRenderListState(pattern, checkedOptions, options, onCheck)` is
   passed to full-list slots. `onCheck(newTargetValues)` commits the new target
   value list.
+- `NativeTransferPart` exposes the stable anatomy: `Root`, `SourcePanel`,
+  `TargetPanel`, `Header`, `Filter`, `List`, `Item`, `Checkbox`, `Label`,
+  `Close`, and `Empty`.
+- `NativeTransferPartScope(part, side, optionValue)` identifies fixed panel
+  parts by side and repeated option parts by `side + optionValue`.
+- `NativeTransferPartState(scope, state, checked)` extends `NativePartState`
+  with Transfer identity and checked/selected state.
+- `NativeTransferStyle` assigns a `NativeTransferPartStyle` to each public
+  part. `NativeTransferInteractions` uses `NativeInteractions` for root and
+  `NativeTransferPartInteractions` resolvers for all side/keyed parts.
 
 ##### State Ownership And Updates
 
@@ -4993,6 +5326,63 @@ NativeTransfer(
     onUpdateValue = { auditRoleChange(it) },
 )
 ```
+
+##### Per-Instance Styles And Part Interactions
+
+Use theme overrides for design-system defaults and `NativeTransferStyle` for
+one instance. Styles resolve only for the documented anatomy; internal
+wrappers are not a compatibility surface.
+
+```kotlin
+var assigned by remember { mutableStateOf<List<Any>>(listOf("design")) }
+
+NativeTransfer(
+    value = assigned,
+    onUpdateValue = { assigned = it },
+    options = teamOptions,
+    style = NativeTransferStyle(
+        sourcePanel = NativeTransferPartStyle {
+            Modifier.background(Color(0x0F0891B2))
+        },
+        targetPanel = NativeTransferPartStyle {
+            Modifier.background(Color(0x0FE11D48))
+        },
+        item = NativeTransferPartStyle { state ->
+            Modifier.background(
+                if (state.checked) Color(0x220891B2) else Color.Transparent,
+                RoundedCornerShape(4.dp),
+            )
+        },
+    ),
+    interactions = NativeTransferInteractions(
+        item = NativeTransferPartInteractions { scope ->
+            NativeInteractions(onDoubleClick = {
+                audit("${scope.side}:${scope.optionValue}")
+                it.consume()
+            })
+        },
+        close = NativeTransferPartInteractions { scope ->
+            NativeInteractions(onClick = {
+                // Built-in removal has already updated assigned.
+                audit("removed=${scope.optionValue !in assigned}")
+                it.consume()
+            })
+        },
+        root = NativeInteractions(
+            onContextClick = { openTransferMenu() },
+            onLongPress = { openTransferTouchActions() },
+            contextMenuBehavior = NativeContextMenuBehavior.SuppressDefault,
+        ),
+    ),
+)
+```
+
+Built-in selection, unselection, clear, and close removal always run before
+the hit part and root callbacks. `NativePointerEvent.consume()` only stops the
+current NativeUI part-to-root propagation; it never rolls back the value or
+Form input/change callbacks. A disabled Transfer or disabled option does not
+dispatch operation events. Filter inputs and header actions report focus
+through their owning `Filter` or `Header` scope.
 
 ##### Filtering, Lists, And Rendering
 
@@ -5036,6 +5426,10 @@ NativeTransfer(
 - Desktop and mouse Web show target remove buttons on hover. Android and
   touch-only Web keep each target remove button visible so per-item removal is
   reachable without hover, and skip hover listeners/cursors.
+- Desktop and mouse Web fire `onContextClick` on secondary-button release.
+  Android/touch uses the separate `onLongPress` callback; context click and
+  long press never synthesize each other. Compose Web cannot restore the
+  canvas browser menu when `KeepDefault` is used.
 - Disabled state and size inherit Form/ConfigProvider defaults. Value updates
   trigger Form input/change.
 - Keep `options`, filter lambdas, and render lambdas stable. The component
@@ -5462,7 +5856,8 @@ controller, summary, summaryPlacement, empty, loadingContent, renderCell,
 renderExpandIcon, rowProps, rowModifier, getCsvCell, getCsvHeader, onLoad,
 onScroll, onUnstableColumnResize, onUpdateSorter, onUpdateSorters,
 onUpdateFilters, onUpdateCheckedRowKeys, onUpdateCheckedRowKeysWithMeta,
-onUpdateExpandedRowKeys, onRowClick)` is the only table composable.
+onUpdateExpandedRowKeys, onRowClick, style, interactions)` is the only table
+composable.
 
 Layout and appearance parameters:
 
@@ -5506,6 +5901,61 @@ State and events:
 - `onUnstableColumnResize(column, width)` fires when a resize drag finishes.
   `onRowClick(row)` is the table-level fallback; a row-specific callback in
   `rowProps` takes priority.
+
+**v4 anatomy and interactions**
+
+`NativeDataTablePart` exposes `Root`, `Table`, `Header`, `HeaderCell`, `Body`,
+`Row`, `Cell`, `Selection`, `Expand`, `ExpandedRow`, `Summary`, `Loading`,
+`Empty` and `Pagination`. `NativeDataTableStyle` accepts one
+`NativeDataTablePartStyle` resolver for each part. Repeated parts receive
+`NativeDataTablePartState`, whose `scope` is a stable
+`NativeDataTablePartScope(part, rowKey, columnKey, rowIndex)`.
+
+- `Row` identity is `rowKey`; `Cell`, `Selection` and `Expand` identity is
+  `rowKey + columnKey`. Virtual rows/columns, fixed columns, merged cells and
+  tree indentation do not change these identities.
+- State includes common enabled/loading/hovered/pressed/focused/selected/
+  expanded fields plus `checked`, `sorting`, `filtered`, `striped`, `fixed`
+  and `columnType`.
+- `NativeDataTableInteractions` uses `NativeDataTablePartInteractions` for
+  fixed and repeated parts. Built-in selection/expand/sort/filter runs first,
+  then compatible `rowProps`/`onRowClick`, then the hit part and root.
+  `NativePointerEvent.consume()` stops only part-to-root propagation.
+- Selection and expand controls own their clicks and do not additionally fire
+  the row callback. While `loading=true`, operation interactions and built-in
+  updates are disabled; the overlay remains addressable as the `Loading` part.
+- Secondary click is `onContextClick`; touch long press is independently
+  `onLongPress`. Existing `NativeDataTableRowProps.onContextMenu` runs before
+  v4 context handlers and keeps window-relative physical-pixel coordinates.
+
+```kotlin
+NativeDataTable(
+    columns = columns,
+    data = rows,
+    rowKey = { it.id },
+    style = NativeDataTableStyle(
+        row = NativeDataTablePartStyle { state ->
+            Modifier.background(
+                if (state.selected) Color(0x2414B8A6) else Color.Transparent,
+            )
+        },
+        cell = NativeDataTablePartStyle { state ->
+            Modifier.border(
+                width = if (state.columnKey == "status") 1.dp else 0.dp,
+                color = Color(0xFF0F766E),
+            )
+        },
+    ),
+    interactions = NativeDataTableInteractions(
+        cell = NativeDataTablePartInteractions { scope ->
+            NativeInteractions(onClick = { event ->
+                println("${scope.rowKey}/${scope.columnKey}")
+                event.consume()
+            })
+        },
+    ),
+)
+```
 
 **Columns**
 
@@ -6703,7 +7153,7 @@ Types and platform differences:
 
 #### Tree
 
-- `NativeTree(data, modifier, blockLine, blockNode, showLine, ellipsis, animated, virtualScroll, keyboard, selectable, multiple, cancelable, checkable, cascade, draggable, defaultExpandAll, expandOnClick, expandOnDragenter, allowCheckingNotLoaded, showIrrelevantNodes, disabled, accordion, checkboxPlacement, checkStrategy, indent, pattern, expandedKeys, defaultExpandedKeys, checkedKeys, defaultCheckedKeys, indeterminateKeys, selectedKeys, defaultSelectedKeys, checkOnClick, checkOnClickByOption, allowDrop, filter, onLoad, controller, renderLabel, renderPrefix, renderSuffix, renderSwitcherIcon, spinProps, nodeProps, overrideDefaultNodeClickBehavior, onUpdateExpandedKeys, onUpdateCheckedKeys, onUpdateIndeterminateKeys, onUpdateSelectedKeys, onDragStart, onDragEnter, onDragLeave, onDragOver, onDragEnd, onDrop, watchProps, empty)`
+- `NativeTree(data, modifier, blockLine, blockNode, showLine, ellipsis, animated, virtualScroll, keyboard, selectable, multiple, cancelable, checkable, cascade, draggable, defaultExpandAll, expandOnClick, expandOnDragenter, allowCheckingNotLoaded, showIrrelevantNodes, disabled, accordion, checkboxPlacement, checkStrategy, indent, pattern, expandedKeys, defaultExpandedKeys, checkedKeys, defaultCheckedKeys, indeterminateKeys, selectedKeys, defaultSelectedKeys, checkOnClick, checkOnClickByOption, allowDrop, filter, onLoad, controller, renderLabel, renderPrefix, renderSuffix, renderSwitcherIcon, spinProps, nodeProps, overrideDefaultNodeClickBehavior, onUpdateExpandedKeys, onUpdateCheckedKeys, onUpdateIndeterminateKeys, onUpdateSelectedKeys, onDragStart, onDragEnter, onDragLeave, onDragOver, onDragEnd, onDrop, watchProps, empty, style, interactions)`
 - `NativeTreeOption(key, label, checkboxDisabled, disabled, isLeaf, children, prefix, suffix)`
   is the immutable node model. Keys must be unique. `nativeTreeOptionsFromMaps`
   converts map-backed data and accepts custom key, label, children, disabled,
@@ -6735,6 +7185,28 @@ Types and platform differences:
   adds row behavior. `onSecondaryClick` receives an `Offset` in root
   coordinates, which is useful for a context menu. Per-option `prefix` and
   `suffix` are used when the corresponding batch render slot is absent.
+- v4 public anatomy is `NativeTreePart(Root, Node, Switcher, Checkbox, Prefix,
+  Label, Suffix, DropIndicator, Empty)`. `NativeTreeStyle` assigns a
+  `NativeTreePartStyle` to those parts; `NativeTreeInteractions` assigns
+  `NativeTreePartInteractions` resolvers. Repeated parts receive
+  `NativeTreePartScope(part, nodeKey, level)`.
+- `NativeTreePartState` contains common enabled/disabled/loading/hovered/
+  pressed/focused/selected/expanded state plus `checked`, `indeterminate`,
+  `highlighted`, `pending`, `isLeaf`, `checkboxDisabled`, `dragging`, and
+  `dropPosition`. The checkbox part is disabled by either node disablement or
+  `checkboxDisabled`; other node parts remain active when only the checkbox is
+  disabled.
+- Primary node, switcher and checkbox operations run in this order: built-in
+  selection/check/expand, the compatible `NativeTreeNodeProps` callback when
+  applicable, the hit part, then the Tree root. `consume()` only stops the last
+  part-to-root step. Switcher and checkbox clicks never also run node click.
+  Drag movement cancels the pending semantic gesture, so drag release does not
+  dispatch an accidental click.
+- Desktop and pointer Web map `onContextClick` to secondary release; Android
+  and touch Web use the independent `onLongPress`. Existing
+  `nodeProps.onSecondaryClick` remains compatible and runs before v4 part/root
+  context handlers. Registering a v4 context callback does not change the
+  browser menu policy unless `contextMenuBehavior = SuppressDefault` is set.
 - Drag data uses `NativeTreeDropEvent(option, dragOption, dropPosition)` and
   `NativeDropPosition(Before, Inside, After)`. `allowDrop` receives
   `NativeDropInfo<NativeTreeOption>` twice: `NativeDropPhase.Drag` while
@@ -6872,6 +7344,23 @@ fun ControlledProjectTree(
                     },
                 )
             },
+            style = NativeTreeStyle(
+                node = NativeTreePartStyle { state ->
+                    Modifier.background(
+                        if (state.selected) Color(0x2214B8A6) else Color.Transparent,
+                        RoundedCornerShape(4.dp),
+                    )
+                },
+            ),
+            interactions = NativeTreeInteractions(
+                node = NativeTreePartInteractions { part ->
+                    NativeInteractions(
+                        onContextClick = {
+                            println("context ${'$'}{part.nodeKey} level=${'$'}{part.level}")
+                        },
+                    )
+                },
+            ),
         )
     }
 }
@@ -7492,7 +7981,9 @@ custom label renderer may require additional content measurement.
 - `NativeSystemNotificationManager.notify(title, content, type)`
 - Enums: `NativeSystemNotificationType(None, Info, Warning, Error)`,
   `NativeSystemNotificationPermission(Unsupported, Default, Granted, Denied)`.
-- Desktop uses OS notification backends. Web/Wasm uses the browser
+- Desktop supports Windows, macOS and Linux. Linux tries `notify-send` before
+  AWT `TrayIcon`; macOS tries `osascript` before AWT; Windows uses AWT. The
+  call returns `false` when no backend is available. Web/Wasm uses the browser
   Notification API and `notify` returns `false` unless permission is already
   `Granted`; browser permission requires HTTPS or `localhost`, and
   `requestPermission()` must run from a user gesture. Treat `Denied` and

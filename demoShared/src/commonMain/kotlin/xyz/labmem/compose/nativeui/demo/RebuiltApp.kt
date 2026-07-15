@@ -125,6 +125,7 @@ private const val PAGE_TREE = "tree"
 private const val PAGE_CONFIG_PROVIDER = "config-provider"
 private const val PAGE_ELEMENT = "element"
 private const val PAGE_GLOBAL_STYLE = "global-style"
+private const val PAGE_CUSTOMIZATION = "customization"
 private const val PAGE_COLLAPSE_TRANSITION = "collapse-transition"
 private const val PAGE_DISCRETE = "discrete"
 private const val PAGE_SCROLLBAR = "scrollbar"
@@ -272,11 +273,12 @@ private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     ),
     NativeMenuGroupOption(
         key = "group-config",
-        label = "配置组件(3)",
+        label = "配置组件(4)",
         children = listOf(
             sidebarMenuItem(PAGE_CONFIG_PROVIDER, "全局化配置 Config Provider"),
             sidebarMenuItem(PAGE_ELEMENT, "元素 Element"),
             sidebarMenuItem(PAGE_GLOBAL_STYLE, "全局样式 Global Style"),
+            sidebarMenuItem(PAGE_CUSTOMIZATION, "自定义样式 Customization"),
         ),
     ),
 )
@@ -1402,7 +1404,8 @@ private fun isLazyDocPage(pageKey: String): Boolean {
             pageKey == PAGE_UPLOAD ||
             pageKey == PAGE_DYNAMIC_INPUT ||
             pageKey == PAGE_INPUT_OTP ||
-            pageKey == PAGE_DATA_TABLE
+            pageKey == PAGE_DATA_TABLE ||
+            pageKey == PAGE_CUSTOMIZATION
 }
 
 @Composable
@@ -1524,6 +1527,7 @@ private fun RenderDocPage(
             PAGE_CONFIG_PROVIDER -> ConfigProviderPageAdvanced()
             PAGE_ELEMENT -> ElementPageAdvanced()
             PAGE_GLOBAL_STYLE -> GlobalStylePageAdvanced()
+            PAGE_CUSTOMIZATION -> CustomizationPageAdvanced()
             PAGE_COLLAPSE_TRANSITION -> CollapseTransitionPageAdvanced()
             PAGE_DISCRETE -> DiscretePageAdvanced()
             PAGE_SCROLLBAR -> ScrollbarPageAdvanced()

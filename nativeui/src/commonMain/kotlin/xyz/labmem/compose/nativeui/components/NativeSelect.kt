@@ -26,10 +26,13 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,16 +44,16 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.NativeStatus
 import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.max
-import kotlin.ranges.coerceAtLeast
 import kotlin.ranges.coerceAtMost
-import kotlin.ranges.coerceIn
 import kotlin.time.TimeSource
 
 private val NaiveSelectEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -95,6 +98,165 @@ enum class NativeSelectPlacement {
     BottomEnd,
     TopStart,
     TopEnd,
+}
+
+/** Stable public anatomy exposed by [NativeSelect]. */
+enum class NativeSelectPart {
+    Trigger,
+    Value,
+    Clear,
+    Arrow,
+    Menu,
+    Option,
+    Group,
+    Header,
+    Action,
+}
+
+/** Identifies the repeated or fixed Select node represented by a public part. */
+enum class NativeSelectNodeType {
+    Trigger,
+    Value,
+    Clear,
+    Arrow,
+    Menu,
+    Option,
+    Create,
+    Group,
+    Header,
+    Action,
+}
+
+/** Stable identity supplied to repeated Select style and interaction resolvers. */
+@Stable
+data class NativeSelectPartScope(
+    val part: NativeSelectPart,
+    val key: String?,
+    val nodeType: NativeSelectNodeType,
+)
+
+/** Common part state plus Select-specific identity and keyboard-pending state. */
+@Stable
+data class NativeSelectPartState(
+    val scope: NativeSelectPartScope,
+    val state: NativePartState,
+    val pending: Boolean = false,
+) {
+    val part: NativeSelectPart get() = scope.part
+    val key: String? get() = scope.key
+    val nodeType: NativeSelectNodeType get() = scope.nodeType
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one Select part's visual modifier from its current state and identity. */
+@Stable
+fun interface NativeSelectPartStyle {
+    @Composable
+    fun resolve(state: NativeSelectPartState): Modifier
+}
+
+/** Resolves semantic handlers for one repeated Select part. */
+@Stable
+fun interface NativeSelectPartInteractions {
+    fun resolve(scope: NativeSelectPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for Select's stable public anatomy. */
+@Immutable
+data class NativeSelectStyle(
+    val trigger: NativeSelectPartStyle? = null,
+    val value: NativeSelectPartStyle? = null,
+    val clear: NativeSelectPartStyle? = null,
+    val arrow: NativeSelectPartStyle? = null,
+    val menu: NativeSelectPartStyle? = null,
+    val option: NativeSelectPartStyle? = null,
+    val group: NativeSelectPartStyle? = null,
+    val header: NativeSelectPartStyle? = null,
+    val action: NativeSelectPartStyle? = null,
+)
+
+/** Semantic handlers for fixed Select parts and keyed option/group rows. */
+@Immutable
+data class NativeSelectInteractions(
+    val trigger: NativeInteractions? = null,
+    val value: NativeInteractions? = null,
+    val clear: NativeInteractions? = null,
+    val arrow: NativeInteractions? = null,
+    val menu: NativeInteractions? = null,
+    val option: NativeSelectPartInteractions? = null,
+    val group: NativeSelectPartInteractions? = null,
+    val header: NativeInteractions? = null,
+    val action: NativeInteractions? = null,
+)
+
+internal fun NativeSelectStyle.resolve(part: NativeSelectPart): NativeSelectPartStyle? = when (part) {
+    NativeSelectPart.Trigger -> trigger
+    NativeSelectPart.Value -> value
+    NativeSelectPart.Clear -> clear
+    NativeSelectPart.Arrow -> arrow
+    NativeSelectPart.Menu -> menu
+    NativeSelectPart.Option -> option
+    NativeSelectPart.Group -> group
+    NativeSelectPart.Header -> header
+    NativeSelectPart.Action -> action
+}
+
+internal fun NativeSelectInteractions.resolve(scope: NativeSelectPartScope): NativeInteractions? = when (scope.part) {
+    NativeSelectPart.Trigger -> trigger
+    NativeSelectPart.Value -> value
+    NativeSelectPart.Clear -> clear
+    NativeSelectPart.Arrow -> arrow
+    NativeSelectPart.Menu -> menu
+    NativeSelectPart.Option -> option?.resolve(scope)
+    NativeSelectPart.Group -> group?.resolve(scope)
+    NativeSelectPart.Header -> header
+    NativeSelectPart.Action -> action
+}
+
+internal fun nativeSelectPartState(
+    scope: NativeSelectPartScope,
+    disabled: Boolean,
+    loading: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    pending: Boolean = false,
+): NativeSelectPartState = NativeSelectPartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    pending = pending,
+)
+
+internal fun dispatchNativeSelectOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    regionRoot: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    dispatchNativeInteraction(part, regionRoot, kind, event)
+    return true
 }
 
 private fun selectMenuTransformOrigin(placement: NativeSelectPlacement): TransformOrigin {
@@ -259,6 +421,8 @@ fun <T : Any> NativeTypedSelect(
     empty: (@Composable () -> Unit)? = null,
     arrow: (@Composable (Boolean) -> Unit)? = null,
     controller: NativeSelectController? = null,
+    style: NativeSelectStyle = NativeSelectStyle(),
+    interactions: NativeSelectInteractions = NativeSelectInteractions(),
 ) {
     val explicitOptionMap = remember(options) { typedSelectOptionMap(options) }
     val fallbackOptions = remember(value, values, explicitOptionMap, fallbackOption) {
@@ -350,6 +514,8 @@ fun <T : Any> NativeTypedSelect(
         empty = empty,
         arrow = arrow,
         controller = controller,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -371,6 +537,117 @@ private fun nativeSelectMenuNodeKey(node: NativeSelectMenuNode): String {
         is NativeSelectMenuNode.Option -> "option-${node.item.value}"
         is NativeSelectMenuNode.Create -> "create-${node.label}"
     }
+}
+
+private val NativeSelectTriggerScope = NativeSelectPartScope(
+    part = NativeSelectPart.Trigger,
+    key = null,
+    nodeType = NativeSelectNodeType.Trigger,
+)
+private val NativeSelectValueScope = NativeSelectPartScope(
+    part = NativeSelectPart.Value,
+    key = null,
+    nodeType = NativeSelectNodeType.Value,
+)
+private val NativeSelectClearScope = NativeSelectPartScope(
+    part = NativeSelectPart.Clear,
+    key = null,
+    nodeType = NativeSelectNodeType.Clear,
+)
+private val NativeSelectArrowScope = NativeSelectPartScope(
+    part = NativeSelectPart.Arrow,
+    key = null,
+    nodeType = NativeSelectNodeType.Arrow,
+)
+private val NativeSelectMenuScope = NativeSelectPartScope(
+    part = NativeSelectPart.Menu,
+    key = null,
+    nodeType = NativeSelectNodeType.Menu,
+)
+private val NativeSelectHeaderScope = NativeSelectPartScope(
+    part = NativeSelectPart.Header,
+    key = null,
+    nodeType = NativeSelectNodeType.Header,
+)
+private val NativeSelectActionScope = NativeSelectPartScope(
+    part = NativeSelectPart.Action,
+    key = null,
+    nodeType = NativeSelectNodeType.Action,
+)
+
+private class NativeSelectCustomizationRuntime(
+    private val rootScope: NativeSelectPartScope,
+) {
+    val tracker = NativePartInteractionTracker(rootScope)
+    private val mountedScopes = linkedSetOf<NativeSelectPartScope>()
+    private val clickableScopes = linkedSetOf<NativeSelectPartScope>()
+
+    fun mount(scope: NativeSelectPartScope) {
+        mountedScopes += scope
+    }
+
+    fun unmount(scope: NativeSelectPartScope) {
+        mountedScopes -= scope
+        clickableScopes -= scope
+        tracker.retainParts(mountedScopes)
+    }
+
+    fun setClickable(scope: NativeSelectPartScope, clickable: Boolean) {
+        if (clickable) clickableScopes += scope else clickableScopes -= scope
+    }
+
+    fun ownerScope(scope: NativeSelectPartScope): NativeSelectPartScope = when (scope.part) {
+        NativeSelectPart.Value,
+        NativeSelectPart.Clear,
+        NativeSelectPart.Arrow -> NativeSelectTriggerScope
+        else -> scope
+    }
+
+    fun isHandledByClickable(scope: NativeSelectPartScope): Boolean {
+        return ownerScope(scope) in clickableScopes
+    }
+}
+
+private class NativeSelectGestureState {
+    var pressedScope by mutableStateOf<NativeSelectPartScope?>(null)
+    var pendingPrimaryScope by mutableStateOf<NativeSelectPartScope?>(null)
+    var pendingPressPosition by mutableStateOf<androidx.compose.ui.geometry.Offset?>(null)
+    var primaryGestureActive by mutableStateOf(false)
+    var longPressJob by mutableStateOf<Job?>(null)
+    var longPressFired by mutableStateOf(false)
+}
+
+@Composable
+private fun nativeSelectPartTargetModifier(
+    modifier: Modifier,
+    runtime: NativeSelectCustomizationRuntime,
+    scope: NativeSelectPartScope,
+    enabled: Boolean,
+    hovered: Boolean,
+    interactions: NativeSelectInteractions,
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    if (!enabled) return modifier
+    val currentHovered by rememberUpdatedState(hovered)
+    val currentInteractions by rememberUpdatedState(interactions)
+    DisposableEffect(runtime, scope) {
+        runtime.mount(scope)
+        onDispose {
+            if (currentHovered) currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+            runtime.unmount(scope)
+        }
+    }
+    return Modifier
+        .onGloballyPositioned { runtime.tracker.updatePartBounds(scope, it) }
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            onHoverChange(true)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(true)
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            onHoverChange(false)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+        }
+        .then(modifier)
 }
 
 private data class NativeSelectPopupPositionProvider(
@@ -444,6 +721,8 @@ fun NativeSelect(
     empty: (@Composable () -> Unit)? = null,
     arrow: (@Composable (Boolean) -> Unit)? = null,
     controller: NativeSelectController? = null,
+    style: NativeSelectStyle = NativeSelectStyle(),
+    interactions: NativeSelectInteractions = NativeSelectInteractions(),
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
@@ -489,6 +768,20 @@ fun NativeSelect(
     var menuAnimatingIn by remember { mutableStateOf(expanded) }
     val created = remember { mutableStateListOf<NativeSelectOption>() }
     val remoteMemoOptions = remember { mutableStateMapOf<String, NativeSelectOption>() }
+    val hasCustomization = style != NativeSelectStyle() || interactions != NativeSelectInteractions()
+    val triggerCustomizationRuntime = remember { NativeSelectCustomizationRuntime(NativeSelectTriggerScope) }
+    val menuCustomizationRuntime = remember { NativeSelectCustomizationRuntime(NativeSelectMenuScope) }
+    val triggerGestureState = remember { NativeSelectGestureState() }
+    val menuGestureState = remember { NativeSelectGestureState() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    var valueHovered by remember { mutableStateOf(false) }
+    var clearHovered by remember { mutableStateOf(false) }
+    var arrowHovered by remember { mutableStateOf(false) }
+    var menuHovered by remember { mutableStateOf(false) }
+    var headerHovered by remember { mutableStateOf(false) }
+    var actionHovered by remember { mutableStateOf(false) }
 
     fun requestFormValidation(trigger: String) {
         formFieldState.formItemState?.requestValidation?.invoke(trigger)
@@ -555,6 +848,180 @@ fun NativeSelect(
                 }
             }
         }
+    }
+
+    fun scopeDisabled(scope: NativeSelectPartScope): Boolean {
+        if (resolvedDisabled) return true
+        return scope.nodeType == NativeSelectNodeType.Option &&
+            scope.key?.let { optionMap[it]?.disabled } == true
+    }
+
+    fun dispatchRegionInteraction(
+        snapshot: NativePartPointerSnapshot<NativeSelectPartScope>,
+        rootScope: NativeSelectPartScope,
+        kind: NativeInteractionKind,
+        builtIn: (() -> Unit)? = null,
+    ): NativePointerEvent {
+        val event = snapshot.toEvent()
+        dispatchNativeSelectOperation(
+            enabled = !scopeDisabled(snapshot.part),
+            builtIn = builtIn,
+            part = currentInteractions.resolve(snapshot.part),
+            regionRoot = currentInteractions.resolve(rootScope),
+            kind = kind,
+            event = event,
+        )
+        return event
+    }
+
+    fun cancelRegionGesture(
+        runtime: NativeSelectCustomizationRuntime,
+        gesture: NativeSelectGestureState,
+        resetLongPress: Boolean,
+    ) {
+        gesture.longPressJob?.cancel()
+        gesture.longPressJob = null
+        runtime.tracker.cancelPending()
+        gesture.pressedScope = null
+        gesture.pendingPrimaryScope = null
+        gesture.pendingPressPosition = null
+        gesture.primaryGestureActive = false
+        if (resetLongPress) gesture.longPressFired = false
+    }
+
+    fun performRegionClick(
+        runtime: NativeSelectCustomizationRuntime,
+        gesture: NativeSelectGestureState,
+        ownerScope: NativeSelectPartScope,
+        rootScope: NativeSelectPartScope,
+        builtIn: () -> Unit,
+    ) {
+        if (!hasCustomization) {
+            builtIn()
+            return
+        }
+        val captured = runtime.tracker.takePrimaryOrKeyboard()
+        val snapshot = if (captured.button == NativePointerButton.Keyboard) {
+            captured.copy(part = ownerScope)
+        } else {
+            captured
+        }
+        gesture.pendingPrimaryScope = null
+        gesture.pendingPressPosition = null
+        gesture.primaryGestureActive = false
+        gesture.pressedScope = null
+        if (gesture.longPressFired) {
+            gesture.longPressFired = false
+            return
+        }
+        dispatchRegionInteraction(snapshot, rootScope, NativeInteractionKind.Click, builtIn)
+        if (!scopeDisabled(snapshot.part) && runtime.tracker.isDoubleClick(snapshot)) {
+            dispatchRegionInteraction(snapshot, rootScope, NativeInteractionKind.DoubleClick)
+        }
+    }
+
+    fun regionGestureModifier(
+        runtime: NativeSelectCustomizationRuntime,
+        gesture: NativeSelectGestureState,
+        rootScope: NativeSelectPartScope,
+    ): Modifier {
+        if (!hasCustomization) return Modifier
+        return Modifier
+            .onGloballyPositioned(runtime.tracker::updateRootCoordinates)
+            .nativeOnPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelRegionGesture(runtime, gesture, resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                cancelRegionGesture(runtime, gesture, resetLongPress = true)
+                val snapshot = runtime.tracker.snapshot(pointerEvent)
+                if (scopeDisabled(snapshot.part)) return@nativeOnPointerEvent
+                when (snapshot.button) {
+                    NativePointerButton.Secondary -> {
+                        runtime.tracker.rememberContext(snapshot)
+                        gesture.pressedScope = snapshot.part
+                        gesture.pendingPressPosition = snapshot.position
+                    }
+                    NativePointerButton.Primary,
+                    NativePointerButton.Touch -> {
+                        runtime.tracker.rememberPrimary(snapshot)
+                        gesture.pressedScope = snapshot.part
+                        gesture.pendingPrimaryScope = snapshot.part
+                        gesture.pendingPressPosition = snapshot.position
+                        gesture.primaryGestureActive = true
+                        val partLongPress = currentInteractions.resolve(snapshot.part)?.onLongPress
+                        val rootLongPress = currentInteractions.resolve(rootScope)?.onLongPress
+                        if (partLongPress != null || rootLongPress != null) {
+                            gesture.longPressJob = customizationScope.launch {
+                                delay(500L)
+                                if (gesture.primaryGestureActive && !scopeDisabled(snapshot.part)) {
+                                    gesture.longPressFired = true
+                                    dispatchRegionInteraction(snapshot, rootScope, NativeInteractionKind.LongPress)
+                                }
+                            }
+                        }
+                    }
+                    else -> cancelRegionGesture(runtime, gesture, resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Move, pass = PointerEventPass.Final) { pointerEvent ->
+                val origin = gesture.pendingPressPosition ?: return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull()
+                if (
+                    shouldCancelNativePointerGesture(
+                        pressPosition = origin,
+                        currentPosition = change?.position,
+                        consumed = change?.isConsumed ?: true,
+                        touchSlop = touchSlop,
+                    )
+                ) {
+                    cancelRegionGesture(runtime, gesture, resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed) {
+                    cancelRegionGesture(runtime, gesture, resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                gesture.longPressJob?.cancel()
+                gesture.longPressJob = null
+                val contextSnapshot = runtime.tracker.takeContext()
+                if (contextSnapshot != null) {
+                    val event = dispatchRegionInteraction(
+                        contextSnapshot,
+                        rootScope,
+                        NativeInteractionKind.ContextClick,
+                    )
+                    val suppressDefault = event.isConsumed ||
+                        currentInteractions.resolve(contextSnapshot.part).suppressesDefaultContextMenu() ||
+                        currentInteractions.resolve(rootScope).suppressesDefaultContextMenu()
+                    if (suppressDefault) pointerEvent.changes.forEach { it.consume() }
+                    runtime.tracker.cancelPrimary()
+                    gesture.pendingPrimaryScope = null
+                    gesture.longPressFired = false
+                } else {
+                    val primaryScope = gesture.pendingPrimaryScope
+                    if (primaryScope != null && !runtime.isHandledByClickable(primaryScope)) {
+                        val snapshot = runtime.tracker.takePrimaryOrKeyboard()
+                        if (!gesture.longPressFired) {
+                            dispatchRegionInteraction(snapshot, rootScope, NativeInteractionKind.Click)
+                            if (!scopeDisabled(snapshot.part) && runtime.tracker.isDoubleClick(snapshot)) {
+                                dispatchRegionInteraction(snapshot, rootScope, NativeInteractionKind.DoubleClick)
+                            }
+                        }
+                        gesture.pendingPrimaryScope = null
+                        gesture.longPressFired = false
+                    }
+                }
+                gesture.pressedScope = null
+                gesture.pendingPressPosition = null
+                gesture.primaryGestureActive = false
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                cancelRegionGesture(runtime, gesture, resetLongPress = true)
+            }
     }
 
     fun optionForValue(raw: String): NativeSelectOption? {
@@ -948,11 +1415,131 @@ fun NativeSelect(
         }
     }
 
+    DisposableEffect(triggerCustomizationRuntime, hasCustomization) {
+        triggerCustomizationRuntime.setClickable(NativeSelectTriggerScope, hasCustomization)
+        onDispose { triggerCustomizationRuntime.setClickable(NativeSelectTriggerScope, false) }
+    }
+    LaunchedEffect(hasCustomization, resolvedDisabled, loading, options, interactions) {
+        cancelRegionGesture(triggerCustomizationRuntime, triggerGestureState, resetLongPress = true)
+        cancelRegionGesture(menuCustomizationRuntime, menuGestureState, resetLongPress = true)
+        if (!hasCustomization) {
+            valueHovered = false
+            clearHovered = false
+            arrowHovered = false
+            menuHovered = false
+            headerHovered = false
+            actionHovered = false
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            cancelRegionGesture(triggerCustomizationRuntime, triggerGestureState, resetLongPress = true)
+            cancelRegionGesture(menuCustomizationRuntime, menuGestureState, resetLongPress = true)
+        }
+    }
+    var triggerHoverInitialized by remember { mutableStateOf(false) }
+    var triggerFocusInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(hovered, hasCustomization) {
+        if (triggerHoverInitialized) {
+            if (hasCustomization) currentInteractions.trigger?.onHoverChange?.invoke(hovered)
+        } else {
+            triggerHoverInitialized = true
+        }
+    }
+    LaunchedEffect(triggerFocused, hasCustomization) {
+        if (triggerFocusInitialized) {
+            if (hasCustomization) currentInteractions.trigger?.onFocusChange?.invoke(triggerFocused)
+        } else {
+            triggerFocusInitialized = true
+        }
+    }
+
+    val triggerState = nativeSelectPartState(
+        scope = NativeSelectTriggerScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = triggerGestureState.pressedScope != null,
+        focused = triggerFocused,
+        selected = hasSelection,
+        expanded = expanded,
+    )
+    val valueState = nativeSelectPartState(
+        scope = NativeSelectValueScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = valueHovered,
+        pressed = triggerGestureState.pressedScope == NativeSelectValueScope,
+        focused = triggerFocused,
+        selected = hasSelection,
+        expanded = expanded,
+    )
+    val clearState = nativeSelectPartState(
+        scope = NativeSelectClearScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = clearHovered,
+        pressed = triggerGestureState.pressedScope == NativeSelectClearScope,
+        focused = false,
+        selected = hasSelection,
+        expanded = expanded,
+    )
+    val arrowState = nativeSelectPartState(
+        scope = NativeSelectArrowScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = arrowHovered,
+        pressed = triggerGestureState.pressedScope == NativeSelectArrowScope,
+        selected = hasSelection,
+        expanded = expanded,
+    )
+    val menuState = nativeSelectPartState(
+        scope = NativeSelectMenuScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = menuHovered,
+        pressed = menuGestureState.pressedScope != null,
+        selected = hasSelection,
+        expanded = expanded,
+    )
+    val headerState = nativeSelectPartState(
+        scope = NativeSelectHeaderScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = headerHovered,
+        pressed = menuGestureState.pressedScope == NativeSelectHeaderScope,
+        selected = hasSelection,
+        expanded = expanded,
+    )
+    val actionState = nativeSelectPartState(
+        scope = NativeSelectActionScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = actionHovered,
+        pressed = menuGestureState.pressedScope == NativeSelectActionScope,
+        selected = hasSelection,
+        expanded = expanded,
+    )
+    val triggerStyleModifier = style.trigger?.resolve(triggerState) ?: Modifier
+    val valueStyleModifier = style.value?.resolve(valueState) ?: Modifier
+    val clearStyleModifier = style.clear?.resolve(clearState) ?: Modifier
+    val arrowStyleModifier = style.arrow?.resolve(arrowState) ?: Modifier
+    val menuStyleModifier = style.menu?.resolve(menuState) ?: Modifier
+    val headerStyleModifier = style.header?.resolve(headerState) ?: Modifier
+    val actionStyleModifier = style.action?.resolve(actionState) ?: Modifier
+
     Box(modifier = modifier) {
         val allowToggleClick = !(expanded && filterable)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    regionGestureModifier(
+                        runtime = triggerCustomizationRuntime,
+                        gesture = triggerGestureState,
+                        rootScope = NativeSelectTriggerScope,
+                    ),
+                )
                 .onSizeChanged { widthPx = it.width }
                 .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
                 .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
@@ -1013,22 +1600,31 @@ fun NativeSelect(
                         )
                     }
                 }
+                .then(triggerStyleModifier)
                 .clickable(
                     enabled = !resolvedDisabled && allowToggleClick,
                     indication = null,
                     interactionSource = triggerClickInteraction,
                 ) {
-                    if (suppressNextToggle) {
-                        suppressNextToggle = false
-                        return@clickable
-                    }
-                    val now = dismissGuardClockStart.elapsedNow().inWholeMilliseconds
-                    if (!expanded && now - lastDismissMillis < NativeSelectDismissGuardMillis) return@clickable
-                    if (expanded) {
-                        setExpanded(false)
-                        pendingKey = null
-                    } else {
-                        ensureExpanded()
+                    performRegionClick(
+                        runtime = triggerCustomizationRuntime,
+                        gesture = triggerGestureState,
+                        ownerScope = NativeSelectTriggerScope,
+                        rootScope = NativeSelectTriggerScope,
+                    ) {
+                        if (suppressNextToggle) {
+                            suppressNextToggle = false
+                        } else {
+                            val now = dismissGuardClockStart.elapsedNow().inWholeMilliseconds
+                            if (!expanded && now - lastDismissMillis < NativeSelectDismissGuardMillis) {
+                                Unit
+                            } else if (expanded) {
+                                setExpanded(false)
+                                pendingKey = null
+                            } else {
+                                ensureExpanded()
+                            }
+                        }
                     }
                 }
                 .padding(
@@ -1039,10 +1635,20 @@ fun NativeSelect(
                 ),
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(end = suffixReservedWidth)
-                    .align(Alignment.CenterStart),
+                modifier = nativeSelectPartTargetModifier(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = suffixReservedWidth)
+                        .align(Alignment.CenterStart)
+                        .then(valueStyleModifier),
+                    runtime = triggerCustomizationRuntime,
+                    scope = NativeSelectValueScope,
+                    enabled = hasCustomization &&
+                        (style.value != null || currentInteractions.value != null),
+                    hovered = valueHovered,
+                    interactions = interactions,
+                    onHoverChange = { valueHovered = it },
+                ),
             ) {
                 if (multiple) {
                     MultiTrigger(
@@ -1169,15 +1775,62 @@ fun NativeSelect(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NativeFieldClearButton(
-                    tokens = NativeThemeDefaults.semantic.input,
-                    visible = showClear,
-                    onClick = { clearSelected() },
-                )
+                Box(
+                    modifier = nativeSelectPartTargetModifier(
+                        modifier = Modifier.then(clearStyleModifier),
+                        runtime = triggerCustomizationRuntime,
+                        scope = NativeSelectClearScope,
+                        enabled = hasCustomization && showClear &&
+                            (style.clear != null || currentInteractions.clear != null),
+                        hovered = clearHovered,
+                        interactions = interactions,
+                        onHoverChange = { clearHovered = it },
+                    ),
+                ) {
+                    NativeFieldClearButton(
+                        tokens = NativeThemeDefaults.semantic.input,
+                        visible = showClear,
+                        onClick = {
+                            performRegionClick(
+                                runtime = triggerCustomizationRuntime,
+                                gesture = triggerGestureState,
+                                ownerScope = NativeSelectClearScope,
+                                rootScope = NativeSelectTriggerScope,
+                                builtIn = ::clearSelected,
+                            )
+                        },
+                    )
+                }
                 if (!showClear && loading) {
-                    SelectLoadingGlyph(color = palette.primary, size = tokens.arrowSize)
+                    Box(
+                        modifier = nativeSelectPartTargetModifier(
+                            modifier = Modifier.then(arrowStyleModifier),
+                            runtime = triggerCustomizationRuntime,
+                            scope = NativeSelectArrowScope,
+                            enabled = hasCustomization &&
+                                (style.arrow != null || currentInteractions.arrow != null),
+                            hovered = arrowHovered,
+                            interactions = interactions,
+                            onHoverChange = { arrowHovered = it },
+                        ),
+                    ) {
+                        SelectLoadingGlyph(color = palette.primary, size = tokens.arrowSize)
+                    }
                 } else if (!showClear && showArrow) {
-                    if (arrow != null) arrow(expanded) else SelectArrowGlyph(expanded, palette.textMuted, tokens.arrowSize)
+                    Box(
+                        modifier = nativeSelectPartTargetModifier(
+                            modifier = Modifier.then(arrowStyleModifier),
+                            runtime = triggerCustomizationRuntime,
+                            scope = NativeSelectArrowScope,
+                            enabled = hasCustomization &&
+                                (style.arrow != null || currentInteractions.arrow != null),
+                            hovered = arrowHovered,
+                            interactions = interactions,
+                            onHoverChange = { arrowHovered = it },
+                        ),
+                    ) {
+                        if (arrow != null) arrow(expanded) else SelectArrowGlyph(expanded, palette.textMuted, tokens.arrowSize)
+                    }
                 }
             }
         }
@@ -1215,19 +1868,46 @@ fun NativeSelect(
                             ),
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(tokens.menuBackground, menuShape)
-                                .border(1.dp, tokens.menuBorder, menuShape),
+                            modifier = nativeSelectPartTargetModifier(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(tokens.menuBackground, menuShape)
+                                    .border(1.dp, tokens.menuBorder, menuShape)
+                                    .then(menuStyleModifier)
+                                    .then(
+                                        regionGestureModifier(
+                                            runtime = menuCustomizationRuntime,
+                                            gesture = menuGestureState,
+                                            rootScope = NativeSelectMenuScope,
+                                        ),
+                                    ),
+                                runtime = menuCustomizationRuntime,
+                                scope = NativeSelectMenuScope,
+                                enabled = hasCustomization &&
+                                    (style.menu != null || currentInteractions.menu != null),
+                                hovered = menuHovered,
+                                interactions = interactions,
+                                onHoverChange = { menuHovered = it },
+                            ),
                         ) {
                                 header?.let {
                                     Box(
-                                            modifier = Modifier
+                                            modifier = nativeSelectPartTargetModifier(
+                                                modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(
                                                     horizontal = tokens.headerActionPaddingHorizontal,
                                                     vertical = tokens.headerActionPaddingVertical,
-                                                ),
+                                                    )
+                                                    .then(headerStyleModifier),
+                                                runtime = menuCustomizationRuntime,
+                                                scope = NativeSelectHeaderScope,
+                                                enabled = hasCustomization &&
+                                                    (style.header != null || currentInteractions.header != null),
+                                                hovered = headerHovered,
+                                                interactions = interactions,
+                                                onHoverChange = { headerHovered = it },
+                                            ),
                                     ) { it() }
                                     Box(
                                         modifier = Modifier
@@ -1285,6 +1965,22 @@ fun NativeSelect(
                                             maxHeight = menuMaxHeightResolved,
                                             onScroll = onScroll,
                                             renderOption = renderOption,
+                                            style = style,
+                                            interactions = interactions,
+                                            customizationRuntime = menuCustomizationRuntime,
+                                            customizationEnabled = hasCustomization,
+                                            pressedScope = menuGestureState.pressedScope,
+                                            loading = loading,
+                                            expanded = expanded,
+                                            onActivate = { scope, builtIn ->
+                                                performRegionClick(
+                                                    runtime = menuCustomizationRuntime,
+                                                    gesture = menuGestureState,
+                                                    ownerScope = scope,
+                                                    rootScope = NativeSelectMenuScope,
+                                                    builtIn = builtIn,
+                                                )
+                                            },
                                             onPendingChange = { pendingKey = it },
                                             onOptionSelect = { option ->
                                                 if (option.disabled) return@SelectMenu
@@ -1302,12 +1998,22 @@ fun NativeSelect(
                                         .background(inputTokens.border),
                                 )
                                 Box(
-                                    modifier = Modifier
+                                    modifier = nativeSelectPartTargetModifier(
+                                        modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(
                                             horizontal = tokens.headerActionPaddingHorizontal,
                                             vertical = tokens.headerActionPaddingVertical,
-                                        ),
+                                            )
+                                            .then(actionStyleModifier),
+                                        runtime = menuCustomizationRuntime,
+                                        scope = NativeSelectActionScope,
+                                        enabled = hasCustomization &&
+                                            (style.action != null || currentInteractions.action != null),
+                                        hovered = actionHovered,
+                                        interactions = interactions,
+                                        onHoverChange = { actionHovered = it },
+                                    ),
                                 ) { it() }
                             }
                         }
@@ -1523,6 +2229,14 @@ private fun SelectMenu(
     maxHeight: Dp,
     onScroll: ((Float) -> Unit)?,
     renderOption: (@Composable (NativeSelectOption, Boolean, () -> Unit) -> Unit)?,
+    style: NativeSelectStyle,
+    interactions: NativeSelectInteractions,
+    customizationRuntime: NativeSelectCustomizationRuntime,
+    customizationEnabled: Boolean,
+    pressedScope: NativeSelectPartScope?,
+    loading: Boolean,
+    expanded: Boolean,
+    onActivate: (NativeSelectPartScope, () -> Unit) -> Unit,
     onPendingChange: (String?) -> Unit,
     onOptionSelect: (NativeSelectOption) -> Unit,
     onCreateSelect: (String) -> Unit,
@@ -1587,6 +2301,14 @@ private fun SelectMenu(
                         showCheckmark = showCheckmark,
                         renderLabel = renderLabel,
                         renderOption = renderOption,
+                        style = style,
+                        interactions = interactions,
+                        customizationRuntime = customizationRuntime,
+                        customizationEnabled = customizationEnabled,
+                        pressedScope = pressedScope,
+                        loading = loading,
+                        expanded = expanded,
+                        onActivate = onActivate,
                         onPending = { onPendingChange(nativeSelectMenuNodeKey(node)) },
                         onOptionSelect = onOptionSelect,
                         onCreateSelect = onCreateSelect,
@@ -1637,6 +2359,14 @@ private fun SelectMenu(
                         showCheckmark = showCheckmark,
                         renderLabel = renderLabel,
                         renderOption = renderOption,
+                        style = style,
+                        interactions = interactions,
+                        customizationRuntime = customizationRuntime,
+                        customizationEnabled = customizationEnabled,
+                        pressedScope = pressedScope,
+                        loading = loading,
+                        expanded = expanded,
+                        onActivate = onActivate,
                         onPending = { onPendingChange(nativeSelectMenuNodeKey(node)) },
                         onOptionSelect = onOptionSelect,
                         onCreateSelect = onCreateSelect,
@@ -1667,15 +2397,50 @@ private fun SelectMenuNode(
     showCheckmark: Boolean,
     renderLabel: (@Composable (NativeSelectOption, Boolean) -> Unit)?,
     renderOption: (@Composable (NativeSelectOption, Boolean, () -> Unit) -> Unit)?,
+    style: NativeSelectStyle,
+    interactions: NativeSelectInteractions,
+    customizationRuntime: NativeSelectCustomizationRuntime,
+    customizationEnabled: Boolean,
+    pressedScope: NativeSelectPartScope?,
+    loading: Boolean,
+    expanded: Boolean,
+    onActivate: (NativeSelectPartScope, () -> Unit) -> Unit,
     onPending: () -> Unit,
     onOptionSelect: (NativeSelectOption) -> Unit,
     onCreateSelect: (String) -> Unit,
 ) {
     when (node) {
         is NativeSelectMenuNode.Group -> {
+            val scope = remember(node.key) {
+                NativeSelectPartScope(
+                    part = NativeSelectPart.Group,
+                    key = node.key,
+                    nodeType = NativeSelectNodeType.Group,
+                )
+            }
+            var hovered by remember { mutableStateOf(false) }
+            val state = nativeSelectPartState(
+                scope = scope,
+                disabled = false,
+                loading = loading,
+                hovered = hovered,
+                pressed = pressedScope == scope,
+                expanded = expanded,
+                pending = pending,
+            )
             NativeInternalSelectGroupHeader(
                 label = node.label,
                 itemHeight = itemHeight,
+                modifier = nativeSelectPartTargetModifier(
+                    modifier = style.group?.resolve(state) ?: Modifier,
+                    runtime = customizationRuntime,
+                    scope = scope,
+                    enabled = customizationEnabled &&
+                        (style.group != null || interactions.resolve(scope) != null),
+                    hovered = hovered,
+                    interactions = interactions,
+                    onHoverChange = { hovered = it },
+                ),
                 fontSize = itemFontSize,
             )
         }
@@ -1690,19 +2455,58 @@ private fun SelectMenuNode(
                 showCheckmark = showCheckmark,
                 renderLabel = renderLabel,
                 renderOption = renderOption,
+                style = style,
+                interactions = interactions,
+                customizationRuntime = customizationRuntime,
+                customizationEnabled = customizationEnabled,
+                pressedScope = pressedScope,
+                loading = loading,
+                expanded = expanded,
+                onActivate = onActivate,
                 onPending = onPending,
                 onSelect = { onOptionSelect(node.item) },
             )
         }
 
         is NativeSelectMenuNode.Create -> {
+            val scope = remember(node.label) {
+                NativeSelectPartScope(
+                    part = NativeSelectPart.Option,
+                    key = node.label,
+                    nodeType = NativeSelectNodeType.Create,
+                )
+            }
+            var hovered by remember { mutableStateOf(false) }
+            val state = nativeSelectPartState(
+                scope = scope,
+                disabled = false,
+                loading = loading,
+                hovered = hovered,
+                pressed = pressedScope == scope,
+                expanded = expanded,
+                pending = pending,
+            )
+            DisposableEffect(customizationRuntime, scope, customizationEnabled) {
+                customizationRuntime.setClickable(scope, customizationEnabled)
+                onDispose { customizationRuntime.setClickable(scope, false) }
+            }
             SelectCreateRowFixed(
                 label = node.label,
                 pending = pending,
                 itemHeight = itemHeight,
                 itemFontSize = itemFontSize,
+                modifier = nativeSelectPartTargetModifier(
+                    modifier = style.option?.resolve(state) ?: Modifier,
+                    runtime = customizationRuntime,
+                    scope = scope,
+                    enabled = customizationEnabled &&
+                        (style.option != null || interactions.resolve(scope) != null),
+                    hovered = hovered,
+                    interactions = interactions,
+                    onHoverChange = { hovered = it },
+                ),
                 onPending = onPending,
-                onCreateSelect = onCreateSelect,
+                onCreateSelect = { raw -> onActivate(scope) { onCreateSelect(raw) } },
             )
         }
     }
@@ -1719,12 +2523,43 @@ private fun SelectOptionRow(
     showCheckmark: Boolean,
     renderLabel: (@Composable (NativeSelectOption, Boolean) -> Unit)?,
     renderOption: (@Composable (NativeSelectOption, Boolean, () -> Unit) -> Unit)?,
+    style: NativeSelectStyle,
+    interactions: NativeSelectInteractions,
+    customizationRuntime: NativeSelectCustomizationRuntime,
+    customizationEnabled: Boolean,
+    pressedScope: NativeSelectPartScope?,
+    loading: Boolean,
+    expanded: Boolean,
+    onActivate: (NativeSelectPartScope, () -> Unit) -> Unit,
     onPending: () -> Unit,
     onSelect: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
     val tokens = NativeThemeDefaults.semantic.select
     val disabled = option.disabled
+    val scope = remember(option.value) {
+        NativeSelectPartScope(
+            part = NativeSelectPart.Option,
+            key = option.value,
+            nodeType = NativeSelectNodeType.Option,
+        )
+    }
+    var hovered by remember { mutableStateOf(false) }
+    val state = nativeSelectPartState(
+        scope = scope,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressedScope == scope,
+        selected = selected,
+        expanded = expanded,
+        pending = pending,
+    )
+    DisposableEffect(customizationRuntime, scope, customizationEnabled) {
+        customizationRuntime.setClickable(scope, customizationEnabled)
+        onDispose { customizationRuntime.setClickable(scope, false) }
+    }
+    val activate = { onActivate(scope, onSelect) }
     val textColor = when {
         disabled -> tokens.optionDisabledText
         selected -> tokens.optionSelectedText
@@ -1734,16 +2569,26 @@ private fun SelectOptionRow(
         disabled = disabled,
         pending = pending,
         itemHeight = itemHeight,
+        modifier = nativeSelectPartTargetModifier(
+            modifier = style.option?.resolve(state) ?: Modifier,
+            runtime = customizationRuntime,
+            scope = scope,
+            enabled = customizationEnabled &&
+                (style.option != null || interactions.resolve(scope) != null),
+            hovered = hovered,
+            interactions = interactions,
+            onHoverChange = { hovered = it },
+        ),
         contentPaddingEnd = if (showCheckmark) {
             tokens.menuOptionHorizontalPadding + tokens.menuOptionCheckExtraWidth
         } else {
             tokens.menuOptionHorizontalPadding
         },
         onPending = onPending,
-        onClick = onSelect,
+        onClick = activate,
     ) {
         if (renderOption != null) {
-            renderOption(option, selected, onSelect)
+            renderOption(option, selected, activate)
         } else if (renderLabel != null) {
             Box(modifier = Modifier.weight(1f)) {
                 renderLabel(option, selected)
@@ -1807,6 +2652,7 @@ private fun SelectCreateRowFixed(
     pending: Boolean,
     itemHeight: Dp,
     itemFontSize: androidx.compose.ui.unit.TextUnit,
+    modifier: Modifier = Modifier,
     onPending: () -> Unit,
     onCreateSelect: (String) -> Unit,
 ) {
@@ -1815,6 +2661,7 @@ private fun SelectCreateRowFixed(
         disabled = false,
         pending = pending,
         itemHeight = itemHeight,
+        modifier = modifier,
         onPending = onPending,
         onClick = { onCreateSelect(label) },
     ) {

@@ -31,6 +31,12 @@ documentation framework. Host-dependent capabilities still use documented
 platform fallbacks, including Android native color picking, Android
 open-containing-folder actions, and some date/time formatting.
 
+The Desktop demo supports system notifications and tray integration on Windows,
+macOS and Linux. Linux tray setup falls back from AppIndicator to Dorkbox and
+AWT; Windows/macOS use Dorkbox then AWT. Notifications prefer `notify-send` on
+Linux and `osascript` on macOS, use AWT on Windows, and retain the AWT fallback.
+Final availability still depends on the desktop environment.
+
 The intentionally excluded Naive entries are:
 
 - `Equation`: skipped for now because KaTeX DOM/HTML selection and copy semantics
@@ -44,9 +50,10 @@ APIs and Compose compatibility notes.
 
 ## Release Notes
 
-- `v0.3`: upgraded to Compose Multiplatform, with complete components and demo documentation shared by Desktop, Android and Web/Wasm; host-dependent capabilities use platform fallbacks. API: the `nativeui`, `nativexicons` and `nativetwemoji` root coordinates now resolve variants for all three targets; existing Desktop calls remain compatible.
-- `v0.2`: added adaptive layout support and Desktop system notifications, with `notify-send` preferred on Linux. API: added `NativeBreakpoint`, `NativeResponsiveMode`, `NativeAdaptiveInfo`, `LocalNativeAdaptiveInfo` and `nativeBreakpointForWidth`; the `NativeSystemNotificationManager.notify` signature is unchanged.
-- `v0.1`: first Compose Desktop release with Naive UI-style components, theming, i18n, icon resources and interactive documentation. API: initial public surface, with no prior compatibility change.
+- `v4` (in development): adds typed part styling and custom interactions for Button, Card, Input, Select, Menu, Transfer, DataTable, Tree, Checkbox, Radio, Switch and Tabs, plus the shared Customization demo. API: adds `NativePartStyle`, `NativeInteractions`, component-specific `*Style` / `*Interactions`, and `NativeButtonBehavior`; all additions are optional and the project version remains unchanged for now.
+- `v0.3`: upgraded to Compose Multiplatform with shared components and complete demos across all three targets. API: the three root coordinates now resolve Desktop, Android and Web/Wasm variants; system notifications add `permission()` / `requestPermission()` and platform bridges while existing Desktop calls remain compatible.
+- `v0.2`: added adaptive layout support and Desktop system notifications. API: added `NativeBreakpoint`, `NativeResponsiveMode`, `NativeAdaptiveInfo`, `LocalNativeAdaptiveInfo` and `nativeBreakpointForWidth`; the `notify` signature is unchanged.
+- `v0.1`: first Compose Desktop release with components, theming, i18n, resource bundles and interactive documentation. API: initial public surface.
 
 ## Requirements
 

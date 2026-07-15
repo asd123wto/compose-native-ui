@@ -6,56 +6,30 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
-import xyz.labmem.compose.nativeui.demo.generated.resources.Res
-import xyz.labmem.compose.nativeui.demo.generated.resources.dropdown_render_avatar
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeButtonLevel
-import xyz.labmem.compose.nativeui.components.NativeSection
-import xyz.labmem.compose.nativeui.components.NativeSelect
-import xyz.labmem.compose.nativeui.components.NativeSelectEntry
-import xyz.labmem.compose.nativeui.components.NativeSelectGroupOption
-import xyz.labmem.compose.nativeui.components.NativeSelectOption
-import xyz.labmem.compose.nativeui.components.NativeSelectPlacement
-import xyz.labmem.compose.nativeui.components.NativeTooltip
-import xyz.labmem.compose.nativeui.components.rememberNativeSelectController
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.NativeStatus
+import xyz.labmem.compose.nativeui.demo.generated.resources.Res
+import xyz.labmem.compose.nativeui.demo.generated.resources.dropdown_render_avatar
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 @Composable
 fun SelectPageAdvanced() {
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
     val songOptions = remember { rubberSoulOptions() }
     val songEntries = remember(songOptions) { songOptions.map { it as NativeSelectEntry } }
     val songEntriesWithoutDisabled = remember { plainSongEntries() }
@@ -650,6 +624,8 @@ fun SelectPageAdvanced() {
             DocApiRow("renderLabel / renderOption / renderTag", "@Composable", "null", "自定义已选显示、菜单选项与多选标签渲染；renderOption 接管整行内容"),
             DocApiRow("header / action / empty / arrow", "@Composable", "null", "菜单头部、操作区、空状态与箭头插槽"),
             DocApiRow("controller", "NativeSelectController?", "null", "外部控制 clear / focus / blur / open / close；focus 只聚焦，不自动打开菜单"),
+            DocApiRow("style", "NativeSelectStyle", "NativeSelectStyle()", locale.demoMessage("demo.customization.api.select.style"), descriptionKey = "demo.customization.api.select.style"),
+            DocApiRow("interactions", "NativeSelectInteractions", "NativeSelectInteractions()", locale.demoMessage("demo.customization.api.select.interactions"), descriptionKey = "demo.customization.api.select.interactions"),
             DocApiRow("NativeSelectOption", "data class", "-", "选项模型：label、value、disabled、icon、tagColor"),
             DocApiRow("NativeSelectGroupOption", "data class", "-", "分组选项模型：key、label、children"),
             DocApiRow("NativeTypedSelect", "@Composable <T : Any>", "-", "类型安全入口，支持 Naive UI 的 String / Number value 语义，内部复用 NativeSelect"),
@@ -663,6 +639,9 @@ fun SelectPageAdvanced() {
             DocApiRow("onFocus / onBlur", "(() -> Unit)?", "null", "焦点进入和离开回调"),
             DocApiRow("onValueChangeWithOption", "((String?, NativeSelectOption?) -> Unit)?", "null", "单选时同时返回 option"),
             DocApiRow("onValuesChangeWithOptions", "((List<String>, List<NativeSelectOption>) -> Unit)?", "null", "多选时同时返回 options"),
+            DocApiRow("v4 事件顺序", "built-in -> part -> region root", "-", locale.demoMessage("demo.customization.api.select.dispatch"), descriptionKey = "demo.customization.api.select.dispatch"),
+            DocApiRow("v4 状态边界", "disabled / loading", "-", locale.demoMessage("demo.customization.api.select.state"), descriptionKey = "demo.customization.api.select.state"),
+            DocApiRow("v4 平台映射", "Desktop / Web / Android", "-", locale.demoMessage("demo.customization.api.select.platform"), descriptionKey = "demo.customization.api.select.platform"),
         ),
     )
 }

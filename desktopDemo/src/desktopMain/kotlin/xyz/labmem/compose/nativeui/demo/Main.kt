@@ -72,7 +72,6 @@ fun main() {
         var mainWindow by remember { mutableStateOf<Frame?>(null) }
         val trayController = remember { DemoDesktopTrayController() }
         val appScope = rememberCoroutineScope()
-        val traySupported = remember { DemoDesktopTrayController.isSupported() }
         var trayInstalled by remember { mutableStateOf(false) }
         val windowState = rememberWindowState(
             position = WindowPosition.Aligned(UiAlignment.Center),
@@ -87,21 +86,17 @@ fun main() {
             ThemeMode.System -> systemDark
         }
         val appTitle = activeLocale.demoMessage("demo.desktop.title", fallback = "NativeUI Desktop")
-        val trayAvailable = traySupported && trayInstalled
+        val trayAvailable = trayInstalled
         val latestTrayAvailable = rememberUpdatedState(trayAvailable)
         val latestWindowVisible = rememberUpdatedState(windowVisible)
         val latestMainWindow = rememberUpdatedState(mainWindow)
         val latestActiveLocale = rememberUpdatedState(activeLocale)
 
-        LaunchedEffect(trayController, traySupported) {
-            trayInstalled = if (traySupported) {
-                withContext(Dispatchers.IO) {
-                    trayController.install()
-                }
-            } else {
-                false
+        LaunchedEffect(trayController) {
+            trayInstalled = withContext(Dispatchers.IO) {
+                trayController.install()
             }
-            StartupTrace.mark("desktop tray supported=$traySupported installed=$trayInstalled")
+            StartupTrace.mark("desktop tray installed=$trayInstalled")
         }
         DisposableEffect(trayController) {
             onDispose {
@@ -129,10 +124,9 @@ fun main() {
             titleKey: String = "demo.desktop.notification.sampleTitle",
             messageKey: String = "demo.desktop.notification.sampleMessage",
             titleFallback: String = "NativeUI Desktop",
-            messageFallback: String = "这是一条来自 Compose Desktop 托盘的系统通知。",
+            messageFallback: String = "这是一条来自 Compose Desktop 的系统通知。",
             type: DemoDesktopTrayNotificationType = DemoDesktopTrayNotificationType.Info,
         ) {
-            if (!latestTrayAvailable.value) return
             val locale = latestActiveLocale.value
             trayController.sendNotification(
                 title = locale.demoMessage(titleKey, fallback = titleFallback),
@@ -236,11 +230,7 @@ fun main() {
                         language = language,
                         onLanguageChange = { language = it },
                         searchShortcutSignal = searchShortcutSeed,
-                        onSystemNotificationRequest = if (trayAvailable) {
-                            { sendSystemNotification() }
-                        } else {
-                            null
-                        },
+                        onSystemNotificationRequest = { sendSystemNotification() },
                         startupSplash = startupSplash,
                         onTrace = StartupTrace::mark,
                     )

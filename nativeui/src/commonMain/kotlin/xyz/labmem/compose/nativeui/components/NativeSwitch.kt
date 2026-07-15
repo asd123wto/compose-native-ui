@@ -27,7 +27,9 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
@@ -40,6 +42,115 @@ import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.max
 
 private val NativeSwitchEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+
+/** Stable public anatomy exposed by [NativeSwitch]. */
+enum class NativeSwitchPart {
+    Root,
+    Rail,
+    Thumb,
+    Icon,
+    CheckedContent,
+    UncheckedContent,
+}
+
+/** Switch-specific part state. */
+@Stable
+data class NativeSwitchPartState(
+    val part: NativeSwitchPart,
+    val state: NativePartState,
+    val checked: Boolean,
+) {
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+}
+
+/** Resolves a Switch part modifier from the current state. */
+@Stable
+fun interface NativeSwitchPartStyle {
+    @Composable
+    fun resolve(state: NativeSwitchPartState): Modifier
+}
+
+/** Per-instance visual overrides for Switch's public anatomy. */
+@Immutable
+data class NativeSwitchStyle(
+    val root: NativeSwitchPartStyle? = null,
+    val rail: NativeSwitchPartStyle? = null,
+    val thumb: NativeSwitchPartStyle? = null,
+    val icon: NativeSwitchPartStyle? = null,
+    val checkedContent: NativeSwitchPartStyle? = null,
+    val uncheckedContent: NativeSwitchPartStyle? = null,
+)
+
+/** Semantic handlers for Switch's public anatomy. */
+@Immutable
+data class NativeSwitchInteractions(
+    val root: NativeInteractions? = null,
+    val rail: NativeInteractions? = null,
+    val thumb: NativeInteractions? = null,
+    val icon: NativeInteractions? = null,
+    val checkedContent: NativeInteractions? = null,
+    val uncheckedContent: NativeInteractions? = null,
+)
+
+internal fun NativeSwitchStyle.resolve(part: NativeSwitchPart): NativeSwitchPartStyle? = when (part) {
+    NativeSwitchPart.Root -> root
+    NativeSwitchPart.Rail -> rail
+    NativeSwitchPart.Thumb -> thumb
+    NativeSwitchPart.Icon -> icon
+    NativeSwitchPart.CheckedContent -> checkedContent
+    NativeSwitchPart.UncheckedContent -> uncheckedContent
+}
+
+internal fun NativeSwitchInteractions.resolve(part: NativeSwitchPart): NativeInteractions? = when (part) {
+    NativeSwitchPart.Root -> root
+    NativeSwitchPart.Rail -> rail
+    NativeSwitchPart.Thumb -> thumb
+    NativeSwitchPart.Icon -> icon
+    NativeSwitchPart.CheckedContent -> checkedContent
+    NativeSwitchPart.UncheckedContent -> uncheckedContent
+}
+
+internal fun nativeSwitchPartState(
+    part: NativeSwitchPart,
+    disabled: Boolean,
+    loading: Boolean,
+    hovered: Boolean,
+    pressed: Boolean,
+    focused: Boolean,
+    checked: Boolean,
+): NativeSwitchPartState = NativeSwitchPartState(
+    part = part,
+    state = NativePartState(
+        enabled = !disabled && !loading,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = checked,
+    ),
+    checked = checked,
+)
+
+internal fun dispatchNativeSwitchOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    dispatchNativeInteraction(part, root, kind, event)
+    return true
+}
 
 internal fun nativeSwitchIsControlled(value: Any?, controlled: Boolean): Boolean {
     return controlled || value != null
@@ -160,11 +271,15 @@ fun NativeSwitch(
     checkedIcon: (@Composable () -> Unit)? = null,
     uncheckedIcon: (@Composable () -> Unit)? = null,
     onUpdateValue: ((Any) -> Unit)? = null,
+    style: NativeSwitchStyle = NativeSwitchStyle(),
+    interactions: NativeSwitchInteractions = NativeSwitchInteractions(),
 ) {
     val density = LocalDensity.current
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     val motion = NativeThemeDefaults.motion
     val metrics = NativeThemeDefaults.metrics
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val tokens = NativeThemeDefaults.semantic.switch
     val switchDefaults = NativeThemeDefaults.componentDefaults.switch
     val formFieldState = rememberNativeFormFieldState(
@@ -179,6 +294,15 @@ fun NativeSwitch(
     var pressedByMouse by remember { mutableStateOf(false) }
     var pressedByKey by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
+    var rootHovered by remember { mutableStateOf(false) }
+    var railHovered by remember { mutableStateOf(false) }
+    var thumbHovered by remember { mutableStateOf(false) }
+    var iconHovered by remember { mutableStateOf(false) }
+    var checkedContentHovered by remember { mutableStateOf(false) }
+    var uncheckedContentHovered by remember { mutableStateOf(false) }
+    val customizationDispatcher = remember {
+        NativePartInteractionDispatcher(NativeSwitchPart.Root)
+    }
     var focusInitialized by remember { mutableStateOf(false) }
     var uncontrolledValue by remember { mutableStateOf(defaultValue) }
 
@@ -187,6 +311,39 @@ fun NativeSwitch(
     val checked = mergedValue == checkedValue
     val interactive = !resolvedDisabled && !loading
     val pressed = interactive && (pressedByMouse || pressedByKey)
+    val hasCustomization = style != NativeSwitchStyle() || interactions != NativeSwitchInteractions()
+    customizationDispatcher.enabled = interactive
+    customizationDispatcher.resolveInteractions = interactions::resolve
+    val pressedPart = customizationDispatcher.pressedPart
+
+    fun partState(part: NativeSwitchPart, hovered: Boolean): NativeSwitchPartState {
+        return nativeSwitchPartState(
+            part = part,
+            disabled = resolvedDisabled,
+            loading = loading,
+            hovered = hovered,
+            pressed = if (part == NativeSwitchPart.Root) pressed else pressedPart == part,
+            focused = focused,
+            checked = checked,
+        )
+    }
+
+    @Composable
+    fun Modifier.switchPart(
+        part: NativeSwitchPart,
+        hovered: Boolean,
+        onHoverChange: (Boolean) -> Unit,
+    ): Modifier {
+        val styleModifier = style.resolve(part)?.resolve(partState(part, hovered)) ?: Modifier
+        val targetEnabled = style.resolve(part) != null || interactions.resolve(part) != null
+        return styleModifier.then(this).then(
+            if (hasCustomization && targetEnabled) {
+                Modifier.nativePartInteractionTarget(customizationDispatcher, part, onHoverChange)
+            } else {
+                Modifier
+            },
+        )
+    }
     val railStyleUnchecked = railStyle?.invoke(NativeSwitchRailInfo(focused = focused, checked = false))
     val railStyleChecked = railStyle?.invoke(NativeSwitchRailInfo(focused = focused, checked = true))
 
@@ -197,6 +354,18 @@ fun NativeSwitch(
         onUpdateValue?.invoke(next)
         formFieldState.triggerInput()
         formFieldState.triggerChange()
+    }
+
+    fun toggle() {
+        updateValue(nativeSwitchNextValue(checked, checkedValue, uncheckedValue))
+    }
+
+    fun activate() {
+        if (hasCustomization) {
+            customizationDispatcher.performClick(NativeSwitchPart.Root, ::toggle)
+        } else {
+            toggle()
+        }
     }
 
     val railBackground by animateColorAsState(
@@ -250,6 +419,16 @@ fun NativeSwitch(
 
     SubcomposeLayout(
         modifier = modifier
+            .switchPart(NativeSwitchPart.Root, rootHovered) { rootHovered = it }
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(customizationDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(customizationDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            )
             .height(spec.height)
             .then(
                 if (supportsMouseHover) Modifier.pointerHoverIcon(nativeClickablePointerIcon(interactive))
@@ -261,13 +440,14 @@ fun NativeSwitch(
                 if (!interactive) disabled()
                 onClick {
                     if (!interactive) return@onClick false
-                    updateValue(nativeSwitchNextValue(checked, checkedValue, uncheckedValue))
+                    activate()
                     true
                 }
             }
             .onFocusChanged {
                 val nextFocused = it.hasFocus
-                focused = it.hasFocus
+                if (focused == nextFocused) return@onFocusChanged
+                focused = nextFocused
                 if (!nextFocused) {
                     pressedByMouse = false
                     pressedByKey = false
@@ -277,6 +457,7 @@ fun NativeSwitch(
                 } else {
                     focusInitialized = true
                 }
+                interactions.root?.onFocusChange?.invoke(nextFocused)
             }
             .onPreviewKeyEvent { event ->
                 if (!interactive) return@onPreviewKeyEvent false
@@ -287,7 +468,7 @@ fun NativeSwitch(
                     }
 
                     event.type == KeyEventType.KeyUp && event.key == Key.Spacebar -> {
-                        updateValue(nativeSwitchNextValue(checked, checkedValue, uncheckedValue))
+                        activate()
                         pressedByKey = false
                         true
                     }
@@ -304,7 +485,7 @@ fun NativeSwitch(
                             pressedByMouse = true
                             val up = waitForUpOrCancellation()
                             if (up != null) {
-                                updateValue(nativeSwitchNextValue(checked, checkedValue, uncheckedValue))
+                                activate()
                             }
                             pressedByMouse = false
                         }
@@ -386,7 +567,8 @@ fun NativeSwitch(
                 modifier = Modifier
                     .fillMaxSize()
                     .alpha(railOpacity)
-                    .clip(trackShape),
+                    .clip(trackShape)
+                    .switchPart(NativeSwitchPart.Rail, railHovered) { railHovered = it },
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Box(
@@ -424,7 +606,11 @@ fun NativeSwitch(
                                         .offset(x = knobOffset)
                                         .width(resolvedTrackWidthDp)
                                         .height(spec.knobSize)
-                                        .padding(start = contentPadding),
+                                        .padding(start = contentPadding)
+                                        .switchPart(
+                                            NativeSwitchPart.UncheckedContent,
+                                            uncheckedContentHovered,
+                                        ) { uncheckedContentHovered = it },
                                     contentAlignment = Alignment.CenterStart,
                                 ) {
                                     uncheckedContent()
@@ -447,7 +633,11 @@ fun NativeSwitch(
                                         .offset(x = checkedContentOffset)
                                         .width(resolvedTrackWidthDp)
                                         .height(spec.knobSize)
-                                        .padding(end = contentPadding),
+                                        .padding(end = contentPadding)
+                                        .switchPart(
+                                            NativeSwitchPart.CheckedContent,
+                                            checkedContentHovered,
+                                        ) { checkedContentHovered = it },
                                     contentAlignment = Alignment.CenterEnd,
                                 ) {
                                     checkedContent()
@@ -463,7 +653,8 @@ fun NativeSwitch(
                         .width(knobWidth)
                         .height(spec.knobSize)
                         .shadow(1.dp, knobShape, clip = false)
-                        .background(buttonColor, knobShape),
+                        .background(buttonColor, knobShape)
+                        .switchPart(NativeSwitchPart.Thumb, thumbHovered) { thumbHovered = it },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (loading) {
@@ -491,7 +682,8 @@ fun NativeSwitch(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxSize(),
+                                            .fillMaxSize()
+                                            .switchPart(NativeSwitchPart.Icon, iconHovered) { iconHovered = it },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         iconSlot()

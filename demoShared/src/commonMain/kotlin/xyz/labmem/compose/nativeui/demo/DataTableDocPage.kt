@@ -476,6 +476,8 @@ private fun DataTablePropsApiSection() {
             dataTableApiRow("props", "rowModifier", "rowModifier", "(T, Int) -> Modifier", "null", "按行追加 Modifier，适合补充测试 tag、语义或布局修饰。"),
             dataTableApiRow("props", "controller", "controller", "NativeDataTableController?", "null", "命令式控制器，支持清理筛选/排序、跳页、排序、滚动、替换筛选和生成 CSV。"),
             dataTableApiRow("props", "getCsvCell", "getCsvCell / getCsvHeader", "lambda", "null", "自定义 controller.downloadCsv() 生成的 CSV 单元格和表头文本。"),
+            dataTableApiRow("props", "style", "style", "NativeDataTableStyle", "NativeDataTableStyle()", "为 root/table/header/headerCell/body/row/cell/selection/expand/expandedRow/summary/loading/empty/pagination 提供单实例状态样式。"),
+            dataTableApiRow("props", "interactions", "interactions", "NativeDataTableInteractions", "NativeDataTableInteractions()", "为固定或重复 part 绑定 click、double click、context、long press、hover 与 focus；row/cell 使用稳定 key 身份。"),
         ),
         eventRows = listOf(
             dataTableApiRow("props", "onUpdateSorter", "onUpdateSorter", "(NativeDataTableSortState?) -> Unit", "null", "排序状态变化时触发。"),
@@ -528,6 +530,9 @@ private fun DataTableUsageApiSection() {
             dataTableApiRow("usage", "csvDownload", "downloadCsv", "String", "-", "三端都返回 RFC 4180 风格 CSV 字符串，不直接创建文件；keepOriginalData=false 导出当前展示页，true 导出原始输入数据。"),
             dataTableApiRow("usage", "csvOptions", "NativeDataTableCsvOptions", "fileName / keepOriginalData", "data.csv / false", "fileName 为 Naive 兼容元数据，返回字符串时不参与内容；调用方保存时自行使用该名称。"),
             dataTableApiRow("usage", "rowInteraction", "row click / feedback", "pointer", "-", "Touch、Stylus、Eraser 不依赖鼠标 button state；Mouse 只接受主键。纯触控平台跳过 hover 观察并以 press 显示行反馈。"),
+            dataTableApiRow("usage", "customization", "NativeDataTablePartScope", "part / rowKey / columnKey / rowIndex", "-", "公开 anatomy 共 14 个 part；row 以 rowKey 标识，cell/selection/expand 以 rowKey + columnKey 标识，虚拟行列不会改变 identity。"),
+            dataTableApiRow("usage", "customizationOrder", "interaction order", "built-in -> rowProps/onRowClick -> part -> root", "-", "consume() 只停止 part 到 root，不撤销已经完成的选择、展开、排序、筛选或兼容回调；selection/expand 不额外触发行点击。"),
+            dataTableApiRow("usage", "customizationLoading", "loading interaction", "disabled", "-", "loading 时不派发操作类 part/root 事件；hover/focus 只作为状态观察，加载遮罩拥有独立 loading part。"),
             dataTableApiRow("usage", "contextMenu", "onContextMenu", "secondary pointer", "-", "只由鼠标/外接指针右键触发，x/y 是窗口物理像素；Android 触摸长按不会隐式映射，需提供操作列或普通点击菜单。"),
             dataTableApiRow("usage", "slots", "empty / loadingContent", "@Composable () -> Unit", "null", "对应 Naive 的 empty 和 loading slots。"),
             dataTableApiRow("usage", "theme", "NativeComponentThemeOverrides.dataTable", "((NativeDataTableTokens) -> NativeDataTableTokens)?", "null", "可覆盖表头、单元格、边框、字体、padding、hover、loading 和分页间距 token。"),

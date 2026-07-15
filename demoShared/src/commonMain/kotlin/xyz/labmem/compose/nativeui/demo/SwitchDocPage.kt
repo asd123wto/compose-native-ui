@@ -2,21 +2,14 @@ package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -243,6 +236,8 @@ fun SwitchPageAdvanced() {
             DocApiRow("spinProps", "NativeSwitchSpinProps", "NativeSwitchSpinProps()", "加载图标参数"),
             DocApiRow("checkedContent / uncheckedContent", "@Composable (() -> Unit)?", "null", "轨道文本内容插槽"),
             DocApiRow("icon / checkedIcon / uncheckedIcon", "@Composable (() -> Unit)?", "null", "按钮图标插槽"),
+            switchApiRow(locale, "style", "NativeSwitchStyle", "NativeSwitchStyle()", "v4 单实例样式，覆盖 root/rail/thumb/icon/checkedContent/uncheckedContent。"),
+            switchApiRow(locale, "interactions", "NativeSwitchInteractions", "NativeSwitchInteractions()", "为公开 part 绑定跨平台语义事件。"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰"),
         ),
         eventRows = listOf(
@@ -258,6 +253,20 @@ fun SwitchPageAdvanced() {
             DocApiRow("NativeSwitchRailInfo", "data class", "-", "focused / checked 上下文"),
             DocApiRow("NativeSwitchRailStyle", "data class", "-", "background/border/focusRing/text 颜色覆盖"),
             DocApiRow("NativeSwitchSpinProps", "data class", "-", "strokeWidth/color/scale/radius"),
+            DocApiRow(
+                "NativeSwitchPart",
+                "enum",
+                "-",
+                "Root / Rail / Thumb / Icon / CheckedContent / UncheckedContent",
+                descriptionKey = "demo.customization.api.switch.parts",
+            ),
+            DocApiRow(
+                "NativeSwitchPartState",
+                "data class",
+                "-",
+                "提供 checked、loading 与通用交互状态",
+                descriptionKey = "demo.customization.api.switch.state",
+            ),
         ),
     )
 
@@ -269,6 +278,7 @@ fun SwitchPageAdvanced() {
             switchUsageRow(locale, "keyboard", "Space 在 key-up 提交；loading 阻止切换但仍可聚焦，disabled 不可聚焦。"),
             switchUsageRow(locale, "semantics", "暴露 Role.Switch、ToggleableState、disabled 和可访问 onClick。"),
             switchUsageRow(locale, "platform", "Desktop 与鼠标 Web 显示指针光标；Android 和纯触屏 Web 不安装 hover cursor。"),
+            switchUsageRow(locale, "customization", "切换先执行，再按命中 part -> root 派发；loading/disabled 不派发操作事件，焦点回调仅 root。"),
             switchUsageRow(locale, "performance", "Interaction、动画与输入状态保持在单个组件内；大量开关应放入 Lazy 列表。"),
         ),
     )

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -31,6 +32,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +50,269 @@ private const val NaiveTabsBarDurationMillis = 200
 private const val NaiveTabsContentDurationMillis = 200
 private val NaiveTabsScrollShadowSize = 10.dp
 private const val NaiveTabsScrollShadowAlpha = 0.12f
+
+/** Stable public anatomy exposed by [NativeTabs]. */
+enum class NativeTabsPart {
+    Root,
+    Nav,
+    Tab,
+    Label,
+    Close,
+    Add,
+    Indicator,
+    Prefix,
+    Suffix,
+}
+
+/** Stable identity for fixed Tabs parts and repeated tab parts. */
+@Stable
+data class NativeTabsPartScope(
+    val part: NativeTabsPart,
+    val index: Int = -1,
+    val label: String? = null,
+)
+
+/** Tabs-specific part state. */
+@Stable
+data class NativeTabsPartState(
+    val scope: NativeTabsPartScope,
+    val state: NativePartState,
+    val active: Boolean = false,
+    val closable: Boolean = false,
+    val type: NativeTabsType,
+    val position: NativeTabsPosition,
+) {
+    val part: NativeTabsPart get() = scope.part
+    val index: Int get() = scope.index
+    val label: String? get() = scope.label
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+}
+
+/** Resolves a Tabs part modifier from stable tab identity and state. */
+@Stable
+fun interface NativeTabsPartStyle {
+    @Composable
+    fun resolve(state: NativeTabsPartState): Modifier
+}
+
+/** Resolves semantic handlers for a fixed or repeated Tabs part. */
+@Stable
+fun interface NativeTabsPartInteractions {
+    fun resolve(scope: NativeTabsPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for Tabs' public navigation anatomy. */
+@Immutable
+data class NativeTabsStyle(
+    val root: NativeTabsPartStyle? = null,
+    val nav: NativeTabsPartStyle? = null,
+    val tab: NativeTabsPartStyle? = null,
+    val label: NativeTabsPartStyle? = null,
+    val close: NativeTabsPartStyle? = null,
+    val add: NativeTabsPartStyle? = null,
+    val indicator: NativeTabsPartStyle? = null,
+    val prefix: NativeTabsPartStyle? = null,
+    val suffix: NativeTabsPartStyle? = null,
+)
+
+/** Semantic handlers for Tabs' fixed and repeated navigation parts. */
+@Immutable
+data class NativeTabsInteractions(
+    val root: NativeInteractions? = null,
+    val nav: NativeTabsPartInteractions? = null,
+    val tab: NativeTabsPartInteractions? = null,
+    val label: NativeTabsPartInteractions? = null,
+    val close: NativeTabsPartInteractions? = null,
+    val add: NativeTabsPartInteractions? = null,
+    val indicator: NativeTabsPartInteractions? = null,
+    val prefix: NativeTabsPartInteractions? = null,
+    val suffix: NativeTabsPartInteractions? = null,
+)
+
+internal fun NativeTabsStyle.resolve(part: NativeTabsPart): NativeTabsPartStyle? = when (part) {
+    NativeTabsPart.Root -> root
+    NativeTabsPart.Nav -> nav
+    NativeTabsPart.Tab -> tab
+    NativeTabsPart.Label -> label
+    NativeTabsPart.Close -> close
+    NativeTabsPart.Add -> add
+    NativeTabsPart.Indicator -> indicator
+    NativeTabsPart.Prefix -> prefix
+    NativeTabsPart.Suffix -> suffix
+}
+
+internal fun NativeTabsInteractions.resolve(scope: NativeTabsPartScope): NativeInteractions? = when (scope.part) {
+    NativeTabsPart.Root -> root
+    NativeTabsPart.Nav -> nav?.resolve(scope)
+    NativeTabsPart.Tab -> tab?.resolve(scope)
+    NativeTabsPart.Label -> label?.resolve(scope)
+    NativeTabsPart.Close -> close?.resolve(scope)
+    NativeTabsPart.Add -> add?.resolve(scope)
+    NativeTabsPart.Indicator -> indicator?.resolve(scope)
+    NativeTabsPart.Prefix -> prefix?.resolve(scope)
+    NativeTabsPart.Suffix -> suffix?.resolve(scope)
+}
+
+internal fun nativeTabsPartState(
+    scope: NativeTabsPartScope,
+    disabled: Boolean,
+    active: Boolean,
+    closable: Boolean,
+    type: NativeTabsType,
+    position: NativeTabsPosition,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+): NativeTabsPartState = NativeTabsPartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = active,
+    ),
+    active = active,
+    closable = closable,
+    type = type,
+    position = position,
+)
+
+internal fun dispatchNativeTabsOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    dispatchNativeInteraction(part, root, kind, event)
+    return true
+}
+
+private val NativeTabsRootScope = NativeTabsPartScope(NativeTabsPart.Root)
+private val NativeTabsNavScope = NativeTabsPartScope(NativeTabsPart.Nav)
+private val NativeTabsAddScope = NativeTabsPartScope(NativeTabsPart.Add)
+private val NativeTabsPrefixScope = NativeTabsPartScope(NativeTabsPart.Prefix)
+private val NativeTabsSuffixScope = NativeTabsPartScope(NativeTabsPart.Suffix)
+
+private class NativeTabsCustomizationContext(
+    val dispatcher: NativePartInteractionDispatcher<NativeTabsPartScope>,
+    val scope: kotlinx.coroutines.CoroutineScope,
+    var touchSlop: Float,
+) {
+    var style: NativeTabsStyle = NativeTabsStyle()
+    var interactions: NativeTabsInteractions = NativeTabsInteractions()
+    var selectedIndex: Int = 0
+    var type: NativeTabsType = NativeTabsType.Bar
+    var position: NativeTabsPosition = NativeTabsPosition.Top
+    val hoveredScopes = mutableStateMapOf<NativeTabsPartScope, Unit>()
+    val focusedScopes = mutableStateMapOf<NativeTabsPartScope, Unit>()
+    val mountedScopes = linkedSetOf<NativeTabsPartScope>()
+    val disabledScopes = linkedSetOf<NativeTabsPartScope>()
+
+    fun updateFocus(scope: NativeTabsPartScope, focused: Boolean) {
+        val wasFocused = scope in focusedScopes
+        if (wasFocused == focused) return
+        val rootWasFocused = focusedScopes.isNotEmpty()
+        if (focused) focusedScopes[scope] = Unit else focusedScopes.remove(scope)
+        interactions.resolve(scope)?.onFocusChange?.invoke(focused)
+        val rootIsFocused = focusedScopes.isNotEmpty()
+        if (rootWasFocused != rootIsFocused) {
+            interactions.root?.onFocusChange?.invoke(rootIsFocused)
+        }
+    }
+}
+
+private val LocalNativeTabsCustomization = staticCompositionLocalOf<NativeTabsCustomizationContext?> { null }
+
+@Composable
+private fun Modifier.nativeTabsPart(
+    scope: NativeTabsPartScope,
+    disabled: Boolean = false,
+    closable: Boolean = false,
+): Modifier {
+    val customization = LocalNativeTabsCustomization.current ?: return this
+    val hovered = scope in customization.hoveredScopes
+    val focused = if (scope.part == NativeTabsPart.Root) {
+        customization.focusedScopes.isNotEmpty()
+    } else {
+        scope in customization.focusedScopes
+    }
+    val active = scope.index >= 0 && scope.index == customization.selectedIndex
+    val state = nativeTabsPartState(
+        scope = scope,
+        disabled = disabled,
+        active = active,
+        closable = closable,
+        type = customization.type,
+        position = customization.position,
+        hovered = hovered,
+        pressed = customization.dispatcher.pressedPart == scope,
+        focused = focused,
+    )
+    val styleModifier = customization.style.resolve(scope.part)?.resolve(state) ?: Modifier
+    val targetEnabled = customization.style.resolve(scope.part) != null ||
+        customization.interactions.resolve(scope) != null
+    val observesFocus = scope.part == NativeTabsPart.Tab ||
+        scope.part == NativeTabsPart.Close ||
+        scope.part == NativeTabsPart.Add
+    val focusEnabled = observesFocus && (targetEnabled || customization.interactions.root?.onFocusChange != null)
+    val currentHovered by rememberUpdatedState(hovered)
+    val currentFocused by rememberUpdatedState(focused)
+    val currentInteractions by rememberUpdatedState(customization.interactions)
+    if (targetEnabled || focusEnabled) {
+        DisposableEffect(customization, scope) {
+            customization.mountedScopes += scope
+            onDispose {
+                if (currentHovered) currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+                if (currentFocused) customization.updateFocus(scope, false)
+                customization.hoveredScopes.remove(scope)
+                customization.mountedScopes -= scope
+                customization.disabledScopes -= scope
+                customization.dispatcher.tracker.retainParts(customization.mountedScopes)
+            }
+        }
+    }
+    SideEffect {
+        if (disabled) customization.disabledScopes += scope else customization.disabledScopes -= scope
+    }
+    val targetModifier = if (targetEnabled) {
+        Modifier.nativePartInteractionTarget(customization.dispatcher, scope) { next ->
+            if (next) customization.hoveredScopes[scope] = Unit else customization.hoveredScopes.remove(scope)
+        }
+    } else {
+        Modifier
+    }
+    val focusModifier = if (focusEnabled) {
+        Modifier.onFocusChanged { customization.updateFocus(scope, it.hasFocus) }
+    } else {
+        Modifier
+    }
+    val rootModifier = if (scope.part == NativeTabsPart.Root) {
+        Modifier
+            .onGloballyPositioned(customization.dispatcher.tracker::updateRootCoordinates)
+            .nativePartInteractionRoot(customization.dispatcher, customization.scope, customization.touchSlop)
+    } else {
+        Modifier
+    }
+    return styleModifier.then(this).then(targetModifier).then(focusModifier).then(rootModifier)
+}
+
+private fun NativeTabsCustomizationContext?.activate(
+    scope: NativeTabsPartScope,
+    builtIn: () -> Unit,
+) {
+    if (this == null) builtIn() else dispatcher.performClick(scope, builtIn)
+}
 
 private data class NativeTabTrack(
     val left: Float,
@@ -395,6 +660,8 @@ fun NativeTabs(
     addTabModifier: Modifier = Modifier,
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
+    style: NativeTabsStyle = NativeTabsStyle(),
+    interactions: NativeTabsInteractions = NativeTabsInteractions(),
 ) {
     val tabsDefaults = NativeThemeDefaults.componentDefaults.tabs
     val resolvedType = type ?: tabsDefaults?.type ?: NativeTabsType.Bar
@@ -442,6 +709,8 @@ fun NativeTabs(
         },
         prefix = prefix,
         suffix = suffix,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -476,6 +745,8 @@ fun NativeTabs(
     tabContent: (@Composable (index: Int, label: String, active: Boolean, disabled: Boolean) -> Unit)? = null,
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
+    style: NativeTabsStyle = NativeTabsStyle(),
+    interactions: NativeTabsInteractions = NativeTabsInteractions(),
 ) {
     val tabsDefaults = NativeThemeDefaults.componentDefaults.tabs
     val resolvedType = type ?: tabsDefaults?.type ?: NativeTabsType.Bar
@@ -484,12 +755,35 @@ fun NativeTabs(
     val effectiveAddable = addable && resolvedType == NativeTabsType.Card
     val effectiveClosable = (closable || !closableIndices.isNullOrEmpty()) && resolvedType == NativeTabsType.Card
     if (items.isEmpty() && !effectiveAddable) return
-    if (resolvedType == NativeTabsType.Segment) {
-        HorizontalTabs(
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val customizationDispatcher = remember {
+        NativePartInteractionDispatcher(NativeTabsRootScope)
+    }
+    customizationDispatcher.enabled = true
+    customizationDispatcher.resolveInteractions = interactions::resolve
+    val customization = remember(customizationDispatcher, customizationScope) {
+        NativeTabsCustomizationContext(
+            dispatcher = customizationDispatcher,
+            scope = customizationScope,
+            touchSlop = touchSlop,
+        )
+    }
+    customization.style = style
+    customization.interactions = interactions
+    customization.touchSlop = touchSlop
+    customization.selectedIndex = selectedIndex
+    customization.type = resolvedType
+    customization.position = if (resolvedType == NativeTabsType.Segment) NativeTabsPosition.Top else position
+    customizationDispatcher.isPartEnabled = { scope -> scope !in customization.disabledScopes }
+    CompositionLocalProvider(LocalNativeTabsCustomization provides customization) {
+        Box(modifier = modifier.nativeTabsPart(NativeTabsRootScope)) {
+            if (resolvedType == NativeTabsType.Segment) {
+                HorizontalTabs(
             items = items,
             selectedIndex = selectedIndex,
             onSelectedChange = onSelectedChange,
-            modifier = modifier,
+            modifier = Modifier.nativeTabsPart(NativeTabsNavScope),
             type = resolvedType,
             size = resolvedSize,
             position = NativeTabsPosition.Top,
@@ -515,15 +809,15 @@ fun NativeTabs(
             tabContent = tabContent,
             prefix = prefix,
             suffix = suffix,
-        )
-    } else {
-        when (position) {
+                )
+            } else {
+                when (position) {
             NativeTabsPosition.Top,
             NativeTabsPosition.Bottom -> HorizontalTabs(
                 items = items,
                 selectedIndex = selectedIndex,
                 onSelectedChange = onSelectedChange,
-                modifier = modifier,
+                modifier = Modifier.nativeTabsPart(NativeTabsNavScope),
                 type = resolvedType,
                 size = resolvedSize,
                 position = position,
@@ -551,12 +845,12 @@ fun NativeTabs(
                 suffix = suffix,
             )
 
-            NativeTabsPosition.Left,
-            NativeTabsPosition.Right -> VerticalTabs(
+                    NativeTabsPosition.Left,
+                    NativeTabsPosition.Right -> VerticalTabs(
                 items = items,
                 selectedIndex = selectedIndex,
                 onSelectedChange = onSelectedChange,
-                modifier = modifier,
+                modifier = Modifier.nativeTabsPart(NativeTabsNavScope),
                 type = resolvedType,
                 size = resolvedSize,
                 position = position,
@@ -578,7 +872,9 @@ fun NativeTabs(
                 tabContent = tabContent,
                 prefix = prefix,
                 suffix = suffix,
-            )
+                    )
+                }
+            }
         }
     }
 }
@@ -658,6 +954,8 @@ private fun TabAddButton(
     val metrics = tabsMetrics(size)
     val resolvedShape = shape ?: RoundedCornerShape(metrics.radius)
     val interactionSource = remember { MutableInteractionSource() }
+    val customization = LocalNativeTabsCustomization.current
+    val addScope = NativeTabsAddScope
     val hovered by interactionSource.collectIsHoveredAsState()
     val squareBackground = if (palette.isDark) Color(0x0AFFFFFF) else Color(0xFFF7F7FA)
     val squareBorder = if (palette.isDark) Color(0x17FFFFFF) else Color(0xFFEFEFF5)
@@ -684,6 +982,7 @@ private fun TabAddButton(
 
     Box(
         modifier = modifier
+            .nativeTabsPart(addScope, disabled = !enabled)
             .then(
                 if (square) {
                     Modifier
@@ -700,7 +999,7 @@ private fun TabAddButton(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onAdd,
+                onClick = { customization.activate(addScope, onAdd) },
             )
             .pointerHoverIcon(nativeClickablePointerIcon(enabled)),
         contentAlignment = Alignment.Center,
@@ -762,7 +1061,7 @@ private fun HorizontalTabs(
     ) {
         if (prefix != null) {
             TabsNavAffix(
-                modifier = Modifier.height(navHeight),
+                modifier = Modifier.height(navHeight).nativeTabsPart(NativeTabsPrefixScope),
                 edge = affixEdge,
                 contentPadding = Modifier.padding(end = 16.dp),
             ) {
@@ -873,7 +1172,7 @@ private fun HorizontalTabs(
         }
         if (suffix != null) {
             TabsNavAffix(
-                modifier = Modifier.height(navHeight),
+                modifier = Modifier.height(navHeight).nativeTabsPart(NativeTabsSuffixScope),
                 edge = affixEdge,
                 contentPadding = Modifier.padding(start = 16.dp),
             ) {
@@ -895,8 +1194,13 @@ private fun NativeTabLabel(
     tabContent: (@Composable (index: Int, label: String, active: Boolean, disabled: Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
+    val labelScope = NativeTabsPartScope(
+        part = NativeTabsPart.Label,
+        index = index,
+        label = label,
+    )
     if (tabContent != null) {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Box(modifier = modifier.nativeTabsPart(labelScope, disabled = disabled), contentAlignment = Alignment.Center) {
             tabContent(index, label, active, disabled)
         }
     } else {
@@ -907,7 +1211,7 @@ private fun NativeTabLabel(
             fontWeight = fontWeight,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = modifier,
+            modifier = modifier.nativeTabsPart(labelScope, disabled = disabled),
         )
     }
 }
@@ -1033,6 +1337,11 @@ private fun LineTabs(
         }
 
         if (selectedWidth > 0f) {
+            val indicatorScope = NativeTabsPartScope(
+                part = NativeTabsPart.Indicator,
+                index = selectedIndex,
+                label = items.getOrNull(selectedIndex),
+            )
             Box(
                 modifier = Modifier
                     .then(if (indicatorAtTop) Modifier.align(Alignment.TopStart) else Modifier.align(Alignment.BottomStart))
@@ -1042,7 +1351,8 @@ private fun LineTabs(
                     .background(
                         if (selectedDisabled) palette.textDisabled else tabsTokens.lineSelectedIndicator,
                         RoundedCornerShape(if (barStyle) 1.dp else 0.dp),
-                    ),
+                    )
+                    .nativeTabsPart(indicatorScope, disabled = selectedDisabled),
             )
         }
 
@@ -1069,6 +1379,14 @@ private fun LineTabs(
                 val disabled = index in disabledIndices
                 val active = selectedIndex == index
                 val hovered = !disabled && hoverIndex == index
+                val canClose = closable && onClose != null && !disabled &&
+                    (closableIndices == null || index in closableIndices)
+                val tabScope = NativeTabsPartScope(
+                    part = NativeTabsPart.Tab,
+                    index = index,
+                    label = label,
+                )
+                val customization = LocalNativeTabsCustomization.current
                 val textColor by animateColorAsState(
                     targetValue = when {
                         disabled -> palette.textDisabled
@@ -1100,11 +1418,12 @@ private fun LineTabs(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                         ) {
-                            requestChangeIndex(index)
+                            customization.activate(tabScope) { requestChangeIndex(index) }
                         }
                         .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                         .clip(RoundedCornerShape(metrics.radius))
                         .background(Color.Transparent, RoundedCornerShape(metrics.radius))
+                        .nativeTabsPart(tabScope, disabled = disabled, closable = canClose)
                         .then(tabModifier)
                         .padding(horizontal = 0.dp, vertical = lineTabVerticalPadding(size, barStyle)),
                     contentAlignment = Alignment.Center,
@@ -1123,10 +1442,15 @@ private fun LineTabs(
                             fontSize = metrics.fontSize,
                             tabContent = tabContent,
                         )
-                        val canClose = closable && onClose != null && !disabled &&
-                            (closableIndices == null || index in closableIndices)
                         if (canClose) {
-                            TabCloseButton(onClick = { onClose(index) })
+                            TabCloseButton(
+                                scope = NativeTabsPartScope(
+                                    part = NativeTabsPart.Close,
+                                    index = index,
+                                    label = label,
+                                ),
+                                onClick = { onClose(index) },
+                            )
                         }
                     }
                 }
@@ -1238,6 +1562,11 @@ private fun SegmentTabs(
                     .onSizeChanged { trackWidth = it.width.toFloat() },
             ) {
                 if (pillWidth > 0f) {
+                    val indicatorScope = NativeTabsPartScope(
+                        part = NativeTabsPart.Indicator,
+                        index = selectedIndex,
+                        label = items.getOrNull(selectedIndex),
+                    )
                     Box(
                         modifier = Modifier
                             .offset(x = with(density) { pillLeft.toDp() })
@@ -1251,6 +1580,7 @@ private fun SegmentTabs(
                                 spotColor = Color.Black.copy(alpha = 0.08f),
                             )
                             .background(tabsTokens.segmentPillBackground, RoundedCornerShape(metrics.radius))
+                            .nativeTabsPart(indicatorScope, disabled = selectedIndex in disabledIndices)
                     )
                 }
 
@@ -1265,6 +1595,12 @@ private fun SegmentTabs(
                         val disabled = index in disabledIndices
                         val hovered = hoveredRaw && !disabled
                         val active = selectedIndex == index
+                        val tabScope = NativeTabsPartScope(
+                            part = NativeTabsPart.Tab,
+                            index = index,
+                            label = label,
+                        )
+                        val customization = LocalNativeTabsCustomization.current
                         val textColor by animateColorAsState(
                             targetValue = when {
                                 disabled -> palette.textDisabled
@@ -1287,14 +1623,15 @@ private fun SegmentTabs(
                                     interactionSource = interactionSource,
                                     indication = null,
                                 ) {
-                                    requestChangeIndex(index)
+                                    customization.activate(tabScope) { requestChangeIndex(index) }
                                 }
                                 .nativeOnPointerEvent(PointerEventType.Enter) {
                                     if (!disabled && trigger == NativeTabsTrigger.Hover) {
                                         requestChangeIndex(index)
                                     }
                                 }
-                                .pointerHoverIcon(nativeClickablePointerIcon(!disabled)),
+                                .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+                                .nativeTabsPart(tabScope, disabled = disabled),
                             contentAlignment = Alignment.Center,
                         ) {
                             NativeTabLabel(
@@ -1460,6 +1797,12 @@ private fun CardTabs(
                         active -> palette.primary
                         else -> palette.text
                     }
+                    val tabScope = NativeTabsPartScope(
+                        part = NativeTabsPart.Tab,
+                        index = index,
+                        label = label,
+                    )
+                    val customization = LocalNativeTabsCustomization.current
 
                     Box(
                         modifier = Modifier
@@ -1481,14 +1824,15 @@ private fun CardTabs(
                                 interactionSource = interactionSource,
                                 indication = null,
                             ) {
-                                requestChangeIndex(index)
+                                customization.activate(tabScope) { requestChangeIndex(index) }
                             }
                             .nativeOnPointerEvent(PointerEventType.Enter) {
                                 if (!disabled && trigger == NativeTabsTrigger.Hover) {
                                     requestChangeIndex(index)
                                 }
                             }
-                            .pointerHoverIcon(nativeClickablePointerIcon(!disabled)),
+                            .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+                            .nativeTabsPart(tabScope, disabled = disabled, closable = canClose),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (active) {
@@ -1525,6 +1869,11 @@ private fun CardTabs(
                             )
                             if (canClose) {
                                 TabCloseButton(
+                                    scope = NativeTabsPartScope(
+                                        part = NativeTabsPart.Close,
+                                        index = index,
+                                        label = label,
+                                    ),
                                     onClick = { onClose(index) },
                                     modifier = Modifier.padding(start = 6.dp),
                                 )
@@ -1610,9 +1959,11 @@ private fun CardTabs(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun TabCloseButton(
+    scope: NativeTabsPartScope,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val customization = LocalNativeTabsCustomization.current
     val palette = NativeThemeDefaults.palette
     val motion = NativeThemeDefaults.motion
     val interactionSource = remember { MutableInteractionSource() }
@@ -1638,10 +1989,15 @@ private fun TabCloseButton(
     )
     Canvas(
         modifier = modifier
+            .nativeTabsPart(scope)
             .size(18.dp)
             .clip(RoundedCornerShape(3.dp))
             .background(background, RoundedCornerShape(3.dp))
-            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = { customization.activate(scope, onClick) },
+            )
             .pointerHoverIcon(PointerIcon.Hand),
     ) {
         val iconSize = size.minDimension * 14f / 18f
@@ -1780,7 +2136,7 @@ private fun VerticalTabs(
     ) {
         if (prefix != null) {
             TabsNavAffix(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nativeTabsPart(NativeTabsPrefixScope),
                 edge = affixEdge,
                 contentPadding = Modifier.padding(
                     horizontal = affixHorizontalPadding,
@@ -1842,6 +2198,12 @@ private fun VerticalTabs(
                         hovered -> palette.primary
                         else -> palette.text
                     }
+                    val tabScope = NativeTabsPartScope(
+                        part = NativeTabsPart.Tab,
+                        index = index,
+                        label = label,
+                    )
+                    val customization = LocalNativeTabsCustomization.current
 
                     Box(
                         modifier = Modifier
@@ -1868,14 +2230,15 @@ private fun VerticalTabs(
                                 interactionSource = interactionSource,
                                 indication = null,
                             ) {
-                                requestChangeIndex(index)
+                                customization.activate(tabScope) { requestChangeIndex(index) }
                             }
                             .nativeOnPointerEvent(PointerEventType.Enter) {
                                 if (!disabled && trigger == NativeTabsTrigger.Hover) {
                                     requestChangeIndex(index)
                                 }
                             }
-                            .pointerHoverIcon(nativeClickablePointerIcon(!disabled)),
+                            .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+                            .nativeTabsPart(tabScope, disabled = disabled, closable = canClose),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (type == NativeTabsType.Card && active) {
@@ -1912,6 +2275,11 @@ private fun VerticalTabs(
                             )
                             if (canClose) {
                                 TabCloseButton(
+                                    scope = NativeTabsPartScope(
+                                        part = NativeTabsPart.Close,
+                                        index = index,
+                                        label = label,
+                                    ),
                                     onClick = { onClose(index) },
                                     modifier = Modifier.padding(start = 6.dp),
                                 )
@@ -1964,7 +2332,15 @@ private fun VerticalTabs(
                         .offset(y = topDp)
                         .width(2.dp)
                         .height(heightDp)
-                        .background(tabsTokens.lineSelectedIndicator),
+                        .background(tabsTokens.lineSelectedIndicator)
+                        .nativeTabsPart(
+                            NativeTabsPartScope(
+                                part = NativeTabsPart.Indicator,
+                                index = selectedIndex,
+                                label = items.getOrNull(selectedIndex),
+                            ),
+                            disabled = selectedIndex in disabledIndices,
+                        ),
                 )
             }
             if (showStartShadow) {
@@ -2015,7 +2391,7 @@ private fun VerticalTabs(
         }
         if (suffix != null) {
             TabsNavAffix(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().nativeTabsPart(NativeTabsSuffixScope),
                 edge = affixEdge,
                 contentPadding = Modifier.padding(
                     horizontal = affixHorizontalPadding,

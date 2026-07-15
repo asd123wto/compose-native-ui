@@ -26,6 +26,8 @@ NativeUI 是一个面向 Compose Multiplatform 的组件库，目标是在 Compo
 
 v3 多端适配分支已经完成基础链路验证：`nativeui` 主体组件与完整 demo 文档已经迁入 common source set，并通过 Desktop、Android 和 Web/Wasm 编译/打包链路验证。三端共用 `demoShared` 中的真实文档页面和路由，不再维护独立的缩水版 Web/Android 文档框架。少数依赖宿主能力的功能仍按平台降级，例如 Android 平台原生取色器、Android 打开所在文件夹和部分日期/时区格式化。
 
+Desktop demo 的系统通知与托盘兼容 Windows、macOS 和 Linux。托盘在 Linux 按 AppIndicator、Dorkbox、AWT 顺序降级，在 Windows/macOS 按 Dorkbox、AWT 顺序降级；通知在 Linux 优先 `notify-send`，macOS 优先 `osascript`，Windows 使用 AWT，均保留 AWT fallback。最终可用性仍取决于系统桌面环境。
+
 当前没有独立接入的 Naive 入口：
 
 - `Equation`：暂不实现。KaTeX DOM/HTML 的选择、复制和 CSS 兼容语义难以在 Compose Desktop 中等价还原。
@@ -36,9 +38,10 @@ v3 多端适配分支已经完成基础链路验证：`nativeui` 主体组件与
 
 ## 版本变化
 
-- `v0.3`：升级为 Compose Multiplatform，完整组件与 demo 文档共享于 Desktop、Android、Web/Wasm；宿主相关能力按平台提供降级实现。API：`nativeui`、`nativexicons`、`nativetwemoji` 根坐标现可解析三端变体，既有 Desktop 调用保持兼容。
-- `v0.2`：补充自适应布局和 Desktop 系统通知支持，Linux 优先使用 `notify-send`。API：新增 `NativeBreakpoint`、`NativeResponsiveMode`、`NativeAdaptiveInfo`、`LocalNativeAdaptiveInfo`、`nativeBreakpointForWidth`；`NativeSystemNotificationManager.notify` 签名不变。
-- `v0.1`：首个 Compose Desktop 发布，提供 Naive UI 风格组件、主题、i18n、图标资源和交互式文档。API：初始公开 API，无兼容性变更。
+- `v4`（开发中）：增加强类型 part 样式和自定义交互，当前覆盖 Button、Card、Input、Select、Menu、Transfer、DataTable、Tree、Checkbox、Radio、Switch、Tabs，并新增“自定义样式”共享 demo。API：新增 `NativePartStyle`、`NativeInteractions`、组件专属 `*Style` / `*Interactions` 和 `NativeButtonBehavior`；均为可选参数，暂不升级版本号。
+- `v0.3`：升级为 Compose Multiplatform，三端共享组件和完整 demo。API：三个根坐标可解析 Desktop、Android、Web/Wasm 变体；系统通知增加 `permission()` / `requestPermission()` 和平台 bridge，既有 Desktop 调用保持兼容。
+- `v0.2`：补充自适应布局和 Desktop 系统通知。API：新增 `NativeBreakpoint`、`NativeResponsiveMode`、`NativeAdaptiveInfo`、`LocalNativeAdaptiveInfo`、`nativeBreakpointForWidth`；`notify` 签名不变。
+- `v0.1`：首个 Compose Desktop 发布，提供组件、主题、i18n、资源包和交互式文档。API：初始公开 API。
 
 ## 环境要求
 

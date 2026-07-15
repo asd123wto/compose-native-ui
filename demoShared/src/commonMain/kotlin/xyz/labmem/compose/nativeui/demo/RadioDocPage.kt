@@ -2,46 +2,20 @@
 
 package xyz.labmem.compose.nativeui.demo
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeButtonLevel
-import xyz.labmem.compose.nativeui.components.NativeCheckbox
-import xyz.labmem.compose.nativeui.components.NativeDialog
-import xyz.labmem.compose.nativeui.components.NativeRadio
-import xyz.labmem.compose.nativeui.components.NativeRadioButton
-import xyz.labmem.compose.nativeui.components.NativeRadioGroup
-import xyz.labmem.compose.nativeui.components.NativeSection
-import xyz.labmem.compose.nativeui.components.NativeSwitch
-import xyz.labmem.compose.nativeui.components.NativeTextField
-import xyz.labmem.compose.nativeui.components.NativeTooltip
-import xyz.labmem.compose.nativeui.components.rememberNativeRadioController
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -436,6 +410,8 @@ fun RadioPageAdvanced() {
             radioApiRow("radio", "value", "value", "Any", "\"on\"", "选中值；推荐使用稳定的 String、Number 或 Boolean。"),
             radioApiRow("radio", "controller", "controller", "NativeRadioController?", "null", "控制当前 Radio 的 focus/blur；一个 controller 只绑定一个活动 owner。"),
             radioApiRow("radio", "modifier", "modifier", "Modifier", "Modifier", "应用到完整可点击行的 Compose modifier。"),
+            radioApiRow("radio", "style", "style", "NativeRadioStyle", "NativeRadioStyle()", "v4 单实例样式，覆盖 root/indicator/mark/label。"),
+            radioApiRow("radio", "interactions", "interactions", "NativeRadioInteractions", "NativeRadioInteractions()", "为公开 part 绑定跨平台语义事件。"),
             radioApiRow("radio", "content", "content", "@Composable (() -> Unit)?", "null", "自定义标签内容，优先级高于 label。"),
         ),
         eventRows = listOf(
@@ -496,6 +472,8 @@ fun RadioPageAdvanced() {
             radioApiRow("usage", "name", "name", "compatibility", "-", "Canvas 不创建 HTML/Android 原生 radio input，同 name 的独立 Radio 不会自动互斥。"),
             radioApiRow("usage", "performance", "performance", "guidance", "-", "每项只保留稳定 interaction、focus 和组注册；大动态集合应使用稳定 key 并限制同时组合数量。"),
             radioApiRow("usage", "tiny", "NativeSize.Tiny", "NativeSize", "-", "Compose 扩展尺寸，不属于 Naive UI 官方 small/medium/large。"),
+            radioApiRow("usage", "parts", "NativeRadioPart / NativeRadioPartState", "anatomy", "-", "稳定 part 为 Root/Indicator/Mark/Label；状态提供 checked 与通用交互字段。"),
+            radioApiRow("usage", "customization", "NativeRadioInteractions", "behavior", "-", "选择先执行，再按命中 part -> root 派发；consume 不撤销选择，disabled 不派发操作事件。"),
         ),
     )
 

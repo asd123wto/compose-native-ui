@@ -18,6 +18,7 @@ fun InputPageAdvanced(
     onPushMessage: ((NativeMessageItem) -> Unit)? = null,
 ) {
     val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
 
     var basicValue by remember { mutableStateOf<String?>(null) }
     val basicText = basicValue.orEmpty()
@@ -818,6 +819,8 @@ fun InputPageAdvanced(
             DocApiRow("passivelyActivated", "Boolean", "false", "外层先获得焦点，按 Enter 或点击后再激活内部输入框。"),
             DocApiRow("previewState", "NativeInputPreviewState?", "null", "文档预览态覆盖：Hover / Focused。"),
             DocApiRow("slots", "NativeFieldSlots", "NativeFieldSlots()", "prefix / suffix / clearIcon / clearIconPlaceholder 插槽。"),
+            DocApiRow("style", "NativeInputStyle", "NativeInputStyle()", locale.demoMessage("demo.customization.api.input.style"), descriptionKey = "demo.customization.api.input.style"),
+            DocApiRow("interactions", "NativeInputInteractions", "NativeInputInteractions()", locale.demoMessage("demo.customization.api.input.interactions"), descriptionKey = "demo.customization.api.input.interactions"),
             DocApiRow("showPasswordToggle", "Boolean", "false", "旧版兼容开关；为 true 时等价于 showPasswordOn = Click。"),
             DocApiRow("showPasswordOn", "NativePasswordShowOn?", "null", "密码显示触发方式：Click / MouseDown；null 时不显示切换按钮。"),
             DocApiRow("passwordVisibleIcon / passwordInvisibleIcon", "Composable slot", "null", "自定义密码明文/密文图标。"),
@@ -829,6 +832,9 @@ fun InputPageAdvanced(
             DocApiRow("onClear", "(() -> Unit)?", "null", "点击清除按钮。"),
             DocApiRow("onKeyDown / onKeyUp", "((Key) -> Boolean)?", "null", "按下/抬起键盘事件。"),
             DocApiRow("onFocusChange", "((Boolean) -> Unit)?", "null", "焦点状态变化。"),
+            DocApiRow("v4 事件顺序", "built-in -> part -> root", "-", locale.demoMessage("demo.customization.api.input.dispatch"), descriptionKey = "demo.customization.api.input.dispatch"),
+            DocApiRow("v4 状态边界", "disabled / readonly / loading", "-", locale.demoMessage("demo.customization.api.input.state"), descriptionKey = "demo.customization.api.input.state"),
+            DocApiRow("v4 平台映射", "Desktop / Web / Android", "-", locale.demoMessage("demo.customization.api.input.platform"), descriptionKey = "demo.customization.api.input.platform"),
         ),
     )
 

@@ -27,6 +27,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,7 +53,10 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.LocalNativePlatformInfo
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
@@ -74,6 +79,195 @@ enum class NativeDataTableColumnType {
     Default,
     Selection,
     Expand,
+}
+
+/** Stable public anatomy exposed by [NativeDataTable]. */
+enum class NativeDataTablePart {
+    Root,
+    Table,
+    Header,
+    HeaderCell,
+    Body,
+    Row,
+    Cell,
+    Selection,
+    Expand,
+    ExpandedRow,
+    Summary,
+    Loading,
+    Empty,
+    Pagination,
+}
+
+/** Stable identity for fixed DataTable parts and repeated row/cell parts. */
+@Stable
+data class NativeDataTablePartScope(
+    val part: NativeDataTablePart,
+    val rowKey: Any? = null,
+    val columnKey: Any? = null,
+    val rowIndex: Int = -1,
+)
+
+/** Common part state plus DataTable-specific row and column state. */
+@Stable
+data class NativeDataTablePartState(
+    val scope: NativeDataTablePartScope,
+    val state: NativePartState,
+    val checked: Boolean = false,
+    val sorting: Boolean = false,
+    val filtered: Boolean = false,
+    val striped: Boolean = false,
+    val fixed: NativeDataTableFixed? = null,
+    val columnType: NativeDataTableColumnType? = null,
+) {
+    val part: NativeDataTablePart get() = scope.part
+    val rowKey: Any? get() = scope.rowKey
+    val columnKey: Any? get() = scope.columnKey
+    val rowIndex: Int get() = scope.rowIndex
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves a DataTable part modifier from stable row/column identity and state. */
+@Stable
+fun interface NativeDataTablePartStyle {
+    @Composable
+    fun resolve(state: NativeDataTablePartState): Modifier
+}
+
+/** Resolves semantic handlers for a fixed or repeated DataTable part. */
+@Stable
+fun interface NativeDataTablePartInteractions {
+    fun resolve(scope: NativeDataTablePartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for DataTable's public anatomy. */
+@Immutable
+data class NativeDataTableStyle(
+    val root: NativeDataTablePartStyle? = null,
+    val table: NativeDataTablePartStyle? = null,
+    val header: NativeDataTablePartStyle? = null,
+    val headerCell: NativeDataTablePartStyle? = null,
+    val body: NativeDataTablePartStyle? = null,
+    val row: NativeDataTablePartStyle? = null,
+    val cell: NativeDataTablePartStyle? = null,
+    val selection: NativeDataTablePartStyle? = null,
+    val expand: NativeDataTablePartStyle? = null,
+    val expandedRow: NativeDataTablePartStyle? = null,
+    val summary: NativeDataTablePartStyle? = null,
+    val loading: NativeDataTablePartStyle? = null,
+    val empty: NativeDataTablePartStyle? = null,
+    val pagination: NativeDataTablePartStyle? = null,
+)
+
+/** Semantic handlers for DataTable's fixed and repeated parts. */
+@Immutable
+data class NativeDataTableInteractions(
+    val root: NativeInteractions? = null,
+    val table: NativeDataTablePartInteractions? = null,
+    val header: NativeDataTablePartInteractions? = null,
+    val headerCell: NativeDataTablePartInteractions? = null,
+    val body: NativeDataTablePartInteractions? = null,
+    val row: NativeDataTablePartInteractions? = null,
+    val cell: NativeDataTablePartInteractions? = null,
+    val selection: NativeDataTablePartInteractions? = null,
+    val expand: NativeDataTablePartInteractions? = null,
+    val expandedRow: NativeDataTablePartInteractions? = null,
+    val summary: NativeDataTablePartInteractions? = null,
+    val loading: NativeDataTablePartInteractions? = null,
+    val empty: NativeDataTablePartInteractions? = null,
+    val pagination: NativeDataTablePartInteractions? = null,
+)
+
+internal fun NativeDataTableStyle.resolve(part: NativeDataTablePart): NativeDataTablePartStyle? = when (part) {
+    NativeDataTablePart.Root -> root
+    NativeDataTablePart.Table -> table
+    NativeDataTablePart.Header -> header
+    NativeDataTablePart.HeaderCell -> headerCell
+    NativeDataTablePart.Body -> body
+    NativeDataTablePart.Row -> row
+    NativeDataTablePart.Cell -> cell
+    NativeDataTablePart.Selection -> selection
+    NativeDataTablePart.Expand -> expand
+    NativeDataTablePart.ExpandedRow -> expandedRow
+    NativeDataTablePart.Summary -> summary
+    NativeDataTablePart.Loading -> loading
+    NativeDataTablePart.Empty -> empty
+    NativeDataTablePart.Pagination -> pagination
+}
+
+internal fun NativeDataTableInteractions.resolve(scope: NativeDataTablePartScope): NativeInteractions? = when (scope.part) {
+    NativeDataTablePart.Root -> root
+    NativeDataTablePart.Table -> table?.resolve(scope)
+    NativeDataTablePart.Header -> header?.resolve(scope)
+    NativeDataTablePart.HeaderCell -> headerCell?.resolve(scope)
+    NativeDataTablePart.Body -> body?.resolve(scope)
+    NativeDataTablePart.Row -> row?.resolve(scope)
+    NativeDataTablePart.Cell -> cell?.resolve(scope)
+    NativeDataTablePart.Selection -> selection?.resolve(scope)
+    NativeDataTablePart.Expand -> expand?.resolve(scope)
+    NativeDataTablePart.ExpandedRow -> expandedRow?.resolve(scope)
+    NativeDataTablePart.Summary -> summary?.resolve(scope)
+    NativeDataTablePart.Loading -> loading?.resolve(scope)
+    NativeDataTablePart.Empty -> empty?.resolve(scope)
+    NativeDataTablePart.Pagination -> pagination?.resolve(scope)
+}
+
+internal fun nativeDataTablePartState(
+    scope: NativeDataTablePartScope,
+    disabled: Boolean = false,
+    loading: Boolean = false,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    checked: Boolean = false,
+    sorting: Boolean = false,
+    filtered: Boolean = false,
+    striped: Boolean = false,
+    fixed: NativeDataTableFixed? = null,
+    columnType: NativeDataTableColumnType? = null,
+): NativeDataTablePartState = NativeDataTablePartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    checked = checked,
+    sorting = sorting,
+    filtered = filtered,
+    striped = striped,
+    fixed = fixed,
+    columnType = columnType,
+)
+
+internal fun dispatchNativeDataTableOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    compatibility: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    compatibility?.invoke()
+    dispatchNativeInteraction(part, root, kind, event)
+    return true
 }
 
 /**
@@ -529,6 +723,182 @@ internal fun <T> nativeDataTableResolveControllerSortCommand(
     )
 }
 
+private val NativeDataTableRootPartScope = NativeDataTablePartScope(NativeDataTablePart.Root)
+private val NativeDataTableTablePartScope = NativeDataTablePartScope(NativeDataTablePart.Table)
+private val NativeDataTableHeaderPartScope = NativeDataTablePartScope(NativeDataTablePart.Header)
+private val NativeDataTableBodyPartScope = NativeDataTablePartScope(NativeDataTablePart.Body)
+private val NativeDataTableSummaryPartScope = NativeDataTablePartScope(NativeDataTablePart.Summary)
+private val NativeDataTableLoadingPartScope = NativeDataTablePartScope(NativeDataTablePart.Loading)
+private val NativeDataTableEmptyPartScope = NativeDataTablePartScope(NativeDataTablePart.Empty)
+private val NativeDataTablePaginationPartScope = NativeDataTablePartScope(NativeDataTablePart.Pagination)
+
+private class NativeDataTableCustomizationRuntime {
+    val tracker = NativePartInteractionTracker(NativeDataTableRootPartScope)
+    val focusedScopes = mutableStateMapOf<NativeDataTablePartScope, Unit>()
+    private val mountedScopes = linkedSetOf<NativeDataTablePartScope>()
+    private val clickableScopes = linkedSetOf<NativeDataTablePartScope>()
+    private val disabledScopes = linkedSetOf<NativeDataTablePartScope>()
+    private val rowContextHandlers = mutableMapOf<Any, (Offset) -> Unit>()
+    private var rootOriginInWindow: Offset = Offset.Zero
+
+    fun updateRootCoordinates(coordinates: LayoutCoordinates) {
+        tracker.updateRootCoordinates(coordinates)
+        rootOriginInWindow = coordinates.localToWindow(Offset.Zero)
+    }
+
+    fun mount(scope: NativeDataTablePartScope) {
+        mountedScopes += scope
+    }
+
+    fun unmount(scope: NativeDataTablePartScope) {
+        mountedScopes -= scope
+        clickableScopes -= scope
+        disabledScopes -= scope
+        focusedScopes.remove(scope)
+        tracker.retainParts(mountedScopes)
+    }
+
+    fun setClickable(scope: NativeDataTablePartScope, clickable: Boolean) {
+        if (clickable) clickableScopes += scope else clickableScopes -= scope
+    }
+
+    fun setDisabled(scope: NativeDataTablePartScope, disabled: Boolean) {
+        if (disabled) disabledScopes += scope else disabledScopes -= scope
+    }
+
+    fun isDisabled(scope: NativeDataTablePartScope): Boolean = scope in disabledScopes
+
+    fun setFocused(scope: NativeDataTablePartScope, focused: Boolean) {
+        if (focused) focusedScopes[scope] = Unit else focusedScopes.remove(scope)
+    }
+
+    fun setRowContextHandler(rowKey: Any, handler: ((Offset) -> Unit)?) {
+        if (handler == null) rowContextHandlers.remove(rowKey) else rowContextHandlers[rowKey] = handler
+    }
+
+    fun dispatchRowContext(scope: NativeDataTablePartScope, position: Offset) {
+        scope.rowKey?.let { rowContextHandlers[it]?.invoke(rootOriginInWindow + position) }
+    }
+
+    fun isHandledByClickable(scope: NativeDataTablePartScope): Boolean {
+        if (scope in clickableScopes) return true
+        val rowKey = scope.rowKey ?: return false
+        return NativeDataTablePartScope(
+            part = NativeDataTablePart.Row,
+            rowKey = rowKey,
+            rowIndex = scope.rowIndex,
+        ) in clickableScopes
+    }
+}
+
+private class NativeDataTableGestureState {
+    var pressedScope by mutableStateOf<NativeDataTablePartScope?>(null)
+    var pendingPrimaryScope by mutableStateOf<NativeDataTablePartScope?>(null)
+    var pendingPressPosition by mutableStateOf<Offset?>(null)
+    var primaryGestureActive by mutableStateOf(false)
+    var longPressJob by mutableStateOf<Job?>(null)
+    var longPressFired by mutableStateOf(false)
+}
+
+private class NativeDataTableCustomizationContext(
+    val style: NativeDataTableStyle,
+    val interactions: NativeDataTableInteractions,
+    val runtime: NativeDataTableCustomizationRuntime,
+    val enabled: Boolean,
+    val loading: Boolean,
+    val pressedScope: NativeDataTablePartScope?,
+    val onActivate: (NativeDataTablePartScope, (() -> Unit)?, (() -> Unit)?) -> Unit,
+    val onFocusChange: (NativeDataTablePartScope, Boolean) -> Unit,
+) {
+    fun isFocused(scope: NativeDataTablePartScope): Boolean = scope in runtime.focusedScopes
+}
+
+@Composable
+private fun nativeDataTablePartTargetModifier(
+    modifier: Modifier,
+    customization: NativeDataTableCustomizationContext,
+    scope: NativeDataTablePartScope,
+    hovered: Boolean,
+    observeFocus: Boolean = true,
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    val style = customization.style.resolve(scope.part)
+    val interactions = customization.interactions.resolve(scope)
+    if (!customization.enabled || (style == null && interactions == null)) return modifier
+    val currentHovered by rememberUpdatedState(hovered)
+    val currentInteractions by rememberUpdatedState(customization.interactions)
+    DisposableEffect(customization.runtime, scope) {
+        customization.runtime.mount(scope)
+        onDispose {
+            if (currentHovered) currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+            customization.runtime.unmount(scope)
+        }
+    }
+    val focusModifier = if (observeFocus) {
+        Modifier.onFocusChanged { customization.onFocusChange(scope, it.isFocused) }
+    } else {
+        Modifier
+    }
+    return Modifier
+        .onGloballyPositioned { customization.runtime.tracker.updatePartBounds(scope, it) }
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            onHoverChange(true)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(true)
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            onHoverChange(false)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+        }
+        .then(focusModifier)
+        .then(modifier)
+}
+
+@Composable
+private fun nativeDataTableCustomizedModifier(
+    modifier: Modifier,
+    customization: NativeDataTableCustomizationContext,
+    scope: NativeDataTablePartScope,
+    disabled: Boolean = false,
+    hovered: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    checked: Boolean = false,
+    sorting: Boolean = false,
+    filtered: Boolean = false,
+    striped: Boolean = false,
+    fixed: NativeDataTableFixed? = null,
+    columnType: NativeDataTableColumnType? = null,
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    val state = nativeDataTablePartState(
+        scope = scope,
+        disabled = disabled || customization.loading,
+        loading = customization.loading,
+        hovered = hovered,
+        pressed = customization.pressedScope == scope,
+        focused = customization.isFocused(scope),
+        selected = selected,
+        expanded = expanded,
+        checked = checked,
+        sorting = sorting,
+        filtered = filtered,
+        striped = striped,
+        fixed = fixed,
+        columnType = columnType,
+    )
+    val styleModifier = customization.style.resolve(scope.part)?.resolve(state) ?: Modifier
+    SideEffect {
+        customization.runtime.setDisabled(scope, disabled || customization.loading)
+    }
+    return nativeDataTablePartTargetModifier(
+        modifier = modifier.then(styleModifier),
+        customization = customization,
+        scope = scope,
+        hovered = hovered,
+        onHoverChange = onHoverChange,
+    )
+}
+
 @Composable
 fun <T> NativeDataTable(
     columns: List<NativeDataTableColumn<T>>,
@@ -587,6 +957,8 @@ fun <T> NativeDataTable(
     onUpdateCheckedRowKeysWithMeta: ((Set<Any>, List<T>, NativeDataTableCheckMeta<T>) -> Unit)? = null,
     onUpdateExpandedRowKeys: ((Set<Any>, List<T>) -> Unit)? = null,
     onRowClick: ((T) -> Unit)? = null,
+    style: NativeDataTableStyle = NativeDataTableStyle(),
+    interactions: NativeDataTableInteractions = NativeDataTableInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.dataTable
     val shape = RoundedCornerShape(tokens.borderRadius)
@@ -626,6 +998,14 @@ fun <T> NativeDataTable(
     }
     val resizableWidths = remember(columns) { mutableStateMapOf<Any, Dp>() }
     val controllerBinding = remember { NativeDataTableControllerBinding() }
+    val hasCustomization = style != NativeDataTableStyle() || interactions != NativeDataTableInteractions()
+    val customizationRuntime = remember { NativeDataTableCustomizationRuntime() }
+    val gestureState = remember { NativeDataTableGestureState() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    var rootHovered by remember { mutableStateOf(false) }
+    var rootFocused by remember { mutableStateOf(false) }
 
     val controlledSortColumns = leafColumns.filter { it.sortOrderControlled || it.sortOrder != null }
     val controlledSortStates = controlledSortColumns.mapNotNull { column ->
@@ -790,6 +1170,247 @@ fun <T> NativeDataTable(
         onUpdateExpandedRowKeys?.invoke(next, allInputRows.filter { rowKey(it) in next })
     }
 
+    fun dispatchPartInteraction(
+        snapshot: NativePartPointerSnapshot<NativeDataTablePartScope>,
+        kind: NativeInteractionKind,
+        builtIn: (() -> Unit)? = null,
+        compatibility: (() -> Unit)? = null,
+    ): NativePointerEvent {
+        val event = snapshot.toEvent()
+        val resolvedCompatibility = when {
+            compatibility != null -> compatibility
+            kind == NativeInteractionKind.ContextClick && snapshot.part.rowKey != null -> {
+                { customizationRuntime.dispatchRowContext(snapshot.part, snapshot.position) }
+            }
+            else -> null
+        }
+        dispatchNativeDataTableOperation(
+            enabled = !loading && !customizationRuntime.isDisabled(snapshot.part),
+            builtIn = builtIn,
+            compatibility = resolvedCompatibility,
+            part = currentInteractions.resolve(snapshot.part),
+            root = currentInteractions.root,
+            kind = kind,
+            event = event,
+        )
+        return event
+    }
+
+    fun performPrimaryClick(
+        ownerScope: NativeDataTablePartScope,
+        builtIn: (() -> Unit)?,
+        compatibility: (() -> Unit)?,
+    ) {
+        if (!hasCustomization) {
+            builtIn?.invoke()
+            compatibility?.invoke()
+            return
+        }
+        val captured = customizationRuntime.tracker.takePrimaryOrKeyboard()
+        val snapshot = if (
+            captured.button == NativePointerButton.Keyboard &&
+            captured.part == NativeDataTableRootPartScope
+        ) {
+            captured.copy(part = ownerScope)
+        } else {
+            captured
+        }
+        gestureState.pendingPrimaryScope = null
+        gestureState.pendingPressPosition = null
+        gestureState.primaryGestureActive = false
+        gestureState.pressedScope = null
+        if (gestureState.longPressFired) {
+            gestureState.longPressFired = false
+            return
+        }
+        dispatchPartInteraction(
+            snapshot = snapshot,
+            kind = NativeInteractionKind.Click,
+            builtIn = builtIn,
+            compatibility = compatibility,
+        )
+        if (!customizationRuntime.isDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
+            dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+        }
+    }
+
+    fun updateFocusedScope(scope: NativeDataTablePartScope, focused: Boolean) {
+        if (!hasCustomization) return
+        val changed = (scope in customizationRuntime.focusedScopes) != focused
+        if (!changed) return
+        customizationRuntime.setFocused(scope, focused)
+        currentInteractions.resolve(scope)?.onFocusChange?.invoke(focused)
+    }
+
+    fun cancelPendingGesture(resetLongPress: Boolean) {
+        gestureState.longPressJob?.cancel()
+        gestureState.longPressJob = null
+        customizationRuntime.tracker.cancelPending()
+        gestureState.pressedScope = null
+        gestureState.pendingPrimaryScope = null
+        gestureState.pendingPressPosition = null
+        gestureState.primaryGestureActive = false
+        if (resetLongPress) gestureState.longPressFired = false
+    }
+
+    LaunchedEffect(hasCustomization, loading, data, interactions) {
+        cancelPendingGesture(resetLongPress = true)
+        if (!hasCustomization) {
+            rootHovered = false
+            customizationRuntime.focusedScopes.clear()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { cancelPendingGesture(resetLongPress = true) }
+    }
+
+    val rootGestureModifier = if (hasCustomization) {
+        Modifier
+            .onGloballyPositioned(customizationRuntime::updateRootCoordinates)
+            .nativeOnPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed || loading) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                cancelPendingGesture(resetLongPress = true)
+                val snapshot = customizationRuntime.tracker.snapshot(pointerEvent)
+                if (customizationRuntime.isDisabled(snapshot.part)) return@nativeOnPointerEvent
+                when (snapshot.button) {
+                    NativePointerButton.Secondary -> {
+                        customizationRuntime.tracker.rememberContext(snapshot)
+                        gestureState.pressedScope = snapshot.part
+                        gestureState.pendingPressPosition = snapshot.position
+                    }
+                    NativePointerButton.Primary,
+                    NativePointerButton.Touch -> {
+                        customizationRuntime.tracker.rememberPrimary(snapshot)
+                        gestureState.pressedScope = snapshot.part
+                        gestureState.pendingPrimaryScope = snapshot.part
+                        gestureState.pendingPressPosition = snapshot.position
+                        gestureState.primaryGestureActive = true
+                        gestureState.longPressFired = false
+                        if (
+                            currentInteractions.resolve(snapshot.part)?.onLongPress != null ||
+                            currentInteractions.root?.onLongPress != null
+                        ) {
+                            gestureState.longPressJob = customizationScope.launch {
+                                delay(500L)
+                                if (
+                                    gestureState.primaryGestureActive &&
+                                    !loading &&
+                                    !customizationRuntime.isDisabled(snapshot.part)
+                                ) {
+                                    gestureState.longPressFired = true
+                                    dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                                }
+                            }
+                        }
+                    }
+                    else -> cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Move, pass = PointerEventPass.Final) { pointerEvent ->
+                val origin = gestureState.pendingPressPosition ?: return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull()
+                val currentScope = gestureState.pendingPrimaryScope ?: gestureState.pressedScope
+                if (
+                    currentScope?.let(customizationRuntime::isDisabled) == true ||
+                    shouldCancelNativePointerGesture(
+                        pressPosition = origin,
+                        currentPosition = change?.position,
+                        consumed = change?.isConsumed ?: true,
+                        touchSlop = touchSlop,
+                    )
+                ) {
+                    cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || loading) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                if (change.isConsumed) {
+                    val pendingScope = gestureState.pendingPrimaryScope
+                    if (pendingScope == null || !customizationRuntime.isHandledByClickable(pendingScope)) {
+                        cancelPendingGesture(resetLongPress = true)
+                    }
+                    return@nativeOnPointerEvent
+                }
+                gestureState.longPressJob?.cancel()
+                gestureState.longPressJob = null
+                val contextSnapshot = customizationRuntime.tracker.takeContext()
+                if (contextSnapshot != null) {
+                    val event = dispatchPartInteraction(contextSnapshot, NativeInteractionKind.ContextClick)
+                    val suppressDefault = event.isConsumed ||
+                        currentInteractions.resolve(contextSnapshot.part).suppressesDefaultContextMenu() ||
+                        currentInteractions.root.suppressesDefaultContextMenu()
+                    if (suppressDefault) pointerEvent.changes.forEach { it.consume() }
+                    customizationRuntime.tracker.cancelPrimary()
+                    gestureState.pendingPrimaryScope = null
+                    gestureState.longPressFired = false
+                } else {
+                    val primaryScope = gestureState.pendingPrimaryScope
+                    if (primaryScope != null && !customizationRuntime.isHandledByClickable(primaryScope)) {
+                        val snapshot = customizationRuntime.tracker.takePrimaryOrKeyboard()
+                        if (!gestureState.longPressFired) {
+                            dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
+                            if (!customizationRuntime.isDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
+                                dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+                            }
+                        }
+                        gestureState.pendingPrimaryScope = null
+                        gestureState.longPressFired = false
+                    }
+                }
+                gestureState.pressedScope = null
+                gestureState.pendingPressPosition = null
+                gestureState.primaryGestureActive = false
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                cancelPendingGesture(resetLongPress = true)
+            }
+    } else {
+        Modifier
+    }
+
+    val rootState = nativeDataTablePartState(
+        scope = NativeDataTableRootPartScope,
+        disabled = loading,
+        loading = loading,
+        hovered = rootHovered,
+        pressed = gestureState.pressedScope != null,
+        focused = rootFocused,
+        selected = checkedKeys.isNotEmpty(),
+        expanded = expandedKeys.isNotEmpty(),
+        checked = checkedKeys.isNotEmpty(),
+        sorting = sortStates.isNotEmpty(),
+        filtered = filterState.isNotEmpty(),
+        striped = striped,
+    )
+    val rootStyleModifier = style.root?.resolve(rootState) ?: Modifier
+    val customization = NativeDataTableCustomizationContext(
+        style = style,
+        interactions = interactions,
+        runtime = customizationRuntime,
+        enabled = hasCustomization,
+        loading = loading,
+        pressedScope = gestureState.pressedScope,
+        onActivate = ::performPrimaryClick,
+        onFocusChange = ::updateFocusedScope,
+    )
+    val rootTargetModifier = nativeDataTablePartTargetModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = NativeDataTableRootPartScope,
+        hovered = rootHovered,
+        observeFocus = false,
+        onHoverChange = { rootHovered = it },
+    )
+
     fun downloadCsv(options: NativeDataTableCsvOptions): String {
         val exportRows = if (options.keepOriginalData) data else displayRows.map { it.row }
         return nativeDataTableGenerateCsv(
@@ -800,7 +1421,19 @@ fun <T> NativeDataTable(
         )
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(rootStyleModifier)
+            .then(rootTargetModifier)
+            .then(rootGestureModifier)
+            .onFocusChanged {
+                if (rootFocused != it.hasFocus) {
+                    rootFocused = it.hasFocus
+                    updateFocusedScope(NativeDataTableRootPartScope, it.hasFocus)
+                }
+            },
+    ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val density = LocalDensity.current
             val resolvedColumns = remember(leafColumns, maxWidth, scrollX, density, resizableWidths.toMap()) {
@@ -844,6 +1477,22 @@ fun <T> NativeDataTable(
             } else {
                 0.dp
             }
+            var tableHovered by remember { mutableStateOf(false) }
+            var loadingHovered by remember { mutableStateOf(false) }
+            val tableCustomizationModifier = nativeDataTableCustomizedModifier(
+                modifier = Modifier,
+                customization = customization,
+                scope = NativeDataTableTablePartScope,
+                disabled = loading,
+                hovered = tableHovered,
+                selected = checkedKeys.isNotEmpty(),
+                expanded = expandedKeys.isNotEmpty(),
+                checked = checkedKeys.isNotEmpty(),
+                sorting = sortStates.isNotEmpty(),
+                filtered = filterState.isNotEmpty(),
+                striped = striped,
+                onHoverChange = { tableHovered = it },
+            )
 
             controllerBinding.clearFilters = ::clearFilters
             controllerBinding.clearSorter = { updateSort(null, null) }
@@ -931,6 +1580,7 @@ fun <T> NativeDataTable(
             val tableModifier = Modifier
                 .fillMaxWidth()
                 .then(if (bordered) Modifier.clip(shape).border(1.dp, tokens.borderColor, shape) else Modifier)
+                .then(tableCustomizationModifier)
 
             Box(modifier = tableModifier) {
                 Box(
@@ -1000,12 +1650,28 @@ fun <T> NativeDataTable(
                                 if (finished) onUnstableColumnResize?.invoke(column, width)
                             },
                             onRowClick = onRowClick,
+                            customization = customization,
                         )
                         if (loading) {
+                            val loadingCustomizationModifier = nativeDataTableCustomizedModifier(
+                                modifier = Modifier,
+                                customization = customization,
+                                scope = NativeDataTableLoadingPartScope,
+                                disabled = true,
+                                hovered = loadingHovered,
+                                selected = checkedKeys.isNotEmpty(),
+                                expanded = expandedKeys.isNotEmpty(),
+                                checked = checkedKeys.isNotEmpty(),
+                                sorting = sortStates.isNotEmpty(),
+                                filtered = filterState.isNotEmpty(),
+                                striped = striped,
+                                onHoverChange = { loadingHovered = it },
+                            )
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .background(tokens.tdColor.copy(alpha = tokens.opacityLoading)),
+                                    .background(tokens.tdColor.copy(alpha = tokens.opacityLoading))
+                                    .then(loadingCustomizationModifier),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (loadingContent != null) {
@@ -1039,6 +1705,7 @@ fun <T> NativeDataTable(
                     tokens = tokens,
                     onUpdatePage = ::updatePage,
                     onUpdatePageSize = ::updatePageSize,
+                    customization = customization,
                 )
             }
         }
@@ -1099,6 +1766,7 @@ private fun <T> NativeDataTableSurface(
     onLoad: ((T) -> Unit)?,
     onColumnResize: (NativeDataTableColumn<T>, Dp, Boolean) -> Unit,
     onRowClick: ((T) -> Unit)?,
+    customization: NativeDataTableCustomizationContext,
 ) {
     val rowHeight = minRowHeight ?: tokens.rowHeight(size)
     val headerRowHeight = headerHeight ?: rowHeight
@@ -1177,9 +1845,26 @@ private fun <T> NativeDataTableSurface(
                 shadowViewportWidthPx = viewportWidthPx,
                 fixedMetrics = fixedMetrics,
                 visibleColumnIndices = virtualColumnIndices,
+                customization = customization,
             )
         }
     }
+
+    var bodyHovered by remember { mutableStateOf(false) }
+    val bodyCustomizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = NativeDataTableBodyPartScope,
+        disabled = loading,
+        hovered = bodyHovered,
+        selected = checkedKeys.isNotEmpty(),
+        expanded = expandedKeys.isNotEmpty(),
+        checked = checkedKeys.isNotEmpty(),
+        sorting = sortStates.isNotEmpty(),
+        filtered = filterState.isNotEmpty(),
+        striped = striped,
+        onHoverChange = { bodyHovered = it },
+    )
 
     Column(modifier = Modifier.width(columns.fold(0.dp) { acc, column -> acc + column.width })) {
         NativeDataTableHeaderRows(
@@ -1226,6 +1911,7 @@ private fun <T> NativeDataTableSurface(
                     }
                 }
             },
+            customization = customization,
         )
 
         if (summaryPlacement == NativeDataTableSummaryPlacement.Top) {
@@ -1240,6 +1926,7 @@ private fun <T> NativeDataTableSurface(
                     bordered = bordered,
                     bottomBordered = bottomBordered,
                     empty = empty,
+                    customization = customization,
                 )
             } else if (virtualScroll) {
                 LaunchedEffect(virtualLazyListState, virtualRowOffsets) {
@@ -1298,6 +1985,7 @@ private fun <T> NativeDataTableSurface(
                                 onExpandedChange = onExpandedChange,
                                 onLoad = onLoad,
                                 onRowClick = onRowClick,
+                                customization = customization,
                             )
                         }
                     }
@@ -1352,6 +2040,7 @@ private fun <T> NativeDataTableSurface(
                             onExpandedChange = onExpandedChange,
                             onLoad = onLoad,
                             onRowClick = onRowClick,
+                            customization = customization,
                         )
                     }
                 }
@@ -1362,6 +2051,7 @@ private fun <T> NativeDataTableSurface(
             Box(
                 modifier = Modifier
                     .heightIn(min = minHeight ?: 0.dp, max = maxHeight)
+                    .then(bodyCustomizationModifier)
             ) {
                 Box(
                     modifier = Modifier
@@ -1381,11 +2071,13 @@ private fun <T> NativeDataTableSurface(
                 }
             }
         } else if (minHeight != null) {
-            Box(modifier = Modifier.heightIn(min = minHeight)) {
+            Box(modifier = Modifier.heightIn(min = minHeight).then(bodyCustomizationModifier)) {
                 body()
             }
         } else {
-            body()
+            Box(modifier = bodyCustomizationModifier) {
+                body()
+            }
         }
 
         if (summaryPlacement == NativeDataTableSummaryPlacement.Bottom) {
@@ -1419,6 +2111,7 @@ private fun <T> NativeDataTableHeaderRows(
     onColumnResize: (NativeDataTableColumn<T>, Dp, Boolean) -> Unit,
     onToggleAll: () -> Unit,
     onSelectionOption: (NativeDataTableSelectionOption<T>) -> Unit,
+    customization: NativeDataTableCustomizationContext,
 ) {
     val widthByKey = remember(columns) { columns.associate { it.column.key to it.width } }
     val totalWidth = columns.fold(0.dp) { acc, column -> acc + column.width }
@@ -1466,12 +2159,26 @@ private fun <T> NativeDataTableHeaderRows(
     val density = LocalDensity.current
     val rowHeightPx = with(density) { headerRowHeight.roundToPx() }
     val totalHeight = headerRowHeight * effectiveRows.size
+    var headerHovered by remember { mutableStateOf(false) }
+    val headerCustomizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = NativeDataTableHeaderPartScope,
+        disabled = loading,
+        hovered = headerHovered,
+        selected = allPageSelected,
+        checked = allPageSelected,
+        sorting = sortStates.isNotEmpty(),
+        filtered = filterState.isNotEmpty(),
+        onHoverChange = { headerHovered = it },
+    )
 
     Layout(
         modifier = Modifier
             .width(totalWidth)
             .height(totalHeight)
-            .background(tokens.thColor),
+            .background(tokens.thColor)
+            .then(headerCustomizationModifier),
         content = {
             effectiveRows.forEach { row ->
                 row.forEach { info ->
@@ -1511,6 +2218,7 @@ private fun <T> NativeDataTableHeaderRows(
                         onColumnResize = onColumnResize,
                         onToggleAll = onToggleAll,
                         onSelectionOption = onSelectionOption,
+                        customization = customization,
                     )
                 }
             }
@@ -1595,11 +2303,18 @@ private fun <T> NativeDataTableHeaderCell(
     onColumnResize: (NativeDataTableColumn<T>, Dp, Boolean) -> Unit,
     onToggleAll: () -> Unit,
     onSelectionOption: (NativeDataTableSelectionOption<T>) -> Unit,
+    customization: NativeDataTableCustomizationContext,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
     val canSort = enableActions && (column.sorter != null || column.sortable)
     val canFilter = enableActions && (column.filterOptions.isNotEmpty() || column.renderFilterMenu != null)
+    val partScope = remember(column.key) {
+        NativeDataTablePartScope(
+            part = NativeDataTablePart.HeaderCell,
+            columnKey = column.key,
+        )
+    }
     var resizeDraft by remember(width) { mutableStateOf(width) }
     var resizing by remember { mutableStateOf(false) }
     var measuredWidthPx by remember { mutableStateOf(0) }
@@ -1608,6 +2323,10 @@ private fun <T> NativeDataTableHeaderCell(
     val resizeInteractionSource = remember { MutableInteractionSource() }
     val resizeHovered by resizeInteractionSource.collectIsHoveredAsState()
     val density = LocalDensity.current
+    DisposableEffect(customization.runtime, partScope, customization.enabled, canSort, disabled) {
+        customization.runtime.setClickable(partScope, customization.enabled && canSort && !disabled)
+        onDispose { customization.runtime.setClickable(partScope, false) }
+    }
     val background by animateColorAsState(
         targetValue = when {
             sortOrder != null -> tokens.thColorSorting
@@ -1624,11 +2343,29 @@ private fun <T> NativeDataTableHeaderCell(
                 interactionSource = interactionSource,
                 indication = null,
             ) {
-                onSortChange(column.key, nativeDataTableNextSortState(column, sortOrder))
+                customization.onActivate(
+                    partScope,
+                    { onSortChange(column.key, nativeDataTableNextSortState(column, sortOrder)) },
+                    null,
+                )
             }
     } else {
         Modifier.hoverable(interactionSource)
     }
+    val headerCellCustomizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = partScope,
+        disabled = disabled,
+        hovered = hovered,
+        selected = sortOrder != null || filterValues.isNotEmpty(),
+        checked = columnType == NativeDataTableColumnType.Selection && allPageSelected,
+        sorting = sortOrder != null,
+        filtered = filterValues.isNotEmpty(),
+        fixed = column.fixed,
+        columnType = columnType,
+        onHoverChange = {},
+    )
 
     Box(
         modifier = Modifier
@@ -1642,6 +2379,7 @@ private fun <T> NativeDataTableHeaderCell(
                 drawRight = !singleLine && !isLast,
             )
             .drawNativeDataTableFixedShadow(fixedShadow, tokens.fixedColumnShadow)
+            .then(headerCellCustomizationModifier)
             .then(clickableModifier)
             .padding(
                 horizontal = if (columnType == NativeDataTableColumnType.Selection || columnType == NativeDataTableColumnType.Expand) 0.dp else tokens.thPadding(size),
@@ -1663,6 +2401,8 @@ private fun <T> NativeDataTableHeaderCell(
                         disabled = disabled,
                         onToggleAll = onToggleAll,
                         onSelectionOption = onSelectionOption,
+                        columnKey = column.key,
+                        customization = customization,
                     )
                 }
             }
@@ -1722,7 +2462,13 @@ private fun <T> NativeDataTableHeaderCell(
                             column = column,
                             values = filterValues,
                             tokens = tokens,
-                            onFilterChange = onFilterChange,
+                            onFilterChange = { key, values ->
+                                customization.onActivate(
+                                    partScope,
+                                    { onFilterChange(key, values) },
+                                    null,
+                                )
+                            },
                         )
                     }
                 }
@@ -1797,14 +2543,38 @@ private fun <T> NativeDataTableHeaderCell(
 @Composable
 private fun <T> NativeDataTableSelectionHeader(
     column: NativeDataTableColumn<T>,
+    columnKey: Any,
     checked: Boolean,
     indeterminate: Boolean,
     disabled: Boolean,
     onToggleAll: () -> Unit,
     onSelectionOption: (NativeDataTableSelectionOption<T>) -> Unit,
+    customization: NativeDataTableCustomizationContext,
 ) {
+    val partScope = remember(columnKey) {
+        NativeDataTablePartScope(
+            part = NativeDataTablePart.Selection,
+            columnKey = columnKey,
+        )
+    }
+    var hovered by remember { mutableStateOf(false) }
+    DisposableEffect(customization.runtime, partScope, customization.enabled, disabled) {
+        customization.runtime.setClickable(partScope, customization.enabled && !disabled)
+        onDispose { customization.runtime.setClickable(partScope, false) }
+    }
+    val customizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = partScope,
+        disabled = disabled,
+        hovered = hovered,
+        selected = checked,
+        checked = checked,
+        columnType = NativeDataTableColumnType.Selection,
+        onHoverChange = { hovered = it },
+    )
     Box(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().then(customizationModifier),
         contentAlignment = Alignment.Center,
     ) {
         NativeCheckbox(
@@ -1812,7 +2582,9 @@ private fun <T> NativeDataTableSelectionHeader(
             indeterminate = indeterminate,
             disabled = disabled,
             size = NativeSize.Small,
-            onCheckedChange = { onToggleAll() },
+            onCheckedChange = {
+                customization.onActivate(partScope, onToggleAll, null)
+            },
         )
         if (column.selectionOptions.isNotEmpty()) {
             var open by remember { mutableStateOf(false) }
@@ -1873,7 +2645,7 @@ private fun <T> NativeDataTableSelectionHeader(
                                         .width(NativeDataTableSelectionMenuWidth)
                                         .pointerHoverIcon(nativeClickablePointerIcon(true))
                                         .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) {
-                                            onSelectionOption(option)
+                                            customization.onActivate(partScope, { onSelectionOption(option) }, null)
                                             open = false
                                         }
                                         .padding(horizontal = 12.dp, vertical = 7.dp),
@@ -1901,7 +2673,17 @@ private fun NativeDataTableEmptyBody(
     bordered: Boolean,
     bottomBordered: Boolean,
     empty: (@Composable () -> Unit)?,
+    customization: NativeDataTableCustomizationContext,
 ) {
+    var hovered by remember { mutableStateOf(false) }
+    val customizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = NativeDataTableEmptyPartScope,
+        disabled = customization.loading,
+        hovered = hovered,
+        onHoverChange = { hovered = it },
+    )
     Box(
         modifier = Modifier
             .width(totalWidth)
@@ -1910,7 +2692,8 @@ private fun NativeDataTableEmptyBody(
                 drawBottom = bordered || bottomBordered,
                 drawRight = false,
             )
-            .background(tokens.tdColor),
+            .background(tokens.tdColor)
+            .then(customizationModifier),
     ) {
         if (empty != null) {
             Box(
@@ -1967,6 +2750,7 @@ private fun <T> NativeDataTableBodyBlock(
     onExpandedChange: (Set<Any>) -> Unit,
     onLoad: ((T) -> Unit)?,
     onRowClick: ((T) -> Unit)?,
+    customization: NativeDataTableCustomizationContext,
 ) {
     val row = displayRow.row
     val key = displayRow.key
@@ -2015,6 +2799,7 @@ private fun <T> NativeDataTableBodyBlock(
         onExpandedChange = onExpandedChange,
         onLoad = onLoad,
         onRowClick = onRowClick,
+        customization = customization,
     )
     val expandColumn = columns.firstOrNull { it.column.type == NativeDataTableColumnType.Expand }?.column
     if (key in expandedKeys && expandColumn?.renderExpand != null) {
@@ -2025,6 +2810,8 @@ private fun <T> NativeDataTableBodyBlock(
             tokens = tokens,
             drawBottom = drawBottom,
             stickyExpandedRows = stickyExpandedRows,
+            rowKey = key,
+            customization = customization,
         )
     }
 }
@@ -2069,6 +2856,7 @@ private fun <T> NativeDataTableBodyRow(
     onExpandedChange: (Set<Any>) -> Unit,
     onLoad: ((T) -> Unit)?,
     onRowClick: ((T) -> Unit)?,
+    customization: NativeDataTableCustomizationContext,
 ) {
     val row = displayRow.row
     val rowIndex = displayRow.rowIndex
@@ -2078,6 +2866,13 @@ private fun <T> NativeDataTableBodyRow(
     val props = rowProps?.invoke(row, rowIndex)
     val rowClick = props?.onClick ?: onRowClick
     val clickable = rowClick != null
+    val rowPartScope = remember(rowKey, rowIndex) {
+        NativeDataTablePartScope(
+            part = NativeDataTablePart.Row,
+            rowKey = rowKey,
+            rowIndex = rowIndex,
+        )
+    }
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     val hovered = if (supportsMouseHover) interactionSource.collectIsHoveredAsState().value else false
     val pressed = if (clickable) interactionSource.collectIsPressedAsState().value else false
@@ -2102,6 +2897,48 @@ private fun <T> NativeDataTableBodyRow(
     val renderedSpans = remember(spans, visibleColumnIndices) {
         if (visibleColumnIndices == null) spans else spans.filter { span -> span.columnIndex in visibleColumnIndices }
     }
+    DisposableEffect(
+        customization.runtime,
+        rowPartScope,
+        customization.enabled,
+        clickable,
+        props?.onContextMenu,
+        loading,
+        disabled,
+    ) {
+        customization.runtime.setClickable(rowPartScope, customization.enabled && clickable && !loading && !disabled)
+        customization.runtime.setRowContextHandler(
+            rowKey,
+            props?.onContextMenu?.let { callback ->
+                { windowPosition ->
+                    callback(
+                        NativeDataTableContextMenuScope(
+                            row = row,
+                            rowIndex = rowIndex,
+                            x = windowPosition.x.toInt(),
+                            y = windowPosition.y.toInt(),
+                        ),
+                    )
+                }
+            },
+        )
+        onDispose {
+            customization.runtime.setClickable(rowPartScope, false)
+            customization.runtime.setRowContextHandler(rowKey, null)
+        }
+    }
+    val rowCustomizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = rowPartScope,
+        disabled = disabled,
+        hovered = hovered,
+        selected = checked,
+        expanded = expanded,
+        checked = checked,
+        striped = striped && rowOrdinal % 2 == 1,
+        onHoverChange = {},
+    )
     val totalWidth = columns.fold(0.dp) { acc, column -> acc + column.width }
     Layout(
         modifier = Modifier
@@ -2111,8 +2948,9 @@ private fun <T> NativeDataTableBodyRow(
             .then(if (supportsMouseHover) Modifier.hoverable(interactionSource) else Modifier)
             .then(rowModifier?.invoke(row, rowIndex) ?: Modifier)
             .then(props?.modifier ?: Modifier)
+            .then(rowCustomizationModifier)
             .nativeOnPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) { event ->
-                if (event.buttons.isSecondaryPressed) {
+                if (!customization.enabled && event.buttons.isSecondaryPressed) {
                     val onContextMenu = props?.onContextMenu ?: return@nativeOnPointerEvent
                     val position = event.changes.firstOrNull()?.position ?: return@nativeOnPointerEvent
                     event.changes.forEach { it.consume() }
@@ -2130,7 +2968,9 @@ private fun <T> NativeDataTableBodyRow(
                 if (clickable) {
                     Modifier
                         .pointerHoverIcon(nativeClickablePointerIcon(true))
-                        .nativeDataTableRowClick(interactionSource) { rowClick(row) }
+                        .nativeDataTableRowClick(interactionSource) {
+                            customization.onActivate(rowPartScope, null, { rowClick(row) })
+                        }
                 } else {
                     Modifier
                 },
@@ -2141,11 +2981,59 @@ private fun <T> NativeDataTableBodyRow(
                 val resolved = columns[index]
                 val column = resolved.column
                 val cellSorting = sortStates.any { it.columnKey == column.key }
+                val part = when (column.type) {
+                    NativeDataTableColumnType.Selection -> NativeDataTablePart.Selection
+                    NativeDataTableColumnType.Expand -> NativeDataTablePart.Expand
+                    NativeDataTableColumnType.Default -> NativeDataTablePart.Cell
+                }
+                val cellPartScope = remember(rowKey, rowIndex, column.key, part) {
+                    NativeDataTablePartScope(
+                        part = part,
+                        rowKey = rowKey,
+                        columnKey = column.key,
+                        rowIndex = rowIndex,
+                    )
+                }
+                val cellOwnsClick = when (column.type) {
+                    NativeDataTableColumnType.Selection -> !disabled && !loading
+                    NativeDataTableColumnType.Expand -> {
+                        !loading && column.renderExpand != null && (column.expandable?.invoke(row) ?: true)
+                    }
+                    NativeDataTableColumnType.Default -> false
+                }
+                DisposableEffect(
+                    customization.runtime,
+                    cellPartScope,
+                    customization.enabled,
+                    cellOwnsClick,
+                ) {
+                    customization.runtime.setClickable(
+                        cellPartScope,
+                        customization.enabled && cellOwnsClick,
+                    )
+                    onDispose { customization.runtime.setClickable(cellPartScope, false) }
+                }
+                var cellHovered by remember(rowKey, column.key, part) { mutableStateOf(false) }
                 val spanWidth = columns.drop(index).take(span.colSpan).fold(0.dp) { acc, item -> acc + item.width }
                 val style = column.cellStyle?.invoke(row, rowIndex)
                 val cellBackground = style?.backgroundColor
                     ?: if (cellSorting) tokens.tdColorSorting else rowBackground
                 val resolvedCellBackground = props?.backgroundColor ?: cellBackground
+                val cellCustomizationModifier = nativeDataTableCustomizedModifier(
+                    modifier = column.cellModifier?.invoke(row, rowIndex) ?: Modifier,
+                    customization = customization,
+                    scope = cellPartScope,
+                    disabled = disabled,
+                    hovered = cellHovered,
+                    selected = checked,
+                    expanded = expanded,
+                    checked = checked,
+                    sorting = cellSorting,
+                    striped = striped && rowOrdinal % 2 == 1,
+                    fixed = column.fixed,
+                    columnType = column.type,
+                    onHoverChange = { cellHovered = it },
+                )
                 NativeDataTableCell(
                     columnType = column.type,
                     width = spanWidth,
@@ -2164,7 +3052,7 @@ private fun <T> NativeDataTableBodyRow(
                     isLast = index + span.colSpan > columns.lastIndex,
                     singleLine = singleLine,
                     drawBottom = drawBottom && !singleColumn,
-                    modifier = column.cellModifier?.invoke(row, rowIndex) ?: Modifier,
+                    modifier = cellCustomizationModifier,
                 ) {
                     when (column.type) {
                         NativeDataTableColumnType.Selection -> {
@@ -2176,7 +3064,7 @@ private fun <T> NativeDataTableBodyRow(
                                             disabled = disabled || loading,
                                             size = NativeSize.Small,
                                             onCheckedChange = { next ->
-                                                if (!disabled && !loading) {
+                                                customization.onActivate(cellPartScope, {
                                                     val nextKeys = nativeDataTableSelectionKeysAfterToggle(
                                                         row = row,
                                                         rowKey = rowKey,
@@ -2194,7 +3082,7 @@ private fun <T> NativeDataTableBodyRow(
                                                         row,
                                                         if (next) NativeDataTableCheckAction.Check else NativeDataTableCheckAction.Uncheck,
                                                     )
-                                                }
+                                                }, null)
                                             },
                                         )
                                     }
@@ -2205,9 +3093,11 @@ private fun <T> NativeDataTableBodyRow(
                                             disabled = disabled || loading,
                                             size = NativeSize.Small,
                                             onCheckedChange = { next ->
-                                                if (next && !disabled && !loading) {
-                                                    onCheckedChange(setOf(rowKey), row, NativeDataTableCheckAction.Check)
-                                                }
+                                                if (next) customization.onActivate(
+                                                    cellPartScope,
+                                                    { onCheckedChange(setOf(rowKey), row, NativeDataTableCheckAction.Check) },
+                                                    null,
+                                                )
                                             },
                                         )
                                     }
@@ -2227,8 +3117,10 @@ private fun <T> NativeDataTableBodyRow(
                                     color = tokens.thIconColor,
                                     activeColor = tokens.thIconColorActive,
                                     onClick = {
-                                        if (!expanded && onLoad != null) onLoad(row)
-                                        if (expanded) onExpandedChange(expandedKeys - rowKey) else onExpandedChange(expandedKeys + rowKey)
+                                        customization.onActivate(cellPartScope, {
+                                            if (!expanded && onLoad != null) onLoad(row)
+                                            if (expanded) onExpandedChange(expandedKeys - rowKey) else onExpandedChange(expandedKeys + rowKey)
+                                        }, null)
                                     },
                                 )
                             }
@@ -2248,6 +3140,44 @@ private fun <T> NativeDataTableBodyRow(
                                 renderCell(scope)
                             } else {
                                 if (column.tree) {
+                                    val treeExpandable = !loading &&
+                                        (displayRow.hasChildren || column.expandable?.invoke(row) == true)
+                                    val treeExpandScope = remember(rowKey, rowIndex, column.key) {
+                                        NativeDataTablePartScope(
+                                            part = NativeDataTablePart.Expand,
+                                            rowKey = rowKey,
+                                            columnKey = column.key,
+                                            rowIndex = rowIndex,
+                                        )
+                                    }
+                                    var treeExpandHovered by remember(rowKey, column.key) { mutableStateOf(false) }
+                                    DisposableEffect(
+                                        customization.runtime,
+                                        treeExpandScope,
+                                        customization.enabled,
+                                        treeExpandable,
+                                    ) {
+                                        customization.runtime.setClickable(
+                                            treeExpandScope,
+                                            customization.enabled && treeExpandable,
+                                        )
+                                        onDispose { customization.runtime.setClickable(treeExpandScope, false) }
+                                    }
+                                    val treeExpandModifier = if (treeExpandable) {
+                                        nativeDataTableCustomizedModifier(
+                                            modifier = Modifier,
+                                            customization = customization,
+                                            scope = treeExpandScope,
+                                            disabled = false,
+                                            hovered = treeExpandHovered,
+                                            expanded = expanded,
+                                            fixed = column.fixed,
+                                            columnType = NativeDataTableColumnType.Expand,
+                                            onHoverChange = { treeExpandHovered = it },
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -2256,13 +3186,14 @@ private fun <T> NativeDataTableBodyRow(
                                             depth = displayRow.depth,
                                             indent = indent,
                                             expanded = expanded,
-                                            expandable = !loading && (displayRow.hasChildren || column.expandable?.invoke(row) == true),
+                                            expandable = treeExpandable,
                                             tokens = tokens,
+                                            expandModifier = treeExpandModifier,
                                             onToggle = {
-                                                if (!loading) {
+                                                customization.onActivate(treeExpandScope, {
                                                     if (!expanded && onLoad != null) onLoad(row)
                                                     if (expanded) onExpandedChange(expandedKeys - rowKey) else onExpandedChange(expandedKeys + rowKey)
-                                                }
+                                                }, null)
                                             },
                                         )
                                         NativeDataTableText(
@@ -2360,14 +3291,37 @@ private fun <T> NativeDataTableExpandedRow(
     tokens: NativeDataTableTokens,
     drawBottom: Boolean,
     stickyExpandedRows: Boolean,
+    rowKey: Any,
+    customization: NativeDataTableCustomizationContext,
 ) {
     val expandColumn = columns.firstOrNull { it.column.type == NativeDataTableColumnType.Expand }?.column
     val renderExpand = expandColumn?.renderExpand ?: return
+    val partScope = remember(rowKey, rowIndex, expandColumn.key) {
+        NativeDataTablePartScope(
+            part = NativeDataTablePart.ExpandedRow,
+            rowKey = rowKey,
+            columnKey = expandColumn.key,
+            rowIndex = rowIndex,
+        )
+    }
+    var hovered by remember(rowKey) { mutableStateOf(false) }
+    val customizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = partScope,
+        disabled = customization.loading,
+        hovered = hovered,
+        expanded = true,
+        fixed = expandColumn.fixed,
+        columnType = NativeDataTableColumnType.Expand,
+        onHoverChange = { hovered = it },
+    )
     Box(
         modifier = Modifier
             .width(columns.fold(0.dp) { acc, column -> acc + column.width })
             .background(tokens.tdColor)
             .then(if (stickyExpandedRows) Modifier.zIndex(1f) else Modifier)
+            .then(customizationModifier)
             .drawNativeTableCellBorder(
                 color = tokens.borderColor,
                 drawBottom = drawBottom,
@@ -2393,6 +3347,7 @@ private fun <T> NativeDataTableSummaryRow(
     shadowViewportWidthPx: Int,
     fixedMetrics: NativeDataTableFixedMetrics,
     visibleColumnIndices: Set<Int>?,
+    customization: NativeDataTableCustomizationContext,
 ) {
     val cellMap = remember(summaryCells) { summaryCells.associateBy { it.key } }
     val density = LocalDensity.current
@@ -2402,15 +3357,42 @@ private fun <T> NativeDataTableSummaryRow(
             if (visibleColumnIndices == null || index in visibleColumnIndices) index to resolved else null
         }
     }
+    var summaryHovered by remember { mutableStateOf(false) }
+    val summaryCustomizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = NativeDataTableSummaryPartScope,
+        disabled = customization.loading,
+        hovered = summaryHovered,
+        onHoverChange = { summaryHovered = it },
+    )
     Layout(
         modifier = Modifier
             .width(totalWidth)
             .height(height)
-            .background(tokens.summaryColor),
+            .background(tokens.summaryColor)
+            .then(summaryCustomizationModifier),
         content = {
             renderedColumns.forEach { (index, resolved) ->
                 val column = resolved.column
                 val cell = cellMap[column.key]
+                val cellScope = remember(column.key) {
+                    NativeDataTablePartScope(
+                        part = NativeDataTablePart.Summary,
+                        columnKey = column.key,
+                    )
+                }
+                var cellHovered by remember(column.key) { mutableStateOf(false) }
+                val cellCustomizationModifier = nativeDataTableCustomizedModifier(
+                    modifier = Modifier,
+                    customization = customization,
+                    scope = cellScope,
+                    disabled = customization.loading,
+                    hovered = cellHovered,
+                    fixed = column.fixed,
+                    columnType = column.type,
+                    onHoverChange = { cellHovered = it },
+                )
                 NativeDataTableCell(
                     columnType = column.type,
                     width = resolved.width,
@@ -2429,6 +3411,7 @@ private fun <T> NativeDataTableSummaryRow(
                     isLast = index == columns.lastIndex,
                     singleLine = singleLine,
                     drawBottom = drawBottom,
+                    modifier = cellCustomizationModifier,
                 ) {
                     if (cell?.content != null) {
                         cell.content.invoke()
@@ -2585,6 +3568,7 @@ private fun NativeDataTableTreeIndent(
     expanded: Boolean,
     expandable: Boolean,
     tokens: NativeDataTableTokens,
+    expandModifier: Modifier,
     onToggle: () -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2593,6 +3577,7 @@ private fun NativeDataTableTreeIndent(
         }
         if (expandable) {
             NativeDataTableExpandButton(
+                modifier = expandModifier,
                 expanded = expanded,
                 enabled = true,
                 color = tokens.thIconColor,
@@ -2884,11 +3869,22 @@ private fun NativeDataTablePaginationBar(
     tokens: NativeDataTableTokens,
     onUpdatePage: (Int) -> Unit,
     onUpdatePageSize: (Int) -> Unit,
+    customization: NativeDataTableCustomizationContext,
 ) {
+    var hovered by remember { mutableStateOf(false) }
+    val customizationModifier = nativeDataTableCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = NativeDataTablePaginationPartScope,
+        disabled = customization.loading,
+        hovered = hovered,
+        onHoverChange = { hovered = it },
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = tokens.paginationMarginTop),
+            .padding(top = tokens.paginationMarginTop)
+            .then(customizationModifier),
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2954,6 +3950,7 @@ private fun NativeDataTableFilterIcon(
 
 @Composable
 private fun NativeDataTableExpandButton(
+    modifier: Modifier = Modifier,
     expanded: Boolean,
     enabled: Boolean,
     color: Color,
@@ -2962,7 +3959,7 @@ private fun NativeDataTableExpandButton(
 ) {
     val resolvedColor = if (expanded) activeColor else color
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(24.dp)
             .pointerHoverIcon(nativeClickablePointerIcon(enabled))
             .clickable(

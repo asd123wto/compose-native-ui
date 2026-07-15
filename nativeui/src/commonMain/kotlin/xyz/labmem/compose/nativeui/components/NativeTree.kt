@@ -28,18 +28,18 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.key.*
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.*
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -160,6 +160,330 @@ data class NativeTreeNodeProps(
     val onDoubleClick: (() -> Unit)? = null,
     val onSecondaryClick: ((Offset) -> Unit)? = null,
 )
+
+/** Stable public anatomy exposed by [NativeTree]. */
+enum class NativeTreePart {
+    Root,
+    Node,
+    Switcher,
+    Checkbox,
+    Prefix,
+    Label,
+    Suffix,
+    DropIndicator,
+    Empty,
+}
+
+/** Stable identity for Tree root parts and repeated node parts. */
+@Stable
+data class NativeTreePartScope(
+    val part: NativeTreePart,
+    val nodeKey: Any? = null,
+    val level: Int = -1,
+)
+
+/** Common part state plus Tree-specific node and drag/drop state. */
+@Stable
+data class NativeTreePartState(
+    val scope: NativeTreePartScope,
+    val state: NativePartState,
+    val checked: Boolean = false,
+    val indeterminate: Boolean = false,
+    val highlighted: Boolean = false,
+    val pending: Boolean = false,
+    val isLeaf: Boolean = false,
+    val checkboxDisabled: Boolean = false,
+    val dragging: Boolean = false,
+    val dropPosition: NativeDropPosition? = null,
+) {
+    val part: NativeTreePart get() = scope.part
+    val nodeKey: Any? get() = scope.nodeKey
+    val level: Int get() = scope.level
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves a Tree part modifier from stable node identity and current state. */
+@Stable
+fun interface NativeTreePartStyle {
+    @Composable
+    fun resolve(state: NativeTreePartState): Modifier
+}
+
+/** Resolves semantic handlers for a fixed or repeated Tree part. */
+@Stable
+fun interface NativeTreePartInteractions {
+    fun resolve(scope: NativeTreePartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for Tree's public anatomy. */
+@Immutable
+data class NativeTreeStyle(
+    val root: NativeTreePartStyle? = null,
+    val node: NativeTreePartStyle? = null,
+    val switcher: NativeTreePartStyle? = null,
+    val checkbox: NativeTreePartStyle? = null,
+    val prefix: NativeTreePartStyle? = null,
+    val label: NativeTreePartStyle? = null,
+    val suffix: NativeTreePartStyle? = null,
+    val dropIndicator: NativeTreePartStyle? = null,
+    val empty: NativeTreePartStyle? = null,
+)
+
+/** Semantic handlers for Tree's root and repeated node parts. */
+@Immutable
+data class NativeTreeInteractions(
+    val root: NativeInteractions? = null,
+    val node: NativeTreePartInteractions? = null,
+    val switcher: NativeTreePartInteractions? = null,
+    val checkbox: NativeTreePartInteractions? = null,
+    val prefix: NativeTreePartInteractions? = null,
+    val label: NativeTreePartInteractions? = null,
+    val suffix: NativeTreePartInteractions? = null,
+    val dropIndicator: NativeTreePartInteractions? = null,
+    val empty: NativeTreePartInteractions? = null,
+)
+
+internal fun NativeTreeStyle.resolve(part: NativeTreePart): NativeTreePartStyle? = when (part) {
+    NativeTreePart.Root -> root
+    NativeTreePart.Node -> node
+    NativeTreePart.Switcher -> switcher
+    NativeTreePart.Checkbox -> checkbox
+    NativeTreePart.Prefix -> prefix
+    NativeTreePart.Label -> label
+    NativeTreePart.Suffix -> suffix
+    NativeTreePart.DropIndicator -> dropIndicator
+    NativeTreePart.Empty -> empty
+}
+
+internal fun NativeTreeInteractions.resolve(scope: NativeTreePartScope): NativeInteractions? = when (scope.part) {
+    NativeTreePart.Root -> root
+    NativeTreePart.Node -> node?.resolve(scope)
+    NativeTreePart.Switcher -> switcher?.resolve(scope)
+    NativeTreePart.Checkbox -> checkbox?.resolve(scope)
+    NativeTreePart.Prefix -> prefix?.resolve(scope)
+    NativeTreePart.Label -> label?.resolve(scope)
+    NativeTreePart.Suffix -> suffix?.resolve(scope)
+    NativeTreePart.DropIndicator -> dropIndicator?.resolve(scope)
+    NativeTreePart.Empty -> empty?.resolve(scope)
+}
+
+internal fun nativeTreePartState(
+    scope: NativeTreePartScope,
+    disabled: Boolean,
+    loading: Boolean = false,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    checked: Boolean = false,
+    indeterminate: Boolean = false,
+    highlighted: Boolean = false,
+    pending: Boolean = false,
+    isLeaf: Boolean = false,
+    checkboxDisabled: Boolean = false,
+    dragging: Boolean = false,
+    dropPosition: NativeDropPosition? = null,
+): NativeTreePartState = NativeTreePartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    checked = checked,
+    indeterminate = indeterminate,
+    highlighted = highlighted,
+    pending = pending,
+    isLeaf = isLeaf,
+    checkboxDisabled = checkboxDisabled,
+    dragging = dragging,
+    dropPosition = dropPosition,
+)
+
+internal fun dispatchNativeTreeOperation(
+    enabled: Boolean,
+    builtIn: (() -> Unit)? = null,
+    compatibility: (() -> Unit)? = null,
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    kind: NativeInteractionKind,
+    event: NativePointerEvent,
+): Boolean {
+    if (!enabled) return false
+    builtIn?.invoke()
+    compatibility?.invoke()
+    dispatchNativeInteraction(part, root, kind, event)
+    return true
+}
+
+private val NativeTreeRootPartScope = NativeTreePartScope(NativeTreePart.Root)
+
+private fun nativeTreeScope(
+    part: NativeTreePart,
+    node: NativeTreeNodeRecord,
+): NativeTreePartScope = NativeTreePartScope(
+    part = part,
+    nodeKey = node.key,
+    level = node.level,
+)
+
+private class NativeTreeCustomizationRuntime {
+    val tracker = NativePartInteractionTracker(NativeTreeRootPartScope)
+    val focusedScopes = mutableStateMapOf<NativeTreePartScope, Unit>()
+    private val mountedScopes = linkedSetOf<NativeTreePartScope>()
+    private val clickableScopes = linkedSetOf<NativeTreePartScope>()
+
+    fun mount(scope: NativeTreePartScope) {
+        mountedScopes += scope
+    }
+
+    fun unmount(scope: NativeTreePartScope) {
+        mountedScopes -= scope
+        clickableScopes -= scope
+        focusedScopes.remove(scope)
+        tracker.retainParts(mountedScopes)
+    }
+
+    fun setClickable(scope: NativeTreePartScope, clickable: Boolean) {
+        if (clickable) clickableScopes += scope else clickableScopes -= scope
+    }
+
+    fun setFocused(scope: NativeTreePartScope, focused: Boolean) {
+        if (focused) focusedScopes[scope] = Unit else focusedScopes.remove(scope)
+    }
+
+    fun ownerScope(scope: NativeTreePartScope): NativeTreePartScope = when (scope.part) {
+        NativeTreePart.Prefix,
+        NativeTreePart.Label,
+        NativeTreePart.Suffix -> scope.copy(part = NativeTreePart.Node)
+        else -> scope
+    }
+
+    fun isHandledByClickable(scope: NativeTreePartScope): Boolean {
+        return scope in clickableScopes || ownerScope(scope) in clickableScopes
+    }
+}
+
+private class NativeTreeGestureState {
+    var pressedScope by mutableStateOf<NativeTreePartScope?>(null)
+    var pendingPrimaryScope by mutableStateOf<NativeTreePartScope?>(null)
+    var pendingPressPosition by mutableStateOf<Offset?>(null)
+    var primaryGestureActive by mutableStateOf(false)
+    var longPressJob by mutableStateOf<Job?>(null)
+    var longPressFired by mutableStateOf(false)
+}
+
+private class NativeTreeCustomizationContext(
+    val style: NativeTreeStyle,
+    val interactions: NativeTreeInteractions,
+    val runtime: NativeTreeCustomizationRuntime,
+    val enabled: Boolean,
+    val pressedScope: NativeTreePartScope?,
+    val onActivate: (NativeTreePartScope, () -> Unit, (() -> Unit)?, (() -> Unit)?) -> Unit,
+    val onDoubleActivate: (NativeTreePartScope, (() -> Unit)?) -> Unit,
+    val onFocusChange: (NativeTreePartScope, Boolean) -> Unit,
+) {
+    fun isFocused(scope: NativeTreePartScope): Boolean = scope in runtime.focusedScopes
+}
+
+@Composable
+private fun nativeTreePartTargetModifier(
+    modifier: Modifier,
+    runtime: NativeTreeCustomizationRuntime,
+    scope: NativeTreePartScope,
+    enabled: Boolean,
+    hovered: Boolean,
+    interactions: NativeTreeInteractions,
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    if (!enabled) return modifier
+    val currentHovered by rememberUpdatedState(hovered)
+    val currentInteractions by rememberUpdatedState(interactions)
+    DisposableEffect(runtime, scope) {
+        runtime.mount(scope)
+        onDispose {
+            if (currentHovered) currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+            runtime.unmount(scope)
+        }
+    }
+    return Modifier
+        .onGloballyPositioned { runtime.tracker.updatePartBounds(scope, it) }
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            onHoverChange(true)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(true)
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            onHoverChange(false)
+            currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
+        }
+        .then(modifier)
+}
+
+@Composable
+private fun nativeTreeCustomizedModifier(
+    modifier: Modifier,
+    customization: NativeTreeCustomizationContext,
+    scope: NativeTreePartScope,
+    disabled: Boolean,
+    loading: Boolean = false,
+    hovered: Boolean,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    checked: Boolean = false,
+    indeterminate: Boolean = false,
+    highlighted: Boolean = false,
+    pending: Boolean = false,
+    isLeaf: Boolean = false,
+    checkboxDisabled: Boolean = false,
+    dragging: Boolean = false,
+    dropPosition: NativeDropPosition? = null,
+    pressed: Boolean = customization.pressedScope == scope,
+    focused: Boolean = customization.isFocused(scope),
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    val state = nativeTreePartState(
+        scope = scope,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+        checked = checked,
+        indeterminate = indeterminate,
+        highlighted = highlighted,
+        pending = pending,
+        isLeaf = isLeaf,
+        checkboxDisabled = checkboxDisabled,
+        dragging = dragging,
+        dropPosition = dropPosition,
+    )
+    val styleModifier = customization.style.resolve(scope.part)?.resolve(state) ?: Modifier
+    return nativeTreePartTargetModifier(
+        modifier = modifier.then(styleModifier),
+        runtime = customization.runtime,
+        scope = scope,
+        enabled = customization.enabled &&
+            (customization.style.resolve(scope.part) != null || customization.interactions.resolve(scope) != null),
+        hovered = hovered,
+        interactions = customization.interactions,
+        onHoverChange = onHoverChange,
+    )
+}
 
 /**
  * @author ltty
@@ -498,6 +822,8 @@ private fun NativeTreeRow(
     spinProps: NativeTreeSpinProps,
     nodeProps: NativeTreeNodeProps?,
     dropTargetPosition: NativeDropPosition?,
+    treeFocused: Boolean,
+    customization: NativeTreeCustomizationContext,
     onToggleExpand: () -> Unit,
     onToggleCheck: () -> Unit,
     onNodeAction: () -> Unit,
@@ -510,7 +836,22 @@ private fun NativeTreeRow(
 ) {
     val tokens = NativeThemeDefaults.semantic.tree
     val interactionSource = remember { MutableInteractionSource() }
-    val hovered by interactionSource.collectIsHoveredAsState()
+    val interactionHovered by interactionSource.collectIsHoveredAsState()
+    val nodeScope = remember(node.key, node.level) { nativeTreeScope(NativeTreePart.Node, node) }
+    val switcherScope = remember(node.key, node.level) { nativeTreeScope(NativeTreePart.Switcher, node) }
+    val checkboxScope = remember(node.key, node.level) { nativeTreeScope(NativeTreePart.Checkbox, node) }
+    val prefixScope = remember(node.key, node.level) { nativeTreeScope(NativeTreePart.Prefix, node) }
+    val labelScope = remember(node.key, node.level) { nativeTreeScope(NativeTreePart.Label, node) }
+    val suffixScope = remember(node.key, node.level) { nativeTreeScope(NativeTreePart.Suffix, node) }
+    val dropIndicatorScope = remember(node.key, node.level) { nativeTreeScope(NativeTreePart.DropIndicator, node) }
+    var nodeHovered by remember(node.key) { mutableStateOf(false) }
+    var switcherHovered by remember(node.key) { mutableStateOf(false) }
+    var checkboxHovered by remember(node.key) { mutableStateOf(false) }
+    var prefixHovered by remember(node.key) { mutableStateOf(false) }
+    var labelHovered by remember(node.key) { mutableStateOf(false) }
+    var suffixHovered by remember(node.key) { mutableStateOf(false) }
+    var dropIndicatorHovered by remember(node.key) { mutableStateOf(false) }
+    val hovered = interactionHovered || nodeHovered
     var rowBoundsInRoot by remember(node.key) { mutableStateOf<Rect?>(null) }
     val renderState = NativeTreeRenderState(
         option = node.option,
@@ -518,6 +859,8 @@ private fun NativeTreeRow(
         selected = selected,
     )
     val clickable = !disabled && !node.disabled
+    val checkboxInteractive = checkable && !disabled && !node.disabled && !node.checkboxDisabled
+    val dragging = dragSession.draggingItem?.key == node.key
     val contentColor = if (disabled || node.disabled) tokens.textDisabled else tokens.text
     val rowBackground = when {
         selected -> tokens.nodeActive
@@ -538,17 +881,41 @@ private fun NativeTreeRow(
         animationSpec = tween(motion.durationFast, easing = NativeTreeEasing),
         label = "nativeTreeSwitcherRotation",
     )
+    DisposableEffect(
+        customization.runtime,
+        nodeScope,
+        switcherScope,
+        checkboxScope,
+        customization.enabled,
+        clickable,
+        checkboxInteractive,
+        node.isLeaf,
+    ) {
+        customization.runtime.setClickable(nodeScope, customization.enabled && clickable)
+        customization.runtime.setClickable(
+            switcherScope,
+            customization.enabled && !node.isLeaf && clickable,
+        )
+        customization.runtime.setClickable(
+            checkboxScope,
+            customization.enabled && checkboxInteractive,
+        )
+        onDispose {
+            customization.runtime.setClickable(nodeScope, false)
+            customization.runtime.setClickable(switcherScope, false)
+            customization.runtime.setClickable(checkboxScope, false)
+        }
+    }
     val rowClickModifier = if (blockLine) {
         nativeTreeClickModifier(
             clickable = clickable,
             interactionSource = interactionSource,
-            hasDoubleClick = nodeProps?.onDoubleClick != null,
+            hasDoubleClick = !customization.enabled && nodeProps?.onDoubleClick != null,
             onClick = {
-                onNodeAction()
-                nodeProps?.onClick?.invoke()
+                customization.onActivate(nodeScope, onNodeAction, nodeProps?.onClick, nodeProps?.onDoubleClick)
             },
-            onDoubleClick = { nodeProps?.onDoubleClick?.invoke() },
-            onSecondaryClick = { position ->
+            onDoubleClick = { customization.onDoubleActivate(nodeScope, nodeProps?.onDoubleClick) },
+            onSecondaryClick = if (customization.enabled) null else { position ->
                 val absolute = rowBoundsInRoot?.let { bounds ->
                     Offset(bounds.left + position.x, bounds.top + position.y)
                 } ?: position
@@ -557,6 +924,27 @@ private fun NativeTreeRow(
         )
     } else Modifier
 
+    val nodeCustomizationModifier = nativeTreeCustomizedModifier(
+        modifier = Modifier,
+        customization = customization,
+        scope = nodeScope,
+        disabled = disabled || node.disabled,
+        loading = loading,
+        hovered = nodeHovered,
+        selected = selected,
+        expanded = expanded,
+        checked = checked,
+        indeterminate = indeterminate,
+        highlighted = highlight,
+        pending = pending,
+        isLeaf = node.isLeaf,
+        checkboxDisabled = node.checkboxDisabled,
+        dragging = dragging,
+        dropPosition = dropTargetPosition,
+        focused = treeFocused && pending,
+        onHoverChange = { nodeHovered = it },
+    )
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -564,6 +952,7 @@ private fun NativeTreeRow(
             .clip(RoundedCornerShape(spec.borderRadius))
             .background(if (blockLine) rowBackground else Color.Transparent)
             .then(nodeProps?.modifier ?: Modifier)
+            .then(if (blockLine) nodeCustomizationModifier else Modifier)
             .then(rowClickModifier)
             .onGloballyPositioned { coordinates ->
                 val bounds = coordinates.boundsInRoot()
@@ -574,6 +963,7 @@ private fun NativeTreeRow(
                 if (!draggable || disabled || node.disabled) return@pointerInput
                 detectDragGestures(
                     onDragStart = { localOffset ->
+                        customization.runtime.tracker.cancelPending()
                         val absoluteOffset = rowBoundsInRoot?.let { bounds ->
                             Offset(bounds.left + localOffset.x, bounds.top + localOffset.y)
                         } ?: localOffset
@@ -648,16 +1038,39 @@ private fun NativeTreeRow(
                 }
                 if (!node.isLeaf) {
                     Box(
-                        modifier = Modifier
-                            .width(spec.indent)
-                            .height(spec.nodeContentHeight)
+                        modifier = nativeTreeCustomizedModifier(
+                            modifier = Modifier
+                                .width(spec.indent)
+                                .height(spec.nodeContentHeight)
+                                .onFocusChanged {
+                                    customization.onFocusChange(switcherScope, it.isFocused)
+                                }
                             .pointerHoverIcon(nativeClickablePointerIcon(!disabled && !node.disabled))
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                enabled = !disabled && !node.disabled,
-                                onClick = onToggleExpand,
+                                enabled = !disabled && !node.disabled && !loading,
+                                onClick = {
+                                    customization.onActivate(switcherScope, onToggleExpand, null, null)
+                                },
                             ),
+                            customization = customization,
+                            scope = switcherScope,
+                            disabled = disabled || node.disabled,
+                            loading = loading,
+                            hovered = switcherHovered,
+                            selected = selected,
+                            expanded = expanded,
+                            checked = checked,
+                            indeterminate = indeterminate,
+                            highlighted = highlight,
+                            pending = pending,
+                            isLeaf = false,
+                            checkboxDisabled = node.checkboxDisabled,
+                            dragging = dragging,
+                            dropPosition = dropTargetPosition,
+                            onHoverChange = { switcherHovered = it },
+                        ),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (loading) {
@@ -686,7 +1099,28 @@ private fun NativeTreeRow(
             }
 
             if (checkable && checkboxPlacement == NativeTreeCheckboxPlacement.Left) {
-                NativeTreeCheckboxHost(checked, indeterminate, disabled || node.disabled || node.checkboxDisabled, spec, onToggleCheck)
+                NativeTreeCheckboxHost(
+                    checked = checked,
+                    indeterminate = indeterminate,
+                    disabled = disabled || node.disabled || node.checkboxDisabled,
+                    spec = spec,
+                    customization = customization,
+                    scope = checkboxScope,
+                    hovered = checkboxHovered,
+                    selected = selected,
+                    expanded = expanded,
+                    loading = loading,
+                    highlighted = highlight,
+                    pending = pending,
+                    isLeaf = node.isLeaf,
+                    checkboxDisabled = node.checkboxDisabled,
+                    dragging = dragging,
+                    dropPosition = dropTargetPosition,
+                    onHoverChange = { checkboxHovered = it },
+                    onToggleCheck = {
+                        customization.onActivate(checkboxScope, onToggleCheck, null, null)
+                    },
+                )
             }
 
             Row(
@@ -695,18 +1129,18 @@ private fun NativeTreeRow(
                     .defaultMinSize(minHeight = spec.nodeContentHeight)
                     .clip(RoundedCornerShape(spec.borderRadius))
                     .background(contentBackground)
+                    .then(if (!blockLine) nodeCustomizationModifier else Modifier)
                     .then(
                         if (!blockLine) {
                             nativeTreeClickModifier(
                                 clickable = clickable,
                                 interactionSource = interactionSource,
-                                hasDoubleClick = nodeProps?.onDoubleClick != null,
+                                hasDoubleClick = !customization.enabled && nodeProps?.onDoubleClick != null,
                                 onClick = {
-                                    onNodeAction()
-                                    nodeProps?.onClick?.invoke()
+                                    customization.onActivate(nodeScope, onNodeAction, nodeProps?.onClick, nodeProps?.onDoubleClick)
                                 },
-                                onDoubleClick = { nodeProps?.onDoubleClick?.invoke() },
-                                onSecondaryClick = { position ->
+                                onDoubleClick = { customization.onDoubleActivate(nodeScope, nodeProps?.onDoubleClick) },
+                                onSecondaryClick = if (customization.enabled) null else { position ->
                                     val absolute = rowBoundsInRoot?.let { bounds ->
                                         Offset(bounds.left + position.x, bounds.top + position.y)
                                     } ?: position
@@ -723,10 +1157,35 @@ private fun NativeTreeRow(
             ) {
                 val prefix = renderPrefix ?: node.option.prefix?.let { content -> { _: NativeTreeRenderState -> content() } }
                 val suffix = renderSuffix ?: node.option.suffix?.let { content -> { _: NativeTreeRenderState -> content() } }
-                if (prefix != null) prefix(renderState)
+                if (prefix != null) {
+                    Box(
+                        modifier = nativeTreeCustomizedModifier(
+                            modifier = Modifier,
+                            customization = customization,
+                            scope = prefixScope,
+                            disabled = disabled || node.disabled,
+                            loading = loading,
+                            hovered = prefixHovered,
+                            selected = selected,
+                            expanded = expanded,
+                            checked = checked,
+                            indeterminate = indeterminate,
+                            highlighted = highlight,
+                            pending = pending,
+                            isLeaf = node.isLeaf,
+                            checkboxDisabled = node.checkboxDisabled,
+                            dragging = dragging,
+                            dropPosition = dropTargetPosition,
+                            onHoverChange = { prefixHovered = it },
+                        ),
+                    ) {
+                        prefix(renderState)
+                    }
+                }
                 Box(
-                    modifier = Modifier
-                        .then(if (blockNode || blockLine || ellipsis) Modifier.weight(1f) else Modifier)
+                    modifier = nativeTreeCustomizedModifier(
+                        modifier = Modifier
+                            .then(if (blockNode || blockLine || ellipsis) Modifier.weight(1f) else Modifier)
                         .then(
                             if (highlight) {
                                 Modifier.drawBehind {
@@ -743,6 +1202,23 @@ private fun NativeTreeRow(
                                 Modifier
                             }
                         ),
+                        customization = customization,
+                        scope = labelScope,
+                        disabled = disabled || node.disabled,
+                        loading = loading,
+                        hovered = labelHovered,
+                        selected = selected,
+                        expanded = expanded,
+                        checked = checked,
+                        indeterminate = indeterminate,
+                        highlighted = highlight,
+                        pending = pending,
+                        isLeaf = node.isLeaf,
+                        checkboxDisabled = node.checkboxDisabled,
+                        dragging = dragging,
+                        dropPosition = dropTargetPosition,
+                        onHoverChange = { labelHovered = it },
+                    ),
                 ) {
                     if (renderLabel != null) {
                         renderLabel(renderState)
@@ -760,16 +1236,92 @@ private fun NativeTreeRow(
                 }
                 if (suffix != null) {
                     Spacer(modifier = Modifier.width(8.dp))
-                    suffix(renderState)
+                    Box(
+                        modifier = nativeTreeCustomizedModifier(
+                            modifier = Modifier,
+                            customization = customization,
+                            scope = suffixScope,
+                            disabled = disabled || node.disabled,
+                            loading = loading,
+                            hovered = suffixHovered,
+                            selected = selected,
+                            expanded = expanded,
+                            checked = checked,
+                            indeterminate = indeterminate,
+                            highlighted = highlight,
+                            pending = pending,
+                            isLeaf = node.isLeaf,
+                            checkboxDisabled = node.checkboxDisabled,
+                            dragging = dragging,
+                            dropPosition = dropTargetPosition,
+                            onHoverChange = { suffixHovered = it },
+                        ),
+                    ) {
+                        suffix(renderState)
+                    }
                 }
             }
 
             if (checkable && checkboxPlacement == NativeTreeCheckboxPlacement.Right) {
-                NativeTreeCheckboxHost(checked, indeterminate, disabled || node.disabled || node.checkboxDisabled, spec, onToggleCheck)
+                NativeTreeCheckboxHost(
+                    checked = checked,
+                    indeterminate = indeterminate,
+                    disabled = disabled || node.disabled || node.checkboxDisabled,
+                    spec = spec,
+                    customization = customization,
+                    scope = checkboxScope,
+                    hovered = checkboxHovered,
+                    selected = selected,
+                    expanded = expanded,
+                    loading = loading,
+                    highlighted = highlight,
+                    pending = pending,
+                    isLeaf = node.isLeaf,
+                    checkboxDisabled = node.checkboxDisabled,
+                    dragging = dragging,
+                    dropPosition = dropTargetPosition,
+                    onHoverChange = { checkboxHovered = it },
+                    onToggleCheck = {
+                        customization.onActivate(checkboxScope, onToggleCheck, null, null)
+                    },
+                )
             }
         }
         dropTargetPosition?.let {
-            NativeTreeDropMark(position = it, color = tokens.dropMark)
+            val dropIndicatorModifier = when (it) {
+                NativeDropPosition.Inside -> Modifier.matchParentSize()
+                NativeDropPosition.Before -> Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .align(Alignment.TopStart)
+                NativeDropPosition.After -> Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .align(Alignment.BottomStart)
+            }
+            NativeTreeDropMark(
+                position = it,
+                color = tokens.dropMark,
+                modifier = nativeTreeCustomizedModifier(
+                    modifier = dropIndicatorModifier,
+                    customization = customization,
+                    scope = dropIndicatorScope,
+                    disabled = disabled || node.disabled,
+                    loading = loading,
+                    hovered = dropIndicatorHovered,
+                    selected = selected,
+                    expanded = expanded,
+                    checked = checked,
+                    indeterminate = indeterminate,
+                    highlighted = highlight,
+                    pending = pending,
+                    isLeaf = node.isLeaf,
+                    checkboxDisabled = node.checkboxDisabled,
+                    dragging = dragging,
+                    dropPosition = it,
+                    onHoverChange = { dropIndicatorHovered = it },
+                ),
+            )
         }
     }
 }
@@ -782,7 +1334,7 @@ private fun nativeTreeClickModifier(
     hasDoubleClick: Boolean,
     onClick: () -> Unit,
     onDoubleClick: () -> Unit,
-    onSecondaryClick: (Offset) -> Unit,
+    onSecondaryClick: ((Offset) -> Unit)?,
 ): Modifier {
     val clickModifier = if (hasDoubleClick) {
         Modifier.combinedClickable(
@@ -803,11 +1355,17 @@ private fun nativeTreeClickModifier(
     return Modifier
         .pointerHoverIcon(nativeClickablePointerIcon(clickable))
         .then(clickModifier)
-        .nativeOnPointerEvent(PointerEventType.Press) { event ->
-            if (event.buttons.isSecondaryPressed) {
-                onSecondaryClick(event.changes.first().position)
-            }
-        }
+        .then(
+            if (onSecondaryClick != null) {
+                Modifier.nativeOnPointerEvent(PointerEventType.Press) { event ->
+                    if (event.buttons.isSecondaryPressed) {
+                        onSecondaryClick(event.changes.first().position)
+                    }
+                }
+            } else {
+                Modifier
+            },
+        )
 }
 
 @Composable
@@ -884,12 +1442,46 @@ private fun NativeTreeCheckboxHost(
     indeterminate: Boolean,
     disabled: Boolean,
     spec: NativeTreeSpec,
+    customization: NativeTreeCustomizationContext,
+    scope: NativeTreePartScope,
+    hovered: Boolean,
+    selected: Boolean,
+    expanded: Boolean,
+    loading: Boolean,
+    highlighted: Boolean,
+    pending: Boolean,
+    isLeaf: Boolean,
+    checkboxDisabled: Boolean,
+    dragging: Boolean,
+    dropPosition: NativeDropPosition?,
+    onHoverChange: (Boolean) -> Unit,
     onToggleCheck: () -> Unit,
 ) {
     Box(
-        modifier = Modifier
-            .width(spec.indent)
-            .height(spec.nodeContentHeight),
+        modifier = nativeTreeCustomizedModifier(
+            modifier = Modifier
+                .width(spec.indent)
+                .height(spec.nodeContentHeight)
+                .onFocusChanged {
+                    customization.onFocusChange(scope, it.isFocused)
+                },
+            customization = customization,
+            scope = scope,
+            disabled = disabled,
+            loading = loading,
+            hovered = hovered,
+            selected = selected,
+            expanded = expanded,
+            checked = checked,
+            indeterminate = indeterminate,
+            highlighted = highlighted,
+            pending = pending,
+            isLeaf = isLeaf,
+            checkboxDisabled = checkboxDisabled,
+            dragging = dragging,
+            dropPosition = dropPosition,
+            onHoverChange = onHoverChange,
+        ),
         contentAlignment = Alignment.Center,
     ) {
         NativeCheckbox(
@@ -905,12 +1497,13 @@ private fun NativeTreeCheckboxHost(
 private fun BoxScope.NativeTreeDropMark(
     position: NativeDropPosition,
     color: Color,
+    modifier: Modifier = Modifier.matchParentSize(),
 ) {
-    Canvas(modifier = Modifier.matchParentSize()) {
+    Canvas(modifier = modifier) {
         when (position) {
             NativeDropPosition.Inside -> drawRoundRect(color = color, style = Stroke(width = 2.dp.toPx()))
-            NativeDropPosition.Before -> drawLine(color, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx())
-            NativeDropPosition.After -> drawLine(color, Offset(0f, size.height), Offset(size.width, size.height), 2.dp.toPx())
+            NativeDropPosition.Before,
+            NativeDropPosition.After -> drawRect(color)
         }
     }
 }
@@ -1340,6 +1933,8 @@ fun NativeTree(
     onDrop: ((NativeTreeDropEvent) -> Unit)? = null,
     watchProps: Set<NativeTreeWatchProp> = emptySet(),
     empty: (@Composable () -> Unit)? = null,
+    style: NativeTreeStyle = NativeTreeStyle(),
+    interactions: NativeTreeInteractions = NativeTreeInteractions(),
 ) {
     val spec = NativeTreeSpec(indent = indent)
     val resolved = remember(data) { buildNativeTreeResolved(data) }
@@ -1349,6 +1944,16 @@ fun NativeTree(
     val dragSession = remember { NativeDragSession<NativeTreeNodeRecord>() }
     val rowBounds = remember { mutableStateMapOf<Any, Rect>() }
     val loadingKeys = remember { mutableStateMapOf<Any, Boolean>() }
+    val hasCustomization = style != NativeTreeStyle() || interactions != NativeTreeInteractions()
+    val customizationRuntime = remember { NativeTreeCustomizationRuntime() }
+    val gestureState = remember { NativeTreeGestureState() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    val currentNodeProps by rememberUpdatedState(nodeProps)
+    val currentResolved by rememberUpdatedState(resolved)
+    var rootHovered by remember { mutableStateOf(false) }
+    var rootFocused by remember { mutableStateOf(false) }
 
     val allExpandedKeys = remember(resolved.roots) {
         buildSet {
@@ -1593,6 +2198,148 @@ fun NativeTree(
         }
     }
 
+    fun scopeDisabled(scope: NativeTreePartScope): Boolean {
+        if (disabled) return true
+        val node = scope.nodeKey?.let { currentResolved.nodesByKey[it] } ?: return false
+        return when (scope.part) {
+            NativeTreePart.Checkbox -> node.disabled || node.checkboxDisabled
+            NativeTreePart.Switcher -> node.disabled || loadingKeys[node.key] == true
+            NativeTreePart.Root,
+            NativeTreePart.Empty -> false
+            else -> node.disabled
+        }
+    }
+
+    fun nodeCompatibilitySecondary(scope: NativeTreePartScope, position: Offset) {
+        val node = scope.nodeKey?.let { currentResolved.nodesByKey[it] } ?: return
+        val callback = currentNodeProps?.invoke(node.option)?.onSecondaryClick ?: return
+        callback(position)
+    }
+
+    fun dispatchPartInteraction(
+        snapshot: NativePartPointerSnapshot<NativeTreePartScope>,
+        kind: NativeInteractionKind,
+        builtIn: (() -> Unit)? = null,
+        compatibility: (() -> Unit)? = null,
+    ): NativePointerEvent {
+        val event = snapshot.toEvent()
+        val resolvedCompatibility = when {
+            compatibility != null -> compatibility
+            kind == NativeInteractionKind.ContextClick && snapshot.part.nodeKey != null -> {
+                { nodeCompatibilitySecondary(snapshot.part, snapshot.position) }
+            }
+            else -> null
+        }
+        dispatchNativeTreeOperation(
+            enabled = !scopeDisabled(snapshot.part),
+            builtIn = builtIn,
+            compatibility = resolvedCompatibility,
+            part = currentInteractions.resolve(snapshot.part),
+            root = currentInteractions.root,
+            kind = kind,
+            event = event,
+        )
+        return event
+    }
+
+    fun cancelPendingGesture(resetLongPress: Boolean) {
+        gestureState.longPressJob?.cancel()
+        gestureState.longPressJob = null
+        customizationRuntime.tracker.cancelPending()
+        gestureState.pressedScope = null
+        gestureState.pendingPrimaryScope = null
+        gestureState.pendingPressPosition = null
+        gestureState.primaryGestureActive = false
+        if (resetLongPress) gestureState.longPressFired = false
+    }
+
+    fun performPrimaryClick(
+        ownerScope: NativeTreePartScope,
+        builtIn: () -> Unit,
+        compatibility: (() -> Unit)?,
+        doubleCompatibility: (() -> Unit)?,
+    ) {
+        if (!hasCustomization) {
+            builtIn()
+            compatibility?.invoke()
+            return
+        }
+        val captured = customizationRuntime.tracker.takePrimaryOrKeyboard()
+        val snapshot = if (
+            captured.button == NativePointerButton.Keyboard &&
+            captured.part == NativeTreeRootPartScope
+        ) {
+            captured.copy(part = ownerScope)
+        } else {
+            captured
+        }
+        gestureState.pendingPrimaryScope = null
+        gestureState.pendingPressPosition = null
+        gestureState.primaryGestureActive = false
+        gestureState.pressedScope = null
+        if (gestureState.longPressFired) {
+            gestureState.longPressFired = false
+            return
+        }
+        dispatchPartInteraction(
+            snapshot = snapshot,
+            kind = NativeInteractionKind.Click,
+            builtIn = builtIn,
+            compatibility = compatibility,
+        )
+        if (!scopeDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
+            dispatchPartInteraction(
+                snapshot = snapshot,
+                kind = NativeInteractionKind.DoubleClick,
+                compatibility = doubleCompatibility,
+            )
+        }
+    }
+
+    fun performDoubleClick(
+        ownerScope: NativeTreePartScope,
+        compatibility: (() -> Unit)?,
+    ) {
+        if (!hasCustomization) {
+            compatibility?.invoke()
+            return
+        }
+        val captured = customizationRuntime.tracker.takePrimaryOrKeyboard()
+        val snapshot = if (
+            captured.button == NativePointerButton.Keyboard &&
+            captured.part == NativeTreeRootPartScope
+        ) {
+            captured.copy(part = ownerScope)
+        } else {
+            captured
+        }
+        dispatchPartInteraction(
+            snapshot = snapshot,
+            kind = NativeInteractionKind.DoubleClick,
+            compatibility = compatibility,
+        )
+    }
+
+    fun updateFocusedScope(scope: NativeTreePartScope, focused: Boolean) {
+        if (!hasCustomization) return
+        val changed = (scope in customizationRuntime.focusedScopes) != focused
+        if (!changed) return
+        customizationRuntime.setFocused(scope, focused)
+        currentInteractions.resolve(scope)?.onFocusChange?.invoke(focused)
+    }
+
+    LaunchedEffect(hasCustomization, disabled, data, interactions) {
+        cancelPendingGesture(resetLongPress = true)
+        if (!hasCustomization) {
+            rootHovered = false
+            customizationRuntime.focusedScopes.clear()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { cancelPendingGesture(resetLongPress = true) }
+    }
+
     fun emitDragHover(nextKey: Any?) {
         if (dragHoverKey == nextKey) return
         dragHoverKey?.let { key ->
@@ -1650,6 +2397,158 @@ fun NativeTree(
         onDragOver?.invoke(hovered.node.option)
     }
 
+    val rootGestureModifier = if (hasCustomization) {
+        Modifier
+            .onGloballyPositioned(customizationRuntime.tracker::updateRootCoordinates)
+            .nativeOnPointerEvent(PointerEventType.Press, pass = PointerEventPass.Initial) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || change.isConsumed || dragSession.active) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                cancelPendingGesture(resetLongPress = true)
+                val snapshot = customizationRuntime.tracker.snapshot(pointerEvent)
+                if (scopeDisabled(snapshot.part)) return@nativeOnPointerEvent
+                when (snapshot.button) {
+                    NativePointerButton.Secondary -> {
+                        customizationRuntime.tracker.rememberContext(snapshot)
+                        gestureState.pressedScope = snapshot.part
+                        gestureState.pendingPressPosition = snapshot.position
+                    }
+                    NativePointerButton.Primary,
+                    NativePointerButton.Touch -> {
+                        customizationRuntime.tracker.rememberPrimary(snapshot)
+                        gestureState.pressedScope = snapshot.part
+                        gestureState.pendingPrimaryScope = snapshot.part
+                        gestureState.pendingPressPosition = snapshot.position
+                        gestureState.primaryGestureActive = true
+                        gestureState.longPressFired = false
+                        if (
+                            currentInteractions.resolve(snapshot.part)?.onLongPress != null ||
+                            currentInteractions.root?.onLongPress != null
+                        ) {
+                            gestureState.longPressJob = customizationScope.launch {
+                                delay(500L)
+                                if (
+                                    gestureState.primaryGestureActive &&
+                                    !dragSession.active &&
+                                    !scopeDisabled(snapshot.part)
+                                ) {
+                                    gestureState.longPressFired = true
+                                    dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                                }
+                            }
+                        }
+                    }
+                    else -> cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Move, pass = PointerEventPass.Final) { pointerEvent ->
+                val origin = gestureState.pendingPressPosition ?: return@nativeOnPointerEvent
+                val change = pointerEvent.changes.firstOrNull()
+                val currentScope = gestureState.pendingPrimaryScope ?: gestureState.pressedScope
+                if (
+                    dragSession.active ||
+                    currentScope?.let(::scopeDisabled) == true ||
+                    shouldCancelNativePointerGesture(
+                        pressPosition = origin,
+                        currentPosition = change?.position,
+                        consumed = change?.isConsumed ?: true,
+                        touchSlop = touchSlop,
+                    )
+                ) {
+                    cancelPendingGesture(resetLongPress = true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { pointerEvent ->
+                val change = pointerEvent.changes.firstOrNull()
+                if (change == null || dragSession.active) {
+                    cancelPendingGesture(resetLongPress = true)
+                    return@nativeOnPointerEvent
+                }
+                if (change.isConsumed) {
+                    val pendingScope = gestureState.pendingPrimaryScope
+                    if (pendingScope == null || !customizationRuntime.isHandledByClickable(pendingScope)) {
+                        cancelPendingGesture(resetLongPress = true)
+                    }
+                    return@nativeOnPointerEvent
+                }
+                gestureState.longPressJob?.cancel()
+                gestureState.longPressJob = null
+                val contextSnapshot = customizationRuntime.tracker.takeContext()
+                if (contextSnapshot != null) {
+                    val event = dispatchPartInteraction(contextSnapshot, NativeInteractionKind.ContextClick)
+                    val suppressDefault = event.isConsumed ||
+                        currentInteractions.resolve(contextSnapshot.part).suppressesDefaultContextMenu() ||
+                        currentInteractions.root.suppressesDefaultContextMenu()
+                    if (suppressDefault) pointerEvent.changes.forEach { it.consume() }
+                    customizationRuntime.tracker.cancelPrimary()
+                    gestureState.pendingPrimaryScope = null
+                    gestureState.longPressFired = false
+                } else {
+                    val primaryScope = gestureState.pendingPrimaryScope
+                    if (
+                        primaryScope != null &&
+                        !customizationRuntime.isHandledByClickable(primaryScope)
+                    ) {
+                        val snapshot = customizationRuntime.tracker.takePrimaryOrKeyboard()
+                        if (!gestureState.longPressFired) {
+                            dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
+                            if (!scopeDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
+                                dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
+                            }
+                        }
+                        gestureState.pendingPrimaryScope = null
+                        gestureState.longPressFired = false
+                    }
+                }
+                gestureState.pressedScope = null
+                gestureState.pendingPressPosition = null
+                gestureState.primaryGestureActive = false
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                cancelPendingGesture(resetLongPress = true)
+            }
+    } else {
+        Modifier
+    }
+
+    val rootState = nativeTreePartState(
+        scope = NativeTreeRootPartScope,
+        disabled = disabled,
+        hovered = rootHovered,
+        pressed = gestureState.pressedScope != null,
+        focused = rootFocused,
+        selected = mergedSelectedKeys.isNotEmpty(),
+        expanded = mergedExpandedKeys.isNotEmpty(),
+        checked = mergedCheckedKeys.isNotEmpty(),
+        indeterminate = mergedIndeterminateKeys.isNotEmpty(),
+        highlighted = matchInfo.matchedKeys.isNotEmpty(),
+        pending = pendingKey != null,
+        dragging = dragSession.active,
+        dropPosition = dropTargetPosition,
+    )
+    val rootStyleModifier = style.root?.resolve(rootState) ?: Modifier
+    val rootTargetModifier = nativeTreePartTargetModifier(
+        modifier = Modifier,
+        runtime = customizationRuntime,
+        scope = NativeTreeRootPartScope,
+        enabled = hasCustomization && (style.root != null || interactions.root != null),
+        hovered = rootHovered,
+        interactions = interactions,
+        onHoverChange = { rootHovered = it },
+    )
+    val customization = NativeTreeCustomizationContext(
+        style = style,
+        interactions = interactions,
+        runtime = customizationRuntime,
+        enabled = hasCustomization,
+        pressedScope = gestureState.pressedScope,
+        onActivate = ::performPrimaryClick,
+        onDoubleActivate = ::performDoubleClick,
+        onFocusChange = ::updateFocusedScope,
+    )
+
     DisposableEffect(controller, visibleIndexByKey, mergedCheckedKeys, mergedIndeterminateKeys) {
         controller?.focusAction = { focusRequester.requestFocus() }
         controller?.blurAction = { focusManager.clearFocus(force = true) }
@@ -1702,6 +2601,8 @@ fun NativeTree(
             spinProps = spinProps,
             nodeProps = nodeProps?.invoke(item.node.option),
             dropTargetPosition = if (dropTargetKey == item.node.key) dropTargetPosition else null,
+            treeFocused = rootFocused,
+            customization = customization,
             onToggleExpand = { scope.launch { ensureLoaded(item.node) } },
             onToggleCheck = { toggleCheck(item.node) },
             onNodeAction = { performNodeAction(item.node) },
@@ -1760,8 +2661,16 @@ fun NativeTree(
 
     BoxWithConstraints(
         modifier = modifier
+            .then(rootGestureModifier)
+            .then(rootTargetModifier)
+            .then(rootStyleModifier)
             .focusRequester(focusRequester)
             .onFocusChanged { state ->
+                val focused = state.hasFocus || state.isFocused
+                if (rootFocused != focused) {
+                    rootFocused = focused
+                    currentInteractions.root?.onFocusChange?.invoke(focused)
+                }
                 if (!state.hasFocus && !state.isFocused) pendingKey = null
             }
             .focusable()
@@ -1860,10 +2769,20 @@ fun NativeTree(
             if (!fullyVisible) lazyListState.animateScrollToItem(index)
         }
         if (visibleNodes.isEmpty()) {
+            val emptyScope = NativeTreePartScope(NativeTreePart.Empty)
+            var emptyHovered by remember { mutableStateOf(false) }
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (boundedHeight) Modifier.fillMaxHeight() else Modifier.padding(vertical = 8.dp)),
+                modifier = nativeTreeCustomizedModifier(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (boundedHeight) Modifier.fillMaxHeight() else Modifier.padding(vertical = 8.dp)),
+                    customization = customization,
+                    scope = emptyScope,
+                    disabled = disabled,
+                    hovered = emptyHovered,
+                    focused = rootFocused,
+                    onHoverChange = { emptyHovered = it },
+                ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (empty != null) {

@@ -329,9 +329,16 @@ fun CardPageAdvanced() {
             DocApiRow("contentScrollable", "Boolean", "false", "是否仅让卡片内容区域可滚动"),
             DocApiRow("contentHeight", "Dp?", "null", "内容滚动区域高度"),
             DocApiRow("cover/header/headerExtra/footer/action", "slot", "null", "卡片各区域内容"),
+            DocApiRow("headerScoped", "NativeCardHeaderScope slot", "null", "带 state 与 modifier 的 header slot；用于保留 header part 样式。", descriptionKey = "demo.customization.api.card.headerScoped"),
+            DocApiRow("style", "NativeCardStyle", "NativeCardStyle()", "为 root、header、content、footer、action 提供状态样式。", descriptionKey = "demo.customization.api.card.style"),
+            DocApiRow("interactions", "NativeCardInteractions", "NativeCardInteractions()", "为公开 part 绑定操作与 hover 事件；focus callback 当前仅 root。", descriptionKey = "demo.customization.api.card.interactions"),
         ),
         eventRows = listOf(
             DocApiRow("onClose", "() -> Unit", "null", "点击卡片关闭图标时的回调"),
+            DocApiRow("part interactions", "NativePointerEvent", "-", "先派发命中 part，再到 root；consume 只阻止这次 NativeUI 内部传播。", descriptionKey = "demo.customization.api.card.events"),
+            DocApiRow("focus", "(Boolean) -> Unit", "null", "onFocusChange 当前只在 root 派发；子 part 不派发 focus，也没有独立 focused=true 状态。", descriptionKey = "demo.customization.api.card.focus"),
+            DocApiRow("disabled / loading", "-", "-", "Card 没有 disabled/loading 状态；内部控件自行管理这些边界。", descriptionKey = "demo.customization.api.card.stateBoundary"),
+            DocApiRow("context action", "platform semantic", "KeepDefault", "Desktop/鼠标 Web 在次键释放时触发；Android/触屏使用独立长按。Compose Web 的 KeepDefault 无法恢复浏览器菜单。", descriptionKey = "demo.customization.api.card.platform"),
         ),
     )
 }
