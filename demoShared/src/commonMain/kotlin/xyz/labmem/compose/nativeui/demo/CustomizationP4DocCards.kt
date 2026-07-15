@@ -404,6 +404,9 @@ internal fun tabsCustomizationCard(): DocDemoCardSpec {
     ) {
         var selectedIndex by remember { mutableIntStateOf(0) }
         var status by remember(locale.localeTag) { mutableStateOf(waiting) }
+        var contextAnchor by remember { mutableStateOf<NativeContextMenuAnchor?>(null) }
+        var contextTabIndex by remember { mutableIntStateOf(-1) }
+        var contextTabLabel by remember { mutableStateOf("") }
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             CustomizationDemoBlock(
                 title = locale.demoMessage("demo.customization.tabs.tokens.title", fallback = "局部 Tabs token"),
@@ -479,7 +482,7 @@ internal fun tabsCustomizationCard(): DocDemoCardSpec {
                 title = locale.demoMessage("demo.customization.tabs.interactions.title", fallback = "tab identity 与 close 事件"),
                 description = locale.demoMessage(
                     "demo.customization.tabs.interactions.description",
-                    fallback = "选择或关闭先执行，再派发 index + label 对应的 part，最后传播到 root。",
+                    fallback = "选择或关闭先执行；右键或长按可直接用窗口锚点打开对应 tab 的菜单。",
                 ),
             ) {
                 NativeTabs(
@@ -501,10 +504,30 @@ internal fun tabsCustomizationCard(): DocDemoCardSpec {
                             contextMenuBehavior = NativeContextMenuBehavior.SuppressDefault,
                         ),
                         tab = NativeTabsPartInteractions { scope ->
-                            NativeInteractions(onClick = {
-                                status = "tab:${scope.index}/${scope.label} selected=$selectedIndex"
-                                it.consume()
-                            })
+                            NativeInteractions(
+                                onClick = {
+                                    status = "tab:${scope.index}/${scope.label} selected=$selectedIndex"
+                                    it.consume()
+                                },
+                                onContextClick = { event ->
+                                    event.contextMenuAnchor?.let { anchor ->
+                                        contextAnchor = anchor
+                                        contextTabIndex = scope.index
+                                        contextTabLabel = scope.label.orEmpty()
+                                        status = "context:${scope.index}/${scope.label}"
+                                    }
+                                    event.consume()
+                                },
+                                onLongPress = { event ->
+                                    event.contextMenuAnchor?.let { anchor ->
+                                        contextAnchor = anchor
+                                        contextTabIndex = scope.index
+                                        contextTabLabel = scope.label.orEmpty()
+                                        status = "long:${scope.index}/${scope.label}"
+                                    }
+                                    event.consume()
+                                },
+                            )
                         },
                         close = NativeTabsPartInteractions { scope ->
                             NativeInteractions(onClick = {
@@ -513,6 +536,25 @@ internal fun tabsCustomizationCard(): DocDemoCardSpec {
                             })
                         },
                     ),
+                )
+                NativeContextMenu(
+                    show = contextAnchor != null,
+                    anchor = contextAnchor,
+                    options = listOf(
+                        NativeDropdownOption(
+                            key = "rename",
+                            label = locale.demoMessage("demo.customization.tabs.menu.rename", fallback = "重命名"),
+                        ),
+                        NativeDropdownOption(
+                            key = "close",
+                            label = locale.demoMessage("demo.customization.tabs.menu.close", fallback = "关闭"),
+                        ),
+                    ),
+                    onShowChange = { if (!it) contextAnchor = null },
+                    onSelect = { key, _ ->
+                        status = "$key:$contextTabIndex/$contextTabLabel"
+                        contextAnchor = null
+                    },
                 )
                 CustomizationEventText(status)
             }
@@ -584,6 +626,9 @@ NativeSwitch(
 """.trimIndent()
 
 private fun tabsCustomizationCode(): String = """
+var contextAnchor by remember { mutableStateOf<NativeContextMenuAnchor?>(null) }
+var contextTab by remember { mutableIntStateOf(-1) }
+
 NativeTabs(
     items = items,
     selectedIndex = selectedIndex,
@@ -595,11 +640,30 @@ NativeTabs(
     ),
     interactions = NativeTabsInteractions(
         tab = NativeTabsPartInteractions { scope ->
-            NativeInteractions(onClick = {
-                println("${'$'}{scope.index}/${'$'}{scope.label}")
-                it.consume()
-            })
+            NativeInteractions(
+                onContextClick = { event ->
+                    contextAnchor = event.contextMenuAnchor
+                    contextTab = scope.index
+                    event.consume()
+                },
+                onLongPress = { event ->
+                    contextAnchor = event.contextMenuAnchor
+                    contextTab = scope.index
+                    event.consume()
+                },
+            )
         },
     ),
+)
+
+NativeContextMenu(
+    show = contextAnchor != null,
+    anchor = contextAnchor,
+    options = tabMenuOptions,
+    onShowChange = { if (!it) contextAnchor = null },
+    onSelect = { key, _ ->
+        handleTabAction(contextTab, key)
+        contextAnchor = null
+    },
 )
 """.trimIndent()

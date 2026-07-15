@@ -344,6 +344,20 @@ fun ColorPickerPageAdvanced(
         title = "NativeColorPicker API",
         rows = listOf(
             DocApiRow("modifier", "Modifier", "Modifier", "外层修饰符。"),
+            DocApiRow(
+                "style",
+                "NativeColorPickerStyle",
+                "NativeColorPickerStyle()",
+                "为 trigger/preview/value、颜色面板各区域、swatch 与 action 提供实例级 part 样式。",
+                descriptionKey = "demo.customization.api.colorPicker.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeColorPickerInteractions",
+                "NativeColorPickerInteractions()",
+                "为固定区域、颜色字符串 swatch 和稳定 action key 绑定语义事件；颜色更新先于事件传播。",
+                descriptionKey = "demo.customization.api.colorPicker.interactions",
+            ),
             colorPickerPropRow(locale, "value", "String?", "null", "value + onValueChange 重载始终受控；null 是空颜色。"),
             colorPickerPropRow(locale, "defaultValue", "String?", "首个 mode 对应的黑色", "只初始化非受控值一次；后续 modes/showAlpha 变化不会重放默认值。"),
             DocApiRow("show / defaultShow", "Boolean", "false", "受控或非受控的面板显示状态。"),

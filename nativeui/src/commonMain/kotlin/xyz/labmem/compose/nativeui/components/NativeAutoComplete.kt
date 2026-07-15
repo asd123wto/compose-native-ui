@@ -17,7 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -37,7 +39,6 @@ import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.max
 import kotlin.ranges.coerceAtLeast
 import kotlin.ranges.coerceAtMost
-import kotlin.ranges.until
 
 private val NativeAutoCompleteEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 private val NativeAutoCompleteEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
@@ -64,6 +65,144 @@ data class NativeAutoCompleteGroupOption(
     val label: String,
     val children: List<NativeAutoCompleteOption>,
 ) : NativeAutoCompleteEntry
+
+/** Stable public anatomy exposed by [NativeAutoComplete]. */
+enum class NativeAutoCompletePart {
+    Input,
+    Menu,
+    Option,
+    Group,
+    Empty,
+}
+
+/** Identifies the keyed AutoComplete node associated with a public part. */
+enum class NativeAutoCompleteNodeType {
+    Input,
+    Menu,
+    Option,
+    Group,
+    Empty,
+}
+
+/** Stable identity supplied to AutoComplete style and interaction resolvers. */
+@Stable
+data class NativeAutoCompletePartScope(
+    val part: NativeAutoCompletePart,
+    val key: String?,
+    val nodeType: NativeAutoCompleteNodeType,
+)
+
+/** Common part state plus AutoComplete pending context. */
+@Stable
+data class NativeAutoCompletePartState(
+    val scope: NativeAutoCompletePartScope,
+    val state: NativePartState,
+    val pending: Boolean = false,
+) {
+    val part: NativeAutoCompletePart get() = scope.part
+    val key: String? get() = scope.key
+    val nodeType: NativeAutoCompleteNodeType get() = scope.nodeType
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one AutoComplete part's visual modifier. */
+@Stable
+fun interface NativeAutoCompletePartStyle {
+    @Composable
+    fun resolve(state: NativeAutoCompletePartState): Modifier
+}
+
+/** Resolves semantic handlers for one keyed AutoComplete part. */
+@Stable
+fun interface NativeAutoCompletePartInteractions {
+    fun resolve(scope: NativeAutoCompletePartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for AutoComplete's public anatomy. */
+@Immutable
+data class NativeAutoCompleteStyle(
+    val input: NativeAutoCompletePartStyle? = null,
+    val menu: NativeAutoCompletePartStyle? = null,
+    val option: NativeAutoCompletePartStyle? = null,
+    val group: NativeAutoCompletePartStyle? = null,
+    val empty: NativeAutoCompletePartStyle? = null,
+)
+
+/** Semantic handlers for fixed and keyed AutoComplete parts. */
+@Immutable
+data class NativeAutoCompleteInteractions(
+    val input: NativeInteractions? = null,
+    val menu: NativeInteractions? = null,
+    val option: NativeAutoCompletePartInteractions? = null,
+    val group: NativeAutoCompletePartInteractions? = null,
+    val empty: NativeInteractions? = null,
+)
+
+internal val NativeAutoCompleteInputPartScope = NativeAutoCompletePartScope(
+    part = NativeAutoCompletePart.Input,
+    key = null,
+    nodeType = NativeAutoCompleteNodeType.Input,
+)
+internal val NativeAutoCompleteMenuPartScope = NativeAutoCompletePartScope(
+    part = NativeAutoCompletePart.Menu,
+    key = null,
+    nodeType = NativeAutoCompleteNodeType.Menu,
+)
+internal val NativeAutoCompleteEmptyPartScope = NativeAutoCompletePartScope(
+    part = NativeAutoCompletePart.Empty,
+    key = null,
+    nodeType = NativeAutoCompleteNodeType.Empty,
+)
+
+internal fun NativeAutoCompleteStyle.resolve(part: NativeAutoCompletePart): NativeAutoCompletePartStyle? = when (part) {
+    NativeAutoCompletePart.Input -> input
+    NativeAutoCompletePart.Menu -> menu
+    NativeAutoCompletePart.Option -> option
+    NativeAutoCompletePart.Group -> group
+    NativeAutoCompletePart.Empty -> empty
+}
+
+internal fun NativeAutoCompleteInteractions.resolve(
+    scope: NativeAutoCompletePartScope,
+): NativeInteractions? = when (scope.part) {
+    NativeAutoCompletePart.Input -> input
+    NativeAutoCompletePart.Menu -> menu
+    NativeAutoCompletePart.Option -> option?.resolve(scope)
+    NativeAutoCompletePart.Group -> group?.resolve(scope)
+    NativeAutoCompletePart.Empty -> empty
+}
+
+internal fun nativeAutoCompletePartState(
+    scope: NativeAutoCompletePartScope,
+    disabled: Boolean,
+    loading: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    pending: Boolean = false,
+): NativeAutoCompletePartState = NativeAutoCompletePartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    pending = pending,
+)
 
 /**
  * @author ltty
@@ -257,6 +396,8 @@ fun NativeAutoComplete(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     input: (@Composable (NativeAutoCompleteInputScope) -> Unit)? = null,
+    style: NativeAutoCompleteStyle = NativeAutoCompleteStyle(),
+    interactions: NativeAutoCompleteInteractions = NativeAutoCompleteInteractions(),
     controller: NativeAutoCompleteController? = null,
 ) {
     val autoCompleteDefaults = NativeThemeDefaults.componentDefaults.autoComplete
@@ -286,6 +427,15 @@ fun NativeAutoComplete(
     val resolvedStatus = formFieldState.status
     val resolvedBordered = bordered ?: autoCompleteDefaults?.bordered ?: true
     val resolvedClearable = clearable ?: autoCompleteDefaults?.clearable ?: false
+    val resolvedLoading = loading == true
+    val hasInputCustomization = style.input != null || interactions.input != null
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    val inputDispatcher = remember { NativePartInteractionDispatcher(NativeAutoCompleteInputPartScope) }
+    inputDispatcher.enabled = hasInputCustomization && !resolvedDisabled
+    inputDispatcher.resolveInteractions = currentInteractions::resolve
+    var inputHovered by remember { mutableStateOf(false) }
 
     val nodes = remember(options) {
         buildList {
@@ -378,6 +528,7 @@ fun NativeAutoComplete(
         canBeActivated = true
         onFocus?.invoke()
         formFieldState.triggerFocus()
+        if (hasInputCustomization) currentInteractions.input?.onFocusChange?.invoke(true)
     }
 
     fun handleBlur() {
@@ -385,9 +536,10 @@ fun NativeAutoComplete(
         canBeActivated = false
         onBlur?.invoke()
         formFieldState.triggerBlur()
+        if (hasInputCustomization) currentInteractions.input?.onFocusChange?.invoke(false)
     }
 
-    fun select(option: NativeAutoCompleteOption) {
+    fun selectBuiltIn(option: NativeAutoCompleteOption) {
         if (option.disabled) return
         onSelect?.invoke(option.value)
         onValueChange(nativeAutoCompleteSelectionValue(displayValue, option, append, clearAfterSelect))
@@ -408,7 +560,22 @@ fun NativeAutoComplete(
 
     fun selectPending(): Boolean {
         val option = pendingKey?.let { pendingTargetsByKey[it] }?.option ?: return false
-        select(option)
+        selectBuiltIn(option)
+        val optionScope = NativeAutoCompletePartScope(
+            part = NativeAutoCompletePart.Option,
+            key = option.value,
+            nodeType = NativeAutoCompleteNodeType.Option,
+        )
+        dispatchNativeInteraction(
+            part = currentInteractions.resolve(optionScope),
+            root = currentInteractions.menu,
+            kind = NativeInteractionKind.Click,
+            event = NativePointerEvent(
+                position = androidx.compose.ui.geometry.Offset.Zero,
+                button = NativePointerButton.Keyboard,
+                modifiers = NativeKeyModifiers(),
+            ),
+        )
         return true
     }
 
@@ -431,8 +598,90 @@ fun NativeAutoComplete(
         }
     }
 
+    val inputState = nativeAutoCompletePartState(
+        scope = NativeAutoCompleteInputPartScope,
+        disabled = resolvedDisabled,
+        loading = resolvedLoading,
+        hovered = inputHovered,
+        pressed = inputDispatcher.pressedPart != null,
+        focused = focused,
+        selected = displayValue.isNotEmpty(),
+        expanded = expanded,
+    )
+    val hasMenuCustomization = style.menu != null || style.option != null || style.group != null ||
+        style.empty != null || interactions.menu != null || interactions.option != null ||
+        interactions.group != null || interactions.empty != null
+    val optionByValue = remember(options) {
+        buildMap {
+            options.forEach { entry ->
+                when (entry) {
+                    is NativeAutoCompleteOption -> put(entry.value, entry)
+                    is NativeAutoCompleteGroupOption -> entry.children.forEach { put(it.value, it) }
+                }
+            }
+        }
+    }
+    val menuDispatcher = remember { NativePartInteractionDispatcher(NativeAutoCompleteMenuPartScope) }
+    menuDispatcher.enabled = hasMenuCustomization && menuAnimatingIn && !resolvedDisabled
+    menuDispatcher.resolveInteractions = currentInteractions::resolve
+    menuDispatcher.isPartEnabled = { scope ->
+        scope.nodeType != NativeAutoCompleteNodeType.Option || optionByValue[scope.key]?.disabled != true
+    }
+    var menuHovered by remember { mutableStateOf(false) }
+    var emptyHovered by remember { mutableStateOf(false) }
+    val menuState = nativeAutoCompletePartState(
+        scope = NativeAutoCompleteMenuPartScope,
+        disabled = resolvedDisabled || !menuAnimatingIn,
+        loading = resolvedLoading,
+        hovered = menuHovered,
+        pressed = menuDispatcher.pressedPart != null,
+        selected = displayValue.isNotEmpty(),
+        expanded = expanded,
+    )
+    val emptyState = nativeAutoCompletePartState(
+        scope = NativeAutoCompleteEmptyPartScope,
+        disabled = resolvedDisabled || !menuAnimatingIn,
+        loading = resolvedLoading,
+        hovered = emptyHovered,
+        pressed = menuDispatcher.pressedPart == NativeAutoCompleteEmptyPartScope,
+        expanded = expanded,
+    )
+
+    NativeComponentInspection(
+        component = "NativeAutoComplete",
+        modifier = modifier.then(style.input?.resolve(inputState) ?: Modifier),
+        part = "input",
+        state = inputState.state,
+        properties = nativeInspectionProperties(
+            "size" to nativeInspectionChoice(resolvedSize),
+            "status" to nativeInspectionChoice(resolvedStatus),
+            "placement" to nativeInspectionChoice(placement),
+            "expanded" to nativeInspectionBoolean(expanded),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier.onSizeChanged { widthPx = it.width },
+        modifier = inspectedModifier
+            .onSizeChanged { widthPx = it.width }
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                inputHovered = true
+                if (hasInputCustomization) currentInteractions.input?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                inputHovered = false
+                if (hasInputCustomization) currentInteractions.input?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasInputCustomization) {
+                    Modifier
+                        .onGloballyPositioned(inputDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(inputDispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            inputDispatcher.performPointerClick(NativeAutoCompleteInputPartScope) {}
+                        }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         if (input != null) {
             NativeFormIsolatedContent {
@@ -499,20 +748,69 @@ fun NativeAutoComplete(
                                 shape = menuShape,
                             ),
                     ) {
-                        Column(
+                        NativeComponentInspection(
+                            component = "NativeAutoComplete",
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(style.menu?.resolve(menuState) ?: Modifier),
+                            part = "menu",
+                            state = menuState.state,
+                            properties = nativeInspectionProperties(
+                                "placement" to nativeInspectionChoice(placement),
+                                "expanded" to nativeInspectionBoolean(expanded),
+                                "pending" to nativeInspectionBoolean(pendingKey != null),
+                            ),
+                        ) { inspectedMenuModifier ->
+                        Column(
+                            modifier = inspectedMenuModifier
                                 .background(tokens.menuBackground, menuShape)
-                                .border(1.dp, tokens.menuBorder, menuShape),
+                                .border(1.dp, tokens.menuBorder, menuShape)
+                                .nativeOnPointerEvent(PointerEventType.Enter) {
+                                    menuHovered = true
+                                    if (hasMenuCustomization) currentInteractions.menu?.onHoverChange?.invoke(true)
+                                }
+                                .nativeOnPointerEvent(PointerEventType.Exit) {
+                                    menuHovered = false
+                                    if (hasMenuCustomization) currentInteractions.menu?.onHoverChange?.invoke(false)
+                                }
+                                .then(
+                                    if (hasMenuCustomization) {
+                                        Modifier
+                                            .onGloballyPositioned(menuDispatcher.tracker::updateRootCoordinates)
+                                            .nativePartInteractionRoot(
+                                                menuDispatcher,
+                                                customizationScope,
+                                                touchSlop,
+                                            )
+                                            .nativeOnPointerEvent(PointerEventType.Release) {
+                                                menuDispatcher.performPointerClick(NativeAutoCompleteMenuPartScope) {}
+                                            }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         ) {
                             if (nodes.isEmpty()) {
                                 Box(
-                                    modifier = Modifier
+                                    modifier = nativeTrackedPartModifier(
+                                        modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(
                                             horizontal = tokens.menuOptionHorizontalPadding,
                                             vertical = tokens.loadingPaddingVertical,
+                                        )
+                                        .then(style.empty?.resolve(emptyState) ?: Modifier)
+                                        .nativePartInspection(
+                                            component = "NativeAutoComplete",
+                                            part = "empty",
+                                            state = emptyState.state,
                                         ),
+                                        dispatcher = menuDispatcher,
+                                        part = NativeAutoCompleteEmptyPartScope,
+                                        enabled = hasMenuCustomization,
+                                        hovered = emptyHovered,
+                                        onHoverChange = { emptyHovered = it },
+                                    ),
                                 ) {
                                     if (empty != null) {
                                         empty()
@@ -536,14 +834,22 @@ fun NativeAutoComplete(
                                     renderLabel = renderLabel,
                                     renderOption = renderOption,
                                     onPendingChange = { pendingKey = it },
-                                    onOptionSelect = { select(it) },
+                                    expanded = expanded,
+                                    disabled = resolvedDisabled,
+                                    loading = resolvedLoading,
+                                    style = style,
+                                    dispatcher = menuDispatcher,
+                                    hasCustomization = hasMenuCustomization,
+                                    onOptionSelect = { selectBuiltIn(it) },
                                 )
                             }
+                        }
                         }
                     }
                 }
             }
         }
+    }
     }
 }
 
@@ -560,6 +866,12 @@ private fun NativeAutoCompleteMenu(
     renderLabel: (@Composable (NativeAutoCompleteOption, Boolean) -> Unit)?,
     renderOption: (@Composable (NativeAutoCompleteOption, Boolean, () -> Unit) -> Unit)?,
     onPendingChange: (String) -> Unit,
+    expanded: Boolean,
+    disabled: Boolean,
+    loading: Boolean,
+    style: NativeAutoCompleteStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAutoCompletePartScope>,
+    hasCustomization: Boolean,
     onOptionSelect: (NativeAutoCompleteOption) -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.select
@@ -603,9 +915,38 @@ private fun NativeAutoCompleteMenu(
             ) { node ->
                 when (node) {
                     is NativeAutoCompleteMenuNode.Group -> {
+                        val scope = remember(node.key) {
+                            NativeAutoCompletePartScope(
+                                part = NativeAutoCompletePart.Group,
+                                key = node.key,
+                                nodeType = NativeAutoCompleteNodeType.Group,
+                            )
+                        }
+                        var hovered by remember(node.key) { mutableStateOf(false) }
+                        val state = nativeAutoCompletePartState(
+                            scope = scope,
+                            disabled = disabled,
+                            loading = loading,
+                            hovered = hovered,
+                            pressed = dispatcher.pressedPart == scope,
+                            expanded = expanded,
+                        )
                         NativeInternalSelectGroupHeader(
                             label = node.label,
                             itemHeight = itemHeight,
+                            modifier = nativeTrackedPartModifier(
+                                modifier = (style.group?.resolve(state) ?: Modifier).nativePartInspection(
+                                    component = "NativeAutoComplete",
+                                    part = "group",
+                                    stableKey = node.key,
+                                    state = state.state,
+                                ),
+                                dispatcher = dispatcher,
+                                part = scope,
+                                enabled = hasCustomization,
+                                hovered = hovered,
+                                onHoverChange = { hovered = it },
+                            ),
                             fontSize = 12.sp,
                         )
                     }
@@ -619,6 +960,12 @@ private fun NativeAutoCompleteMenu(
                             renderLabel = renderLabel,
                             renderOption = renderOption,
                             onPending = { onPendingChange(key) },
+                            expanded = expanded,
+                            disabledByParent = disabled,
+                            loading = loading,
+                            style = style,
+                            dispatcher = dispatcher,
+                            hasCustomization = hasCustomization,
                             onSelect = { onOptionSelect(node.item) },
                         )
                     }
@@ -646,24 +993,74 @@ private fun NativeAutoCompleteOptionRow(
     renderLabel: (@Composable (NativeAutoCompleteOption, Boolean) -> Unit)?,
     renderOption: (@Composable (NativeAutoCompleteOption, Boolean, () -> Unit) -> Unit)?,
     onPending: () -> Unit,
+    expanded: Boolean,
+    disabledByParent: Boolean,
+    loading: Boolean,
+    style: NativeAutoCompleteStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAutoCompletePartScope>,
+    hasCustomization: Boolean,
     onSelect: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
     val tokens = NativeThemeDefaults.semantic.select
+    val disabled = disabledByParent || option.disabled
+    val scope = remember(option.value) {
+        NativeAutoCompletePartScope(
+            part = NativeAutoCompletePart.Option,
+            key = option.value,
+            nodeType = NativeAutoCompleteNodeType.Option,
+        )
+    }
+    var hovered by remember(option.value) { mutableStateOf(false) }
+    val state = nativeAutoCompletePartState(
+        scope = scope,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = dispatcher.pressedPart == scope,
+        expanded = expanded,
+        pending = pending,
+    )
     val textColor = when {
-        option.disabled -> tokens.optionDisabledText
+        disabled -> tokens.optionDisabledText
         else -> palette.text
     }
+    val performSelect = {
+        val builtIn = { onSelect() }
+        if (hasCustomization) {
+            dispatcher.performClick(scope, builtIn)
+        } else {
+            builtIn()
+        }
+    }
     NativeInternalSelectOptionRow(
-        disabled = option.disabled,
+        disabled = disabled,
         pending = pending,
         itemHeight = itemHeight,
+        modifier = nativeTrackedPartModifier(
+            modifier = (style.option?.resolve(state) ?: Modifier).nativePartInspection(
+                component = "NativeAutoComplete",
+                part = "option",
+                stableKey = option.value,
+                state = state.state,
+                properties = nativeInspectionProperties(
+                    "pending" to nativeInspectionBoolean(pending),
+                ),
+            ),
+            dispatcher = dispatcher,
+            part = scope,
+            enabled = hasCustomization,
+            hovered = hovered,
+            onHoverChange = { hovered = it },
+        ),
         disabledAlpha = 1f,
         onPending = onPending,
-        onClick = onSelect,
+        onClick = performSelect,
     ) {
         when {
-            renderOption != null -> Box(modifier = Modifier.weight(1f)) { renderOption(option, false, onSelect) }
+            renderOption != null -> Box(modifier = Modifier.weight(1f)) {
+                renderOption(option, false, performSelect)
+            }
             renderLabel != null -> Box(modifier = Modifier.weight(1f)) { renderLabel(option, false) }
             else -> Text(
                 text = option.label,

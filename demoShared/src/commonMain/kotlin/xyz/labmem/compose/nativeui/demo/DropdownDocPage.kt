@@ -197,6 +197,20 @@ fun DropdownPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
         title = "NativeDropdown API",
         rows = listOf(
             DocApiRow("modifier", "Modifier", "Modifier", "组件外层修饰符"),
+            DocApiRow(
+                "style",
+                "NativeDropdownStyle",
+                "NativeDropdownStyle()",
+                "为 trigger/menu 与带稳定节点身份的 option/group/divider/icon/label/arrow 提供实例级 part 样式。",
+                descriptionKey = "demo.customization.api.dropdown.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeDropdownInteractions",
+                "NativeDropdownInteractions()",
+                "为固定 part 和 keyed 菜单节点绑定语义事件；内置选择或展开先执行，再传播到命中 part 与 menu root。",
+                descriptionKey = "demo.customization.api.dropdown.interactions",
+            ),
             DocApiRow("options", "List<NativeDropdownNode>", "-", "菜单节点，支持 Option / Group / Divider / Render"),
             DocApiRow(
                 "trigger",

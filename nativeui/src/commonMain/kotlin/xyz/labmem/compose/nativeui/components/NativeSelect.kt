@@ -622,12 +622,26 @@ private fun nativeSelectPartTargetModifier(
     modifier: Modifier,
     runtime: NativeSelectCustomizationRuntime,
     scope: NativeSelectPartScope,
+    inspectionState: NativePartState?,
     enabled: Boolean,
     hovered: Boolean,
     interactions: NativeSelectInteractions,
     onHoverChange: (Boolean) -> Unit,
 ): Modifier {
-    if (!enabled) return modifier
+    val inspected = if (inspectionState != null) {
+        modifier.nativePartInspection(
+            component = "NativeSelect",
+            part = nativeInspectionPartName(scope.part),
+            stableKey = scope.key,
+            state = inspectionState,
+            properties = nativeInspectionProperties(
+                "nodeType" to nativeInspectionChoice(scope.nodeType),
+            ),
+        )
+    } else {
+        modifier
+    }
+    if (!enabled) return inspected
     val currentHovered by rememberUpdatedState(hovered)
     val currentInteractions by rememberUpdatedState(interactions)
     DisposableEffect(runtime, scope) {
@@ -647,7 +661,7 @@ private fun nativeSelectPartTargetModifier(
             onHoverChange(false)
             currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
         }
-        .then(modifier)
+        .then(inspected)
 }
 
 private data class NativeSelectPopupPositionProvider(
@@ -1528,7 +1542,21 @@ fun NativeSelect(
     val headerStyleModifier = style.header?.resolve(headerState) ?: Modifier
     val actionStyleModifier = style.action?.resolve(actionState) ?: Modifier
 
-    Box(modifier = modifier) {
+    NativeComponentInspection(
+        component = "NativeSelect",
+        modifier = modifier,
+        part = "trigger",
+        state = triggerState.state,
+        properties = nativeInspectionProperties(
+            "multiple" to nativeInspectionBoolean(multiple),
+            "filterable" to nativeInspectionBoolean(filterable),
+            "loading" to nativeInspectionBoolean(loading),
+            "expanded" to nativeInspectionBoolean(expanded),
+            "selectedCount" to nativeInspectionNumber(selectedValues.size),
+            "placement" to nativeInspectionChoice(placement),
+        ),
+    ) { inspectedModifier ->
+    Box(modifier = inspectedModifier) {
         val allowToggleClick = !(expanded && filterable)
         Box(
             modifier = Modifier
@@ -1643,6 +1671,7 @@ fun NativeSelect(
                         .then(valueStyleModifier),
                     runtime = triggerCustomizationRuntime,
                     scope = NativeSelectValueScope,
+                    inspectionState = valueState.state,
                     enabled = hasCustomization &&
                         (style.value != null || currentInteractions.value != null),
                     hovered = valueHovered,
@@ -1780,6 +1809,7 @@ fun NativeSelect(
                         modifier = Modifier.then(clearStyleModifier),
                         runtime = triggerCustomizationRuntime,
                         scope = NativeSelectClearScope,
+                        inspectionState = clearState.state.takeIf { showClear },
                         enabled = hasCustomization && showClear &&
                             (style.clear != null || currentInteractions.clear != null),
                         hovered = clearHovered,
@@ -1807,6 +1837,7 @@ fun NativeSelect(
                             modifier = Modifier.then(arrowStyleModifier),
                             runtime = triggerCustomizationRuntime,
                             scope = NativeSelectArrowScope,
+                            inspectionState = arrowState.state,
                             enabled = hasCustomization &&
                                 (style.arrow != null || currentInteractions.arrow != null),
                             hovered = arrowHovered,
@@ -1822,6 +1853,7 @@ fun NativeSelect(
                             modifier = Modifier.then(arrowStyleModifier),
                             runtime = triggerCustomizationRuntime,
                             scope = NativeSelectArrowScope,
+                            inspectionState = arrowState.state,
                             enabled = hasCustomization &&
                                 (style.arrow != null || currentInteractions.arrow != null),
                             hovered = arrowHovered,
@@ -1883,6 +1915,7 @@ fun NativeSelect(
                                     ),
                                 runtime = menuCustomizationRuntime,
                                 scope = NativeSelectMenuScope,
+                                inspectionState = menuState.state,
                                 enabled = hasCustomization &&
                                     (style.menu != null || currentInteractions.menu != null),
                                 hovered = menuHovered,
@@ -1902,6 +1935,7 @@ fun NativeSelect(
                                                     .then(headerStyleModifier),
                                                 runtime = menuCustomizationRuntime,
                                                 scope = NativeSelectHeaderScope,
+                                                inspectionState = headerState.state,
                                                 enabled = hasCustomization &&
                                                     (style.header != null || currentInteractions.header != null),
                                                 hovered = headerHovered,
@@ -2008,6 +2042,7 @@ fun NativeSelect(
                                             .then(actionStyleModifier),
                                         runtime = menuCustomizationRuntime,
                                         scope = NativeSelectActionScope,
+                                        inspectionState = actionState.state,
                                         enabled = hasCustomization &&
                                             (style.action != null || currentInteractions.action != null),
                                         hovered = actionHovered,
@@ -2021,6 +2056,7 @@ fun NativeSelect(
                 }
             }
         }
+    }
     }
 }
 
@@ -2435,6 +2471,7 @@ private fun SelectMenuNode(
                     modifier = style.group?.resolve(state) ?: Modifier,
                     runtime = customizationRuntime,
                     scope = scope,
+                    inspectionState = state.state,
                     enabled = customizationEnabled &&
                         (style.group != null || interactions.resolve(scope) != null),
                     hovered = hovered,
@@ -2499,6 +2536,7 @@ private fun SelectMenuNode(
                     modifier = style.option?.resolve(state) ?: Modifier,
                     runtime = customizationRuntime,
                     scope = scope,
+                    inspectionState = state.state,
                     enabled = customizationEnabled &&
                         (style.option != null || interactions.resolve(scope) != null),
                     hovered = hovered,
@@ -2573,6 +2611,7 @@ private fun SelectOptionRow(
             modifier = style.option?.resolve(state) ?: Modifier,
             runtime = customizationRuntime,
             scope = scope,
+            inspectionState = state.state,
             enabled = customizationEnabled &&
                 (style.option != null || interactions.resolve(scope) != null),
             hovered = hovered,

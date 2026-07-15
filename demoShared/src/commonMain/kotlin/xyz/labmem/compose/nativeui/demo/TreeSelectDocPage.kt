@@ -4,39 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeIcon
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeRadioButton
-import xyz.labmem.compose.nativeui.components.NativeRadioGroup
-import xyz.labmem.compose.nativeui.components.NativeSwitch
-import xyz.labmem.compose.nativeui.components.NativeTag
-import xyz.labmem.compose.nativeui.components.NativeTagText
-import xyz.labmem.compose.nativeui.components.NativeTagType
-import xyz.labmem.compose.nativeui.components.NativeTreeCheckStrategy
-import xyz.labmem.compose.nativeui.components.NativeTreeClickBehavior
-import xyz.labmem.compose.nativeui.components.NativeTreeNodeProps
-import xyz.labmem.compose.nativeui.components.NativeTreeRenderState
-import xyz.labmem.compose.nativeui.components.NativeTreeSelect
-import xyz.labmem.compose.nativeui.components.NativeTreeSelectOption
-import xyz.labmem.compose.nativeui.components.nativeTreeSelectOptionsFromMaps
-import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeStatus
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -563,6 +538,20 @@ private fun createFilePickerTreeSelectOptions(): List<NativeTreeSelectOption> {
 private fun treeSelectApiRows(): List<DocApiRow> {
     return listOf(
         DocApiRow("modifier", "Modifier", "Modifier", "Compose 外层布局修饰。"),
+        DocApiRow(
+            "style",
+            "NativeTreeSelectStyle",
+            "NativeTreeSelectStyle()",
+            "为 trigger/value/tag/clear/arrow 与 menu/tree/header/action/empty 提供实例级 part 样式。",
+            descriptionKey = "demo.customization.api.treeSelect.style",
+        ),
+        DocApiRow(
+            "interactions",
+            "NativeTreeSelectInteractions",
+            "NativeTreeSelectInteractions()",
+            "tag 使用选中 key；tree 只表示 TreeSelect 包裹区域，内部树节点继续由 NativeTree anatomy 管理。",
+            descriptionKey = "demo.customization.api.treeSelect.interactions",
+        ),
         DocApiRow("options", "List<NativeTreeSelectOption>", "emptyList()", "树型选择选项，结构与 NativeTreeOption 一致。"),
         DocApiRow("nativeTreeSelectOptionsFromMaps", "helper", "-", "把自定义字段名的数据转换为 NativeTreeSelectOption，对应 Naive UI 的 key-field、label-field、children-field、disabled-field、checkboxDisabledField 和 isLeafField。"),
         DocApiRow("value / defaultValue", "Any?", "null", "单选受控值与只初始化一次的非受控默认值；key 需要和选项 key 对应。"),

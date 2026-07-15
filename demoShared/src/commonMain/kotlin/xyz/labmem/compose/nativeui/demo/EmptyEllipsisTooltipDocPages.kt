@@ -541,6 +541,20 @@ fun TooltipPageAdvanced(
                 descriptionKey = "demo.tooltip.api.manualPosition",
             ),
             DocApiRow(
+                "style",
+                "NativeTooltipStyle",
+                "NativeTooltipStyle()",
+                "按 trigger/panel/arrow/content 覆盖单实例样式；Popup 面板使用独立 inspection root。",
+                descriptionKey = "demo.customization.api.tooltip.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeTooltipInteractions",
+                "NativeTooltipInteractions()",
+                "内置开关先执行，再派发命中 part 与 trigger/panel 区域 root；consume 不撤销显示状态。",
+                descriptionKey = "demo.customization.api.tooltip.interactions",
+            ),
+            DocApiRow(
                 "controller",
                 "NativePopoverController?",
                 "null",

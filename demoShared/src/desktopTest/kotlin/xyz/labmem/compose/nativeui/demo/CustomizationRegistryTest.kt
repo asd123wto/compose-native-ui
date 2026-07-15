@@ -28,6 +28,18 @@ class CustomizationRegistryTest {
                 "radio",
                 "switch",
                 "tabs",
+                "tooltip",
+                "popover",
+                "popconfirm",
+                "popselect",
+                "dropdown",
+                "auto-complete",
+                "cascader",
+                "color-picker",
+                "date-picker",
+                "time-picker",
+                "tree-select",
+                "mention",
             ),
             specs.mapTo(linkedSetOf()) { it.componentKey },
         )
@@ -41,6 +53,7 @@ class CustomizationRegistryTest {
             assertTrue(spec.supportsThemeTokens)
             assertTrue(spec.supportsPartStyle)
             assertTrue(spec.supportsPartInteractions)
+            assertTrue(spec.supportsInspector)
         }
 
         val button = specs.single { it.componentKey == "button" }
@@ -158,6 +171,28 @@ class CustomizationRegistryTest {
             tabs.supportedParts,
         )
         assertEquals(listOf("tokens", "style", "interactions"), tabs.demoKeys)
+
+        val r3Parts = linkedMapOf(
+            "tooltip" to listOf("trigger", "panel", "arrow", "content"),
+            "popover" to listOf("trigger", "panel", "arrow", "header", "content", "footer"),
+            "popconfirm" to listOf("trigger", "panel", "icon", "content", "action", "positiveButton", "negativeButton"),
+            "popselect" to listOf("trigger", "panel", "menu", "option", "group", "header", "action", "empty", "checkmark"),
+            "dropdown" to listOf("trigger", "menu", "option", "group", "divider", "icon", "label", "arrow"),
+            "auto-complete" to listOf("input", "menu", "option", "group", "empty"),
+            "cascader" to listOf("trigger", "value", "tag", "clear", "arrow", "menu", "column", "option", "checkbox", "loading", "empty"),
+            "color-picker" to listOf("trigger", "preview", "value", "panel", "saturation", "hue", "alpha", "mode", "input", "swatch", "action"),
+            "date-picker" to listOf("trigger", "input", "clear", "icon", "panel", "header", "navigation", "calendar", "cell", "time", "action", "shortcut"),
+            "time-picker" to listOf("trigger", "input", "clear", "icon", "panel", "column", "option", "action"),
+            "tree-select" to listOf("trigger", "value", "tag", "clear", "arrow", "menu", "tree", "header", "action", "empty"),
+            "mention" to listOf("input", "menu", "option", "loading", "empty"),
+        )
+        r3Parts.forEach { (componentKey, expectedParts) ->
+            val spec = specs.single { it.componentKey == componentKey }
+            assertEquals(expectedParts, spec.supportedParts)
+            assertEquals(listOf("style", "interactions"), spec.demoKeys)
+            assertFalse(spec.supportsSlotScope)
+            assertFalse(spec.supportsPrimitive)
+        }
     }
 
     @Test
@@ -181,6 +216,8 @@ class CustomizationRegistryTest {
         assertTrue(pageSource.contains("DocLazyPage("))
         assertTrue(pageSource.contains("key = spec.cardKey"))
         assertTrue(pageSource.contains("listOf(spec.card())"))
+        assertTrue(pageSource.contains("key = \"customization.inspector\""))
+        assertTrue(pageSource.contains("listOf(inspectorCustomizationCard())"))
         assertFalse(pageSource.contains("spec.cards()"))
         assertEquals(1, Regex("private fun buttonCustomizationCard\\(\\): DocDemoCardSpec").findAll(pageSource).count())
         assertEquals(1, Regex("private fun cardCustomizationCard\\(\\): DocDemoCardSpec").findAll(pageSource).count())
@@ -206,6 +243,115 @@ class CustomizationRegistryTest {
         assertEquals(1, Regex("internal fun radioCustomizationCard\\(\\): DocDemoCardSpec").findAll(p4PageSource).count())
         assertEquals(1, Regex("internal fun switchCustomizationCard\\(\\): DocDemoCardSpec").findAll(p4PageSource).count())
         assertEquals(1, Regex("internal fun tabsCustomizationCard\\(\\): DocDemoCardSpec").findAll(p4PageSource).count())
+
+        val r3PageSource = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationR3DocCards.kt",
+        ).readText()
+        listOf(
+            "tooltip",
+            "popover",
+            "popconfirm",
+            "popselect",
+            "dropdown",
+            "autoComplete",
+            "cascader",
+            "colorPicker",
+            "datePicker",
+            "timePicker",
+            "treeSelect",
+            "mention",
+        ).forEach { functionPrefix ->
+            assertEquals(
+                1,
+                Regex("internal fun ${functionPrefix}CustomizationCard\\(\\): DocDemoCardSpec")
+                    .findAll(r3PageSource)
+                    .count(),
+            )
+        }
+
+        val inspectorSource = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationInspectorDocCard.kt",
+        ).readText()
+        assertTrue(inspectorSource.contains("internal fun inspectorCustomizationCard()"))
+        assertTrue(inspectorSource.contains("NativeInspectionHost("))
+        assertTrue(inspectorSource.contains("NativeInspectionOverlay("))
+    }
+
+    @Test
+    fun inspectorInstrumentationCoversLegacyAndPopupSelectorComponents() {
+        val root = locateRepositoryRoot()
+        val components = linkedMapOf(
+            "NativeButton.kt" to "NativeButton",
+            "NativeCard.kt" to "NativeCard",
+            "NativeTextField.kt" to "NativeInput",
+            "NativeSelect.kt" to "NativeSelect",
+            "NativeMenu.kt" to "NativeMenu",
+            "NativeTransfer.kt" to "NativeTransfer",
+            "NativeDataTable.kt" to "NativeDataTable",
+            "NativeTree.kt" to "NativeTree",
+            "NativeCheckbox.kt" to "NativeCheckbox",
+            "NativeRadio.kt" to "NativeRadio",
+            "NativeSwitch.kt" to "NativeSwitch",
+            "NativeTabs.kt" to "NativeTabs",
+        )
+        val sourceRoot = root.resolve(
+            "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/components",
+        )
+
+        components.forEach { (fileName, componentName) ->
+            val source = sourceRoot.resolve(fileName).readText()
+            assertEquals(
+                1,
+                Regex("NativeComponentInspection\\(").findAll(source).count(),
+                "$componentName must expose exactly one Inspector root",
+            )
+            assertTrue(
+                source.contains("component = \"$componentName\""),
+                "$componentName must publish its stable component name",
+            )
+        }
+
+        val r3Components = linkedMapOf(
+            "NativeTooltip.kt" to "NativeTooltip",
+            "NativePopover.kt" to "NativePopover",
+            "NativePopconfirm.kt" to "NativePopconfirm",
+            "NativePopselect.kt" to "NativePopselect",
+            "NativeDropdown.kt" to "NativeDropdown",
+            "NativeAutoComplete.kt" to "NativeAutoComplete",
+            "NativeCascader.kt" to "NativeCascader",
+            "NativeColorPicker.kt" to "NativeColorPicker",
+            "NativeDatePicker.kt" to "NativeDatePicker",
+            "NativeTimePicker.kt" to "NativeTimePicker",
+            "NativeTreeSelect.kt" to "NativeTreeSelect",
+            "NativeMention.kt" to "NativeMention",
+        )
+        r3Components.forEach { (fileName, componentName) ->
+            val source = sourceRoot.resolve(fileName).readText()
+            assertTrue(source.contains("enum class ${componentName}Part"))
+            assertTrue(source.contains("data class ${componentName}Style"))
+            assertTrue(source.contains("data class ${componentName}Interactions"))
+            assertTrue(source.contains("\"$componentName\""), "$componentName must publish its stable component name")
+            assertTrue(source.contains("NativePartInteractionDispatcher"))
+        }
+
+        listOf("NativeColorPicker.kt", "NativeDatePicker.kt", "NativeTimePicker.kt", "NativeMention.kt")
+            .forEach { fileName ->
+                val source = sourceRoot.resolve(fileName).readText()
+                assertTrue(source.contains("NativeInspectionRedacted"), "$fileName must redact editable values")
+            }
+
+        val treeSelectSource = sourceRoot.resolve("NativeTreeSelect.kt").readText()
+        val nativeTreeCall = treeSelectSource.substringAfter("                            NativeTree(")
+            .substringBefore("                                onUpdateExpandedKeys")
+        assertFalse(nativeTreeCall.contains("style ="))
+        assertFalse(nativeTreeCall.contains("interactions ="))
+
+        val inputSource = sourceRoot.resolve("NativeTextField.kt").readText()
+        assertTrue(inputSource.contains("\"value\" to NativeInspectionRedacted"))
+
+        val popupSource = sourceRoot.resolve("NativePopupLayer.kt").readText()
+        assertTrue(popupSource.contains("inspectionSink.allocateRootId("))
+        assertTrue(popupSource.contains("NativeInspectionRoot(rootId = popupRootId)"))
     }
 
     private fun locateRepositoryRoot(): Path {

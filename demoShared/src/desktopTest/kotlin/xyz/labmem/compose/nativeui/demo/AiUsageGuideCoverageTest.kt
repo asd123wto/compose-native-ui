@@ -313,6 +313,8 @@ class AiUsageGuideCoverageTest {
             "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/core",
             "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/theme",
             "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/i18n",
+            "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/inspection",
+            "nativeui-debug/src/commonMain/kotlin/xyz/labmem/compose/nativeui/debug",
         )
 
         val NON_PUBLIC_DECLARATION = Regex("""^(?:private|internal|protected)\b""")

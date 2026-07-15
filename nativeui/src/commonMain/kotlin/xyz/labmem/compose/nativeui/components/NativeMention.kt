@@ -37,8 +37,10 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -61,9 +63,6 @@ import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.ranges.coerceAtLeast
 import kotlin.ranges.coerceAtMost
-import kotlin.ranges.coerceIn
-import kotlin.ranges.downTo
-import kotlin.ranges.until
 
 private val NativeMentionInputEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -135,6 +134,151 @@ enum class NativeMentionPlacement {
     Left,
     LeftEnd,
 }
+
+/** Stable public anatomy exposed by [NativeMention]. */
+enum class NativeMentionPart {
+    Input,
+    Menu,
+    Option,
+    Loading,
+    Empty,
+}
+
+/** Identifies the keyed Mention node associated with a public part. */
+enum class NativeMentionNodeType {
+    Input,
+    Menu,
+    Option,
+    Loading,
+    Empty,
+}
+
+/** Stable identity supplied to Mention style and interaction resolvers. */
+@Stable
+data class NativeMentionPartScope(
+    val part: NativeMentionPart,
+    val nodeKey: String?,
+    val nodeType: NativeMentionNodeType,
+)
+
+/** Common part state plus Mention's keyboard pending and active prefix context. */
+@Stable
+data class NativeMentionPartState(
+    val scope: NativeMentionPartScope,
+    val state: NativePartState,
+    val pending: Boolean = false,
+    val activePrefix: String? = null,
+) {
+    val part: NativeMentionPart get() = scope.part
+    val nodeKey: String? get() = scope.nodeKey
+    val nodeType: NativeMentionNodeType get() = scope.nodeType
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one Mention part's visual modifier. */
+@Stable
+fun interface NativeMentionPartStyle {
+    @Composable
+    fun resolve(state: NativeMentionPartState): Modifier
+}
+
+/** Resolves semantic handlers for one keyed Mention part. */
+@Stable
+fun interface NativeMentionPartInteractions {
+    fun resolve(scope: NativeMentionPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for Mention's public anatomy. */
+@Immutable
+data class NativeMentionStyle(
+    val input: NativeMentionPartStyle? = null,
+    val menu: NativeMentionPartStyle? = null,
+    val option: NativeMentionPartStyle? = null,
+    val loading: NativeMentionPartStyle? = null,
+    val empty: NativeMentionPartStyle? = null,
+)
+
+/** Semantic handlers for fixed and keyed Mention parts. */
+@Immutable
+data class NativeMentionInteractions(
+    val input: NativeInteractions? = null,
+    val menu: NativeInteractions? = null,
+    val option: NativeMentionPartInteractions? = null,
+    val loading: NativeInteractions? = null,
+    val empty: NativeInteractions? = null,
+)
+
+internal val NativeMentionInputScope = NativeMentionPartScope(
+    NativeMentionPart.Input,
+    null,
+    NativeMentionNodeType.Input,
+)
+internal val NativeMentionMenuScope = NativeMentionPartScope(
+    NativeMentionPart.Menu,
+    null,
+    NativeMentionNodeType.Menu,
+)
+internal val NativeMentionLoadingScope = NativeMentionPartScope(
+    NativeMentionPart.Loading,
+    null,
+    NativeMentionNodeType.Loading,
+)
+internal val NativeMentionEmptyScope = NativeMentionPartScope(
+    NativeMentionPart.Empty,
+    null,
+    NativeMentionNodeType.Empty,
+)
+
+internal fun NativeMentionStyle.resolve(part: NativeMentionPart): NativeMentionPartStyle? = when (part) {
+    NativeMentionPart.Input -> input
+    NativeMentionPart.Menu -> menu
+    NativeMentionPart.Option -> option
+    NativeMentionPart.Loading -> loading
+    NativeMentionPart.Empty -> empty
+}
+
+internal fun NativeMentionInteractions.resolve(scope: NativeMentionPartScope): NativeInteractions? =
+    when (scope.part) {
+        NativeMentionPart.Input -> input
+        NativeMentionPart.Menu -> menu
+        NativeMentionPart.Option -> option?.resolve(scope)
+        NativeMentionPart.Loading -> loading
+        NativeMentionPart.Empty -> empty
+    }
+
+internal fun nativeMentionPartState(
+    scope: NativeMentionPartScope,
+    disabled: Boolean,
+    loading: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    pending: Boolean = false,
+    activePrefix: String? = null,
+): NativeMentionPartState = NativeMentionPartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    pending = pending,
+    activePrefix = activePrefix,
+)
 
 private fun NativeMentionPlacement.toNativePopupPlacement(): NativePopupPlacement = when (this) {
     NativeMentionPlacement.TopStart -> NativePopupPlacement.TopStart
@@ -265,6 +409,8 @@ fun NativeMention(
     onFocus: ((NativeMentionFocusEvent) -> Unit)? = null,
     onBlur: ((NativeMentionFocusEvent) -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
+    style: NativeMentionStyle = NativeMentionStyle(),
+    interactions: NativeMentionInteractions = NativeMentionInteractions(),
     controller: NativeMentionController? = null,
 ) {
     NativeMentionImpl(
@@ -295,6 +441,8 @@ fun NativeMention(
         onFocus = onFocus,
         onBlur = onBlur,
         empty = empty,
+        style = style,
+        interactions = interactions,
         controller = controller,
     )
 }
@@ -330,6 +478,8 @@ fun NativeMention(
     onFocus: ((NativeMentionFocusEvent) -> Unit)? = null,
     onBlur: ((NativeMentionFocusEvent) -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
+    style: NativeMentionStyle = NativeMentionStyle(),
+    interactions: NativeMentionInteractions = NativeMentionInteractions(),
     controller: NativeMentionController? = null,
 ) {
     NativeMentionImpl(
@@ -360,6 +510,8 @@ fun NativeMention(
         onFocus = onFocus,
         onBlur = onBlur,
         empty = empty,
+        style = style,
+        interactions = interactions,
         controller = controller,
     )
 }
@@ -395,6 +547,8 @@ private fun NativeMentionImpl(
     onFocus: ((NativeMentionFocusEvent) -> Unit)? = null,
     onBlur: ((NativeMentionFocusEvent) -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
+    style: NativeMentionStyle = NativeMentionStyle(),
+    interactions: NativeMentionInteractions = NativeMentionInteractions(),
     controller: NativeMentionController? = null,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -583,6 +737,27 @@ private fun NativeMentionImpl(
         themeCap = optionHeight * selectTokens.menuMaxOptionCount + selectTokens.menuVerticalPadding * 2,
     )
     val resolvedScrollbarWidth = menuScrollConfig.width.coerceAtLeast(0.dp)
+    val hasInputCustomization = style.input != null || interactions.input != null
+    val hasMenuCustomization = style.menu != null || style.option != null || style.loading != null ||
+        style.empty != null || interactions.menu != null || interactions.option != null ||
+        interactions.loading != null || interactions.empty != null
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    val inputDispatcher = remember { NativePartInteractionDispatcher(NativeMentionInputScope) }
+    inputDispatcher.enabled = hasInputCustomization && !resolvedDisabled
+    inputDispatcher.resolveInteractions = currentInteractions::resolve
+    val filteredOptionByValue = remember(filteredOptions) { filteredOptions.associateBy { it.value } }
+    val menuDispatcher = remember { NativePartInteractionDispatcher(NativeMentionMenuScope) }
+    menuDispatcher.enabled = hasMenuCustomization && menuAnimatingIn && !resolvedDisabled
+    menuDispatcher.resolveInteractions = currentInteractions::resolve
+    menuDispatcher.isPartEnabled = { partScope ->
+        partScope.nodeType != NativeMentionNodeType.Option ||
+            filteredOptionByValue[partScope.nodeKey]?.disabled != true
+    }
+    var menuRootHovered by remember { mutableStateOf(false) }
+    var loadingHovered by remember { mutableStateOf(false) }
+    var emptyHovered by remember { mutableStateOf(false) }
 
     fun setShowMenu(next: Boolean) {
         if (showMenu != next) {
@@ -656,6 +831,20 @@ private fun NativeMentionImpl(
         onSelect?.invoke(option, context.prefix)
         focusRequester.requestFocus()
         setShowMenu(false)
+    }
+
+    fun activateOption(option: NativeMentionOption) {
+        val optionScope = NativeMentionPartScope(
+            part = NativeMentionPart.Option,
+            nodeKey = option.value,
+            nodeType = NativeMentionNodeType.Option,
+        )
+        val builtIn = { selectOption(option) }
+        if (hasMenuCustomization) {
+            menuDispatcher.performClick(optionScope, builtIn)
+        } else {
+            builtIn()
+        }
     }
 
     fun movePending(offset: Int): Boolean {
@@ -741,23 +930,101 @@ private fun NativeMentionImpl(
             controller?.uninstall(controllerActions)
         }
     }
+    val activePrefix = activeContext?.prefix
+    val inputState = nativeMentionPartState(
+        scope = NativeMentionInputScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = pointerHovered,
+        pressed = inputDispatcher.pressedPart != null,
+        focused = focused,
+        selected = currentText.isNotEmpty(),
+        expanded = showMenu,
+        pending = loading,
+        activePrefix = activePrefix,
+    )
+    val menuDisabled = resolvedDisabled || !menuAnimatingIn
+    val menuState = nativeMentionPartState(
+        scope = NativeMentionMenuScope,
+        disabled = menuDisabled,
+        loading = loading,
+        hovered = menuRootHovered,
+        pressed = menuDispatcher.pressedPart != null,
+        expanded = showMenu,
+        pending = loading,
+        activePrefix = activePrefix,
+    )
+    val loadingState = nativeMentionPartState(
+        scope = NativeMentionLoadingScope,
+        disabled = menuDisabled,
+        loading = loading,
+        hovered = loadingHovered,
+        pressed = menuDispatcher.pressedPart == NativeMentionLoadingScope,
+        expanded = showMenu,
+        pending = loading,
+        activePrefix = activePrefix,
+    )
+    val emptyState = nativeMentionPartState(
+        scope = NativeMentionEmptyScope,
+        disabled = menuDisabled,
+        loading = loading,
+        hovered = emptyHovered,
+        pressed = menuDispatcher.pressedPart == NativeMentionEmptyScope,
+        expanded = showMenu,
+        activePrefix = activePrefix,
+    )
 
+    NativeComponentInspection(
+        component = "NativeMention",
+        modifier = modifier.then(style.input?.resolve(inputState) ?: Modifier),
+        part = "input",
+        state = inputState.state,
+        properties = nativeInspectionProperties(
+            "value" to NativeInspectionRedacted,
+            "type" to nativeInspectionChoice(type),
+            "expanded" to nativeInspectionBoolean(showMenu),
+            "loading" to nativeInspectionBoolean(loading),
+            "activePrefix" to activePrefix?.let(::nativeInspectionChoice),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
-            .nativeOnPointerEvent(PointerEventType.Enter) { pointerHovered = true }
-            .nativeOnPointerEvent(PointerEventType.Exit) { pointerHovered = false },
+        modifier = inspectedModifier
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                pointerHovered = true
+                if (hasInputCustomization) currentInteractions.input?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                pointerHovered = false
+                if (hasInputCustomization) currentInteractions.input?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasInputCustomization) {
+                    Modifier
+                        .onGloballyPositioned(inputDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(inputDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            )
+            .nativeOnPointerEvent(PointerEventType.Release) {
+                val builtIn = {
+                    if (!resolvedDisabled) {
+                        focusRequester.requestFocus()
+                        deriveMenu(currentText, activeSelection())
+                    }
+                }
+                if (hasInputCustomization) {
+                    inputDispatcher.performPointerClick(NativeMentionInputScope, builtIn)
+                } else {
+                    builtIn()
+                }
+            },
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(backgroundColor, shape)
                 .border(if (resolvedBordered) 1.dp else 0.dp, borderColor, shape)
-                .nativeOnPointerEvent(PointerEventType.Release) {
-                    if (!resolvedDisabled) {
-                        focusRequester.requestFocus()
-                        deriveMenu(currentText, activeSelection())
-                    }
-                }
                 .drawWithContent {
                     drawContent()
                     val ringStroke = 2.dp.toPx()
@@ -831,7 +1098,7 @@ private fun NativeMentionImpl(
                                 Key.DirectionDown -> movePending(1)
                                 Key.Enter, Key.NumPadEnter -> {
                                     if (showMenu) {
-                                        filteredOptions.getOrNull(pendingIndex)?.let(::selectOption) ?: setShowMenu(false)
+                                        filteredOptions.getOrNull(pendingIndex)?.let(::activateOption) ?: setShowMenu(false)
                                         true
                                     } else {
                                         false
@@ -892,7 +1159,7 @@ private fun NativeMentionImpl(
                                 Key.DirectionDown -> movePending(1)
                                 Key.Enter, Key.NumPadEnter -> {
                                     if (showMenu) {
-                                        filteredOptions.getOrNull(pendingIndex)?.let(::selectOption) ?: setShowMenu(false)
+                                        filteredOptions.getOrNull(pendingIndex)?.let(::activateOption) ?: setShowMenu(false)
                                         true
                                     } else {
                                         false
@@ -950,6 +1217,7 @@ private fun NativeMentionImpl(
                     setShowMenu(false)
                 }
             }
+            if (hasInputCustomization) currentInteractions.input?.onFocusChange?.invoke(focusedActual)
         }
 
         if (canResizeTextarea) {
@@ -986,15 +1254,48 @@ private fun NativeMentionImpl(
                     exitDurationMillis = motion.durationFast,
                     onDismissRequest = { setShowMenu(false) },
                 ) { popupMotion ->
-                    Box(
+                    NativeComponentInspection(
+                        component = "NativeMention",
                         modifier = Modifier
                             .zIndex(20f)
                             .width(menuWidth)
+                            .then(style.menu?.resolve(menuState) ?: Modifier),
+                        part = "menu",
+                        state = menuState.state,
+                        properties = nativeInspectionProperties(
+                            "placement" to nativeInspectionChoice(placement),
+                            "optionCount" to nativeInspectionNumber(filteredOptions.size),
+                            "loading" to nativeInspectionBoolean(loading),
+                            "activePrefix" to activePrefix?.let(::nativeInspectionChoice),
+                        ),
+                    ) { inspectedMenuModifier ->
+                    Box(
+                        modifier = inspectedMenuModifier
                             .nativeOverlayScaleLayer(
                                 motion = popupMotion,
                                 transformOrigin = menuTransformOrigin,
                                 shadowElevation = 8.dp,
                                 shape = menuShape,
+                            )
+                            .nativeOnPointerEvent(PointerEventType.Enter) {
+                                menuRootHovered = true
+                                if (hasMenuCustomization) currentInteractions.menu?.onHoverChange?.invoke(true)
+                            }
+                            .nativeOnPointerEvent(PointerEventType.Exit) {
+                                menuRootHovered = false
+                                if (hasMenuCustomization) currentInteractions.menu?.onHoverChange?.invoke(false)
+                            }
+                            .then(
+                                if (hasMenuCustomization) {
+                                    Modifier
+                                        .onGloballyPositioned(menuDispatcher.tracker::updateRootCoordinates)
+                                        .nativePartInteractionRoot(menuDispatcher, customizationScope, touchSlop)
+                                        .nativeOnPointerEvent(PointerEventType.Release) {
+                                            menuDispatcher.performPointerClick(NativeMentionMenuScope) {}
+                                        }
+                                } else {
+                                    Modifier
+                                },
                             ),
                     ) {
                         Column(
@@ -1006,12 +1307,28 @@ private fun NativeMentionImpl(
                             when {
                                 loading -> {
                                     Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                horizontal = selectTokens.loadingPaddingHorizontal,
-                                                vertical = selectTokens.loadingPaddingVertical,
-                                            ),
+                                        modifier = nativeTrackedPartModifier(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    horizontal = selectTokens.loadingPaddingHorizontal,
+                                                    vertical = selectTokens.loadingPaddingVertical,
+                                                )
+                                                .then(style.loading?.resolve(loadingState) ?: Modifier)
+                                                .nativePartInspection(
+                                                    component = "NativeMention",
+                                                    part = "loading",
+                                                    state = loadingState.state,
+                                                    properties = nativeInspectionProperties(
+                                                        "pending" to nativeInspectionBoolean(true),
+                                                    ),
+                                                ),
+                                            dispatcher = menuDispatcher,
+                                            part = NativeMentionLoadingScope,
+                                            enabled = hasMenuCustomization,
+                                            hovered = loadingHovered,
+                                            onHoverChange = { loadingHovered = it },
+                                        ),
                                         horizontalArrangement = Arrangement.Center,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -1020,12 +1337,25 @@ private fun NativeMentionImpl(
                                 }
                                 filteredOptions.isEmpty() -> {
                                     Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                horizontal = selectTokens.menuOptionHorizontalPadding,
-                                                vertical = selectTokens.loadingPaddingVertical,
-                                            ),
+                                        modifier = nativeTrackedPartModifier(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(
+                                                    horizontal = selectTokens.menuOptionHorizontalPadding,
+                                                    vertical = selectTokens.loadingPaddingVertical,
+                                                )
+                                                .then(style.empty?.resolve(emptyState) ?: Modifier)
+                                                .nativePartInspection(
+                                                    component = "NativeMention",
+                                                    part = "empty",
+                                                    state = emptyState.state,
+                                                ),
+                                            dispatcher = menuDispatcher,
+                                            part = NativeMentionEmptyScope,
+                                            enabled = hasMenuCustomization,
+                                            hovered = emptyHovered,
+                                            onHoverChange = { emptyHovered = it },
+                                        ),
                                     ) {
                                         if (empty != null) {
                                             empty()
@@ -1051,14 +1381,21 @@ private fun NativeMentionImpl(
                                         renderLabel = renderLabel,
                                         onPendingChange = { pendingIndex = it },
                                         onOptionSelect = { selectOption(it) },
+                                        activePrefix = activePrefix,
+                                        loading = loading,
+                                        style = style,
+                                        dispatcher = menuDispatcher,
+                                        hasCustomization = hasMenuCustomization,
                                     )
                                 }
                             }
                         }
                     }
+                    }
                 }
             }
         }
+    }
     }
 }
 
@@ -1075,6 +1412,11 @@ private fun NativeMentionMenu(
     renderLabel: (@Composable (NativeMentionRenderState) -> Unit)?,
     onPendingChange: (Int) -> Unit,
     onOptionSelect: (NativeMentionOption) -> Unit,
+    activePrefix: String?,
+    loading: Boolean,
+    style: NativeMentionStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeMentionPartScope>,
+    hasCustomization: Boolean,
 ) {
     val selectTokens = NativeThemeDefaults.semantic.select
     val listState = rememberLazyListState()
@@ -1120,6 +1462,11 @@ private fun NativeMentionMenu(
                     renderLabel = renderLabel,
                     onPending = { onPendingChange(index) },
                     onClick = { onOptionSelect(option) },
+                    activePrefix = activePrefix,
+                    loading = loading,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -1148,6 +1495,11 @@ private fun NativeMentionMenuOption(
     renderLabel: (@Composable (NativeMentionRenderState) -> Unit)?,
     onPending: () -> Unit,
     onClick: () -> Unit,
+    activePrefix: String?,
+    loading: Boolean,
+    style: NativeMentionStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeMentionPartScope>,
+    hasCustomization: Boolean,
 ) {
     val palette = NativeThemeDefaults.palette
     val tokens = NativeThemeDefaults.semantic.select
@@ -1155,19 +1507,63 @@ private fun NativeMentionMenuOption(
         option.disabled -> tokens.optionDisabledText
         else -> palette.text
     }
-    val renderState = remember(option, pending, onClick) {
+    val optionScope = remember(option.value) {
+        NativeMentionPartScope(
+            part = NativeMentionPart.Option,
+            nodeKey = option.value,
+            nodeType = NativeMentionNodeType.Option,
+        )
+    }
+    var optionHovered by remember(option.value) { mutableStateOf(false) }
+    val optionState = nativeMentionPartState(
+        scope = optionScope,
+        disabled = option.disabled,
+        loading = loading,
+        hovered = optionHovered,
+        pressed = dispatcher.pressedPart == optionScope,
+        selected = false,
+        expanded = true,
+        pending = pending,
+        activePrefix = activePrefix,
+    )
+    val activate = {
+        val builtIn = { onClick() }
+        if (hasCustomization) {
+            dispatcher.performClick(optionScope, builtIn)
+        } else {
+            builtIn()
+        }
+    }
+    val renderState = remember(option, pending, activate) {
         NativeMentionRenderState(
             option = option,
             highlighted = pending,
-            onSelect = onClick,
+            onSelect = activate,
         )
     }
     NativeInternalSelectOptionRow(
         disabled = option.disabled,
         pending = pending,
         itemHeight = itemHeight,
+        modifier = nativeTrackedPartModifier(
+            modifier = (style.option?.resolve(optionState) ?: Modifier).nativePartInspection(
+                component = "NativeMention",
+                part = "option",
+                stableKey = option.value,
+                state = optionState.state,
+                properties = nativeInspectionProperties(
+                    "pending" to nativeInspectionBoolean(pending),
+                    "activePrefix" to activePrefix?.let(::nativeInspectionChoice),
+                ),
+            ),
+            dispatcher = dispatcher,
+            part = optionScope,
+            enabled = hasCustomization,
+            hovered = optionHovered,
+            onHoverChange = { optionHovered = it },
+        ),
         onPending = onPending,
-        onClick = onClick,
+        onClick = activate,
     ) {
         Box(contentAlignment = Alignment.CenterStart) {
             when {

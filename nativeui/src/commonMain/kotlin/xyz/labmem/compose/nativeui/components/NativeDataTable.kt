@@ -818,13 +818,27 @@ private fun nativeDataTablePartTargetModifier(
     modifier: Modifier,
     customization: NativeDataTableCustomizationContext,
     scope: NativeDataTablePartScope,
+    inspectionState: NativePartState? = null,
     hovered: Boolean,
     observeFocus: Boolean = true,
     onHoverChange: (Boolean) -> Unit,
 ): Modifier {
+    val inspected = if (inspectionState != null) {
+        modifier.nativePartInspection(
+            component = "NativeDataTable",
+            part = nativeInspectionPartName(scope.part),
+            stableKey = nativeInspectionCompositeKey(scope.rowKey, scope.columnKey),
+            state = inspectionState,
+            properties = nativeInspectionProperties(
+                "rowIndex" to scope.rowIndex.takeIf { it >= 0 }?.let { nativeInspectionNumber(it) },
+            ),
+        )
+    } else {
+        modifier
+    }
     val style = customization.style.resolve(scope.part)
     val interactions = customization.interactions.resolve(scope)
-    if (!customization.enabled || (style == null && interactions == null)) return modifier
+    if (!customization.enabled || (style == null && interactions == null)) return inspected
     val currentHovered by rememberUpdatedState(hovered)
     val currentInteractions by rememberUpdatedState(customization.interactions)
     DisposableEffect(customization.runtime, scope) {
@@ -850,7 +864,7 @@ private fun nativeDataTablePartTargetModifier(
             currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
         }
         .then(focusModifier)
-        .then(modifier)
+        .then(inspected)
 }
 
 @Composable
@@ -894,6 +908,7 @@ private fun nativeDataTableCustomizedModifier(
         modifier = modifier.then(styleModifier),
         customization = customization,
         scope = scope,
+        inspectionState = state.state,
         hovered = hovered,
         onHoverChange = onHoverChange,
     )
@@ -1421,8 +1436,21 @@ fun <T> NativeDataTable(
         )
     }
 
+    NativeComponentInspection(
+        component = "NativeDataTable",
+        modifier = modifier,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "size" to nativeInspectionChoice(size),
+            "rowCount" to nativeInspectionNumber(data.size),
+            "columnCount" to nativeInspectionNumber(leafColumns.size),
+            "loading" to nativeInspectionBoolean(loading),
+            "virtualScroll" to nativeInspectionBoolean(virtualScroll),
+            "virtualScrollX" to nativeInspectionBoolean(virtualScrollX),
+        ),
+    ) { inspectedModifier ->
     Column(
-        modifier = modifier
+        modifier = inspectedModifier
             .fillMaxWidth()
             .then(rootStyleModifier)
             .then(rootTargetModifier)
@@ -1709,6 +1737,7 @@ fun <T> NativeDataTable(
                 )
             }
         }
+    }
     }
 }
 

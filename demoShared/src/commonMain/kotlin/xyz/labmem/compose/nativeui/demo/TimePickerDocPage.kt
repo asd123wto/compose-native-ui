@@ -1,33 +1,14 @@
 package xyz.labmem.compose.nativeui.demo
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeFormItem
-import xyz.labmem.compose.nativeui.components.NativeGrid
-import xyz.labmem.compose.nativeui.components.NativeGridItem
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeTimePicker
-import xyz.labmem.compose.nativeui.components.NativeTimePickerAction
-import xyz.labmem.compose.nativeui.components.NativeTimePickerUnitSpec
-import xyz.labmem.compose.nativeui.components.rememberNativeTimePickerController
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.NativeStatus
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -234,6 +215,20 @@ fun TimePickerPageAdvanced(
         title = "NativeTimePicker API",
         titleKey = "demo.timePicker.api.title",
         rows = listOf(
+            DocApiRow(
+                "style",
+                "NativeTimePickerStyle",
+                "NativeTimePickerStyle()",
+                "为 trigger/input/clear/icon 与 popup panel/column/option/action 提供实例级 part 样式。",
+                descriptionKey = "demo.customization.api.timePicker.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeTimePickerInteractions",
+                "NativeTimePickerInteractions()",
+                "option 通过 unit + value 标识；禁用 option/action 不派发操作事件，正常选择先执行内置行为。",
+                descriptionKey = "demo.customization.api.timePicker.interactions",
+            ),
             timePickerApiRow(locale, "props", "value", "value", "Long?", "null", "受控时间戳值；非 null 时自动受控。"),
             timePickerApiRow(locale, "props", "defaultValue", "defaultValue", "Long?", "null", "非受控模式的初始时间戳，只读取一次。"),
             timePickerApiRow(locale, "props", "formattedValue", "formattedValue", "String?", "null", "受控格式化字符串；同时传 value 时优先。"),

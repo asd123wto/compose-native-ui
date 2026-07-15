@@ -1126,7 +1126,28 @@ fun NativeTextField(
         part: NativeInputPartTarget,
         onHoverChange: (Boolean) -> Unit,
     ): Modifier {
-        if (part !in activePartTargets) return this
+        val inspected = nativePartInspection(
+            component = "NativeInput",
+            part = when (part) {
+                NativeInputPartTarget.Root -> "root"
+                NativeInputPartTarget.Input -> "input"
+                NativeInputPartTarget.Prefix -> "prefix"
+                NativeInputPartTarget.Suffix -> "suffix"
+                NativeInputPartTarget.Clear -> "clear"
+                NativeInputPartTarget.PasswordToggle -> "passwordToggle"
+                NativeInputPartTarget.Count -> "count"
+            },
+            state = when (part) {
+                NativeInputPartTarget.Root -> rootPartState
+                NativeInputPartTarget.Input -> inputPartState
+                NativeInputPartTarget.Prefix -> prefixPartState
+                NativeInputPartTarget.Suffix -> suffixPartState
+                NativeInputPartTarget.Clear -> clearPartState
+                NativeInputPartTarget.PasswordToggle -> passwordTogglePartState
+                NativeInputPartTarget.Count -> countPartState
+            },
+        )
+        if (part !in activePartTargets) return inspected
         return Modifier
             .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
             .nativeOnPointerEvent(PointerEventType.Enter) {
@@ -1137,7 +1158,7 @@ fun NativeTextField(
                 onHoverChange(false)
                 partInteractions(part)?.onHoverChange?.invoke(false)
             }
-            .then(this)
+            .then(inspected)
     }
 
     val rootCustomizationModifier = if (hasCustomization) {
@@ -1248,8 +1269,21 @@ fun NativeTextField(
         Modifier
     }
 
+    NativeComponentInspection(
+        component = "NativeInput",
+        modifier = modifier,
+        state = rootPartState,
+        properties = nativeInspectionProperties(
+            "value" to NativeInspectionRedacted,
+            "type" to nativeInspectionChoice(resolvedType),
+            "size" to nativeInspectionChoice(resolvedSize),
+            "status" to nativeInspectionChoice(resolvedStatus),
+            "readOnly" to nativeInspectionBoolean(readOnly),
+            "multiline" to nativeInspectionBoolean(multiline),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
             .then(rootWidthModifier)
             .zIndex(if (focused || hovered) 1f else 0f)
             .focusRequester(wrapperFocusRequester)
@@ -1701,6 +1735,7 @@ fun NativeTextField(
                 color = palette.textDisabled,
             )
         }
+    }
     }
 }
 

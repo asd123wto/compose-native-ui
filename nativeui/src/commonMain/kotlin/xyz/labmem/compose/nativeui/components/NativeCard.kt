@@ -319,7 +319,24 @@ fun NativeCard(
         part: NativeCardPartTarget,
         onHoverChange: (Boolean) -> Unit,
     ): Modifier {
-        if (part !in activePartTargets) return this
+        val inspected = nativePartInspection(
+            component = "NativeCard",
+            part = when (part) {
+                NativeCardPartTarget.Root -> "root"
+                NativeCardPartTarget.Header -> "header"
+                NativeCardPartTarget.Content -> "content"
+                NativeCardPartTarget.Footer -> "footer"
+                NativeCardPartTarget.Action -> "action"
+            },
+            state = when (part) {
+                NativeCardPartTarget.Root -> rootPartState
+                NativeCardPartTarget.Header -> headerPartState
+                NativeCardPartTarget.Content -> contentPartState
+                NativeCardPartTarget.Footer -> footerPartState
+                NativeCardPartTarget.Action -> actionPartState
+            },
+        )
+        if (part !in activePartTargets) return inspected
         return Modifier
             .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
             .nativeOnPointerEvent(PointerEventType.Enter) {
@@ -330,7 +347,7 @@ fun NativeCard(
                 onHoverChange(false)
                 partInteractions(part)?.onHoverChange?.invoke(false)
             }
-            .then(this)
+            .then(inspected)
     }
 
     var rootHoverInitialized by remember { mutableStateOf(false) }
@@ -477,8 +494,19 @@ fun NativeCard(
         Modifier
     }
 
+    NativeComponentInspection(
+        component = "NativeCard",
+        modifier = modifier,
+        state = rootPartState,
+        properties = nativeInspectionProperties(
+            "size" to nativeInspectionChoice(resolvedSize),
+            "bordered" to nativeInspectionBoolean(resolvedBordered),
+            "hoverable" to nativeInspectionBoolean(hoverable),
+            "closable" to nativeInspectionBoolean(closable),
+        ),
+    ) { inspectedModifier ->
     Column(
-        modifier = modifier
+        modifier = inspectedModifier
             .fillMaxWidth()
             .hoverable(interactionSource = interactionSource, enabled = hoverable || hasCustomization)
             .shadow(elevation = elevation, shape = shape, ambientColor = tokens.boxShadow, spotColor = tokens.boxShadow)
@@ -594,6 +622,7 @@ fun NativeCard(
                 content = action,
             )
         }
+    }
     }
 }
 

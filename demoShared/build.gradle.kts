@@ -25,6 +25,7 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 api(project(":nativeui"))
+                implementation(project(":nativeui-debug"))
                 implementation(project(":nativeXIcons"))
                 implementation(project(":nativeTwemoji"))
                 implementation(compose.runtime)

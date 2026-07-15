@@ -27,11 +27,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -42,8 +45,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
+import kotlinx.coroutines.CoroutineScope
 import xyz.labmem.compose.nativeui.core.LocalNativePlatformInfo
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.*
 import kotlin.ranges.coerceIn
@@ -77,6 +82,216 @@ enum class NativeColorPickerInternalAction {
     Undo,
     Redo,
 }
+
+/** Stable public anatomy exposed by [NativeColorPicker]. */
+enum class NativeColorPickerPart {
+    Trigger,
+    Preview,
+    Value,
+    Panel,
+    Saturation,
+    Hue,
+    Alpha,
+    Mode,
+    Input,
+    Swatch,
+    Action,
+}
+
+/** Identifies the ColorPicker node associated with a public part. */
+enum class NativeColorPickerNodeType {
+    Trigger,
+    Preview,
+    Value,
+    Panel,
+    Saturation,
+    Hue,
+    Alpha,
+    Mode,
+    Input,
+    Swatch,
+    Action,
+}
+
+/** Stable action identity exposed to ColorPicker style and interaction resolvers. */
+enum class NativeColorPickerActionKey {
+    Confirm,
+    Clear,
+    Undo,
+    Redo,
+    Custom,
+}
+
+/** Stable identity supplied to ColorPicker style and interaction resolvers. */
+@Stable
+data class NativeColorPickerPartScope(
+    val part: NativeColorPickerPart,
+    val key: Any?,
+    val nodeType: NativeColorPickerNodeType,
+) {
+    val swatchColor: String? get() = if (nodeType == NativeColorPickerNodeType.Swatch) key as? String else null
+    val actionKey: NativeColorPickerActionKey?
+        get() = if (nodeType == NativeColorPickerNodeType.Action) key as? NativeColorPickerActionKey else null
+}
+
+/** Common part state plus the active ColorPicker mode. */
+@Stable
+data class NativeColorPickerPartState(
+    val scope: NativeColorPickerPartScope,
+    val state: NativePartState,
+    val activeMode: NativeColorPickerMode,
+) {
+    val part: NativeColorPickerPart get() = scope.part
+    val key: Any? get() = scope.key
+    val nodeType: NativeColorPickerNodeType get() = scope.nodeType
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one ColorPicker part's visual modifier. */
+@Stable
+fun interface NativeColorPickerPartStyle {
+    @Composable
+    fun resolve(state: NativeColorPickerPartState): Modifier
+}
+
+/** Resolves semantic handlers for one keyed ColorPicker part. */
+@Stable
+fun interface NativeColorPickerPartInteractions {
+    fun resolve(scope: NativeColorPickerPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for ColorPicker's public anatomy. */
+@Immutable
+data class NativeColorPickerStyle(
+    val trigger: NativeColorPickerPartStyle? = null,
+    val preview: NativeColorPickerPartStyle? = null,
+    val value: NativeColorPickerPartStyle? = null,
+    val panel: NativeColorPickerPartStyle? = null,
+    val saturation: NativeColorPickerPartStyle? = null,
+    val hue: NativeColorPickerPartStyle? = null,
+    val alpha: NativeColorPickerPartStyle? = null,
+    val mode: NativeColorPickerPartStyle? = null,
+    val input: NativeColorPickerPartStyle? = null,
+    val swatch: NativeColorPickerPartStyle? = null,
+    val action: NativeColorPickerPartStyle? = null,
+)
+
+/** Semantic handlers for fixed and keyed ColorPicker parts. */
+@Immutable
+data class NativeColorPickerInteractions(
+    val trigger: NativeInteractions? = null,
+    val preview: NativeInteractions? = null,
+    val value: NativeInteractions? = null,
+    val panel: NativeInteractions? = null,
+    val saturation: NativeInteractions? = null,
+    val hue: NativeInteractions? = null,
+    val alpha: NativeInteractions? = null,
+    val mode: NativeInteractions? = null,
+    val input: NativeColorPickerPartInteractions? = null,
+    val swatch: NativeColorPickerPartInteractions? = null,
+    val action: NativeColorPickerPartInteractions? = null,
+)
+
+internal val NativeColorPickerTriggerScope = NativeColorPickerPartScope(
+    NativeColorPickerPart.Trigger,
+    null,
+    NativeColorPickerNodeType.Trigger,
+)
+internal val NativeColorPickerValueScope = NativeColorPickerPartScope(
+    NativeColorPickerPart.Value,
+    null,
+    NativeColorPickerNodeType.Value,
+)
+internal val NativeColorPickerPanelScope = NativeColorPickerPartScope(
+    NativeColorPickerPart.Panel,
+    null,
+    NativeColorPickerNodeType.Panel,
+)
+internal val NativeColorPickerSaturationScope = NativeColorPickerPartScope(
+    NativeColorPickerPart.Saturation,
+    null,
+    NativeColorPickerNodeType.Saturation,
+)
+internal val NativeColorPickerHueScope = NativeColorPickerPartScope(
+    NativeColorPickerPart.Hue,
+    null,
+    NativeColorPickerNodeType.Hue,
+)
+internal val NativeColorPickerAlphaScope = NativeColorPickerPartScope(
+    NativeColorPickerPart.Alpha,
+    null,
+    NativeColorPickerNodeType.Alpha,
+)
+internal val NativeColorPickerPreviewScope = NativeColorPickerPartScope(
+    NativeColorPickerPart.Preview,
+    null,
+    NativeColorPickerNodeType.Preview,
+)
+internal val NativeColorPickerModeScope = NativeColorPickerPartScope(
+    NativeColorPickerPart.Mode,
+    null,
+    NativeColorPickerNodeType.Mode,
+)
+
+internal fun NativeColorPickerStyle.resolve(part: NativeColorPickerPart): NativeColorPickerPartStyle? = when (part) {
+    NativeColorPickerPart.Trigger -> trigger
+    NativeColorPickerPart.Preview -> preview
+    NativeColorPickerPart.Value -> value
+    NativeColorPickerPart.Panel -> panel
+    NativeColorPickerPart.Saturation -> saturation
+    NativeColorPickerPart.Hue -> hue
+    NativeColorPickerPart.Alpha -> alpha
+    NativeColorPickerPart.Mode -> mode
+    NativeColorPickerPart.Input -> input
+    NativeColorPickerPart.Swatch -> swatch
+    NativeColorPickerPart.Action -> action
+}
+
+internal fun NativeColorPickerInteractions.resolve(
+    scope: NativeColorPickerPartScope,
+): NativeInteractions? = when (scope.part) {
+    NativeColorPickerPart.Trigger -> trigger
+    NativeColorPickerPart.Preview -> preview
+    NativeColorPickerPart.Value -> value
+    NativeColorPickerPart.Panel -> panel
+    NativeColorPickerPart.Saturation -> saturation
+    NativeColorPickerPart.Hue -> hue
+    NativeColorPickerPart.Alpha -> alpha
+    NativeColorPickerPart.Mode -> mode
+    NativeColorPickerPart.Input -> input?.resolve(scope)
+    NativeColorPickerPart.Swatch -> swatch?.resolve(scope)
+    NativeColorPickerPart.Action -> action?.resolve(scope)
+}
+
+internal fun nativeColorPickerPartState(
+    scope: NativeColorPickerPartScope,
+    activeMode: NativeColorPickerMode,
+    disabled: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+): NativeColorPickerPartState = NativeColorPickerPartState(
+    scope = scope,
+    activeMode = activeMode,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+)
 
 /**
  * @author ltty
@@ -141,6 +356,8 @@ private fun CheckerboardBackground(
 private fun NativeColorPalette(
     hsva: NativeHsva,
     showHandle: Boolean,
+    modifier: Modifier = Modifier,
+    onSelectHsva: (NativeHsva) -> Unit,
     onUpdateHsva: (NativeHsva) -> Unit,
     onCompleteHsva: (NativeHsva) -> Unit,
 ) {
@@ -155,16 +372,14 @@ private fun NativeColorPalette(
         )
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(180.dp)
             .onSizeChanged { paletteSize = it }
             .then(if (supportsMouseHover) Modifier.pointerHoverIcon(PointerIcon.Crosshair) else Modifier)
             .pointerInput(paletteSize) {
                 detectTapGestures { offset ->
-                    val next = positionToHsva(offset)
-                    onUpdateHsva(next)
-                    onCompleteHsva(next)
+                    onSelectHsva(positionToHsva(offset))
                 }
             }
             .pointerInput(paletteSize) {
@@ -588,6 +803,11 @@ private fun swatchColorRgba(color: String): NativeRgba {
         ?: NativeRgba(0, 0, 0, 1f)
 }
 
+private fun NativeRgba.sameColor(other: NativeRgba?): Boolean {
+    if (other == null) return false
+    return r == other.r && g == other.g && b == other.b && abs(a - other.a) <= (1f / 255f)
+}
+
 private fun convertSwatchColorToMode(
     color: String,
     mode: NativeColorPickerMode,
@@ -648,6 +868,8 @@ fun NativeColorPicker(
     onClear: (() -> Unit)? = null,
     onUpdateShow: ((Boolean) -> Unit)? = null,
     controller: NativeColorPickerController? = null,
+    style: NativeColorPickerStyle = NativeColorPickerStyle(),
+    interactions: NativeColorPickerInteractions = NativeColorPickerInteractions(),
 ) {
     NativeColorPickerImpl(
         value = value,
@@ -676,6 +898,8 @@ fun NativeColorPicker(
         onClear = onClear,
         onUpdateShow = onUpdateShow,
         controller = controller,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -708,6 +932,8 @@ fun NativeColorPicker(
     onUpdateShow: ((Boolean) -> Unit)? = null,
     onUpdateValue: ((String?) -> Unit)? = null,
     controller: NativeColorPickerController? = null,
+    style: NativeColorPickerStyle = NativeColorPickerStyle(),
+    interactions: NativeColorPickerInteractions = NativeColorPickerInteractions(),
 ) {
     var uncontrolledValue: String? by remember {
         mutableStateOf(nativeColorPickerInitialValue(defaultValue, modes, showAlpha))
@@ -739,6 +965,8 @@ fun NativeColorPicker(
         onClear = onClear,
         onUpdateShow = onUpdateShow,
         controller = controller,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -768,6 +996,8 @@ private fun NativeColorPickerImpl(
     onClear: (() -> Unit)?,
     onUpdateShow: ((Boolean) -> Unit)?,
     controller: NativeColorPickerController?,
+    style: NativeColorPickerStyle,
+    interactions: NativeColorPickerInteractions,
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
@@ -786,9 +1016,12 @@ private fun NativeColorPickerImpl(
     val resolvedSize = formFieldState.size
     val interactionSource = remember { MutableInteractionSource() }
     val hoveredState by interactionSource.collectIsHoveredAsState()
-    val hovered = supportsMouseHover && hoveredState
+    var triggerHovered by remember { mutableStateOf(false) }
+    val hovered = supportsMouseHover && (hoveredState || triggerHovered)
     val focused by interactionSource.collectIsFocusedAsState()
     val focusRequester = remember { FocusRequester() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val popupProvider = remember(placement) { NativeColorPickerPopupPositionProvider(placement, gapPx = 6, marginPx = 8) }
     var internalShow by remember { mutableStateOf(defaultShow) }
     val mergedShow = show ?: internalShow
@@ -801,6 +1034,30 @@ private fun NativeColorPickerImpl(
     }
     val undoStack = remember { mutableStateListOf<String?>(value) }
     var undoIndex by remember { mutableIntStateOf(0) }
+    val hasTriggerCustomization = style.trigger != null || style.value != null ||
+        interactions.trigger != null || interactions.value != null
+    val hasPanelCustomization = style.preview != null || style.panel != null || style.saturation != null ||
+        style.hue != null || style.alpha != null || style.mode != null || style.input != null ||
+        style.swatch != null || style.action != null || interactions.preview != null ||
+        interactions.panel != null || interactions.saturation != null || interactions.hue != null ||
+        interactions.alpha != null || interactions.mode != null || interactions.input != null ||
+        interactions.swatch != null || interactions.action != null
+    val currentInteractions by rememberUpdatedState(interactions)
+    val triggerDispatcher = remember { NativePartInteractionDispatcher(NativeColorPickerTriggerScope) }
+    triggerDispatcher.enabled = hasTriggerCustomization && !resolvedDisabled
+    triggerDispatcher.resolveInteractions = currentInteractions::resolve
+    val panelDispatcher = remember { NativePartInteractionDispatcher(NativeColorPickerPanelScope) }
+    panelDispatcher.enabled = hasPanelCustomization && mergedShow && !resolvedDisabled
+    panelDispatcher.resolveInteractions = currentInteractions::resolve
+    panelDispatcher.isPartEnabled = { scope ->
+        when (scope.actionKey) {
+            NativeColorPickerActionKey.Clear -> value != null
+            NativeColorPickerActionKey.Undo -> undoIndex > 0
+            NativeColorPickerActionKey.Redo -> undoIndex < undoStack.lastIndex
+            else -> true
+        }
+    }
+    var valueHovered by remember { mutableStateOf(false) }
 
     LaunchedEffect(parsed.mode, modes) {
         val parsedMode = parsed.mode
@@ -912,14 +1169,71 @@ private fun NativeColorPickerImpl(
     }
     val onTriggerClick = if (resolvedDisabled) null else {
         {
-            updateShow(true)
+            val builtIn = { updateShow(true) }
+            if (hasTriggerCustomization) {
+                triggerDispatcher.performClick(NativeColorPickerTriggerScope, builtIn)
+            } else {
+                builtIn()
+            }
         }
     }
 
+    val hasValue = currentRgba != null
+    val triggerState = nativeColorPickerPartState(
+        scope = NativeColorPickerTriggerScope,
+        activeMode = displayedMode,
+        disabled = resolvedDisabled,
+        hovered = hovered,
+        pressed = triggerDispatcher.pressedPart != null,
+        focused = focused,
+        selected = hasValue,
+        expanded = mergedShow,
+    )
+    val valueState = nativeColorPickerPartState(
+        scope = NativeColorPickerValueScope,
+        activeMode = displayedMode,
+        disabled = resolvedDisabled,
+        hovered = valueHovered,
+        pressed = triggerDispatcher.pressedPart == NativeColorPickerValueScope,
+        focused = focused,
+        selected = hasValue,
+        expanded = mergedShow,
+    )
+
+    NativeComponentInspection(
+        component = "NativeColorPicker",
+        modifier = modifier.then(style.trigger?.resolve(triggerState) ?: Modifier),
+        part = "trigger",
+        state = triggerState.state,
+        properties = nativeInspectionProperties(
+            "activeMode" to nativeInspectionChoice(displayedMode),
+            "selected" to nativeInspectionBoolean(hasValue),
+            "expanded" to nativeInspectionBoolean(mergedShow),
+            "placement" to nativeInspectionChoice(placement),
+            "showAlpha" to nativeInspectionBoolean(showAlpha),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
             .focusRequester(focusRequester)
             .focusable(enabled = !resolvedDisabled, interactionSource = interactionSource)
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                triggerHovered = true
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                triggerHovered = false
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasTriggerCustomization) {
+                    Modifier
+                        .onGloballyPositioned(triggerDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(triggerDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 if (supportsMouseHover) Modifier.pointerHoverIcon(nativeClickablePointerIcon(!resolvedDisabled))
                 else Modifier,
@@ -944,6 +1258,22 @@ private fun NativeColorPickerImpl(
                     ),
                 disabled = resolvedDisabled,
                 label = label ?: renderLabel,
+                valueModifier = nativeTrackedPartModifier(
+                    modifier = (style.value?.resolve(valueState) ?: Modifier).nativePartInspection(
+                        component = "NativeColorPicker",
+                        part = "value",
+                        state = valueState.state,
+                        properties = nativeInspectionProperties(
+                            "activeMode" to nativeInspectionChoice(displayedMode),
+                            "selected" to nativeInspectionBoolean(hasValue),
+                        ),
+                    ),
+                    dispatcher = triggerDispatcher,
+                    part = NativeColorPickerValueScope,
+                    enabled = hasTriggerCustomization,
+                    hovered = valueHovered,
+                    onHoverChange = { valueHovered = it },
+                ),
             )
         }
 
@@ -1002,9 +1332,17 @@ private fun NativeColorPickerImpl(
                             val next = undoStack[undoIndex]
                             commitValue(next, pushStack = false)
                         },
+                        expanded = mergedShow,
+                        disabled = resolvedDisabled,
+                        style = style,
+                        dispatcher = panelDispatcher,
+                        hasCustomization = hasPanelCustomization,
+                        customizationScope = customizationScope,
+                        touchSlop = touchSlop,
                     )
                 }
         }
+    }
     }
 }
 
@@ -1015,6 +1353,7 @@ private fun NativeColorPickerTrigger(
     modifier: Modifier,
     disabled: Boolean,
     label: (@Composable (String?) -> Unit)?,
+    valueModifier: Modifier,
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
@@ -1024,6 +1363,7 @@ private fun NativeColorPickerTrigger(
             modifier = Modifier
                 .matchParentSize()
                 .padding(4.dp)
+                .then(valueModifier)
                 .clip(fillShape),
         ) {
             CheckerboardBackground(modifier = Modifier.matchParentSize(), block = 4.dp)
@@ -1087,6 +1427,13 @@ private fun NativeColorPickerPanel(
     redoable: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    expanded: Boolean,
+    disabled: Boolean,
+    style: NativeColorPickerStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeColorPickerPartScope>,
+    hasCustomization: Boolean,
+    customizationScope: CoroutineScope,
+    touchSlop: Float,
 ) {
     var draftHsva by remember { mutableStateOf(hsva ?: NativeHsva(0f, 0f, 0f, 1f)) }
     var gestureActive by remember { mutableStateOf(false) }
@@ -1111,22 +1458,131 @@ private fun NativeColorPickerPanel(
             }
         }
     }
-    val palette = NativeThemeDefaults.palette
     val panelColor = NativeThemeDefaults.semantic.select.menuBackground
     val metrics = NativeThemeDefaults.metrics
     val shape = RoundedCornerShape(metrics.radiusMedium)
     val displayedHsva = draftHsva
     val displayedRgba = rgbaFromHsva(displayedHsva)
     val hasValue = rgba != null || gestureActive
-    Column(
+    var panelHovered by remember { mutableStateOf(false) }
+    var saturationHovered by remember { mutableStateOf(false) }
+    var hueHovered by remember { mutableStateOf(false) }
+    var alphaHovered by remember { mutableStateOf(false) }
+    var previewHovered by remember { mutableStateOf(false) }
+    var customActionHovered by remember { mutableStateOf(false) }
+    val panelState = nativeColorPickerPartState(
+        scope = NativeColorPickerPanelScope,
+        activeMode = displayedMode,
+        disabled = disabled,
+        hovered = panelHovered,
+        pressed = dispatcher.pressedPart != null,
+        selected = hasValue,
+        expanded = expanded,
+    )
+    fun partState(
+        scope: NativeColorPickerPartScope,
+        hovered: Boolean,
+        selected: Boolean = hasValue,
+        partDisabled: Boolean = disabled,
+    ): NativeColorPickerPartState = nativeColorPickerPartState(
+        scope = scope,
+        activeMode = displayedMode,
+        disabled = partDisabled,
+        hovered = hovered,
+        pressed = dispatcher.pressedPart == scope,
+        selected = selected,
+        expanded = expanded,
+    )
+    val saturationState = partState(NativeColorPickerSaturationScope, saturationHovered)
+    val hueState = partState(NativeColorPickerHueScope, hueHovered)
+    val alphaState = partState(
+        NativeColorPickerAlphaScope,
+        alphaHovered,
+        partDisabled = disabled || !hasValue,
+    )
+    val previewState = partState(NativeColorPickerPreviewScope, previewHovered)
+    dispatcher.isPartEnabled = { scope ->
+        when (scope.actionKey) {
+            NativeColorPickerActionKey.Clear -> value != null
+            NativeColorPickerActionKey.Undo -> undoable
+            NativeColorPickerActionKey.Redo -> redoable
+            else -> scope != NativeColorPickerAlphaScope || hasValue
+        }
+    }
+    NativeComponentInspection(
+        component = "NativeColorPicker",
         modifier = Modifier
             .width(240.dp)
+            .then(style.panel?.resolve(panelState) ?: Modifier),
+        part = "panel",
+        state = panelState.state,
+        properties = nativeInspectionProperties(
+            "activeMode" to nativeInspectionChoice(displayedMode),
+            "selected" to nativeInspectionBoolean(hasValue),
+            "expanded" to nativeInspectionBoolean(expanded),
+            "showAlpha" to nativeInspectionBoolean(showAlpha),
+            "showPreview" to nativeInspectionBoolean(showPreview),
+        ),
+    ) { inspectedModifier ->
+    Column(
+        modifier = inspectedModifier
             .background(panelColor, shape)
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                panelHovered = true
+                if (hasCustomization) dispatcher.resolveInteractions(NativeColorPickerPanelScope)?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                panelHovered = false
+                if (hasCustomization) dispatcher.resolveInteractions(NativeColorPickerPanelScope)?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClick(NativeColorPickerPanelScope) {}
+                        }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             NativeColorPalette(
                 hsva = displayedHsva,
                 showHandle = hasValue,
+                modifier = nativeTrackedPartModifier(
+                    modifier = (style.saturation?.resolve(saturationState) ?: Modifier).nativePartInspection(
+                        component = "NativeColorPicker",
+                        part = "saturation",
+                        state = saturationState.state,
+                        properties = nativeInspectionProperties(
+                            "activeMode" to nativeInspectionChoice(displayedMode),
+                            "selected" to nativeInspectionBoolean(hasValue),
+                        ),
+                    ),
+                    dispatcher = dispatcher,
+                    part = NativeColorPickerSaturationScope,
+                    enabled = hasCustomization,
+                    hovered = saturationHovered,
+                    onHoverChange = { saturationHovered = it },
+                ),
+                onSelectHsva = {
+                    val builtIn = {
+                        gestureActive = true
+                        draftHsva = it
+                        onUpdateRgba(rgbaFromHsva(it))
+                        skipNextHsvaSync = true
+                        gestureActive = false
+                        onCompleteRgba(rgbaFromHsva(it))
+                    }
+                    if (hasCustomization) {
+                        dispatcher.performClick(NativeColorPickerSaturationScope, builtIn)
+                    } else {
+                        builtIn()
+                    }
+                },
                 onUpdateHsva = {
                     gestureActive = true
                     draftHsva = it
@@ -1143,6 +1599,40 @@ private fun NativeColorPickerPanel(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NativeHueSlider(
                         hue = displayedHsva.h,
+                        modifier = nativeTrackedPartModifier(
+                            modifier = (style.hue?.resolve(hueState) ?: Modifier).nativePartInspection(
+                                component = "NativeColorPicker",
+                                part = "hue",
+                                state = hueState.state,
+                                properties = nativeInspectionProperties(
+                                    "activeMode" to nativeInspectionChoice(displayedMode),
+                                    "selected" to nativeInspectionBoolean(hasValue),
+                                ),
+                            ),
+                            dispatcher = dispatcher,
+                            part = NativeColorPickerHueScope,
+                            enabled = hasCustomization,
+                            hovered = hueHovered,
+                            onHoverChange = { hueHovered = it },
+                        ),
+                        onSelectHue = { hue ->
+                            val builtIn = {
+                                val next = displayedHsva.copy(h = hue)
+                                draftHsva = next
+                                if (hasValue) {
+                                    gestureActive = true
+                                    onUpdateRgba(rgbaFromHsva(next))
+                                    skipNextHsvaSync = true
+                                    gestureActive = false
+                                    onCompleteRgba(rgbaFromHsva(next))
+                                }
+                            }
+                            if (hasCustomization) {
+                                dispatcher.performClick(NativeColorPickerHueScope, builtIn)
+                            } else {
+                                builtIn()
+                            }
+                        },
                         onUpdateHue = { hue ->
                             val next = displayedHsva.copy(h = hue)
                             draftHsva = next
@@ -1166,6 +1656,38 @@ private fun NativeColorPickerPanel(
                             rgba = displayedRgba,
                             alpha = displayedHsva.a,
                             enabled = hasValue,
+                            modifier = nativeTrackedPartModifier(
+                                modifier = (style.alpha?.resolve(alphaState) ?: Modifier).nativePartInspection(
+                                    component = "NativeColorPicker",
+                                    part = "alpha",
+                                    state = alphaState.state,
+                                    properties = nativeInspectionProperties(
+                                        "activeMode" to nativeInspectionChoice(displayedMode),
+                                        "selected" to nativeInspectionBoolean(hasValue),
+                                    ),
+                                ),
+                                dispatcher = dispatcher,
+                                part = NativeColorPickerAlphaScope,
+                                enabled = hasCustomization,
+                                hovered = alphaHovered,
+                                onHoverChange = { alphaHovered = it },
+                            ),
+                            onSelectAlpha = { alpha ->
+                                val builtIn = {
+                                    val next = displayedHsva.copy(a = alpha)
+                                    gestureActive = true
+                                    draftHsva = next
+                                    onUpdateRgba(rgbaFromHsva(next))
+                                    skipNextHsvaSync = true
+                                    gestureActive = false
+                                    onCompleteRgba(rgbaFromHsva(next))
+                                }
+                                if (hasCustomization) {
+                                    dispatcher.performClick(NativeColorPickerAlphaScope, builtIn)
+                                } else {
+                                    builtIn()
+                                }
+                            },
                             onUpdateAlpha = { alpha ->
                                 val next = displayedHsva.copy(a = alpha)
                                 gestureActive = true
@@ -1183,7 +1705,33 @@ private fun NativeColorPickerPanel(
                     }
                 }
                 if (showPreview) {
-                    NativeColorPreview(rgba = displayedRgba, onClick = onPreviewPick)
+                    NativeColorPreview(
+                        rgba = displayedRgba,
+                        modifier = nativeTrackedPartModifier(
+                            modifier = (style.preview?.resolve(previewState) ?: Modifier).nativePartInspection(
+                                component = "NativeColorPicker",
+                                part = "preview",
+                                state = previewState.state,
+                                properties = nativeInspectionProperties(
+                                    "activeMode" to nativeInspectionChoice(displayedMode),
+                                    "selected" to nativeInspectionBoolean(hasValue),
+                                ),
+                            ),
+                            dispatcher = dispatcher,
+                            part = NativeColorPickerPreviewScope,
+                            enabled = hasCustomization,
+                            hovered = previewHovered,
+                            onHoverChange = { previewHovered = it },
+                        ),
+                        onClick = {
+                            val builtIn = onPreviewPick
+                            if (hasCustomization) {
+                                dispatcher.performClick(NativeColorPickerPreviewScope, builtIn)
+                            } else {
+                                builtIn()
+                            }
+                        },
+                    )
                 }
             }
             NativeColorInput(
@@ -1200,9 +1748,24 @@ private fun NativeColorPickerPanel(
                     draftHsva = rgbaToHsva(nextRgba)
                     onCompleteRgba(nextRgba)
                 },
+                expanded = expanded,
+                disabled = disabled,
+                style = style,
+                dispatcher = dispatcher,
+                hasCustomization = hasCustomization,
             )
             if (!swatches.isNullOrEmpty()) {
-                NativeColorSwatches(swatches = swatches, onSelect = onSelectSwatch)
+                NativeColorSwatches(
+                    swatches = swatches,
+                    selectedRgba = rgba,
+                    activeMode = displayedMode,
+                    expanded = expanded,
+                    disabled = disabled,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hasCustomization = hasCustomization,
+                    onSelect = onSelectSwatch,
+                )
             }
         }
         if (!actions.isNullOrEmpty()) {
@@ -1211,14 +1774,50 @@ private fun NativeColorPickerPanel(
                 actions = actions,
                 onClear = onClear,
                 onConfirm = onConfirm,
+                activeMode = displayedMode,
+                expanded = expanded,
+                disabled = disabled,
+                style = style,
+                dispatcher = dispatcher,
+                hasCustomization = hasCustomization,
             )
         }
         if (action != null) {
+            val customActionScope = remember {
+                NativeColorPickerPartScope(
+                    NativeColorPickerPart.Action,
+                    NativeColorPickerActionKey.Custom,
+                    NativeColorPickerNodeType.Action,
+                )
+            }
+            val customActionState = partState(
+                scope = customActionScope,
+                hovered = customActionHovered,
+                selected = false,
+            )
             Column(
-                modifier = Modifier
+                modifier = nativeTrackedPartModifier(
+                    modifier = Modifier
                     .fillMaxWidth()
                     .nativeColorPickerActionDivider()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .then(style.action?.resolve(customActionState) ?: Modifier)
+                    .nativePartInspection(
+                        component = "NativeColorPicker",
+                        part = "action",
+                        stableKey = NativeColorPickerActionKey.Custom,
+                        state = customActionState.state,
+                        properties = nativeInspectionProperties(
+                            "action" to nativeInspectionChoice(NativeColorPickerActionKey.Custom),
+                            "activeMode" to nativeInspectionChoice(displayedMode),
+                        ),
+                    ),
+                    dispatcher = dispatcher,
+                    part = customActionScope,
+                    enabled = hasCustomization,
+                    hovered = customActionHovered,
+                    onHoverChange = { customActionHovered = it },
+                ),
                 content = action,
             )
         } else if (!internalActions.isNullOrEmpty()) {
@@ -1228,14 +1827,23 @@ private fun NativeColorPickerPanel(
                 redoable = redoable,
                 onUndo = onUndo,
                 onRedo = onRedo,
+                activeMode = displayedMode,
+                expanded = expanded,
+                disabled = disabled,
+                style = style,
+                dispatcher = dispatcher,
+                hasCustomization = hasCustomization,
             )
         }
+    }
     }
 }
 
 @Composable
 private fun NativeHueSlider(
     hue: Float,
+    modifier: Modifier = Modifier,
+    onSelectHue: (Float) -> Unit,
     onUpdateHue: (Float) -> Unit,
     onCompleteHue: (Float) -> Unit,
 ) {
@@ -1247,7 +1855,7 @@ private fun NativeHueSlider(
         return clampHue((x.coerceIn(0f, width) / width) * 359f)
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(12.dp)
             .clip(RoundedCornerShape(6.dp))
@@ -1268,9 +1876,7 @@ private fun NativeHueSlider(
             .then(if (supportsMouseHover) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .pointerInput(sliderSize) {
                 detectTapGestures { offset ->
-                    val next = positionToHue(offset.x)
-                    onUpdateHue(next)
-                    onCompleteHue(next)
+                    onSelectHue(positionToHue(offset.x))
                 }
             }
             .pointerInput(sliderSize) {
@@ -1304,6 +1910,8 @@ private fun NativeAlphaSlider(
     rgba: NativeRgba,
     alpha: Float,
     enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onSelectAlpha: (Float) -> Unit,
     onUpdateAlpha: (Float) -> Unit,
     onCompleteAlpha: (Float) -> Unit,
 ) {
@@ -1314,7 +1922,7 @@ private fun NativeAlphaSlider(
         return clamp01(x.coerceIn(0f, width) / width)
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(12.dp)
             .clip(RoundedCornerShape(6.dp))
@@ -1326,9 +1934,7 @@ private fun NativeAlphaSlider(
             .pointerInput(sliderSize, enabled) {
                 detectTapGestures { offset ->
                     if (!enabled) return@detectTapGestures
-                    val next = positionToAlpha(offset.x)
-                    onUpdateAlpha(next)
-                    onCompleteAlpha(next)
+                    onSelectAlpha(positionToAlpha(offset.x))
                 }
             }
             .pointerInput(sliderSize, enabled) {
@@ -1419,11 +2025,12 @@ private fun ColorSliderHandle(
 @Composable
 private fun NativeColorPreview(
     rgba: NativeRgba,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(30.dp)
             .clip(CircleShape)
             .then(if (supportsMouseHover) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
@@ -1443,8 +2050,23 @@ private fun NativeColorInput(
     rgba: NativeRgba?,
     onRequestModeChange: () -> Unit,
     onCommitValue: (String) -> Unit,
+    expanded: Boolean,
+    disabled: Boolean,
+    style: NativeColorPickerStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeColorPickerPartScope>,
+    hasCustomization: Boolean,
 ) {
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
+    var modeHovered by remember { mutableStateOf(false) }
+    val modeState = nativeColorPickerPartState(
+        scope = NativeColorPickerModeScope,
+        activeMode = mode,
+        disabled = disabled || modes.size <= 1,
+        hovered = modeHovered,
+        pressed = dispatcher.pressedPart == NativeColorPickerModeScope,
+        selected = true,
+        expanded = expanded,
+    )
     val units = remember(mode, showAlpha, rgba, value) {
         if (rgba == null) {
             return@remember when (mode) {
@@ -1501,13 +2123,39 @@ private fun NativeColorInput(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = mode.name.uppercase() + if (showAlpha) "A" else "",
-            modifier = Modifier
+            modifier = nativeTrackedPartModifier(
+                modifier = Modifier
                 .width(72.dp)
                 .then(
-                    if (supportsMouseHover) Modifier.pointerHoverIcon(nativeClickablePointerIcon(modes.size > 1))
+                        if (supportsMouseHover) Modifier.pointerHoverIcon(nativeClickablePointerIcon(!disabled && modes.size > 1))
                     else Modifier,
                 )
-                .clickable(enabled = modes.size > 1, onClick = onRequestModeChange),
+                .clickable(
+                    enabled = !disabled && modes.size > 1,
+                    onClick = {
+                        val builtIn = onRequestModeChange
+                        if (hasCustomization) {
+                            dispatcher.performClick(NativeColorPickerModeScope, builtIn)
+                        } else {
+                            builtIn()
+                        }
+                    },
+                )
+                .then(style.mode?.resolve(modeState) ?: Modifier)
+                .nativePartInspection(
+                    component = "NativeColorPicker",
+                    part = "mode",
+                    state = modeState.state,
+                    properties = nativeInspectionProperties(
+                        "activeMode" to nativeInspectionChoice(mode),
+                    ),
+                ),
+                dispatcher = dispatcher,
+                part = NativeColorPickerModeScope,
+                enabled = hasCustomization,
+                hovered = modeHovered,
+                onHoverChange = { modeHovered = it },
+            ),
             color = NativeThemeDefaults.palette.text,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
@@ -1516,8 +2164,44 @@ private fun NativeColorInput(
         Row(modifier = Modifier.width(144.dp), horizontalArrangement = Arrangement.spacedBy((-1).dp)) {
             val inputWidths = nativeColorInputUnitWidths(units.map { it.first })
             units.forEach { (label, unitValue) ->
+                val inputScope = remember(label) {
+                    NativeColorPickerPartScope(
+                        NativeColorPickerPart.Input,
+                        label,
+                        NativeColorPickerNodeType.Input,
+                    )
+                }
+                var inputHovered by remember(label) { mutableStateOf(false) }
+                val inputState = nativeColorPickerPartState(
+                    scope = inputScope,
+                    activeMode = mode,
+                    disabled = disabled,
+                    hovered = inputHovered,
+                    pressed = dispatcher.pressedPart == inputScope,
+                    selected = true,
+                    expanded = expanded,
+                )
                 NativeColorInputUnit(
-                    modifier = Modifier.width(inputWidths[label] ?: 36.dp),
+                    modifier = nativeTrackedPartModifier(
+                        modifier = Modifier
+                            .width(inputWidths[label] ?: 36.dp)
+                            .then(style.input?.resolve(inputState) ?: Modifier)
+                            .nativePartInspection(
+                                component = "NativeColorPicker",
+                                part = "input",
+                                stableKey = label,
+                                state = inputState.state,
+                                properties = nativeInspectionProperties(
+                                    "activeMode" to nativeInspectionChoice(mode),
+                                    "value" to NativeInspectionRedacted,
+                                ),
+                            ),
+                        dispatcher = dispatcher,
+                        part = inputScope,
+                        enabled = hasCustomization,
+                        hovered = inputHovered,
+                        onHoverChange = { inputHovered = it },
+                    ),
                     label = label,
                     initialValue = unitValue,
                     onCommit = { text ->
@@ -1632,6 +2316,13 @@ private fun normalizeAlphaUnitInput(text: String): Float? {
 @Composable
 private fun NativeColorSwatches(
     swatches: List<String>,
+    selectedRgba: NativeRgba?,
+    activeMode: NativeColorPickerMode,
+    expanded: Boolean,
+    disabled: Boolean,
+    style: NativeColorPickerStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeColorPickerPartScope>,
+    hasCustomization: Boolean,
     onSelect: (String) -> Unit,
 ) {
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
@@ -1644,21 +2335,65 @@ private fun NativeColorSwatches(
             val swatchShape = RoundedCornerShape(3.dp)
             val swatchRgba = swatchColorRgba(swatch)
             val showCheckerboard = swatchRgba.a < 0.999f
+            val swatchScope = remember(swatch) {
+                NativeColorPickerPartScope(
+                    NativeColorPickerPart.Swatch,
+                    swatch,
+                    NativeColorPickerNodeType.Swatch,
+                )
+            }
+            var swatchHovered by remember(swatch) { mutableStateOf(false) }
+            val selected = swatchRgba.sameColor(selectedRgba)
+            val swatchState = nativeColorPickerPartState(
+                scope = swatchScope,
+                activeMode = activeMode,
+                disabled = disabled,
+                hovered = swatchHovered,
+                pressed = dispatcher.pressedPart == swatchScope,
+                selected = selected,
+                expanded = expanded,
+            )
+            val performSelect = {
+                val builtIn = { onSelect(swatch) }
+                if (hasCustomization) {
+                    dispatcher.performClick(swatchScope, builtIn)
+                } else {
+                    builtIn()
+                }
+            }
             Box(
-                modifier = Modifier
+                modifier = nativeTrackedPartModifier(
+                    modifier = Modifier
                     .requiredSize(18.dp)
                     .then(if (supportsMouseHover) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
                     .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
-                            onSelect(swatch)
+                        if (!disabled && event.type == KeyEventType.KeyDown && event.key == Key.Enter) {
+                            performSelect()
                             true
                         } else {
                             false
                         }
                     }
-                    .focusable()
-                    .clickable { onSelect(swatch) }
-                    .clip(swatchShape),
+                    .focusable(enabled = !disabled)
+                    .clickable(enabled = !disabled) { performSelect() }
+                    .clip(swatchShape)
+                    .then(style.swatch?.resolve(swatchState) ?: Modifier)
+                    .nativePartInspection(
+                        component = "NativeColorPicker",
+                        part = "swatch",
+                        stableKey = swatch,
+                        state = swatchState.state,
+                        properties = nativeInspectionProperties(
+                            "activeMode" to nativeInspectionChoice(activeMode),
+                            "selected" to nativeInspectionBoolean(selected),
+                        ),
+                    ),
+                    dispatcher = dispatcher,
+                    part = swatchScope,
+                    enabled = hasCustomization,
+                    hovered = swatchHovered,
+                    onHoverChange = { swatchHovered = it },
+                ),
             ) {
                 if (showCheckerboard) {
                     CheckerboardBackground(modifier = Modifier.matchParentSize(), block = 4.dp)
@@ -1680,6 +2415,12 @@ private fun NativeColorPickerActions(
     actions: List<NativeColorPickerAction>,
     onClear: () -> Unit,
     onConfirm: () -> Unit,
+    activeMode: NativeColorPickerMode,
+    expanded: Boolean,
+    disabled: Boolean,
+    style: NativeColorPickerStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeColorPickerPartScope>,
+    hasCustomization: Boolean,
 ) {
     val locale = NativeThemeDefaults.locale
     Row(
@@ -1690,10 +2431,30 @@ private fun NativeColorPickerActions(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     ) {
         if (actions.contains(NativeColorPickerAction.Confirm)) {
-            NativeButton(text = locale.colorPickerConfirmText, size = NativeSize.Small, onClick = onConfirm)
+            NativeColorPickerActionButton(
+                text = locale.colorPickerConfirmText,
+                actionKey = NativeColorPickerActionKey.Confirm,
+                enabled = !disabled,
+                activeMode = activeMode,
+                expanded = expanded,
+                style = style,
+                dispatcher = dispatcher,
+                hasCustomization = hasCustomization,
+                onClick = onConfirm,
+            )
         }
         if (actions.contains(NativeColorPickerAction.Clear)) {
-            NativeButton(text = locale.colorPickerClearText, size = NativeSize.Small, disabled = !clearEnabled, onClick = onClear)
+            NativeColorPickerActionButton(
+                text = locale.colorPickerClearText,
+                actionKey = NativeColorPickerActionKey.Clear,
+                enabled = !disabled && clearEnabled,
+                activeMode = activeMode,
+                expanded = expanded,
+                style = style,
+                dispatcher = dispatcher,
+                hasCustomization = hasCustomization,
+                onClick = onClear,
+            )
         }
     }
 }
@@ -1705,6 +2466,12 @@ private fun NativeColorPickerInternalActions(
     redoable: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
+    activeMode: NativeColorPickerMode,
+    expanded: Boolean,
+    disabled: Boolean,
+    style: NativeColorPickerStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeColorPickerPartScope>,
+    hasCustomization: Boolean,
 ) {
     val locale = NativeThemeDefaults.locale
     Row(
@@ -1715,12 +2482,92 @@ private fun NativeColorPickerInternalActions(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
     ) {
         if (actions.contains(NativeColorPickerInternalAction.Undo)) {
-            NativeButton(text = locale.t("global.undo", fallback = "撤销"), size = NativeSize.Small, disabled = !undoable, onClick = onUndo)
+            NativeColorPickerActionButton(
+                text = locale.t("global.undo", fallback = "撤销"),
+                actionKey = NativeColorPickerActionKey.Undo,
+                enabled = !disabled && undoable,
+                activeMode = activeMode,
+                expanded = expanded,
+                style = style,
+                dispatcher = dispatcher,
+                hasCustomization = hasCustomization,
+                onClick = onUndo,
+            )
         }
         if (actions.contains(NativeColorPickerInternalAction.Redo)) {
-            NativeButton(text = locale.t("global.redo", fallback = "重做"), size = NativeSize.Small, disabled = !redoable, onClick = onRedo)
+            NativeColorPickerActionButton(
+                text = locale.t("global.redo", fallback = "重做"),
+                actionKey = NativeColorPickerActionKey.Redo,
+                enabled = !disabled && redoable,
+                activeMode = activeMode,
+                expanded = expanded,
+                style = style,
+                dispatcher = dispatcher,
+                hasCustomization = hasCustomization,
+                onClick = onRedo,
+            )
         }
     }
+}
+
+@Composable
+private fun NativeColorPickerActionButton(
+    text: String,
+    actionKey: NativeColorPickerActionKey,
+    enabled: Boolean,
+    activeMode: NativeColorPickerMode,
+    expanded: Boolean,
+    style: NativeColorPickerStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeColorPickerPartScope>,
+    hasCustomization: Boolean,
+    onClick: () -> Unit,
+) {
+    val actionScope = remember(actionKey) {
+        NativeColorPickerPartScope(
+            NativeColorPickerPart.Action,
+            actionKey,
+            NativeColorPickerNodeType.Action,
+        )
+    }
+    var hovered by remember(actionKey) { mutableStateOf(false) }
+    val actionState = nativeColorPickerPartState(
+        scope = actionScope,
+        activeMode = activeMode,
+        disabled = !enabled,
+        hovered = hovered,
+        pressed = dispatcher.pressedPart == actionScope,
+        expanded = expanded,
+    )
+    NativeButton(
+        text = text,
+        modifier = nativeTrackedPartModifier(
+            modifier = (style.action?.resolve(actionState) ?: Modifier).nativePartInspection(
+                component = "NativeColorPicker",
+                part = "action",
+                stableKey = actionKey,
+                state = actionState.state,
+                properties = nativeInspectionProperties(
+                    "action" to nativeInspectionChoice(actionKey),
+                    "activeMode" to nativeInspectionChoice(activeMode),
+                ),
+            ),
+            dispatcher = dispatcher,
+            part = actionScope,
+            enabled = hasCustomization,
+            hovered = hovered,
+            onHoverChange = { hovered = it },
+        ),
+        size = NativeSize.Small,
+        disabled = !enabled,
+        onClick = {
+            val builtIn = onClick
+            if (hasCustomization) {
+                dispatcher.performClick(actionScope, builtIn)
+            } else {
+                builtIn()
+            }
+        },
+    )
 }
 
 @Composable

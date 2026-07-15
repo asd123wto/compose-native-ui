@@ -12,6 +12,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
+import xyz.labmem.compose.nativeui.inspection.LocalNativeInspectionContext
+import xyz.labmem.compose.nativeui.inspection.LocalNativeInspectionSink
+import xyz.labmem.compose.nativeui.inspection.NativeInspectionRoot
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 internal enum class NativePopupPlacement {
@@ -330,6 +333,19 @@ internal fun NativePopupTransitionHost(
 
     if (!mounted) return
 
+    val inspectionSink = LocalNativeInspectionSink.current
+    val parentInspectionContext = LocalNativeInspectionContext.current
+    val popupRootId = if (inspectionSink.enabled && parentInspectionContext != null) {
+        remember(inspectionSink, parentInspectionContext.rootId) {
+            inspectionSink.allocateRootId(
+                parentRootId = parentInspectionContext.rootId,
+                kind = "popup",
+            )
+        }
+    } else {
+        null
+    }
+
     Popup(
         popupPositionProvider = popupPositionProvider,
         onDismissRequest = { onDismissRequest?.invoke() },
@@ -340,8 +356,17 @@ internal fun NativePopupTransitionHost(
             clippingEnabled = clippingEnabled,
         ),
     ) {
-        Box(modifier = modifier) {
-            content(targetVisible)
+        val popupContent: @Composable () -> Unit = {
+            Box(modifier = modifier) {
+                content(targetVisible)
+            }
+        }
+        if (popupRootId != null) {
+            NativeInspectionRoot(rootId = popupRootId) {
+                popupContent()
+            }
+        } else {
+            popupContent()
         }
     }
 }

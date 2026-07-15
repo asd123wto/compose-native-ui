@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -33,7 +34,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -134,6 +137,158 @@ enum class NativeDropdownTrigger {
     Click,
     Manual,
 }
+
+/** Stable public anatomy exposed by [NativeDropdown]. */
+enum class NativeDropdownPart {
+    Trigger,
+    Menu,
+    Option,
+    Group,
+    Divider,
+    Icon,
+    Label,
+    Arrow,
+}
+
+/** Identifies the keyed Dropdown node associated with a public part. */
+enum class NativeDropdownNodeType {
+    Trigger,
+    Menu,
+    Option,
+    Group,
+    Divider,
+}
+
+/** Stable identity supplied to Dropdown style and interaction resolvers. */
+@Stable
+data class NativeDropdownPartScope(
+    val part: NativeDropdownPart,
+    val nodeKey: Any?,
+    val nodeType: NativeDropdownNodeType,
+    val level: Int,
+)
+
+/** Common part state plus Dropdown selection and pending context. */
+@Stable
+data class NativeDropdownPartState(
+    val scope: NativeDropdownPartScope,
+    val state: NativePartState,
+    val active: Boolean = false,
+    val childActive: Boolean = false,
+    val pending: Boolean = false,
+    val inverted: Boolean = false,
+) {
+    val part: NativeDropdownPart get() = scope.part
+    val nodeKey: Any? get() = scope.nodeKey
+    val nodeType: NativeDropdownNodeType get() = scope.nodeType
+    val level: Int get() = scope.level
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one Dropdown part's visual modifier from its keyed state. */
+@Stable
+fun interface NativeDropdownPartStyle {
+    @Composable
+    fun resolve(state: NativeDropdownPartState): Modifier
+}
+
+/** Resolves semantic handlers for one keyed Dropdown part. */
+@Stable
+fun interface NativeDropdownPartInteractions {
+    fun resolve(scope: NativeDropdownPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for Dropdown's public anatomy. */
+@Immutable
+data class NativeDropdownStyle(
+    val trigger: NativeDropdownPartStyle? = null,
+    val menu: NativeDropdownPartStyle? = null,
+    val option: NativeDropdownPartStyle? = null,
+    val group: NativeDropdownPartStyle? = null,
+    val divider: NativeDropdownPartStyle? = null,
+    val icon: NativeDropdownPartStyle? = null,
+    val label: NativeDropdownPartStyle? = null,
+    val arrow: NativeDropdownPartStyle? = null,
+)
+
+/** Semantic handlers for fixed and keyed Dropdown parts. */
+@Immutable
+data class NativeDropdownInteractions(
+    val trigger: NativeInteractions? = null,
+    val menu: NativeInteractions? = null,
+    val option: NativeDropdownPartInteractions? = null,
+    val group: NativeDropdownPartInteractions? = null,
+    val divider: NativeDropdownPartInteractions? = null,
+    val icon: NativeDropdownPartInteractions? = null,
+    val label: NativeDropdownPartInteractions? = null,
+    val arrow: NativeDropdownPartInteractions? = null,
+)
+
+internal val NativeDropdownTriggerScope = NativeDropdownPartScope(
+    part = NativeDropdownPart.Trigger,
+    nodeKey = null,
+    nodeType = NativeDropdownNodeType.Trigger,
+    level = 0,
+)
+
+internal fun NativeDropdownPartScope.withPart(part: NativeDropdownPart): NativeDropdownPartScope = copy(part = part)
+
+internal fun NativeDropdownStyle.resolve(part: NativeDropdownPart): NativeDropdownPartStyle? = when (part) {
+    NativeDropdownPart.Trigger -> trigger
+    NativeDropdownPart.Menu -> menu
+    NativeDropdownPart.Option -> option
+    NativeDropdownPart.Group -> group
+    NativeDropdownPart.Divider -> divider
+    NativeDropdownPart.Icon -> icon
+    NativeDropdownPart.Label -> label
+    NativeDropdownPart.Arrow -> arrow
+}
+
+internal fun NativeDropdownInteractions.resolve(scope: NativeDropdownPartScope): NativeInteractions? = when (scope.part) {
+    NativeDropdownPart.Trigger -> trigger
+    NativeDropdownPart.Menu -> menu
+    NativeDropdownPart.Option -> option?.resolve(scope)
+    NativeDropdownPart.Group -> group?.resolve(scope)
+    NativeDropdownPart.Divider -> divider?.resolve(scope)
+    NativeDropdownPart.Icon -> icon?.resolve(scope)
+    NativeDropdownPart.Label -> label?.resolve(scope)
+    NativeDropdownPart.Arrow -> arrow?.resolve(scope)
+}
+
+internal fun nativeDropdownPartState(
+    scope: NativeDropdownPartScope,
+    disabled: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    active: Boolean = false,
+    childActive: Boolean = false,
+    pending: Boolean = false,
+    inverted: Boolean = false,
+): NativeDropdownPartState = NativeDropdownPartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    active = active,
+    childActive = childActive,
+    pending = pending,
+    inverted = inverted,
+)
 
 internal fun nativeDropdownTriggerForCapabilities(
     trigger: NativeDropdownTrigger,
@@ -472,6 +627,30 @@ private fun findDropdownActivePath(
     return emptyList()
 }
 
+private fun findDropdownOption(
+    options: List<NativeDropdownNode>,
+    key: Any?,
+): NativeDropdownOption? {
+    if (key == null) return null
+    options.forEach { node ->
+        when (node) {
+            is NativeDropdownOption -> {
+                if (node.key == key) return node
+                findDropdownOption(node.children, key)?.let { return it }
+            }
+            is NativeDropdownGroupOption -> {
+                node.children.firstOrNull { it.key == key }?.let { return it }
+                node.children.forEach { child ->
+                    findDropdownOption(child.children, key)?.let { return it }
+                }
+            }
+            is NativeDropdownDividerOption,
+            is NativeDropdownRenderOption -> Unit
+        }
+    }
+    return null
+}
+
 internal enum class NativeDropdownKeyboardDirection {
     Up,
     Down,
@@ -732,59 +911,30 @@ private fun NativeDropdownPopupHost(
     )
 }
 
-private data class NativeDropdownManualPositionProvider(
+internal data class NativeDropdownManualPositionProvider(
     val placement: NativeDropdownPlacement,
     val xPx: Int,
     val yPx: Int,
     val gapPx: Int,
     val marginPx: Int,
+    val flip: Boolean,
     val onResolvedPlacement: (NativePopupPlacement) -> Unit,
 ) : PopupPositionProvider {
+    private val delegate = NativeFollowerPositionProvider(
+        placement = placement.toNativePopupPlacement(),
+        gapPx = gapPx,
+        marginPx = marginPx,
+        absoluteAnchorBounds = IntRect(xPx, yPx, xPx, yPx),
+        flip = flip,
+        onResolvedPlacement = onResolvedPlacement,
+    )
+
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
-    ): IntOffset {
-        onResolvedPlacement(placement.toNativePopupPlacement())
-        val preferredX = when (placement) {
-            NativeDropdownPlacement.TopStart,
-            NativeDropdownPlacement.BottomStart,
-            NativeDropdownPlacement.RightStart -> xPx
-            NativeDropdownPlacement.Top,
-            NativeDropdownPlacement.Bottom,
-            NativeDropdownPlacement.Right,
-            NativeDropdownPlacement.Left -> xPx - popupContentSize.width / 2
-            NativeDropdownPlacement.TopEnd,
-            NativeDropdownPlacement.BottomEnd,
-            NativeDropdownPlacement.LeftStart -> xPx - popupContentSize.width
-            NativeDropdownPlacement.RightEnd -> xPx
-            NativeDropdownPlacement.LeftEnd -> xPx - popupContentSize.width
-        }
-        val preferredY = when (placement) {
-            NativeDropdownPlacement.TopStart,
-            NativeDropdownPlacement.Top,
-            NativeDropdownPlacement.TopEnd -> yPx - popupContentSize.height - gapPx
-            NativeDropdownPlacement.BottomStart,
-            NativeDropdownPlacement.Bottom,
-            NativeDropdownPlacement.BottomEnd -> yPx + gapPx
-            NativeDropdownPlacement.LeftStart,
-            NativeDropdownPlacement.RightStart -> yPx
-            NativeDropdownPlacement.Left,
-            NativeDropdownPlacement.Right -> yPx - popupContentSize.height / 2
-            NativeDropdownPlacement.LeftEnd,
-            NativeDropdownPlacement.RightEnd -> yPx - popupContentSize.height
-        }
-        val clampedX = preferredX.coerceIn(
-            marginPx,
-            (windowSize.width - popupContentSize.width - marginPx).coerceAtLeast(marginPx),
-        )
-        val clampedY = preferredY.coerceIn(
-            marginPx,
-            (windowSize.height - popupContentSize.height - marginPx).coerceAtLeast(marginPx),
-        )
-        return IntOffset(clampedX, clampedY)
-    }
+    ): IntOffset = delegate.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
 }
 
 @Composable
@@ -819,6 +969,8 @@ fun NativeDropdown(
     renderOption: (@Composable (NativeDropdownRenderScope) -> Unit)? = null,
     nodeProps: ((NativeDropdownOption) -> NativeDropdownNodeProps)? = null,
     menuProps: ((option: NativeDropdownOption?, options: List<NativeDropdownNode>) -> NativeDropdownMenuProps)? = null,
+    style: NativeDropdownStyle = NativeDropdownStyle(),
+    interactions: NativeDropdownInteractions = NativeDropdownInteractions(),
     controller: NativeDropdownController? = null,
     dismissOnClickOutside: Boolean = true,
     onClickOutside: (() -> Unit)? = null,
@@ -847,6 +999,15 @@ fun NativeDropdown(
     val menuHovered = menuPanelHovered || menuHoverCount > 0
     val activeKeyPath = remember(options, value) { findDropdownActivePath(options, value) }
     val resolvedInverted = inverted ?: NativeThemeDefaults.componentDefaults.dropdown?.inverted ?: false
+    val hasTriggerCustomization = style.trigger != null || interactions.trigger != null
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    val triggerDispatcher = remember { NativePartInteractionDispatcher(NativeDropdownTriggerScope) }
+    triggerDispatcher.enabled = hasTriggerCustomization && !disabled
+    triggerDispatcher.resolveInteractions = currentInteractions::resolve
+    var triggerFocused by remember { mutableStateOf(false) }
+    var triggerFocusInitialized by remember { mutableStateOf(false) }
 
     fun armHoverKeepAlive(extraMs: Long = 220L) {
         if (resolvedTrigger == NativeDropdownTrigger.Hover) {
@@ -918,6 +1079,14 @@ fun NativeDropdown(
         }
     }
 
+    LaunchedEffect(triggerFocused, hasTriggerCustomization) {
+        if (triggerFocusInitialized) {
+            if (hasTriggerCustomization) currentInteractions.trigger?.onFocusChange?.invoke(triggerFocused)
+        } else {
+            triggerFocusInitialized = true
+        }
+    }
+
     LaunchedEffect(mergedShow, resolvedTrigger, triggerHovered, menuHovered, nestedMenuHoverCount) {
         if (!nativeDropdownIsVisible(disabled, mergedShow) || resolvedTrigger != NativeDropdownTrigger.Hover) {
             return@LaunchedEffect
@@ -945,6 +1114,7 @@ fun NativeDropdown(
                 yPx = y,
                 gapPx = gapPx,
                 marginPx = marginPx,
+                flip = flip,
                 onResolvedPlacement = { resolvedPopupPlacement = it },
             )
         } else {
@@ -962,6 +1132,26 @@ fun NativeDropdown(
 
     fun toggleFromClickTrigger() {
         setShow(!mergedShow)
+    }
+
+    fun activateTriggerFromPointer() {
+        val builtIn = {
+            if (resolvedTrigger == NativeDropdownTrigger.Click) toggleFromClickTrigger()
+        }
+        if (hasTriggerCustomization) {
+            triggerDispatcher.performPointerClick(NativeDropdownTriggerScope, builtIn)
+        } else {
+            builtIn()
+        }
+    }
+
+    fun activateTriggerFromKeyboard() {
+        val builtIn = { toggleFromClickTrigger() }
+        if (hasTriggerCustomization) {
+            triggerDispatcher.performClick(NativeDropdownTriggerScope, builtIn)
+        } else {
+            builtIn()
+        }
     }
 
     fun moveKeyboard(direction: NativeDropdownKeyboardDirection): Boolean {
@@ -992,9 +1182,31 @@ fun NativeDropdown(
             Key.Enter,
             Key.NumPadEnter -> {
                 val target = keyboardTree.targetFor(keyboardPendingPath.lastOrNull())
-                if (target != null && keyboardTree.isLeaf(target.key)) {
+                if (target != null && !target.option.disabled && keyboardTree.isLeaf(target.key)) {
                     onSelect?.invoke(target.key, target.option)
                     setShow(false)
+                    val optionScope = NativeDropdownPartScope(
+                        part = NativeDropdownPart.Option,
+                        nodeKey = target.key,
+                        nodeType = NativeDropdownNodeType.Option,
+                        level = target.path.lastIndex.coerceAtLeast(0),
+                    )
+                    val menuScope = NativeDropdownPartScope(
+                        part = NativeDropdownPart.Menu,
+                        nodeKey = target.path.dropLast(1).lastOrNull(),
+                        nodeType = NativeDropdownNodeType.Menu,
+                        level = target.path.lastIndex.coerceAtLeast(0),
+                    )
+                    dispatchNativeInteraction(
+                        part = currentInteractions.resolve(optionScope),
+                        root = currentInteractions.resolve(menuScope),
+                        kind = NativeInteractionKind.Click,
+                        event = NativePointerEvent(
+                            position = Offset.Zero,
+                            button = NativePointerButton.Keyboard,
+                            modifiers = NativeKeyModifiers(),
+                        ),
+                    )
                 }
                 target != null
             }
@@ -1015,17 +1227,42 @@ fun NativeDropdown(
     val clickTriggerModifier = if (clickTrigger) {
         rememberNativeClickTriggerModifier(
             enabled = keyboardClickTrigger,
-            onActivate = ::toggleFromClickTrigger,
+            onActivate = ::activateTriggerFromKeyboard,
         )
     } else {
         Modifier
     }
+    val triggerState = nativeDropdownPartState(
+        scope = NativeDropdownTriggerScope,
+        disabled = disabled,
+        hovered = triggerHovered,
+        pressed = triggerDispatcher.pressedPart != null,
+        focused = triggerFocused,
+        expanded = mergedShow,
+        inverted = resolvedInverted,
+    )
+    val triggerStyleModifier = style.trigger?.resolve(triggerState) ?: Modifier
 
+    NativeComponentInspection(
+        component = "NativeDropdown",
+        modifier = modifier.then(triggerStyleModifier),
+        part = "trigger",
+        state = triggerState.state,
+        properties = nativeInspectionProperties(
+            "trigger" to nativeInspectionChoice(trigger),
+            "placement" to nativeInspectionChoice(placement),
+            "size" to nativeInspectionChoice(size),
+            "expanded" to nativeInspectionBoolean(mergedShow),
+            "arrow" to nativeInspectionBoolean(arrow),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
             .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
+            .onFocusChanged { triggerFocused = it.isFocused || it.hasFocus }
             .nativeOnPointerEvent(PointerEventType.Enter) {
                 triggerHovered = true
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(true)
                 armHoverKeepAlive()
                 if (!disabled && resolvedTrigger == NativeDropdownTrigger.Hover) {
                     closeJob?.cancel()
@@ -1034,24 +1271,36 @@ fun NativeDropdown(
             }
             .nativeOnPointerEvent(PointerEventType.Exit) {
                 triggerHovered = false
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(false)
                 if (resolvedTrigger == NativeDropdownTrigger.Hover) {
                     scheduleHide()
                 }
             }
-            .pointerInput(resolvedTrigger, disabled, mergedShow) {
-                if (resolvedTrigger != NativeDropdownTrigger.Click || disabled) return@pointerInput
+            .pointerInput(resolvedTrigger, disabled, mergedShow, hasTriggerCustomization) {
+                if (disabled || (!hasTriggerCustomization && resolvedTrigger != NativeDropdownTrigger.Click)) {
+                    return@pointerInput
+                }
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     val up = waitForUpOrCancellation(pass = PointerEventPass.Initial)
                     if (up != null) {
-                        toggleFromClickTrigger()
+                        activateTriggerFromPointer()
                     }
                 }
             }
-            .then(clickTriggerModifier),
+            .then(clickTriggerModifier)
+            .then(
+                if (hasTriggerCustomization) {
+                    Modifier
+                        .onGloballyPositioned(triggerDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(triggerDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         if (keyboardClickTrigger) {
-            NativeClickTriggerActivationScope(onActivate = ::toggleFromClickTrigger) {
+            NativeClickTriggerActivationScope(onActivate = ::activateTriggerFromKeyboard) {
                 content()
             }
         } else {
@@ -1132,8 +1381,12 @@ fun NativeDropdown(
                     setShow(false)
                 },
                 parentOption = null,
+                level = 0,
+                style = style,
+                interactions = interactions,
             )
         }
+    }
     }
 }
 
@@ -1197,9 +1450,10 @@ private fun NativeDropdownArrow(
     placement: NativePopupPlacement,
     color: Color,
     borderColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     val vertical = placement.isVerticalDropdownArrow()
-    Canvas(modifier = Modifier.size(if (vertical) 6.dp else 12.dp, if (vertical) 12.dp else 6.dp)) {
+    Canvas(modifier = modifier.size(if (vertical) 6.dp else 12.dp, if (vertical) 12.dp else 6.dp)) {
         val path = Path().apply {
             when (nativeDropdownArrowDirectionForPlacement(placement)) {
                 NativeDropdownArrowDirection.Up -> {
@@ -1263,10 +1517,12 @@ private fun NativeDropdownPopupMenu(
     onPointerInteraction: () -> Unit,
     onSelect: (Any, NativeDropdownOption) -> Unit,
     parentOption: NativeDropdownOption?,
+    level: Int,
+    style: NativeDropdownStyle,
+    interactions: NativeDropdownInteractions,
 ) {
     val tokens = NativeThemeDefaults.semantic.dropdown
     val motion = NativeThemeDefaults.motion
-    val metrics = NativeThemeDefaults.metrics
     val density = androidx.compose.ui.platform.LocalDensity.current
     val windowInfo = LocalWindowInfo.current
     val spec = remember(menuSize, optionTextSizeOverride, optionIconSizeOverride) {
@@ -1335,10 +1591,61 @@ private fun NativeDropdownPopupMenu(
     val widthModifier = Modifier.width(resolvedMenuWidth)
     val listState = rememberLazyListState()
     var menuHovered by remember { mutableStateOf(false) }
+    var menuArrowHovered by remember { mutableStateOf(false) }
     val panelShape = RoundedCornerShape(3.dp)
+    val menuScope = remember(parentOption?.key, level) {
+        NativeDropdownPartScope(
+            part = NativeDropdownPart.Menu,
+            nodeKey = parentOption?.key,
+            nodeType = NativeDropdownNodeType.Menu,
+            level = level,
+        )
+    }
+    val menuArrowScope = remember(menuScope) { menuScope.withPart(NativeDropdownPart.Arrow) }
+    val hasCustomization = style != NativeDropdownStyle() || interactions != NativeDropdownInteractions()
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    val dispatcher = remember(menuScope) { NativePartInteractionDispatcher(menuScope) }
+    dispatcher.enabled = hasCustomization && interactive
+    dispatcher.resolveInteractions = currentInteractions::resolve
+    dispatcher.isPartEnabled = { scope ->
+        when (scope.nodeType) {
+            NativeDropdownNodeType.Option -> findDropdownOption(options, scope.nodeKey)?.disabled != true
+            else -> true
+        }
+    }
+    val menuState = nativeDropdownPartState(
+        scope = menuScope,
+        disabled = !interactive,
+        hovered = menuHovered,
+        pressed = dispatcher.pressedPart != null,
+        expanded = visible,
+        inverted = inverted,
+    )
+    val menuArrowState = nativeDropdownPartState(
+        scope = menuArrowScope,
+        disabled = !interactive,
+        hovered = menuArrowHovered,
+        pressed = dispatcher.pressedPart == menuArrowScope,
+        expanded = visible,
+        inverted = inverted,
+    )
 
+    NativeComponentInspection(
+        component = "NativeDropdown",
+        modifier = widthModifier.then(style.menu?.resolve(menuState) ?: Modifier),
+        part = "menu",
+        state = menuState.state,
+        properties = nativeInspectionProperties(
+            "level" to nativeInspectionNumber(level),
+            "placement" to nativeInspectionChoice(placement),
+            "inverted" to nativeInspectionBoolean(inverted),
+            "expanded" to nativeInspectionBoolean(visible),
+        ),
+    ) { inspectedModifier ->
     Column(
-        modifier = widthModifier
+        modifier = inspectedModifier
             .onPreviewKeyEvent { event -> if (interactive && keyboard) onKeyboardEvent(event) else false }
             .graphicsLayer {
                 alpha = if (panelAlpha <= 0.001f) 0f else 1f
@@ -1349,9 +1656,33 @@ private fun NativeDropdownPopupMenu(
                 shape = panelShape
                 clip = false
             }
-            .nativeOnPointerEvent(PointerEventType.Enter) { if (interactive) onPointerEnter() }
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                if (interactive) {
+                    menuHovered = true
+                    onPointerEnter()
+                    if (hasCustomization) currentInteractions.menu?.onHoverChange?.invoke(true)
+                }
+            }
             .nativeOnPointerEvent(PointerEventType.Move) { if (interactive) onPointerEnter() }
-            .nativeOnPointerEvent(PointerEventType.Exit) { if (interactive) onPointerExit() }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                if (interactive) {
+                    menuHovered = false
+                    onPointerExit()
+                    if (hasCustomization) currentInteractions.menu?.onHoverChange?.invoke(false)
+                }
+            }
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClick(menuScope) {}
+                        }
+                } else {
+                    Modifier
+                },
+            )
             .then(resolvedMenuProps.modifier),
     ) {
         val menuBody: @Composable (Modifier) -> Unit = { bodyModifier ->
@@ -1361,9 +1692,7 @@ private fun NativeDropdownPopupMenu(
                     .padding(
                         horizontal = spec.panelPaddingHorizontal,
                         vertical = spec.panelPaddingVertical,
-                    )
-                    .nativeOnPointerEvent(PointerEventType.Enter) { if (interactive) menuHovered = true }
-                    .nativeOnPointerEvent(PointerEventType.Exit) { if (interactive) menuHovered = false },
+                    ),
             ) {
                 LazyColumn(
                     state = listState,
@@ -1419,6 +1748,11 @@ private fun NativeDropdownPopupMenu(
                                     keyboardPendingPath = keyboardPendingPath,
                                     onKeyboardEvent = onKeyboardEvent,
                                     onPointerInteraction = onPointerInteraction,
+                                    level = level,
+                                    style = style,
+                                    interactions = interactions,
+                                    dispatcher = dispatcher,
+                                    hasCustomization = hasCustomization,
                                 )
                             }
 
@@ -1432,16 +1766,54 @@ private fun NativeDropdownPopupMenu(
                                     siblingHasIcon = showIcon,
                                     siblingHasSubmenu = hasSubmenu,
                                     interactive = interactive,
+                                    level = level,
+                                    style = style,
+                                    dispatcher = dispatcher,
+                                    hasCustomization = hasCustomization,
                                 )
                             }
 
                             is NativeDropdownListItem.DividerEntry -> {
+                                val dividerScope = remember(item.divider.key, level) {
+                                    NativeDropdownPartScope(
+                                        part = NativeDropdownPart.Divider,
+                                        nodeKey = item.divider.key,
+                                        nodeType = NativeDropdownNodeType.Divider,
+                                        level = level,
+                                    )
+                                }
+                                var dividerHovered by remember(item.divider.key, level) { mutableStateOf(false) }
+                                val dividerState = nativeDropdownPartState(
+                                    scope = dividerScope,
+                                    disabled = !interactive,
+                                    hovered = dividerHovered,
+                                    pressed = dispatcher.pressedPart == dividerScope,
+                                    expanded = visible,
+                                    inverted = inverted,
+                                )
                                 Box(
-                                    modifier = Modifier
+                                    modifier = nativeTrackedPartModifier(
+                                        modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 6.dp, vertical = 4.dp)
                                         .heightIn(min = 1.dp)
-                                        .background(if (inverted) tokens.invertedDivider else tokens.divider),
+                                        .background(if (inverted) tokens.invertedDivider else tokens.divider)
+                                        .then(style.divider?.resolve(dividerState) ?: Modifier)
+                                        .nativePartInspection(
+                                            component = "NativeDropdown",
+                                            part = "divider",
+                                            stableKey = nativeInspectionCompositeKey(item.divider.key, level),
+                                            state = dividerState.state,
+                                            properties = nativeInspectionProperties(
+                                                "level" to nativeInspectionNumber(level),
+                                            ),
+                                        ),
+                                        dispatcher = dispatcher,
+                                        part = dividerScope,
+                                        enabled = hasCustomization,
+                                        hovered = dividerHovered,
+                                        onHoverChange = { dividerHovered = it },
+                                    ),
                                 )
                             }
 
@@ -1478,7 +1850,27 @@ private fun NativeDropdownPopupMenu(
                 modifier = Modifier.fillMaxWidth().height(6.dp),
                 contentAlignment = placement.dropdownArrowHorizontalAlignment(),
             ) {
-                NativeDropdownArrow(placement, bgColor, borderColor)
+                NativeDropdownArrow(
+                    placement = placement,
+                    color = bgColor,
+                    borderColor = borderColor,
+                    modifier = nativeTrackedPartModifier(
+                        modifier = (style.arrow?.resolve(menuArrowState) ?: Modifier).nativePartInspection(
+                            component = "NativeDropdown",
+                            part = "arrow",
+                            stableKey = nativeInspectionCompositeKey(parentOption?.key, level, "popup"),
+                            state = menuArrowState.state,
+                            properties = nativeInspectionProperties(
+                                "level" to nativeInspectionNumber(level),
+                            ),
+                        ),
+                        dispatcher = dispatcher,
+                        part = menuArrowScope,
+                        enabled = hasCustomization,
+                        hovered = menuArrowHovered,
+                        onHoverChange = { menuArrowHovered = it },
+                    ),
+                )
             }
         }
         val verticalArrow: @Composable () -> Unit = {
@@ -1486,7 +1878,27 @@ private fun NativeDropdownPopupMenu(
                 modifier = Modifier.width(6.dp),
                 contentAlignment = placement.dropdownArrowVerticalAlignment(),
             ) {
-                NativeDropdownArrow(placement, bgColor, borderColor)
+                NativeDropdownArrow(
+                    placement = placement,
+                    color = bgColor,
+                    borderColor = borderColor,
+                    modifier = nativeTrackedPartModifier(
+                        modifier = (style.arrow?.resolve(menuArrowState) ?: Modifier).nativePartInspection(
+                            component = "NativeDropdown",
+                            part = "arrow",
+                            stableKey = nativeInspectionCompositeKey(parentOption?.key, level, "popup"),
+                            state = menuArrowState.state,
+                            properties = nativeInspectionProperties(
+                                "level" to nativeInspectionNumber(level),
+                            ),
+                        ),
+                        dispatcher = dispatcher,
+                        part = menuArrowScope,
+                        enabled = hasCustomization,
+                        hovered = menuArrowHovered,
+                        onHoverChange = { menuArrowHovered = it },
+                    ),
+                )
             }
         }
 
@@ -1521,6 +1933,7 @@ private fun NativeDropdownPopupMenu(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -1533,9 +1946,39 @@ private fun NativeDropdownGroupHeaderRow(
     siblingHasIcon: Boolean,
     siblingHasSubmenu: Boolean,
     interactive: Boolean,
+    level: Int,
+    style: NativeDropdownStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDropdownPartScope>,
+    hasCustomization: Boolean,
 ) {
     val tokens = NativeThemeDefaults.semantic.dropdown
     var groupHoverReported by remember(group.key) { mutableStateOf(false) }
+    var groupHovered by remember(group.key, level) { mutableStateOf(false) }
+    var iconHovered by remember(group.key, level) { mutableStateOf(false) }
+    var labelHovered by remember(group.key, level) { mutableStateOf(false) }
+    val groupScope = remember(group.key, level) {
+        NativeDropdownPartScope(
+            part = NativeDropdownPart.Group,
+            nodeKey = group.key,
+            nodeType = NativeDropdownNodeType.Group,
+            level = level,
+        )
+    }
+    val iconScope = remember(groupScope) { groupScope.withPart(NativeDropdownPart.Icon) }
+    val labelScope = remember(groupScope) { groupScope.withPart(NativeDropdownPart.Label) }
+
+    fun partState(scope: NativeDropdownPartScope, hovered: Boolean): NativeDropdownPartState {
+        return nativeDropdownPartState(
+            scope = scope,
+            disabled = !interactive,
+            hovered = hovered,
+            pressed = dispatcher.pressedPart == scope,
+            inverted = inverted,
+        )
+    }
+    val groupState = partState(groupScope, groupHovered)
+    val iconState = partState(iconScope, iconHovered)
+    val labelState = partState(labelScope, labelHovered)
 
     fun reportGroupHover(hovered: Boolean) {
         if (hovered) {
@@ -1554,20 +1997,73 @@ private fun NativeDropdownGroupHeaderRow(
     }
 
     Row(
-        modifier = Modifier
+        modifier = nativeTrackedPartModifier(
+            modifier = Modifier
             .fillMaxWidth()
             .height(spec.itemMinHeight)
+            .then(style.group?.resolve(groupState) ?: Modifier)
+            .nativePartInspection(
+                component = "NativeDropdown",
+                part = "group",
+                stableKey = nativeInspectionCompositeKey(group.key, level),
+                state = groupState.state,
+                properties = nativeInspectionProperties(
+                    "level" to nativeInspectionNumber(level),
+                ),
+            )
             .nativeOnPointerEvent(PointerEventType.Enter) { if (interactive) reportGroupHover(true) }
             .nativeOnPointerEvent(PointerEventType.Exit) { if (interactive) reportGroupHover(false) },
+            dispatcher = dispatcher,
+            part = groupScope,
+            enabled = hasCustomization,
+            hovered = groupHovered,
+            onHoverChange = { groupHovered = it },
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier.width(if (siblingHasIcon) spec.optionIconPrefixWidth / 2 else spec.optionPrefixWidth / 2),
+            modifier = if (group.icon != null) {
+                nativeTrackedPartModifier(
+                    modifier = Modifier
+                        .width(if (siblingHasIcon) spec.optionIconPrefixWidth / 2 else spec.optionPrefixWidth / 2)
+                        .then(style.icon?.resolve(iconState) ?: Modifier)
+                        .nativePartInspection(
+                            component = "NativeDropdown",
+                            part = "icon",
+                            stableKey = nativeInspectionCompositeKey(group.key, level),
+                            state = iconState.state,
+                        ),
+                    dispatcher = dispatcher,
+                    part = iconScope,
+                    enabled = hasCustomization,
+                    hovered = iconHovered,
+                    onHoverChange = { iconHovered = it },
+                )
+            } else {
+                Modifier.width(if (siblingHasIcon) spec.optionIconPrefixWidth / 2 else spec.optionPrefixWidth / 2)
+            },
             contentAlignment = Alignment.Center,
         ) {
             group.icon?.invoke()
         }
-        Box(modifier = Modifier.weight(1f)) {
+        Box(
+            modifier = nativeTrackedPartModifier(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(style.label?.resolve(labelState) ?: Modifier)
+                    .nativePartInspection(
+                        component = "NativeDropdown",
+                        part = "label",
+                        stableKey = nativeInspectionCompositeKey(group.key, level),
+                        state = labelState.state,
+                    ),
+                dispatcher = dispatcher,
+                part = labelScope,
+                enabled = hasCustomization,
+                hovered = labelHovered,
+                onHoverChange = { labelHovered = it },
+            ),
+        ) {
             if (renderLabel != null) {
                 renderLabel(group)
             } else {
@@ -1657,6 +2153,11 @@ private fun NativeDropdownOptionRow(
     keyboardPendingPath: List<Any>,
     onKeyboardEvent: (KeyEvent) -> Boolean,
     onPointerInteraction: () -> Unit,
+    level: Int,
+    style: NativeDropdownStyle,
+    interactions: NativeDropdownInteractions,
+    dispatcher: NativePartInteractionDispatcher<NativeDropdownPartScope>,
+    hasCustomization: Boolean,
 ) {
     val tokens = NativeThemeDefaults.semantic.dropdown
     val motion = NativeThemeDefaults.motion
@@ -1689,6 +2190,40 @@ private fun NativeDropdownOptionRow(
     val mergedNodeProps = remember(option, nodeProps) {
         mergeDropdownNodeProps(nodeProps?.invoke(option), option.props)
     }
+    val optionScope = remember(option.key, level) {
+        NativeDropdownPartScope(
+            part = NativeDropdownPart.Option,
+            nodeKey = option.key,
+            nodeType = NativeDropdownNodeType.Option,
+            level = level,
+        )
+    }
+    val iconScope = remember(optionScope) { optionScope.withPart(NativeDropdownPart.Icon) }
+    val labelScope = remember(optionScope) { optionScope.withPart(NativeDropdownPart.Label) }
+    val arrowScope = remember(optionScope) { optionScope.withPart(NativeDropdownPart.Arrow) }
+    var optionHovered by remember(option.key, level) { mutableStateOf(false) }
+    var iconHovered by remember(option.key, level) { mutableStateOf(false) }
+    var labelHovered by remember(option.key, level) { mutableStateOf(false) }
+    var arrowHovered by remember(option.key, level) { mutableStateOf(false) }
+
+    fun partState(scope: NativeDropdownPartScope, hovered: Boolean): NativeDropdownPartState {
+        return nativeDropdownPartState(
+            scope = scope,
+            disabled = !interactive || option.disabled,
+            hovered = hovered,
+            pressed = dispatcher.pressedPart == scope,
+            selected = active,
+            expanded = expanded,
+            active = active,
+            childActive = childActive,
+            pending = pending,
+            inverted = inverted,
+        )
+    }
+    val optionState = partState(optionScope, optionHovered)
+    val iconState = partState(iconScope, iconHovered)
+    val labelState = partState(labelScope, labelHovered)
+    val arrowState = partState(arrowScope, arrowHovered)
 
     fun reportSubMenuHover(hovered: Boolean) {
         if (hovered) {
@@ -1791,7 +2326,8 @@ private fun NativeDropdownOptionRow(
         label = "nativeDropdownOptionText",
     )
 
-    val rowModifier = Modifier
+    val rowModifier = nativeTrackedPartModifier(
+        modifier = Modifier
         .fillMaxWidth()
         .heightIn(min = spec.itemMinHeight)
         .pointerHoverIcon(nativeClickablePointerIcon(interactive && !option.disabled))
@@ -1832,28 +2368,54 @@ private fun NativeDropdownOptionRow(
             interactionSource = interactionSource,
             indication = null,
         ) {
-            onPointerInteraction()
-            onPendingChange(option.key)
-            mergedNodeProps?.onClick?.invoke()
-            if (hasChildren) {
-                if (subMenuExpanded) {
-                    scheduleSubMenuHide()
+            val builtIn = {
+                onPointerInteraction()
+                onPendingChange(option.key)
+                mergedNodeProps?.onClick?.invoke()
+                if (hasChildren) {
+                    if (subMenuExpanded) {
+                        scheduleSubMenuHide()
+                    } else {
+                        subMenuCloseJob?.cancel()
+                        onExpandedChange(true)
+                    }
                 } else {
-                    subMenuCloseJob?.cancel()
-                    onExpandedChange(true)
+                    onSelect(option.key, option)
                 }
+            }
+            if (hasCustomization) {
+                dispatcher.performClick(optionScope, builtIn)
             } else {
-                onSelect(option.key, option)
+                builtIn()
             }
         }
+        .padding(horizontal = 4.dp)
+        .then(mergedNodeProps?.modifier ?: Modifier)
+        .then(style.option?.resolve(optionState) ?: Modifier)
+        .nativePartInspection(
+            component = "NativeDropdown",
+            part = "option",
+            stableKey = nativeInspectionCompositeKey(option.key, level),
+            state = optionState.state,
+            properties = nativeInspectionProperties(
+                "level" to nativeInspectionNumber(level),
+                "active" to nativeInspectionBoolean(active),
+                "childActive" to nativeInspectionBoolean(childActive),
+                "pending" to nativeInspectionBoolean(pending),
+            ),
+        ),
+        dispatcher = dispatcher,
+        part = optionScope,
+        enabled = hasCustomization,
+        hovered = optionHovered,
+        onHoverChange = { optionHovered = it },
+    )
 
     val optionShape = RoundedCornerShape(3.dp)
 
     Box {
         Box(
-            modifier = rowModifier
-                .padding(horizontal = 4.dp)
-                .then(mergedNodeProps?.modifier ?: Modifier),
+            modifier = rowModifier,
         ) {
             val defaultNode: @Composable () -> Unit = {
                 Row(
@@ -1864,9 +2426,30 @@ private fun NativeDropdownOptionRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
-                        modifier = Modifier.width(
-                            if (siblingHasIcon) spec.optionIconPrefixWidth else spec.optionPrefixWidth,
-                        ),
+                        modifier = if (renderIcon != null || option.icon != null) {
+                            nativeTrackedPartModifier(
+                                modifier = Modifier
+                                    .width(
+                                        if (siblingHasIcon) spec.optionIconPrefixWidth else spec.optionPrefixWidth,
+                                    )
+                                    .then(style.icon?.resolve(iconState) ?: Modifier)
+                                    .nativePartInspection(
+                                        component = "NativeDropdown",
+                                        part = "icon",
+                                        stableKey = nativeInspectionCompositeKey(option.key, level),
+                                        state = iconState.state,
+                                    ),
+                                dispatcher = dispatcher,
+                                part = iconScope,
+                                enabled = hasCustomization,
+                                hovered = iconHovered,
+                                onHoverChange = { iconHovered = it },
+                            )
+                        } else {
+                            Modifier.width(
+                                if (siblingHasIcon) spec.optionIconPrefixWidth else spec.optionPrefixWidth,
+                            )
+                        },
                         contentAlignment = Alignment.Center,
                     ) {
                         CompositionLocalProvider(LocalContentColor provides textColor) {
@@ -1876,7 +2459,24 @@ private fun NativeDropdownOptionRow(
                             }
                         }
                     }
-                    Box(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = nativeTrackedPartModifier(
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(style.label?.resolve(labelState) ?: Modifier)
+                                .nativePartInspection(
+                                    component = "NativeDropdown",
+                                    part = "label",
+                                    stableKey = nativeInspectionCompositeKey(option.key, level),
+                                    state = labelState.state,
+                                ),
+                            dispatcher = dispatcher,
+                            part = labelScope,
+                            enabled = hasCustomization,
+                            hovered = labelHovered,
+                            onHoverChange = { labelHovered = it },
+                        ),
+                    ) {
                         if (renderLabel != null) {
                             CompositionLocalProvider(LocalContentColor provides textColor) {
                                 renderLabel(option)
@@ -1892,7 +2492,9 @@ private fun NativeDropdownOptionRow(
                         }
                     }
                     Box(
-                        modifier = Modifier
+                        modifier = if (hasChildren) {
+                            nativeTrackedPartModifier(
+                                modifier = Modifier
                             .width(
                                 if (siblingHasSubmenu) {
                                     spec.optionIconSuffixWidth
@@ -1901,6 +2503,30 @@ private fun NativeDropdownOptionRow(
                                 },
                             )
                             .padding(horizontal = 8.dp),
+                                dispatcher = dispatcher,
+                                part = arrowScope,
+                                enabled = hasCustomization,
+                                hovered = arrowHovered,
+                                onHoverChange = { arrowHovered = it },
+                            )
+                                .then(style.arrow?.resolve(arrowState) ?: Modifier)
+                                .nativePartInspection(
+                                    component = "NativeDropdown",
+                                    part = "arrow",
+                                    stableKey = nativeInspectionCompositeKey(option.key, level),
+                                    state = arrowState.state,
+                                )
+                        } else {
+                            Modifier
+                                .width(
+                                    if (siblingHasSubmenu) {
+                                        spec.optionIconSuffixWidth
+                                    } else {
+                                        spec.optionSuffixWidth
+                                    },
+                                )
+                                .padding(horizontal = 8.dp)
+                        },
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         if (hasChildren) {
@@ -1924,7 +2550,14 @@ private fun NativeDropdownOptionRow(
                     NativeDropdownRenderScope(
                         option = option,
                         node = defaultNode,
-                        onSelect = { onSelect(option.key, option) },
+                        onSelect = {
+                            val builtIn = { onSelect(option.key, option) }
+                            if (hasCustomization) {
+                                dispatcher.performClick(optionScope, builtIn)
+                            } else {
+                                builtIn()
+                            }
+                        },
                     ),
                 )
             } else {
@@ -1990,6 +2623,9 @@ private fun NativeDropdownOptionRow(
                     onPointerInteraction = onPointerInteraction,
                     onSelect = onSelect,
                     parentOption = option,
+                    level = level + 1,
+                    style = style,
+                    interactions = interactions,
                 )
             }
         }

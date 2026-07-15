@@ -334,9 +334,17 @@ fun NativeSwitch(
         hovered: Boolean,
         onHoverChange: (Boolean) -> Unit,
     ): Modifier {
-        val styleModifier = style.resolve(part)?.resolve(partState(part, hovered)) ?: Modifier
+        val state = partState(part, hovered)
+        val styleModifier = style.resolve(part)?.resolve(state) ?: Modifier
         val targetEnabled = style.resolve(part) != null || interactions.resolve(part) != null
-        return styleModifier.then(this).then(
+        val inspected = if (part == NativeSwitchPart.Root) this else {
+            nativePartInspection(
+                component = "NativeSwitch",
+                part = nativeInspectionPartName(part),
+                state = state.state,
+            )
+        }
+        return styleModifier.then(inspected).then(
             if (hasCustomization && targetEnabled) {
                 Modifier.nativePartInteractionTarget(customizationDispatcher, part, onHoverChange)
             } else {
@@ -417,8 +425,19 @@ fun NativeSwitch(
     val iconSize = spec.knobSize - 4.dp
     val iconTextSize = iconSize.value.coerceAtLeast(10f).sp
 
+    NativeComponentInspection(
+        component = "NativeSwitch",
+        modifier = modifier,
+        state = partState(NativeSwitchPart.Root, rootHovered).state,
+        properties = nativeInspectionProperties(
+            "checked" to nativeInspectionBoolean(checked),
+            "loading" to nativeInspectionBoolean(loading),
+            "controlled" to nativeInspectionBoolean(controlledMode),
+            "size" to nativeInspectionChoice(resolvedSize),
+        ),
+    ) { inspectedModifier ->
     SubcomposeLayout(
-        modifier = modifier
+        modifier = inspectedModifier
             .switchPart(NativeSwitchPart.Root, rootHovered) { rootHovered = it }
             .then(
                 if (hasCustomization) {
@@ -706,6 +725,7 @@ fun NativeSwitch(
         layout(resolvedTrackWidthPx, resolvedTrackHeightPx) {
             placeables.forEach { it.place(0, 0) }
         }
+    }
     }
 }
 

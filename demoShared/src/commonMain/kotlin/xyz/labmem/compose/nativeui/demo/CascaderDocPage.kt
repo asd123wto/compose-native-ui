@@ -330,6 +330,20 @@ fun CascaderPageAdvanced() {
     DocApiSection(
         title = "NativeCascader API",
         rows = listOf(
+            DocApiRow(
+                "style",
+                "NativeCascaderStyle",
+                "NativeCascaderStyle()",
+                "为 trigger/value/tag/clear/arrow 与 popup menu/column/option/checkbox/loading/empty 提供状态样式。",
+                descriptionKey = "demo.customization.api.cascader.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeCascaderInteractions",
+                "NativeCascaderInteractions()",
+                "固定 part 使用直接事件，重复 option/checkbox 通过 typed value 与 level 解析；内置选择先执行。",
+                descriptionKey = "demo.customization.api.cascader.interactions",
+            ),
             DocApiRow("options", "List<NativeCascaderOption>", "-", "级联数据源"),
             DocApiRow("nativeCascaderOptionsFromMaps", "helper", "-", "字段映射便捷适配；Compose 主接口仍使用强类型 NativeCascaderOption"),
             DocApiRow("value / defaultValue", "Any?", "null", "单选受控值与只初始化一次的非受控默认值"),

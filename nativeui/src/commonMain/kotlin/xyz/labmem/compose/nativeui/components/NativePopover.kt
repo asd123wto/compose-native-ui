@@ -20,8 +20,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -89,6 +91,113 @@ enum class NativePopoverWidthMode {
     Content,
     Trigger,
 }
+
+/** Stable public anatomy exposed by [NativePopover]. */
+enum class NativePopoverPart {
+    Trigger,
+    Panel,
+    Arrow,
+    Header,
+    Content,
+    Footer,
+}
+
+/** Popover part state including the resolved follower placement. */
+@Stable
+data class NativePopoverPartState(
+    val part: NativePopoverPart,
+    val state: NativePartState,
+    val placement: NativePopoverPlacement,
+    val raw: Boolean = false,
+) {
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one Popover part's visual modifier. */
+@Stable
+fun interface NativePopoverPartStyle {
+    @Composable
+    fun resolve(state: NativePopoverPartState): Modifier
+}
+
+/** Per-instance visual overrides for Popover's stable public anatomy. */
+@Immutable
+data class NativePopoverStyle(
+    val trigger: NativePopoverPartStyle? = null,
+    val panel: NativePopoverPartStyle? = null,
+    val arrow: NativePopoverPartStyle? = null,
+    val header: NativePopoverPartStyle? = null,
+    val content: NativePopoverPartStyle? = null,
+    val footer: NativePopoverPartStyle? = null,
+)
+
+/** Semantic handlers for Popover trigger and popup parts. */
+@Immutable
+data class NativePopoverInteractions(
+    val trigger: NativeInteractions? = null,
+    val panel: NativeInteractions? = null,
+    val arrow: NativeInteractions? = null,
+    val header: NativeInteractions? = null,
+    val content: NativeInteractions? = null,
+    val footer: NativeInteractions? = null,
+)
+
+internal fun NativePopoverStyle.resolve(part: NativePopoverPart): NativePopoverPartStyle? = when (part) {
+    NativePopoverPart.Trigger -> trigger
+    NativePopoverPart.Panel -> panel
+    NativePopoverPart.Arrow -> arrow
+    NativePopoverPart.Header -> header
+    NativePopoverPart.Content -> content
+    NativePopoverPart.Footer -> footer
+}
+
+internal fun NativePopoverInteractions.resolve(part: NativePopoverPart): NativeInteractions? = when (part) {
+    NativePopoverPart.Trigger -> trigger
+    NativePopoverPart.Panel -> panel
+    NativePopoverPart.Arrow -> arrow
+    NativePopoverPart.Header -> header
+    NativePopoverPart.Content -> content
+    NativePopoverPart.Footer -> footer
+}
+
+internal fun nativePopoverPartState(
+    part: NativePopoverPart,
+    placement: NativePopoverPlacement,
+    disabled: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    expanded: Boolean = false,
+    raw: Boolean = false,
+): NativePopoverPartState = NativePopoverPartState(
+    part = part,
+    placement = placement,
+    raw = raw,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        expanded = expanded,
+    ),
+)
+
+internal class NativePopoverCustomizationOwner(
+    val component: String,
+    val resolveStyle: @Composable (NativePopoverPartState) -> Modifier,
+    val resolveInteractions: (NativePopoverPart) -> NativeInteractions?,
+    val inspectionPart: (NativePopoverPart) -> String?,
+    val triggerProperties: () -> Map<String, xyz.labmem.compose.nativeui.inspection.NativeInspectionValue> = { emptyMap() },
+)
+
+internal val LocalNativePopoverCustomizationOwner =
+    staticCompositionLocalOf<NativePopoverCustomizationOwner?> { null }
 
 private enum class NativePopoverSide {
     Top,
@@ -184,6 +293,8 @@ fun NativePopover(
     controller: NativePopoverController? = null,
     onUpdateShow: ((Boolean) -> Unit)? = null,
     onClickOutside: (() -> Unit)? = null,
+    style: NativePopoverStyle = NativePopoverStyle(),
+    interactions: NativePopoverInteractions = NativePopoverInteractions(),
     content: @Composable () -> Unit,
 ) {
     NativePopover(
@@ -216,6 +327,8 @@ fun NativePopover(
         controller = controller,
         onUpdateShow = onUpdateShow,
         onClickOutside = onClickOutside,
+        style = style,
+        interactions = interactions,
         popover = {
             Text(text)
         },
@@ -254,6 +367,8 @@ fun NativePopover(
     controller: NativePopoverController? = null,
     onUpdateShow: ((Boolean) -> Unit)? = null,
     onClickOutside: (() -> Unit)? = null,
+    style: NativePopoverStyle = NativePopoverStyle(),
+    interactions: NativePopoverInteractions = NativePopoverInteractions(),
     header: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
     popover: @Composable () -> Unit,
@@ -267,6 +382,12 @@ fun NativePopover(
     var innerShow by remember { mutableStateOf(defaultShow) }
     var triggerHovered by remember { mutableStateOf(false) }
     var panelHovered by remember { mutableStateOf(false) }
+    var triggerFocused by remember { mutableStateOf(false) }
+    var triggerFocusInitialized by remember { mutableStateOf(false) }
+    var arrowHovered by remember { mutableStateOf(false) }
+    var headerHovered by remember { mutableStateOf(false) }
+    var contentHovered by remember { mutableStateOf(false) }
+    var footerHovered by remember { mutableStateOf(false) }
     var showJob by remember { mutableStateOf<Job?>(null) }
     var hideJob by remember { mutableStateOf<Job?>(null) }
     var triggerWidthPx by remember { mutableIntStateOf(0) }
@@ -276,6 +397,39 @@ fun NativePopover(
     val mergedShow = show ?: innerShow
     val positionManually = x != null && y != null
     val mergedShowArrow = showArrow && !overlap
+    val customizationOwner = LocalNativePopoverCustomizationOwner.current
+    val componentName = customizationOwner?.component ?: "NativePopover"
+    val hasCustomization = customizationOwner != null ||
+        style != NativePopoverStyle() || interactions != NativePopoverInteractions()
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    fun resolveInteractions(part: NativePopoverPart): NativeInteractions? {
+        return if (customizationOwner != null) {
+            customizationOwner.resolveInteractions(part)
+        } else {
+            currentInteractions.resolve(part)
+        }
+    }
+    @Composable
+    fun resolveStyle(state: NativePopoverPartState): Modifier {
+        return customizationOwner?.resolveStyle?.invoke(state)
+            ?: style.resolve(state.part)?.resolve(state)
+            ?: Modifier
+    }
+    fun inspectionPart(part: NativePopoverPart): String? {
+        return if (customizationOwner != null) {
+            customizationOwner.inspectionPart(part)
+        } else {
+            nativeInspectionPartName(part)
+        }
+    }
+    val triggerDispatcher = remember { NativePartInteractionDispatcher(NativePopoverPart.Trigger) }
+    val panelDispatcher = remember { NativePartInteractionDispatcher(NativePopoverPart.Panel) }
+    triggerDispatcher.enabled = hasCustomization && !disabled
+    triggerDispatcher.resolveInteractions = ::resolveInteractions
+    panelDispatcher.enabled = hasCustomization && !disabled
+    panelDispatcher.resolveInteractions = ::resolveInteractions
 
     fun setShow(next: Boolean, notify: Boolean = true) {
         if (disabled || next == mergedShow) return
@@ -362,14 +516,44 @@ fun NativePopover(
         clearPendingJobs()
     }
 
-    fun toggleFromClickTrigger() {
-        setShow(!mergedShow)
+    LaunchedEffect(triggerFocused, hasCustomization) {
+        if (triggerFocusInitialized) {
+            if (hasCustomization) resolveInteractions(NativePopoverPart.Trigger)?.onFocusChange?.invoke(triggerFocused)
+        } else {
+            triggerFocusInitialized = true
+        }
+    }
+
+    fun toggleFromPointerTrigger() {
+        val builtIn = {
+            if (resolvedTrigger == NativePopoverTrigger.Click && !positionManually) {
+                setShow(!mergedShow)
+            }
+        }
+        if (hasCustomization) {
+            triggerDispatcher.performPointerClick(NativePopoverPart.Trigger, builtIn)
+        } else {
+            builtIn()
+        }
+    }
+
+    fun toggleFromKeyboardTrigger() {
+        val builtIn = {
+            if (resolvedTrigger == NativePopoverTrigger.Click && !positionManually) {
+                setShow(!mergedShow)
+            }
+        }
+        if (hasCustomization) {
+            triggerDispatcher.performClick(NativePopoverPart.Trigger, builtIn)
+        } else {
+            builtIn()
+        }
     }
 
     val clickTrigger = resolvedTrigger == NativePopoverTrigger.Click && !positionManually
     val triggerModifier = when {
-        positionManually -> modifier
-        resolvedTrigger == NativePopoverTrigger.Hover -> modifier
+        positionManually -> Modifier
+        resolvedTrigger == NativePopoverTrigger.Hover -> Modifier
             .nativeOnPointerEvent(PointerEventType.Enter) {
                 triggerHovered = true
                 requestHoverShow()
@@ -378,21 +562,31 @@ fun NativePopover(
                 triggerHovered = false
                 requestHoverHide()
             }
-        resolvedTrigger == NativePopoverTrigger.Click -> modifier
-            .nativeOnPointerEvent(PointerEventType.Release) { toggleFromClickTrigger() }
+        resolvedTrigger == NativePopoverTrigger.Click -> Modifier
             .then(
                 rememberNativeClickTriggerModifier(
                     enabled = !disabled,
-                    onActivate = ::toggleFromClickTrigger,
+                    onActivate = ::toggleFromKeyboardTrigger,
                 ),
             )
-        resolvedTrigger == NativePopoverTrigger.Focus -> modifier
+        resolvedTrigger == NativePopoverTrigger.Focus -> Modifier
             .onFocusChanged { focusState ->
                 setShow(focusState.isFocused || focusState.hasFocus)
             }
             .focusable()
-        else -> modifier
-    }.onSizeChanged { triggerWidthPx = it.width }
+        else -> Modifier
+    }
+        .onSizeChanged { triggerWidthPx = it.width }
+        .onFocusChanged { triggerFocused = it.isFocused || it.hasFocus }
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            triggerHovered = true
+            if (hasCustomization) resolveInteractions(NativePopoverPart.Trigger)?.onHoverChange?.invoke(true)
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            triggerHovered = false
+            if (hasCustomization) resolveInteractions(NativePopoverPart.Trigger)?.onHoverChange?.invoke(false)
+        }
+        .nativeOnPointerEvent(PointerEventType.Release) { toggleFromPointerTrigger() }
 
     val panelHoverModifier = if (
         resolvedTrigger == NativePopoverTrigger.Hover && keepAliveOnHover && !positionManually
@@ -452,10 +646,101 @@ fun NativePopover(
     }
 
     val dismissesOnOutsideClick = nativePopoverDismissesOnOutsideClick(resolvedTrigger)
+    val resolvedPlacement = resolvedPopupPlacement.toNativePopoverPlacement()
+    val triggerState = nativePopoverPartState(
+        part = NativePopoverPart.Trigger,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = triggerHovered,
+        pressed = triggerDispatcher.pressedPart != null,
+        focused = triggerFocused,
+        expanded = mergedShow,
+        raw = raw,
+    )
+    val panelState = nativePopoverPartState(
+        part = NativePopoverPart.Panel,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = panelHovered,
+        pressed = panelDispatcher.pressedPart != null,
+        expanded = mergedShow,
+        raw = raw,
+    )
+    val arrowState = nativePopoverPartState(
+        part = NativePopoverPart.Arrow,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = arrowHovered,
+        pressed = panelDispatcher.pressedPart == NativePopoverPart.Arrow,
+        expanded = mergedShow,
+        raw = raw,
+    )
+    val headerState = nativePopoverPartState(
+        part = NativePopoverPart.Header,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = headerHovered,
+        pressed = panelDispatcher.pressedPart == NativePopoverPart.Header,
+        expanded = mergedShow,
+        raw = raw,
+    )
+    val contentState = nativePopoverPartState(
+        part = NativePopoverPart.Content,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = contentHovered,
+        pressed = panelDispatcher.pressedPart == NativePopoverPart.Content,
+        expanded = mergedShow,
+        raw = raw,
+    )
+    val footerState = nativePopoverPartState(
+        part = NativePopoverPart.Footer,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = footerHovered,
+        pressed = panelDispatcher.pressedPart == NativePopoverPart.Footer,
+        expanded = mergedShow,
+        raw = raw,
+    )
+    val triggerStyleModifier = resolveStyle(triggerState)
+    val panelStyleModifier = resolveStyle(panelState)
+    val arrowStyleModifier = resolveStyle(arrowState)
+    val headerStyleModifier = resolveStyle(headerState)
+    val contentStyleModifier = resolveStyle(contentState)
+    val footerStyleModifier = resolveStyle(footerState)
+    val triggerInspectionPart = inspectionPart(NativePopoverPart.Trigger) ?: "trigger"
+    val triggerInspectionProperties = buildMap {
+        put("trigger", nativeInspectionChoice(trigger))
+        put("placement", nativeInspectionChoice(placement))
+        put("resolvedPlacement", nativeInspectionChoice(resolvedPlacement))
+        put("expanded", nativeInspectionBoolean(mergedShow))
+        put("raw", nativeInspectionBoolean(raw))
+        putAll(customizationOwner?.triggerProperties?.invoke().orEmpty())
+    }
 
-    Box(modifier = triggerModifier) {
+    NativeComponentInspection(
+        component = componentName,
+        modifier = modifier,
+        part = triggerInspectionPart,
+        state = triggerState.state,
+        properties = triggerInspectionProperties,
+    ) { inspectedModifier ->
+    Box(
+        modifier = inspectedModifier
+            .then(triggerModifier)
+            .then(triggerStyleModifier)
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(triggerDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(triggerDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
         if (clickTrigger && !disabled) {
-            NativeClickTriggerActivationScope(onActivate = ::toggleFromClickTrigger) {
+            NativeClickTriggerActivationScope(onActivate = ::toggleFromKeyboardTrigger) {
                 content()
             }
         } else {
@@ -475,7 +760,9 @@ fun NativePopover(
             hiddenScale = NativePopoverHiddenScale,
         ) { motion ->
             NativePopoverPanel(
-                placement = resolvedPopupPlacement.toNativePopoverPlacement(),
+                componentName = componentName,
+                inspectionPart = ::inspectionPart,
+                placement = resolvedPlacement,
                 tokens = tokens,
                 showArrow = mergedShowArrow,
                 raw = raw,
@@ -490,6 +777,26 @@ fun NativePopover(
                 footerPadding = footerPadding,
                 header = header,
                 footer = footer,
+                panelState = panelState,
+                arrowState = arrowState,
+                headerState = headerState,
+                contentState = contentState,
+                footerState = footerState,
+                panelDispatcher = panelDispatcher,
+                hasCustomization = hasCustomization,
+                customizationScope = customizationScope,
+                touchSlop = touchSlop,
+                resolveInteractions = ::resolveInteractions,
+                onPanelHoverChange = { panelHovered = it },
+                onArrowHoverChange = { arrowHovered = it },
+                onHeaderHoverChange = { headerHovered = it },
+                onContentHoverChange = { contentHovered = it },
+                onFooterHoverChange = { footerHovered = it },
+                panelStyleModifier = panelStyleModifier,
+                arrowStyleModifier = arrowStyleModifier,
+                headerStyleModifier = headerStyleModifier,
+                contentStyleModifier = contentStyleModifier,
+                footerStyleModifier = footerStyleModifier,
                 modifier = panelHoverModifier.nativeOverlayScaleLayer(
                     motion = motion,
                     transformOrigin = if (overlap) {
@@ -503,10 +810,13 @@ fun NativePopover(
             )
         }
     }
+    }
 }
 
 @Composable
 private fun NativePopoverPanel(
+    componentName: String,
+    inspectionPart: (NativePopoverPart) -> String?,
     placement: NativePopoverPlacement,
     tokens: NativePopoverTokens,
     showArrow: Boolean,
@@ -522,12 +832,34 @@ private fun NativePopoverPanel(
     footerPadding: PaddingValues?,
     header: (@Composable () -> Unit)?,
     footer: (@Composable () -> Unit)?,
+    panelState: NativePopoverPartState,
+    arrowState: NativePopoverPartState,
+    headerState: NativePopoverPartState,
+    contentState: NativePopoverPartState,
+    footerState: NativePopoverPartState,
+    panelDispatcher: NativePartInteractionDispatcher<NativePopoverPart>,
+    hasCustomization: Boolean,
+    customizationScope: kotlinx.coroutines.CoroutineScope,
+    touchSlop: Float,
+    resolveInteractions: (NativePopoverPart) -> NativeInteractions?,
+    onPanelHoverChange: (Boolean) -> Unit,
+    onArrowHoverChange: (Boolean) -> Unit,
+    onHeaderHoverChange: (Boolean) -> Unit,
+    onContentHoverChange: (Boolean) -> Unit,
+    onFooterHoverChange: (Boolean) -> Unit,
+    panelStyleModifier: Modifier,
+    arrowStyleModifier: Modifier,
+    headerStyleModifier: Modifier,
+    contentStyleModifier: Modifier,
+    footerStyleModifier: Modifier,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val side = placement.side()
     val body: @Composable () -> Unit = {
         NativePopoverBody(
+            componentName = componentName,
+            inspectionPart = inspectionPart,
             tokens = tokens,
             raw = raw,
             scrollable = scrollable,
@@ -540,6 +872,17 @@ private fun NativePopoverPanel(
             footerPadding = footerPadding,
             header = header,
             footer = footer,
+            headerState = headerState,
+            contentState = contentState,
+            footerState = footerState,
+            panelDispatcher = panelDispatcher,
+            hasCustomization = hasCustomization,
+            headerStyleModifier = headerStyleModifier,
+            contentStyleModifier = contentStyleModifier,
+            footerStyleModifier = footerStyleModifier,
+            onHeaderHoverChange = onHeaderHoverChange,
+            onContentHoverChange = onContentHoverChange,
+            onFooterHoverChange = onFooterHoverChange,
             content = content,
         )
     }
@@ -548,12 +891,65 @@ private fun NativePopoverPanel(
             NativePopoverArrow(
                 placement = placement,
                 tokens = tokens,
-                modifier = placement.arrowModifier(tokens, arrowPointToCenter),
+                modifier = nativeTrackedPartModifier(
+                    modifier = placement.arrowModifier(tokens, arrowPointToCenter)
+                        .then(arrowStyleModifier)
+                        .then(
+                            inspectionPart(NativePopoverPart.Arrow)?.let { partName ->
+                                Modifier.nativePartInspection(
+                                    component = componentName,
+                                    part = partName,
+                                    state = arrowState.state,
+                                )
+                            } ?: Modifier,
+                        ),
+                    dispatcher = panelDispatcher,
+                    part = NativePopoverPart.Arrow,
+                    enabled = hasCustomization,
+                    hovered = arrowState.hovered,
+                    onHoverChange = onArrowHoverChange,
+                ),
             )
         }
     }
 
-    Box(modifier = modifier.padding(NativePopoverShadowInset)) {
+    Box(
+        modifier = modifier
+            .padding(NativePopoverShadowInset)
+            .then(panelStyleModifier)
+            .then(
+                inspectionPart(NativePopoverPart.Panel)?.let { partName ->
+                    Modifier.nativePartInspection(
+                        component = componentName,
+                        part = partName,
+                        state = panelState.state,
+                        properties = nativeInspectionProperties(
+                            "placement" to nativeInspectionChoice(panelState.placement),
+                        ),
+                    )
+                } ?: Modifier,
+            )
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(panelDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(panelDispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            panelDispatcher.performPointerClick(NativePopoverPart.Panel) {}
+                        }
+                } else {
+                    Modifier
+                },
+            )
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                onPanelHoverChange(true)
+                if (hasCustomization) resolveInteractions(NativePopoverPart.Panel)?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                onPanelHoverChange(false)
+                if (hasCustomization) resolveInteractions(NativePopoverPart.Panel)?.onHoverChange?.invoke(false)
+            },
+    ) {
         when (side) {
             NativePopoverSide.Top -> Column(horizontalAlignment = placement.horizontalArrowAlignment(arrowPointToCenter)) {
                 body()
@@ -577,6 +973,8 @@ private fun NativePopoverPanel(
 
 @Composable
 private fun NativePopoverBody(
+    componentName: String,
+    inspectionPart: (NativePopoverPart) -> String?,
     tokens: NativePopoverTokens,
     raw: Boolean,
     scrollable: Boolean,
@@ -589,6 +987,17 @@ private fun NativePopoverBody(
     footerPadding: PaddingValues?,
     header: (@Composable () -> Unit)?,
     footer: (@Composable () -> Unit)?,
+    headerState: NativePopoverPartState,
+    contentState: NativePopoverPartState,
+    footerState: NativePopoverPartState,
+    panelDispatcher: NativePartInteractionDispatcher<NativePopoverPart>,
+    hasCustomization: Boolean,
+    headerStyleModifier: Modifier,
+    contentStyleModifier: Modifier,
+    footerStyleModifier: Modifier,
+    onHeaderHoverChange: (Boolean) -> Unit,
+    onContentHoverChange: (Boolean) -> Unit,
+    onFooterHoverChange: (Boolean) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(tokens.borderRadius)
@@ -612,7 +1021,28 @@ private fun NativePopoverBody(
         .then(if (resolvedMaxHeight != null) Modifier.heightIn(max = resolvedMaxHeight) else Modifier)
 
     if (raw) {
-        Box(modifier = sizeModifier.then(shadowModifier)) {
+        val rawContentModifier = sizeModifier
+            .then(shadowModifier)
+            .then(contentStyleModifier)
+            .then(
+                inspectionPart(NativePopoverPart.Content)?.let { partName ->
+                    Modifier.nativePartInspection(
+                        component = componentName,
+                        part = partName,
+                        state = contentState.state,
+                    )
+                } ?: Modifier,
+            )
+        Box(
+            modifier = nativeTrackedPartModifier(
+                modifier = rawContentModifier,
+                dispatcher = panelDispatcher,
+                part = NativePopoverPart.Content,
+                enabled = hasCustomization,
+                hovered = contentState.hovered,
+                onHoverChange = onContentHoverChange,
+            ),
+        ) {
             content()
         }
         return
@@ -639,6 +1069,22 @@ private fun NativePopoverBody(
                         padding = headerPadding ?: tokens.defaultPadding(),
                         fillWidth = fillSlotWidth,
                         dividerAtBottom = true,
+                        modifier = nativeTrackedPartModifier(
+                            modifier = headerStyleModifier.then(
+                                inspectionPart(NativePopoverPart.Header)?.let { partName ->
+                                    Modifier.nativePartInspection(
+                                        component = componentName,
+                                        part = partName,
+                                        state = headerState.state,
+                                    )
+                                } ?: Modifier,
+                            ),
+                            dispatcher = panelDispatcher,
+                            part = NativePopoverPart.Header,
+                            enabled = hasCustomization,
+                            hovered = headerState.hovered,
+                            onHoverChange = onHeaderHoverChange,
+                        ),
                         content = header,
                     )
                 }
@@ -646,6 +1092,22 @@ private fun NativePopoverBody(
                     NativePopoverContent(
                         padding = contentPadding ?: tokens.defaultPadding(),
                         fillWidth = fillSlotWidth,
+                        modifier = nativeTrackedPartModifier(
+                            modifier = contentStyleModifier.then(
+                                inspectionPart(NativePopoverPart.Content)?.let { partName ->
+                                    Modifier.nativePartInspection(
+                                        component = componentName,
+                                        part = partName,
+                                        state = contentState.state,
+                                    )
+                                } ?: Modifier,
+                            ),
+                            dispatcher = panelDispatcher,
+                            part = NativePopoverPart.Content,
+                            enabled = hasCustomization,
+                            hovered = contentState.hovered,
+                            onHoverChange = onContentHoverChange,
+                        ),
                         content = content,
                     )
                 }
@@ -665,6 +1127,22 @@ private fun NativePopoverBody(
                         padding = footerPadding ?: tokens.defaultPadding(),
                         fillWidth = fillSlotWidth,
                         dividerAtTop = true,
+                        modifier = nativeTrackedPartModifier(
+                            modifier = footerStyleModifier.then(
+                                inspectionPart(NativePopoverPart.Footer)?.let { partName ->
+                                    Modifier.nativePartInspection(
+                                        component = componentName,
+                                        part = partName,
+                                        state = footerState.state,
+                                    )
+                                } ?: Modifier,
+                            ),
+                            dispatcher = panelDispatcher,
+                            part = NativePopoverPart.Footer,
+                            enabled = hasCustomization,
+                            hovered = footerState.hovered,
+                            onHoverChange = onFooterHoverChange,
+                        ),
                         content = footer,
                     )
                 }
@@ -677,10 +1155,11 @@ private fun NativePopoverBody(
 private fun ColumnScope.NativePopoverContent(
     padding: PaddingValues,
     fillWidth: Boolean,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .padding(padding),
     ) {
@@ -695,10 +1174,11 @@ private fun NativePopoverSection(
     fillWidth: Boolean,
     dividerAtTop: Boolean = false,
     dividerAtBottom: Boolean = false,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .drawBehind {
                 val stroke = 1.dp.toPx()

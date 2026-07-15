@@ -367,10 +367,25 @@ private fun nativeMenuTargetModifier(
     scope: NativeMenuPartScope,
     enabled: Boolean,
     hovered: Boolean,
+    inspectionState: NativePartState = NativePartState(
+        hovered = hovered,
+        focused = scope in runtime.focusedScopes,
+        expanded = scope in runtime.popupExpandedScopes,
+    ),
     interactions: NativeMenuInteractions,
     onHoverChange: (Boolean) -> Unit,
 ): Modifier {
-    if (!enabled) return modifier
+    val inspected = modifier.nativePartInspection(
+        component = "NativeMenu",
+        part = nativeInspectionPartName(scope.part),
+        stableKey = scope.nodeKey,
+        state = inspectionState,
+        properties = nativeInspectionProperties(
+            "nodeType" to nativeInspectionChoice(scope.nodeType),
+            "level" to nativeInspectionNumber(scope.level),
+        ),
+    )
+    if (!enabled) return inspected
     val currentHovered by rememberUpdatedState(hovered)
     val currentInteractions by rememberUpdatedState(interactions)
     DisposableEffect(runtime, scope) {
@@ -392,7 +407,7 @@ private fun nativeMenuTargetModifier(
             onHoverChange(false)
             currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
         }
-        .then(modifier)
+        .then(inspected)
 }
 
 /**
@@ -805,7 +820,18 @@ fun NativeMenu(
     } else {
         Modifier
     }
-    val containerModifier = modifier
+    NativeComponentInspection(
+        component = "NativeMenu",
+        modifier = modifier,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "mode" to nativeInspectionChoice(mode),
+            "collapsed" to nativeInspectionBoolean(resolvedCollapsed),
+            "disabled" to nativeInspectionBoolean(disabled),
+            "optionCount" to nativeInspectionNumber(options.size),
+        ),
+    ) { inspectedModifier ->
+    val containerModifier = inspectedModifier
         .then(rootStyleModifier)
         .then(rootCustomizationModifier)
 
@@ -918,6 +944,7 @@ fun NativeMenu(
                 )
             }
         }
+    }
     }
 }
 

@@ -790,6 +790,32 @@
       "platformNote": "Desktop 与鼠标 Web 在次键释放时触发；Android/触屏使用独立长按。Compose Web 全局阻止 canvas 浏览器菜单，KeepDefault 无法恢复。",
       "anatomyNote": "样式与事件只保证作用于上方列出的公开 part。",
       "event": { "label": "事件", "waiting": "等待操作" },
+      "r3": {
+        "open": "打开",
+        "choose": "选择",
+        "header": "头部",
+        "footer": "底部",
+        "confirm": "确认执行此操作？",
+        "popupContent": "Popup part 内容",
+        "inputPlaceholder": "输入内容"
+      },
+      "inspector": {
+        "sectionTitle": "Inspector 组件检查器",
+        "sectionDescription": "选择 NativeUI 公开节点并查看边界、状态与经过控制的安全属性。",
+        "cardTitle": "组件选择与边界高亮",
+        "cardDescription": "开启选择后命中指针位置最深的公开节点；输入内容始终脱敏。",
+        "startSelecting": "选择组件",
+        "stopSelecting": "退出选择",
+        "clearSelection": "清除选择",
+        "nodeCount": "节点 {count}",
+        "sampleTitle": "检查工作区",
+        "sampleAction": "运行",
+        "sampleCheck": "启用检查",
+        "sampleInput": "敏感输入不会被采集",
+        "selectedNode": "选中节点",
+        "properties": "安全属性",
+        "none": "未选择"
+      },
       "components": {
         "button": { "summary": "支持 root、label、icon；提供 token、状态样式、语义事件与 headless primitive。" },
         "card": { "summary": "支持 root、header、content、footer、action；提供 scoped header 与 part 事件。" },
@@ -802,7 +828,19 @@
         "checkbox": { "summary": "支持 root、box、mark、label；覆盖 checked、indeterminate、focus 与 part 事件。" },
         "radio": { "summary": "支持 root、indicator、mark、label；保持 RadioGroup 的选择与键盘语义。" },
         "switch": { "summary": "支持 root、rail、thumb、icon、checkedContent、uncheckedContent；loading 时禁止操作。" },
-        "tabs": { "summary": "支持 root、nav、tab、label、close、add、indicator、prefix、suffix；重复 part 使用 index + label。" }
+        "tabs": { "summary": "支持 root、nav、tab、label、close、add、indicator、prefix、suffix；重复 part 使用 index + label。" },
+        "tooltip": { "summary": "支持 trigger、panel、arrow、content；触发器与 Popup 使用独立 root。" },
+        "popover": { "summary": "支持 trigger、panel、arrow、header、content、footer；Popup 内容在独立 root 内传播。" },
+        "popconfirm": { "summary": "支持 trigger、panel、icon、content、action 与正负按钮；确认回调先于 part 事件。" },
+        "popselect": { "summary": "支持 trigger、panel、menu、option、group、header、action、empty、checkmark；选项使用 value identity。" },
+        "dropdown": { "summary": "支持 trigger/menu 与 option/group/divider/icon/label/arrow；节点使用 key + level。" },
+        "auto-complete": { "summary": "支持 input、menu、option、group、empty；选项使用 value，分组使用 key。" },
+        "cascader": { "summary": "支持 trigger/value/tag/clear/arrow 与 menu/column/option/checkbox/loading/empty；节点使用 value + level。" },
+        "color-picker": { "summary": "支持 trigger/preview/value、面板颜色区域、swatch 与 action；使用颜色和 action key 身份。" },
+        "date-picker": { "summary": "支持 trigger/input/clear/icon、panel/header/navigation/calendar/cell/time/action/shortcut；单元使用时间戳身份。" },
+        "time-picker": { "summary": "支持 trigger/input/clear/icon、panel/column/option/action；option 使用 unit + value。" },
+        "tree-select": { "summary": "支持 trigger/value/tag/clear/arrow 与 menu/tree/header/action/empty；tag 使用选中 key。" },
+        "mention": { "summary": "支持 input、menu、option、loading、empty；option 使用 value，并暴露 pending 与 activePrefix。" }
       },
       "button": {
         "card": { "title": "Button 个性化", "description": "同一张组件卡覆盖 token、root/label/icon、语义事件和 headless primitive。" },
@@ -925,8 +963,57 @@
         "card": { "title": "Tabs 个性化", "description": "覆盖导航 anatomy，并通过 index + label 标识重复 tab、label 与 close。" },
         "tokens": { "title": "局部 Tabs token", "description": "当前 Provider 内替换 indicator 与 Segment 轨道颜色。" },
         "style": { "title": "tab / label / indicator 状态样式", "description": "每个重复部位都可读取 index、label、active、closable、hover、pressed 与 focus。" },
-        "interactions": { "title": "tab identity 与 close 事件", "description": "选择或关闭先执行，再派发 index + label 对应的 part，最后传播到 root。" },
-        "events": { "context": "Tabs root 右键", "long": "Tabs root 长按" }
+        "interactions": { "title": "tab identity 与上下文菜单", "description": "选择或关闭先执行；右键或长按可直接用窗口锚点打开对应 tab 的菜单。" },
+        "events": { "context": "Tabs root 右键", "long": "Tabs root 长按" },
+        "menu": { "rename": "重命名", "close": "关闭" }
+      },
+      "tooltip": {
+        "card": { "title": "Tooltip 个性化", "description": "trigger 与 Popup panel 使用独立 root，content/arrow 保留真实边界。" },
+        "demo": { "title": "Tooltip part 样式与事件", "description": "内置显隐先执行，再派发命中 part 和当前区域 root。" }
+      },
+      "popover": {
+        "card": { "title": "Popover 个性化", "description": "panel/header/content/footer 可独立绘制并在 Popup root 内传播事件。" },
+        "demo": { "title": "Popover part 样式与事件", "description": "触发器与浮层分别登记，浮层子 part 最终传播到 panel。" }
+      },
+      "popconfirm": {
+        "card": { "title": "Popconfirm 个性化", "description": "默认 action button 保留确认/取消状态，事件在回调完成后派发。" },
+        "demo": { "title": "确认按钮状态与事件", "description": "确认或取消先执行内置回调，再派发按钮 part 与 panel。" }
+      },
+      "popselect": {
+        "card": { "title": "Popselect 个性化", "description": "option/checkmark 使用 value identity，panel 与 trigger 分属两个 root。" },
+        "demo": { "title": "Keyed option 样式与事件", "description": "选择先更新值，再派发 option/checkmark 与 menu。" }
+      },
+      "dropdown": {
+        "card": { "title": "Dropdown 个性化", "description": "option/group/divider 使用 node key，级联项同时携带 level。" },
+        "demo": { "title": "菜单节点样式与事件", "description": "节点回调读取 key/type/level，内置选择和展开保持优先。" }
+      },
+      "auto-complete": {
+        "card": { "title": "AutoComplete 个性化", "description": "input 与 menu 独立登记，option 使用 value、group 使用 key。" },
+        "demo": { "title": "输入与建议菜单样式", "description": "选择写回输入值后，再派发 keyed option 与 menu。" }
+      },
+      "cascader": {
+        "card": { "title": "Cascader 个性化", "description": "option/checkbox 使用 typed value + level，菜单列保留独立 part。" },
+        "demo": { "title": "级联列与节点样式", "description": "选择、勾选和展开先执行，再传播到命中 part 与 menu。" }
+      },
+      "color-picker": {
+        "card": { "title": "ColorPicker 个性化", "description": "swatch 使用颜色字符串，action 使用稳定 action key。" },
+        "demo": { "title": "颜色面板 part 样式", "description": "颜色更新或 action 回调完成后，再派发 part 与 panel。" }
+      },
+      "date-picker": {
+        "card": { "title": "DatePicker 个性化", "description": "cell 使用时间戳 identity，导航、action 与 shortcut 使用各自稳定 key。" },
+        "demo": { "title": "日历单元与面板事件", "description": "双日历重复日期用 occurrence 区分，快速跳转使用独立 Popup root。" }
+      },
+      "time-picker": {
+        "card": { "title": "TimePicker 个性化", "description": "option identity 固定为 unit + value，禁用 option/action 不派发操作事件。" },
+        "demo": { "title": "时间列与选项样式", "description": "可用选项先更新候选时间，再派发 option 与 panel。" }
+      },
+      "tree-select": {
+        "card": { "title": "TreeSelect 个性化", "description": "tag 使用 selected key；tree 只登记包裹区域，节点仍由 NativeTree 负责。" },
+        "demo": { "title": "标签与树区域样式", "description": "TreeSelect 不复制内部树节点 identity，两个 anatomy 各自保持所有权。" }
+      },
+      "mention": {
+        "card": { "title": "Mention 个性化", "description": "option 使用 value，状态包含 pending 与 activePrefix，输入和菜单独立登记。" },
+        "demo": { "title": "提及选项样式与事件", "description": "插入文本先执行，再派发 option 与 menu；禁用项不派发操作事件。" }
       },
       "api": {
         "button": {
@@ -1010,6 +1097,54 @@
           "focus": "Tab/Close/Add 报告真实焦点；root 汇总导航焦点，其他部位不伪造 focus。",
           "content": "NativeTabsContent 是独立内容 API，不属于导航 anatomy。",
           "platform": "次键释放触发 context click；触屏使用独立 long press，滚动会取消待处理手势。"
+        },
+        "tooltip": {
+          "style": "为 trigger、panel、arrow、content 提供实例级状态样式。",
+          "interactions": "触发器和 Popup 使用独立事件 root；浮层子 part 传播到 panel。"
+        },
+        "popover": {
+          "style": "为 trigger、panel、arrow、header、content、footer 提供实例级状态样式。",
+          "interactions": "触发器和 Popup 独立登记；header/content/footer 传播到 panel。"
+        },
+        "popconfirm": {
+          "style": "为 trigger、panel、icon、content、action 与正负按钮提供状态样式。",
+          "interactions": "确认/取消回调先执行，再派发命中按钮 part 与 panel。"
+        },
+        "popselect": {
+          "style": "为 trigger、panel/menu、option/group/header/action/empty/checkmark 提供状态样式。",
+          "interactions": "option/checkmark 解析稳定 value；内置选择先执行，再传播到 menu。"
+        },
+        "dropdown": {
+          "style": "为 trigger/menu 与带稳定节点身份的 option/group/divider/icon/label/arrow 提供实例级样式。",
+          "interactions": "固定 part 和 keyed 节点可绑定事件；内置选择/展开先执行，再传播到 menu。"
+        },
+        "autoComplete": {
+          "style": "为 input/menu/option/group/empty 提供实例级样式，选项和分组保留稳定 identity。",
+          "interactions": "选中值写回后，再派发 keyed option 与 menu。"
+        },
+        "cascader": {
+          "style": "为 trigger/value/tag/clear/arrow 与 popup menu/column/option/checkbox/loading/empty 提供状态样式。",
+          "interactions": "重复 option/checkbox 通过 typed value + level 解析，内置行为先执行。"
+        },
+        "colorPicker": {
+          "style": "为 trigger/preview/value、颜色面板各区域、swatch 与 action 提供实例级样式。",
+          "interactions": "swatch 使用颜色字符串，action 使用稳定 key；颜色更新先于事件传播。"
+        },
+        "datePicker": {
+          "style": "为触发器、面板、导航、日历单元、时间、action 与 shortcut 提供实例级样式。",
+          "interactions": "单元使用时间戳与 occurrence，导航和快捷项使用稳定 key；日期更新先执行。"
+        },
+        "timePicker": {
+          "style": "为 trigger/input/clear/icon 与 popup panel/column/option/action 提供实例级样式。",
+          "interactions": "option 使用 unit + value；禁用 option/action 不派发操作事件。"
+        },
+        "treeSelect": {
+          "style": "为 trigger/value/tag/clear/arrow 与 menu/tree/header/action/empty 提供实例级样式。",
+          "interactions": "tag 使用选中 key；tree 只表示 TreeSelect 包裹区域，内部节点仍属于 NativeTree。"
+        },
+        "mention": {
+          "style": "为 input 与 popup menu/option/loading/empty 提供实例级样式，状态包含 pending 与 activePrefix。",
+          "interactions": "option 使用 value identity；内置插入先执行，禁用项不派发操作事件。"
         }
       }
     },

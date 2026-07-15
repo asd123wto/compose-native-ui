@@ -404,12 +404,26 @@ private fun nativeTreePartTargetModifier(
     modifier: Modifier,
     runtime: NativeTreeCustomizationRuntime,
     scope: NativeTreePartScope,
+    inspectionState: NativePartState? = null,
     enabled: Boolean,
     hovered: Boolean,
     interactions: NativeTreeInteractions,
     onHoverChange: (Boolean) -> Unit,
 ): Modifier {
-    if (!enabled) return modifier
+    val inspected = if (inspectionState != null) {
+        modifier.nativePartInspection(
+            component = "NativeTree",
+            part = nativeInspectionPartName(scope.part),
+            stableKey = scope.nodeKey,
+            state = inspectionState,
+            properties = nativeInspectionProperties(
+                "level" to scope.level.takeIf { it >= 0 }?.let { nativeInspectionNumber(it) },
+            ),
+        )
+    } else {
+        modifier
+    }
+    if (!enabled) return inspected
     val currentHovered by rememberUpdatedState(hovered)
     val currentInteractions by rememberUpdatedState(interactions)
     DisposableEffect(runtime, scope) {
@@ -429,7 +443,7 @@ private fun nativeTreePartTargetModifier(
             onHoverChange(false)
             currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
         }
-        .then(modifier)
+        .then(inspected)
 }
 
 @Composable
@@ -477,6 +491,7 @@ private fun nativeTreeCustomizedModifier(
         modifier = modifier.then(styleModifier),
         runtime = customization.runtime,
         scope = scope,
+        inspectionState = state.state,
         enabled = customization.enabled &&
             (customization.style.resolve(scope.part) != null || customization.interactions.resolve(scope) != null),
         hovered = hovered,
@@ -2659,8 +2674,20 @@ fun NativeTree(
         }
     }
 
+    NativeComponentInspection(
+        component = "NativeTree",
+        modifier = modifier,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "nodeCount" to nativeInspectionNumber(resolved.nodesByKey.size),
+            "visibleCount" to nativeInspectionNumber(visibleNodes.size),
+            "checkable" to nativeInspectionBoolean(checkable),
+            "selectable" to nativeInspectionBoolean(selectable),
+            "virtualScroll" to nativeInspectionBoolean(virtualScroll),
+        ),
+    ) { inspectedModifier ->
     BoxWithConstraints(
-        modifier = modifier
+        modifier = inspectedModifier
             .then(rootGestureModifier)
             .then(rootTargetModifier)
             .then(rootStyleModifier)
@@ -2858,5 +2885,6 @@ fun NativeTree(
                 }
             }
         }
+    }
     }
 }

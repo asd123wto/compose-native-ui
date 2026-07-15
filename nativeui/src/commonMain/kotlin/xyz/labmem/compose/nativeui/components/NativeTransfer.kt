@@ -283,12 +283,26 @@ private fun nativeTransferPartTargetModifier(
     modifier: Modifier,
     runtime: NativeTransferCustomizationRuntime,
     scope: NativeTransferPartScope,
+    inspectionState: NativePartState? = null,
     enabled: Boolean,
     hovered: Boolean,
     interactions: NativeTransferInteractions,
     onHoverChange: (Boolean) -> Unit,
 ): Modifier {
-    if (!enabled) return modifier
+    val inspected = if (inspectionState != null) {
+        modifier.nativePartInspection(
+            component = "NativeTransfer",
+            part = nativeInspectionPartName(scope.part),
+            stableKey = nativeInspectionCompositeKey(scope.side, scope.optionValue),
+            state = inspectionState,
+            properties = nativeInspectionProperties(
+                "side" to scope.side?.let { nativeInspectionChoice(it) },
+            ),
+        )
+    } else {
+        modifier
+    }
+    if (!enabled) return inspected
     val currentHovered by rememberUpdatedState(hovered)
     val currentInteractions by rememberUpdatedState(interactions)
     DisposableEffect(runtime, scope) {
@@ -308,7 +322,7 @@ private fun nativeTransferPartTargetModifier(
             onHoverChange(false)
             currentInteractions.resolve(scope)?.onHoverChange?.invoke(false)
         }
-        .then(modifier)
+        .then(inspected)
 }
 
 @Composable
@@ -336,6 +350,7 @@ private fun nativeTransferCustomizedModifier(
         modifier = modifier.then(styleModifier),
         runtime = customization.runtime,
         scope = scope,
+        inspectionState = state.state,
         enabled = customization.enabled &&
             (customization.style.resolve(scope.part) != null || customization.interactions.resolve(scope) != null),
         hovered = hovered,
@@ -790,8 +805,20 @@ fun NativeTransfer(
         onFocusChange = ::updateFocusedScope,
     )
 
+    NativeComponentInspection(
+        component = "NativeTransfer",
+        modifier = modifier,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "size" to nativeInspectionChoice(resolvedSize),
+            "optionCount" to nativeInspectionNumber(options.size),
+            "targetCount" to nativeInspectionNumber(mergedValue.size),
+            "virtualScroll" to nativeInspectionBoolean(virtualScroll),
+            "responsive" to nativeInspectionChoice(responsive),
+        ),
+    ) { inspectedModifier ->
     BoxWithConstraints(
-        modifier = modifier
+        modifier = inspectedModifier
             .fillMaxWidth()
             .then(rootGestureModifier)
             .then(rootTargetModifier)
@@ -949,6 +976,7 @@ fun NativeTransfer(
                 )
             }
         }
+    }
     }
 }
 

@@ -2,10 +2,11 @@ package xyz.labmem.compose.nativeui.components
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.test.*
 
 class NativeCustomizationTest {
     @Test
@@ -171,5 +172,161 @@ class NativeCustomizationTest {
                 contextMenuBehavior = NativeContextMenuBehavior.SuppressDefault,
             ).suppressesDefaultContextMenu(),
         )
+    }
+
+    @Test
+    fun pointerEventExposesWindowContextMenuAnchor() {
+        val bounds = Rect(40f, 60f, 180f, 104f)
+        val event = NativePointerEvent(
+            position = Offset(12f, 8f),
+            button = NativePointerButton.Secondary,
+            modifiers = NativeKeyModifiers(shift = true),
+            positionInWindow = Offset(92f, 84f),
+            targetBoundsInWindow = bounds,
+        )
+
+        assertEquals(
+            NativeContextMenuAnchor(
+                positionInWindow = Offset(92f, 84f),
+                targetBoundsInWindow = bounds,
+            ),
+            event.contextMenuAnchor,
+        )
+        assertTrue(event.modifiers.shift)
+    }
+
+    @Test
+    fun pointerSnapshotPreservesWindowGeometry() {
+        val bounds = Rect(10f, 20f, 110f, 70f)
+        val event = NativePartPointerSnapshot(
+            part = "label",
+            position = Offset(8f, 6f),
+            button = NativePointerButton.Primary,
+            modifiers = NativeKeyModifiers(ctrl = true),
+            positionInWindow = Offset(48f, 36f),
+            targetBoundsInWindow = bounds,
+        ).toEvent()
+
+        assertEquals(Offset(48f, 36f), event.positionInWindow)
+        assertEquals(bounds, event.targetBoundsInWindow)
+        assertEquals(bounds, event.contextMenuAnchor?.targetBoundsInWindow)
+    }
+
+    @Test
+    fun keyboardEventHasNoWindowAnchor() {
+        val event = NativePointerEvent(
+            position = Offset.Zero,
+            button = NativePointerButton.Keyboard,
+            modifiers = NativeKeyModifiers(),
+        )
+
+        assertEquals(null, event.positionInWindow)
+        assertEquals(null, event.contextMenuAnchor)
+    }
+
+    @Test
+    fun manualDropdownPositionFlipsAtWindowEdge() {
+        var resolved = NativePopupPlacement.BottomStart
+        val provider = NativeDropdownManualPositionProvider(
+            placement = NativeDropdownPlacement.BottomStart,
+            xPx = 90,
+            yPx = 90,
+            gapPx = 6,
+            marginPx = 8,
+            flip = true,
+            onResolvedPlacement = { resolved = it },
+        )
+
+        val position = provider.calculatePosition(
+            anchorBounds = IntRect.Zero,
+            windowSize = IntSize(100, 100),
+            layoutDirection = LayoutDirection.Ltr,
+            popupContentSize = IntSize(30, 30),
+        )
+
+        assertEquals(IntOffset(62, 54), position)
+        assertEquals(NativePopupPlacement.TopStart, resolved)
+    }
+
+    @Test
+    fun inspectionCompositeKeysAcceptOnlyControlledScalars() {
+        assertEquals(
+            "Source:option-1:12",
+            nativeInspectionCompositeKey(NativeTransferListSide.Source, "option-1", 12),
+        )
+        assertNull(nativeInspectionCompositeKey(null, null))
+        assertNull(
+            nativeInspectionCompositeKey(
+                "row",
+                object {
+                    override fun toString(): String = error("Inspector must not stringify arbitrary values")
+                },
+            ),
+        )
+    }
+
+    @Test
+    fun treeSelectTagScopeKeepsSelectedKeyAndState() {
+        val scope = NativeTreeSelectPartScope(
+            part = NativeTreeSelectPart.Tag,
+            nodeKey = "desktop",
+            nodeType = NativeTreeSelectNodeType.Tag,
+        )
+        val state = NativeTreeSelectPartState(
+            scope = scope,
+            state = NativePartState(enabled = true, selected = true, expanded = true),
+            pending = false,
+        )
+
+        assertEquals("desktop", state.nodeKey)
+        assertEquals(NativeTreeSelectPart.Tag, state.part)
+        assertEquals(NativeTreeSelectNodeType.Tag, state.nodeType)
+        assertTrue(state.selected)
+        assertTrue(state.expanded)
+    }
+
+    @Test
+    fun mentionOptionScopeKeepsValuePendingAndActivePrefix() {
+        val scope = NativeMentionPartScope(
+            part = NativeMentionPart.Option,
+            nodeKey = "alice",
+            nodeType = NativeMentionNodeType.Option,
+        )
+        val state = NativeMentionPartState(
+            scope = scope,
+            state = NativePartState(enabled = true, focused = true),
+            pending = true,
+            activePrefix = "@",
+        )
+
+        assertEquals("alice", state.nodeKey)
+        assertEquals(NativeMentionPart.Option, state.part)
+        assertEquals(NativeMentionNodeType.Option, state.nodeType)
+        assertTrue(state.pending)
+        assertTrue(state.focused)
+        assertEquals("@", state.activePrefix)
+    }
+
+    @Test
+    fun disabledDispatcherSkipsBuiltInAndOperationEvents() {
+        val calls = mutableListOf<String>()
+        val dispatcher = NativePartInteractionDispatcher(rootPart = "root").apply {
+            isPartEnabled = { it != "disabled" }
+            resolveInteractions = { part ->
+                NativeInteractions(onClick = { calls += part })
+            }
+        }
+        dispatcher.tracker.rememberPrimary(
+            NativePartPointerSnapshot(
+                part = "disabled",
+                position = Offset.Zero,
+                button = NativePointerButton.Primary,
+                modifiers = NativeKeyModifiers(),
+            ),
+        )
+
+        dispatcher.performClick(ownerPart = "disabled") { calls += "built-in" }
+
+        assertTrue(calls.isEmpty())
     }
 }

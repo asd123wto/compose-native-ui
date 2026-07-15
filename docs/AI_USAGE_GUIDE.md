@@ -28,6 +28,7 @@ repositories {
 
 dependencies {
     implementation("xyz.labmem.compose:nativeui:0.3.0")
+    implementation("xyz.labmem.compose:nativeui-debug:0.3.0") // optional Inspector host and overlay
     implementation("xyz.labmem.compose:nativexicons:0.3.0") // optional icon resources
     implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // optional direct Twemoji assets
 }
@@ -66,6 +67,7 @@ Platform support summary:
 | Module | Desktop | Android | Web/Wasm |
 | --- | --- | --- | --- |
 | `nativeui` | Full reference target for the current NativeUI surface. | Common components compile and the Android demo builds; bitmap/SVG image loading, lightweight image preview and image download work for HTTP/HTTPS, `file:`, `content://` and local paths after installing Android bridges. External links, system notifications, ColorPicker native preview, and Upload file picking use Android bridges. Upload default open supports `content://` and http(s), and default save can write readable `content://`, `file:` and local path sources to Downloads/NativeUI. NativeUI does not expose an Image share action; applications can add one through `renderToolbar` and their own Android share intent. Drawer, Modal, and Popover-family shadows use platform elevation approximations that honor the configured theme shadow color. | Common components compile and the Wasm demo distribution builds; bitmap images load through browser fetch/decode and SVG sources rasterize through Skiko for HTTP/HTTPS, data, same-origin absolute and relative URLs. Image preview uses a lightweight overlay, ColorPicker preview uses the browser color input, Upload can use the browser file input picker, default Upload save triggers a browser download, and default Upload open launches a new tab. Drawer, Modal, and Popover-family overlays use cached multi-layer Skia shadows. Some host integrations are still bridge points. |
+| `nativeui-debug` | Optional Inspector registry, selection state, and bounds overlay. | Same common Inspector protocol and overlay; touch selection uses Compose pointer input. | Same common Inspector protocol and overlay; browser developer tools remain separate. |
 | `nativexicons` | Packaged SVG registry and painter support. `NativeXIconsBootstrap` is an optional desktopMain cache-extraction optimization; classpath resources work without it. | Packaged SVG registry is available. `rememberNativeXIconPainter()` loads the bundled SVG asynchronously and rasterizes it through AndroidSVG, so it can be `null` during the first composition or when a resource fails to decode. | Packaged SVG registry is available. `rememberNativeXIconPainter()` loads the bundle through Compose resources and renders asynchronously through Skiko SVGDOM. |
 | `nativetwemoji` | Optional direct Twemoji asset registry and painter support. `NativeTwemojiBootstrap` is an optional desktopMain cache-extraction optimization; classpath resources work without it. | Packaged Twemoji registry is available. `rememberNativeTwemojiPainter()` loads the bundled SVG asynchronously and rasterizes it through AndroidSVG, so it can be `null` during the first composition or when a resource fails to decode. | Packaged Twemoji registry is available. `rememberNativeTwemojiPainter()` loads the bundle through Compose resources and renders asynchronously through Skiko SVGDOM. `NativeResult` does not require this module. |
 
@@ -75,7 +77,9 @@ Platform support summary:
 import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.*
 import xyz.labmem.compose.nativeui.i18n.*
+import xyz.labmem.compose.nativeui.inspection.*
 import xyz.labmem.compose.nativeui.theme.*
+import xyz.labmem.compose.nativeui.debug.* // only when nativeui-debug is present
 ```
 
 Optional icon and emoji modules:
@@ -1096,15 +1100,18 @@ important contract. Use standard Compose `Modifier` and lambdas for layout.
 
 - State/style APIs: `NativePartState` and `NativePartStyle`.
 - Semantic event APIs: `NativeInteractions`, `NativePointerEvent`,
-  `NativePointerButton`, `NativeKeyModifiers`, and
+  `NativePointerButton`, `NativeKeyModifiers`, `NativeContextMenuAnchor`, and
   `NativeContextMenuBehavior(KeepDefault, SuppressDefault)`.
 - A part handler runs before the component root handler. Calling
   `NativePointerEvent.consume()` stops only NativeUI part-to-root propagation;
   it does not cancel an already-run component callback or a browser default.
 - `NativePointerEvent.position` is relative to the customized component root.
-  Desktop and pointer Web context actions fire on secondary release, Android
-  uses the separate long-press callback, and keyboard activation uses
-  `Keyboard`.
+  `positionInWindow` and `targetBoundsInWindow` use window physical pixels;
+  `contextMenuAnchor` combines them for `NativeContextMenu`. Window geometry is
+  null for activation without attached pointer coordinates, including keyboard
+  activation. Desktop and pointer Web context actions fire on secondary
+  release, Android uses the separate long-press callback, and keyboard
+  activation uses `Keyboard`.
 - Registering `onContextClick` does not implicitly consume the Compose pointer
   event. Set `contextMenuBehavior = SuppressDefault` or consume the event when
   the application owns the context action. Compose Web currently suppresses
@@ -1114,6 +1121,13 @@ important contract. Use standard Compose `Modifier` and lambdas for layout.
   focused state. Child focus callbacks are not dispatched.
 - Component style objects only target documented public parts. They do not
   expose or stabilize internal layout wrappers.
+
+`NativeContextMenu(show, anchor, options, modifier, placement, size, value,
+animated, keyboard, inverted, flip, maxHeight, menuWidth, minMenuWidth,
+maxMenuWidth, scrollable, dismissOnClickOutside, onClickOutside, onShowChange,
+onSelect)` wraps Dropdown manual positioning. It accepts physical window
+coordinates directly and uses the shared follower algorithm for edge flipping
+and viewport clamping.
 
 ```kotlin
 var eventText by remember { mutableStateOf("-") }
@@ -1156,6 +1170,143 @@ NativeButtonBehavior(
     Text(if (state.pressed) "Pressed" else "Headless", color = Color.White)
 }
 ```
+
+```kotlin
+var menuAnchor by remember { mutableStateOf<NativeContextMenuAnchor?>(null) }
+var tabIndex by remember { mutableIntStateOf(-1) }
+
+NativeTabs(
+    items = sections,
+    selectedIndex = selectedIndex,
+    onSelectedChange = { selectedIndex = it },
+    interactions = NativeTabsInteractions(
+        tab = NativeTabsPartInteractions { scope ->
+            NativeInteractions(
+                onContextClick = { event ->
+                    menuAnchor = event.contextMenuAnchor
+                    tabIndex = scope.index
+                    event.consume()
+                },
+                onLongPress = { event ->
+                    menuAnchor = event.contextMenuAnchor
+                    tabIndex = scope.index
+                    event.consume()
+                },
+                contextMenuBehavior = NativeContextMenuBehavior.SuppressDefault,
+            )
+        },
+    ),
+)
+
+NativeContextMenu(
+    show = menuAnchor != null,
+    anchor = menuAnchor,
+    options = tabActions,
+    onShowChange = { if (!it) menuAnchor = null },
+    onSelect = { key, _ ->
+        runTabAction(tabIndex, key)
+        menuAnchor = null
+    },
+)
+```
+
+#### Optional Inspector Foundation
+
+The core artifact defines the controlled protocol only:
+`NativeInspectionValue`, `NativeCompositionMetricAccuracy`,
+`NativeCompositionStats`, `NativeInspectionNode`,
+`NativeInspectionRegistration`, `NativeInspectionSink`,
+`NativeNoOpInspectionSink`, `NativeInspectionContext`,
+`LocalNativeInspectionSink`, `LocalNativeInspectionContext`,
+`NativeInspectionRoot`, `Modifier.nativeInspectable`, and
+`NativeInspectableNode`. The default sink is disabled and does not register
+nodes or attach coordinate listeners.
+
+The optional `nativeui-debug` artifact provides `NativeInspectionState`,
+`rememberNativeInspectionState`, `NativeInspectionHost`, and
+`NativeInspectionOverlay`. Inspector coverage is limited to NativeUI nodes
+instrumented with `NativeInspectableNode` and ordinary Compose nodes explicitly
+marked with `nativeInspectable`; it is not a replacement for IDE Layout
+Inspector and does not discover arbitrary internal Composable or Modifier
+nodes. Properties accept only `NativeInspectionValue`; do not collect input
+text or call `toString()` on arbitrary application values.
+
+```kotlin
+val inspectionState = rememberNativeInspectionState()
+
+Box {
+    NativeInspectionHost(
+        enabled = debugToolsEnabled,
+        state = inspectionState,
+        rootId = "main-window",
+    ) {
+        NativeInspectableNode(
+            component = "WorkspaceCard",
+            stableKey = "workspace",
+            properties = mapOf(
+                "mode" to NativeInspectionValue.Choice("edit"),
+            ),
+        ) { inspectionModifier ->
+            NativeCard(modifier = inspectionModifier) {
+                Box(
+                    Modifier.nativeInspectable(
+                        name = "Toolbar",
+                        key = "main-toolbar",
+                    ),
+                )
+            }
+        }
+    }
+
+    NativeInspectionOverlay(
+        state = inspectionState,
+        rootId = "main-window",
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+```
+
+Set `inspectionState.setSelectionMode(true)` before interactive selection. The
+overlay then intercepts pointer presses, updates `hoveredNode`, selects the
+deepest registered node under the pointer, and draws hover/selection bounds.
+Use `selectedNode`, `nodes`, `rootIds`, `nodesInRoot`, `rootNodes`, `childrenOf`,
+`node`, and `hitTest` for an Inspector panel. `select`, `selectAt`, `hoverAt`,
+`clearSelection`, `clearHovered`, `clearRoot`, and `clear` control the registry.
+Turning selection mode off clears hover but intentionally preserves selection.
+Unmounting a selected node clears the stale selection automatically.
+
+`NativeInspectionSink.createRegistration` returns a detached
+`NativeInspectionRegistration`; debug implementations publish on `attach`,
+replace snapshots on `update`, and remove the node on `unregister`. A root or
+window supplies a distinct `NativeInspectionContext.rootId`. For custom popup
+or window content, allocate a unique id and start an independent root:
+
+```kotlin
+val inspectionSink = LocalNativeInspectionSink.current
+val popupRootId = remember(inspectionSink) {
+    inspectionSink.allocateRootId(parentRootId = "main-window", kind = "popup")
+}
+
+NativeInspectionRoot(rootId = popupRootId) {
+    PopupContent()
+}
+```
+
+NativeUI's shared Popup host performs this allocation automatically, so Select
+menus and other library popups do not share window-relative geometry with their
+trigger root. Closing the popup disposes its registrations. Give each Compose
+window its own `NativeInspectionHost` root id and overlay.
+
+The first automatically instrumented components are Button, Card, Input,
+Select, Menu, Transfer, DataTable, Tree, Checkbox, Radio, Switch, and Tabs.
+Repeated Menu, Transfer, DataTable, and Tree nodes publish stable keys only when
+their application identity is a controlled scalar (`String`, number, Boolean,
+Char, or enum). Lazy and virtualized content registers only currently composed
+items. Input publishes `NativeInspectionValue.Redacted` for its value even when
+the field is not a password field.
+
+Composition statistics are optional library instrumentation and cannot explain
+state sources, compiler skip reasons, slot tables, or arbitrary Modifier nodes.
 
 P2 adds component-specific anatomy for Input, Select, and Menu. Input uses the
 shared `NativePartState`; Select and Menu use keyed component-specific states so
@@ -1326,6 +1477,125 @@ NativeTabs(
                 println("${scope.index}/${scope.label}")
                 it.consume()
             })
+        },
+    ),
+)
+```
+
+V4-R3 adds per-instance customization to the Popup and selector family. Every
+component keeps the same event order: built-in behavior, hit part, then the
+current trigger/input/menu/panel root. Calling `consume()` only stops the last
+part-to-root step. Trigger/input content and Popup content use separate
+`NativePartInteractionDispatcher` instances and separate Inspector roots, so
+window-relative bounds are never mixed across the Popup boundary.
+
+- Tooltip: `NativeTooltipPart`, `NativeTooltipPartState`,
+  `NativeTooltipPartStyle`, `NativeTooltipStyle`, and
+  `NativeTooltipInteractions`. Anatomy is `trigger/panel/arrow/content`.
+- Popover: `NativePopoverPart`, `NativePopoverPartState`,
+  `NativePopoverPartStyle`, `NativePopoverStyle`, and
+  `NativePopoverInteractions`. Anatomy is
+  `trigger/panel/arrow/header/content/footer`.
+- Popconfirm: `NativePopconfirmPart`, `NativePopconfirmPartState`,
+  `NativePopconfirmPartStyle`, `NativePopconfirmStyle`, and
+  `NativePopconfirmInteractions`. Anatomy is
+  `trigger/panel/icon/content/action/positiveButton/negativeButton`; the
+  positive or negative callback finishes before semantic button events.
+- Popselect: `NativePopselectPart`, `NativePopselectNodeType`,
+  `NativePopselectPartScope`, `NativePopselectPartState`,
+  `NativePopselectPartStyle`, `NativePopselectPartInteractions`,
+  `NativePopselectStyle`, and `NativePopselectInteractions`. Anatomy is
+  `trigger/panel/menu/option/group/header/action/empty/checkmark`; repeated
+  option/checkmark parts use the selected value as identity.
+- Dropdown: `NativeDropdownPart`, `NativeDropdownNodeType`,
+  `NativeDropdownPartScope`, `NativeDropdownPartState`,
+  `NativeDropdownPartStyle`, `NativeDropdownPartInteractions`,
+  `NativeDropdownStyle`, and `NativeDropdownInteractions`. Anatomy is
+  `trigger/menu/option/group/divider/icon/label/arrow`; repeated nodes expose
+  `nodeKey`, `nodeType`, and `level`.
+- AutoComplete: `NativeAutoCompletePart`, `NativeAutoCompleteNodeType`,
+  `NativeAutoCompletePartScope`, `NativeAutoCompletePartState`,
+  `NativeAutoCompletePartStyle`, `NativeAutoCompletePartInteractions`,
+  `NativeAutoCompleteStyle`, and `NativeAutoCompleteInteractions`. Anatomy is
+  `input/menu/option/group/empty`; option identity is value and group identity
+  is key.
+- Cascader: `NativeCascaderPart`, `NativeCascaderNodeType`,
+  `NativeCascaderPartScope`, `NativeCascaderPartState`,
+  `NativeCascaderPartStyle`, `NativeCascaderPartInteractions`,
+  `NativeCascaderStyle`, and `NativeCascaderInteractions`. Anatomy is
+  `trigger/value/tag/clear/arrow/menu/column/option/checkbox/loading/empty`;
+  option and checkbox identity combines the typed value with `level`.
+- ColorPicker: `NativeColorPickerPart`, `NativeColorPickerNodeType`,
+  `NativeColorPickerActionKey`, `NativeColorPickerPartScope`,
+  `NativeColorPickerPartState`, `NativeColorPickerPartStyle`,
+  `NativeColorPickerPartInteractions`, `NativeColorPickerStyle`, and
+  `NativeColorPickerInteractions`. Anatomy is
+  `trigger/preview/value/panel/saturation/hue/alpha/mode/input/swatch/action`;
+  swatches use color strings and actions use stable action keys.
+- DatePicker: `NativeDatePickerPart`, `NativeDatePickerNodeType`,
+  `NativeDatePickerShortcutKey`, `NativeDatePickerNavigationKey`,
+  `NativeDatePickerPartScope`, `NativeDatePickerPartState`,
+  `NativeDatePickerPartStyle`, `NativeDatePickerPartInteractions`,
+  `NativeDatePickerStyle`, and `NativeDatePickerInteractions`. Anatomy is
+  `trigger/input/clear/icon/panel/header/navigation/calendar/cell/time/action/shortcut`.
+  Calendar cells use timestamps; duplicate cells in dual calendars also use
+  occurrence. Fast year/month navigation owns another independent Popup root.
+- TimePicker: `NativeTimePickerPart`, `NativeTimePickerUnit`,
+  `NativeTimePickerPartScope`, `NativeTimePickerPartState`,
+  `NativeTimePickerPartStyle`, `NativeTimePickerPartInteractions`,
+  `NativeTimePickerStyle`, and `NativeTimePickerInteractions`. Anatomy is
+  `trigger/input/clear/icon/panel/column/option/action`; options use
+  `unit + value` identity.
+- TreeSelect: `NativeTreeSelectPart`, `NativeTreeSelectNodeType`,
+  `NativeTreeSelectPartScope`, `NativeTreeSelectPartState`,
+  `NativeTreeSelectPartStyle`, `NativeTreeSelectPartInteractions`,
+  `NativeTreeSelectStyle`, and `NativeTreeSelectInteractions`. Anatomy is
+  `trigger/value/tag/clear/arrow/menu/tree/header/action/empty`; tag identity
+  is the selected key. The `tree` part owns only the TreeSelect wrapper;
+  internal nodes remain `NativeTree` anatomy and identity.
+- Mention: `NativeMentionPart`, `NativeMentionNodeType`,
+  `NativeMentionPartScope`, `NativeMentionPartState`,
+  `NativeMentionPartStyle`, `NativeMentionPartInteractions`,
+  `NativeMentionStyle`, and `NativeMentionInteractions`. Anatomy is
+  `input/menu/option/loading/empty`; option identity is its value and state
+  includes `pending` plus `activePrefix`.
+
+Disabled options, tags, or actions keep their real layout and Inspector bounds
+but dispatch no built-in or semantic operation event. Input-like inspection
+properties remain `NativeInspectionValue.Redacted`.
+
+```kotlin
+NativePopover(
+    trigger = NativePopoverTrigger.Click,
+    style = NativePopoverStyle(
+        panel = NativePopoverPartStyle { state ->
+            Modifier.border(if (state.expanded) 2.dp else 1.dp, accent)
+        },
+    ),
+    interactions = NativePopoverInteractions(
+        header = NativeInteractions(onContextClick = { it.consume() }),
+    ),
+    header = { Text("Actions") },
+    popover = { Text("Popup content") },
+) {
+    NativeButton(text = "Open") {}
+}
+
+NativeTreeSelect(
+    options = organizationTree,
+    value = null,
+    onValueChange = {},
+    values = selectedKeys,
+    onValuesChange = { selectedKeys = it },
+    multiple = true,
+    style = NativeTreeSelectStyle(
+        tag = NativeTreeSelectPartStyle { state ->
+            Modifier.alpha(if (state.selected) 1f else 0.7f)
+        },
+    ),
+    interactions = NativeTreeSelectInteractions(
+        tag = NativeTreeSelectPartInteractions { scope ->
+            NativeInteractions(onContextClick = { openTagMenu(scope.nodeKey) })
         },
     ),
 )
@@ -2758,6 +3028,8 @@ fun NativeAutoComplete(
     prefix: (@Composable () -> Unit)? = null,
     suffix: (@Composable () -> Unit)? = null,
     input: (@Composable (NativeAutoCompleteInputScope) -> Unit)? = null,
+    style: NativeAutoCompleteStyle = NativeAutoCompleteStyle(),
+    interactions: NativeAutoCompleteInteractions = NativeAutoCompleteInteractions(),
     controller: NativeAutoCompleteController? = null,
 )
 ```
@@ -2957,6 +3229,8 @@ fun NativeMention(
     onFocus: ((NativeMentionFocusEvent) -> Unit)? = null,
     onBlur: ((NativeMentionFocusEvent) -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
+    style: NativeMentionStyle = NativeMentionStyle(),
+    interactions: NativeMentionInteractions = NativeMentionInteractions(),
     controller: NativeMentionController? = null,
 )
 ```
@@ -3244,6 +3518,8 @@ fun NativeCascader(
     arrow: (@Composable (Boolean) -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
     notFound: (@Composable () -> Unit)? = null,
+    style: NativeCascaderStyle = NativeCascaderStyle(),
+    interactions: NativeCascaderInteractions = NativeCascaderInteractions(),
     controller: NativeCascaderController? = null,
 )
 ```
@@ -3460,6 +3736,8 @@ fun NativeTreeSelect(
     action: (@Composable () -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
     arrow: (@Composable (Boolean) -> Unit)? = null,
+    style: NativeTreeSelectStyle = NativeTreeSelectStyle(),
+    interactions: NativeTreeSelectInteractions = NativeTreeSelectInteractions(),
     controller: NativeTreeSelectController? = null,
 )
 ```
@@ -4537,7 +4815,7 @@ below.
 Public API:
 
 - `rememberNativeDatePickerController()`
-- `NativeDatePicker(value, modifier, defaultValue, formattedValue, defaultFormattedValue, controlled, onUpdateValue, onUpdateFormattedValue, type, show, defaultShow, clearable, disabled, placement, size, status, bordered, placeholder, startPlaceholder, endPlaceholder, separator, format, valueFormat, dateFormat, timePickerFormat, calendarDayFormat, calendarHeaderYearFormat, calendarHeaderMonthFormat, calendarHeaderMonthBeforeYear, calendarHeaderMonthYearSeparator, monthFormat, yearFormat, quarterFormat, actions, shortcuts, panel, closeOnSelect, updateValueOnClose, fastYearSelect, fastMonthSelect, firstDayOfWeek, inputReadonly, yearRange, defaultCalendarStartTime, defaultCalendarEndTime, bindCalendarMonths, defaultTime, rangeDefaultTime, defaultTimeResolver, isDateDisabled, isRangeDateDisabled, isTimeDisabled, isRangeTimeDisabled, footer, dateIcon, separatorContent, prevYearIcon, prevMonthIcon, nextMonthIcon, nextYearIcon, onClear, onConfirm, onFocus, onBlur, onUpdateShow, onNextMonth, onPrevMonth, onNextYear, onPrevYear, controller)`
+- `NativeDatePicker(value, modifier, defaultValue, formattedValue, defaultFormattedValue, controlled, onUpdateValue, onUpdateFormattedValue, type, show, defaultShow, clearable, disabled, placement, size, status, bordered, placeholder, startPlaceholder, endPlaceholder, separator, format, valueFormat, dateFormat, timePickerFormat, calendarDayFormat, calendarHeaderYearFormat, calendarHeaderMonthFormat, calendarHeaderMonthBeforeYear, calendarHeaderMonthYearSeparator, monthFormat, yearFormat, quarterFormat, actions, shortcuts, panel, closeOnSelect, updateValueOnClose, fastYearSelect, fastMonthSelect, firstDayOfWeek, inputReadonly, yearRange, defaultCalendarStartTime, defaultCalendarEndTime, bindCalendarMonths, defaultTime, rangeDefaultTime, defaultTimeResolver, isDateDisabled, isRangeDateDisabled, isTimeDisabled, isRangeTimeDisabled, footer, dateIcon, separatorContent, prevYearIcon, prevMonthIcon, nextMonthIcon, nextYearIcon, onClear, onConfirm, onFocus, onBlur, onUpdateShow, onNextMonth, onPrevMonth, onNextYear, onPrevYear, style, interactions, controller)`
 - `NativeDatePickerController.focus()`
 - `NativeDatePickerController.blur()`
 - `NativeDatePickerController.open()`
@@ -4795,7 +5073,7 @@ changes the time.
 Public API:
 
 - `rememberNativeTimePickerController()`
-- `NativeTimePicker(value, onUpdateValue, modifier, defaultValue, formattedValue, onUpdateFormattedValue, defaultFormattedValue, controlled, clearable, disabled, placement, size, status, bordered, placeholder, format, valueFormat, actions, isHourDisabled, isMinuteDisabled, isSecondDisabled, inputReadonly, show, onUpdateShow, onClear, onConfirm, onFocus, onBlur, timeZone, showIcon, icon, hours, minutes, seconds, use12Hours, controller)`
+- `NativeTimePicker(value, onUpdateValue, modifier, defaultValue, formattedValue, onUpdateFormattedValue, defaultFormattedValue, controlled, clearable, disabled, placement, size, status, bordered, placeholder, format, valueFormat, actions, isHourDisabled, isMinuteDisabled, isSecondDisabled, inputReadonly, show, onUpdateShow, onClear, onConfirm, onFocus, onBlur, timeZone, showIcon, icon, hours, minutes, seconds, use12Hours, style, interactions, controller)`
 - `NativeTimePickerController.focus()` / `blur()` / `open()` / `close()`
 - `NativeTimePickerUnitSpec.Step(value)`
 - `NativeTimePickerUnitSpec.Values(values)`
@@ -4989,6 +5267,8 @@ fun NativeColorPicker(
     onClear: (() -> Unit)? = null,
     onUpdateShow: ((Boolean) -> Unit)? = null,
     controller: NativeColorPickerController? = null,
+    style: NativeColorPickerStyle = NativeColorPickerStyle(),
+    interactions: NativeColorPickerInteractions = NativeColorPickerInteractions(),
 )
 
 @Composable
@@ -7625,7 +7905,8 @@ actions, scrolling, a header, or a footer, use `NativePopover` instead.
 
 API: `NativeTooltip(modifier, disabled, show, defaultShow, trigger, placement,
 arrow, maxWidth, delayMillis, durationMillis, keepAliveOnHover, flip, animated,
-x, y, controller, onShowChange, onClickOutside, tooltip, content)`. The string
+x, y, controller, onShowChange, onClickOutside, style, interactions, tooltip,
+content)`. The string
 overload is `NativeTooltip(text, ...)`; the lambda overload accepts `tooltip`
 for the panel and `content` for the trigger.
 
@@ -7679,8 +7960,8 @@ string shortcut and a full overload:
   placement, showArrow, raw, overlap, arrowPointToCenter, delayMillis,
   durationMillis, keepAliveOnHover, flip, animated, width, widthMode, minWidth,
   maxWidth, maxHeight, contentPadding, headerPadding, footerPadding, scrollable,
-  x, y, controller, onUpdateShow, onClickOutside, content)`
-- `NativePopover(modifier, ..., header, footer, popover, content)`
+  x, y, controller, onUpdateShow, onClickOutside, style, interactions, content)`
+- `NativePopover(modifier, ..., style, interactions, header, footer, popover, content)`
 
 `show` makes visibility controlled; otherwise `defaultShow` initializes local
 state once. `onUpdateShow` is the event path for controlled callers. The
@@ -7741,7 +8022,7 @@ equivalent; use `Modifier`, typed `Dp` arguments, and window pixel coordinates.
 show, onShowChange, animated, keyboard, inverted, arrow, x, y, xOffset,
 yOffset, maxHeight, menuWidth, minMenuWidth, maxMenuWidth, scrollable,
 optionTextSizeOverride, optionIconSizeOverride, renderIcon, renderLabel,
-renderOption, nodeProps, menuProps, controller, dismissOnClickOutside,
+renderOption, nodeProps, menuProps, style, interactions, controller, dismissOnClickOutside,
 onClickOutside, onSelect, content)` is an action menu, not a value input.
 
 The `options` tree consists of `NativeDropdownNode` variants:
@@ -7816,7 +8097,8 @@ negativeButtonProps, showArrow, overlap, arrowPointToCenter, delayMillis,
 durationMillis, keepAliveOnHover, flip, animated, width, widthMode, minWidth,
 maxWidth, maxHeight, contentPadding, scrollable, x, y, controller,
 onUpdateShow, onClickOutside, onPositiveClick, onNegativeClick,
-onPositiveClickAsync, onNegativeClickAsync, icon, action, content)` is a
+onPositiveClickAsync, onNegativeClickAsync, icon, action, style, interactions,
+content)` is a
 Popover with positive and negative actions. The slot overload replaces the
 string body with `popconfirm`; `content` is still the trigger.
 
@@ -7866,7 +8148,7 @@ onValuesChange, multiple, cancelable, disabled, show, defaultShow, trigger,
 placement, size, scrollable, virtualScroll, showCheckmark, delayMillis,
 durationMillis, keepAliveOnHover, flip, animated, controller, onUpdateShow,
 onClickOutside, onValueChangeWithOption, onValuesChangeWithOptions,
-renderLabel, nodeProps, header, action, empty, content)` combines a Popover
+renderLabel, nodeProps, header, action, empty, style, interactions, content)` combines a Popover
 with a small Select menu. `NativeTypedPopselect<T>` has the same options and
 events but accepts `NativeTypedSelectEntry<T>` and returns typed values.
 

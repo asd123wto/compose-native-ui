@@ -22,6 +22,7 @@ internal data class NativeCustomizationDemoSpec(
     val supportsThemeTokens: Boolean,
     val supportsPartStyle: Boolean,
     val supportsPartInteractions: Boolean,
+    val supportsInspector: Boolean = true,
     val supportsSlotScope: Boolean,
     val supportsPrimitive: Boolean,
     val cardKey: String,
@@ -223,6 +224,162 @@ internal val NativeCustomizationDemoRegistry = listOf(
         demoKeys = listOf("tokens", "style", "interactions"),
         card = { tabsCustomizationCard() },
     ),
+    NativeCustomizationDemoSpec(
+        componentKey = "tooltip",
+        title = "Tooltip",
+        supportedParts = listOf("trigger", "panel", "arrow", "content"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.tooltip.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { tooltipCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "popover",
+        title = "Popover",
+        supportedParts = listOf("trigger", "panel", "arrow", "header", "content", "footer"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.popover.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { popoverCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "popconfirm",
+        title = "Popconfirm",
+        supportedParts = listOf("trigger", "panel", "icon", "content", "action", "positiveButton", "negativeButton"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.popconfirm.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { popconfirmCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "popselect",
+        title = "Popselect",
+        supportedParts = listOf("trigger", "panel", "menu", "option", "group", "header", "action", "empty", "checkmark"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.popselect.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { popselectCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "dropdown",
+        title = "Dropdown",
+        supportedParts = listOf("trigger", "menu", "option", "group", "divider", "icon", "label", "arrow"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.dropdown.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { dropdownCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "auto-complete",
+        title = "AutoComplete",
+        supportedParts = listOf("input", "menu", "option", "group", "empty"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.auto-complete.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { autoCompleteCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "cascader",
+        title = "Cascader",
+        supportedParts = listOf("trigger", "value", "tag", "clear", "arrow", "menu", "column", "option", "checkbox", "loading", "empty"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.cascader.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { cascaderCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "color-picker",
+        title = "ColorPicker",
+        supportedParts = listOf("trigger", "preview", "value", "panel", "saturation", "hue", "alpha", "mode", "input", "swatch", "action"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.color-picker.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { colorPickerCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "date-picker",
+        title = "DatePicker",
+        supportedParts = listOf("trigger", "input", "clear", "icon", "panel", "header", "navigation", "calendar", "cell", "time", "action", "shortcut"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.date-picker.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { datePickerCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "time-picker",
+        title = "TimePicker",
+        supportedParts = listOf("trigger", "input", "clear", "icon", "panel", "column", "option", "action"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.time-picker.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { timePickerCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "tree-select",
+        title = "TreeSelect",
+        supportedParts = listOf("trigger", "value", "tag", "clear", "arrow", "menu", "tree", "header", "action", "empty"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.tree-select.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { treeSelectCustomizationCard() },
+    ),
+    NativeCustomizationDemoSpec(
+        componentKey = "mention",
+        title = "Mention",
+        supportedParts = listOf("input", "menu", "option", "loading", "empty"),
+        supportsThemeTokens = true,
+        supportsPartStyle = true,
+        supportsPartInteractions = true,
+        supportsSlotScope = false,
+        supportsPrimitive = false,
+        cardKey = "customization.mention.card",
+        demoKeys = listOf("style", "interactions"),
+        card = { mentionCustomizationCard() },
+    ),
 )
 
 @Composable
@@ -233,6 +390,7 @@ fun CustomizationPageAdvanced() {
             when (contentType) {
                 "customization-header" -> 132.dp
                 "customization-support" -> 280.dp
+                "customization-inspector" -> 520.dp
                 "customization-component-section" -> 980.dp
                 "demo-card-section-header" -> 72.dp
                 "demo-card" -> 360.dp
@@ -253,6 +411,17 @@ fun CustomizationPageAdvanced() {
         }
         item(key = "customization.support", contentType = "customization-support") {
             CustomizationSupportSummary(NativeCustomizationDemoRegistry)
+        }
+        item(key = "customization.inspector", contentType = "customization-inspector") {
+            DocSection(
+                title = locale.demoMessage("demo.customization.inspector.sectionTitle", fallback = "Inspector"),
+                subtitle = locale.demoMessage(
+                    "demo.customization.inspector.sectionDescription",
+                    fallback = "选择 NativeUI 公开节点并查看边界、状态与安全属性。",
+                ),
+            ) {
+                DocCardColumn(initial = 1, chunkSize = 1) { listOf(inspectorCustomizationCard()) }
+            }
         }
         NativeCustomizationDemoRegistry.forEach { spec ->
             item(
@@ -321,6 +490,7 @@ private fun CustomizationSupportSummary(specs: List<NativeCustomizationDemoSpec>
                             CustomizationCapabilityTag("token", spec.supportsThemeTokens)
                             CustomizationCapabilityTag("style", spec.supportsPartStyle)
                             CustomizationCapabilityTag("events", spec.supportsPartInteractions)
+                            CustomizationCapabilityTag("inspector", spec.supportsInspector)
                             CustomizationCapabilityTag("slot", spec.supportsSlotScope)
                             CustomizationCapabilityTag("primitive", spec.supportsPrimitive)
                         }

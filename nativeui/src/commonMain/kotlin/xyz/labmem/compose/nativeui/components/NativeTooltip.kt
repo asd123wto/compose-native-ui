@@ -17,7 +17,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.PopupPositionProvider
@@ -56,6 +58,89 @@ enum class NativeTooltipTrigger {
     Focus,
     Manual,
 }
+
+/** Stable public anatomy exposed by [NativeTooltip]. */
+enum class NativeTooltipPart {
+    Trigger,
+    Panel,
+    Arrow,
+    Content,
+}
+
+/** Tooltip part state including the currently resolved popup placement. */
+@Stable
+data class NativeTooltipPartState(
+    val part: NativeTooltipPart,
+    val state: NativePartState,
+    val placement: NativeTooltipPlacement,
+) {
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one Tooltip part's visual modifier. */
+@Stable
+fun interface NativeTooltipPartStyle {
+    @Composable
+    fun resolve(state: NativeTooltipPartState): Modifier
+}
+
+/** Per-instance visual overrides for Tooltip's public anatomy. */
+@Immutable
+data class NativeTooltipStyle(
+    val trigger: NativeTooltipPartStyle? = null,
+    val panel: NativeTooltipPartStyle? = null,
+    val arrow: NativeTooltipPartStyle? = null,
+    val content: NativeTooltipPartStyle? = null,
+)
+
+/** Semantic handlers for Tooltip trigger and popup parts. */
+@Immutable
+data class NativeTooltipInteractions(
+    val trigger: NativeInteractions? = null,
+    val panel: NativeInteractions? = null,
+    val arrow: NativeInteractions? = null,
+    val content: NativeInteractions? = null,
+)
+
+internal fun NativeTooltipStyle.resolve(part: NativeTooltipPart): NativeTooltipPartStyle? = when (part) {
+    NativeTooltipPart.Trigger -> trigger
+    NativeTooltipPart.Panel -> panel
+    NativeTooltipPart.Arrow -> arrow
+    NativeTooltipPart.Content -> content
+}
+
+internal fun NativeTooltipInteractions.resolve(part: NativeTooltipPart): NativeInteractions? = when (part) {
+    NativeTooltipPart.Trigger -> trigger
+    NativeTooltipPart.Panel -> panel
+    NativeTooltipPart.Arrow -> arrow
+    NativeTooltipPart.Content -> content
+}
+
+internal fun nativeTooltipPartState(
+    part: NativeTooltipPart,
+    placement: NativeTooltipPlacement,
+    disabled: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    expanded: Boolean = false,
+): NativeTooltipPartState = NativeTooltipPartState(
+    part = part,
+    placement = placement,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        expanded = expanded,
+    ),
+)
 
 internal fun nativeTooltipTriggerForCapabilities(
     trigger: NativeTooltipTrigger,
@@ -150,6 +235,8 @@ fun NativeTooltip(
     controller: NativePopoverController? = null,
     onShowChange: ((Boolean) -> Unit)? = null,
     onClickOutside: (() -> Unit)? = null,
+    style: NativeTooltipStyle = NativeTooltipStyle(),
+    interactions: NativeTooltipInteractions = NativeTooltipInteractions(),
     content: @Composable () -> Unit,
 ) {
     NativeTooltip(
@@ -171,6 +258,8 @@ fun NativeTooltip(
         controller = controller,
         onShowChange = onShowChange,
         onClickOutside = onClickOutside,
+        style = style,
+        interactions = interactions,
         tooltip = {
             Text(text = tooltip)
         },
@@ -198,6 +287,8 @@ fun NativeTooltip(
     controller: NativePopoverController? = null,
     onShowChange: ((Boolean) -> Unit)? = null,
     onClickOutside: (() -> Unit)? = null,
+    style: NativeTooltipStyle = NativeTooltipStyle(),
+    interactions: NativeTooltipInteractions = NativeTooltipInteractions(),
     tooltip: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -209,6 +300,10 @@ fun NativeTooltip(
     var innerShow by remember { mutableStateOf(defaultShow) }
     var triggerHovered by remember { mutableStateOf(false) }
     var panelHovered by remember { mutableStateOf(false) }
+    var triggerFocused by remember { mutableStateOf(false) }
+    var triggerFocusInitialized by remember { mutableStateOf(false) }
+    var arrowHovered by remember { mutableStateOf(false) }
+    var contentHovered by remember { mutableStateOf(false) }
     var showJob by remember { mutableStateOf<Job?>(null) }
     var hideJob by remember { mutableStateOf<Job?>(null) }
     var positionVersion by remember { mutableIntStateOf(0) }
@@ -216,6 +311,16 @@ fun NativeTooltip(
     var resolvedPopupPlacement by remember(requestedPopupPlacement) { mutableStateOf(requestedPopupPlacement) }
     val mergedShow = show ?: innerShow
     val positionManually = x != null && y != null
+    val hasCustomization = style != NativeTooltipStyle() || interactions != NativeTooltipInteractions()
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    val triggerDispatcher = remember { NativePartInteractionDispatcher(NativeTooltipPart.Trigger) }
+    val panelDispatcher = remember { NativePartInteractionDispatcher(NativeTooltipPart.Panel) }
+    triggerDispatcher.enabled = hasCustomization && !disabled
+    triggerDispatcher.resolveInteractions = currentInteractions::resolve
+    panelDispatcher.enabled = hasCustomization && !disabled
+    panelDispatcher.resolveInteractions = currentInteractions::resolve
 
     fun setShow(next: Boolean) {
         if (disabled || next == mergedShow) return
@@ -298,18 +403,48 @@ fun NativeTooltip(
         clearPendingJobs()
     }
 
+    LaunchedEffect(triggerFocused, hasCustomization) {
+        if (triggerFocusInitialized) {
+            if (hasCustomization) currentInteractions.trigger?.onFocusChange?.invoke(triggerFocused)
+        } else {
+            triggerFocusInitialized = true
+        }
+    }
+
     DisposableEffect(Unit) {
         onDispose { clearPendingJobs() }
     }
 
-    fun toggleFromClickTrigger() {
-        setShow(!mergedShow)
+    fun toggleFromPointerTrigger() {
+        val builtIn = {
+            if (resolvedTrigger == NativeTooltipTrigger.Click && !positionManually) {
+                setShow(!mergedShow)
+            }
+        }
+        if (hasCustomization) {
+            triggerDispatcher.performPointerClick(NativeTooltipPart.Trigger, builtIn)
+        } else {
+            builtIn()
+        }
+    }
+
+    fun toggleFromKeyboardTrigger() {
+        val builtIn = {
+            if (resolvedTrigger == NativeTooltipTrigger.Click && !positionManually) {
+                setShow(!mergedShow)
+            }
+        }
+        if (hasCustomization) {
+            triggerDispatcher.performClick(NativeTooltipPart.Trigger, builtIn)
+        } else {
+            builtIn()
+        }
     }
 
     val clickTrigger = resolvedTrigger == NativeTooltipTrigger.Click && !positionManually
     val triggerModifier = when {
-        positionManually -> modifier
-        resolvedTrigger == NativeTooltipTrigger.Hover -> modifier
+        positionManually -> Modifier
+        resolvedTrigger == NativeTooltipTrigger.Hover -> Modifier
             .nativeOnPointerEvent(PointerEventType.Enter) {
                 triggerHovered = true
                 requestHoverShow()
@@ -318,21 +453,30 @@ fun NativeTooltip(
                 triggerHovered = false
                 requestHoverHide()
             }
-        resolvedTrigger == NativeTooltipTrigger.Click -> modifier
-            .nativeOnPointerEvent(PointerEventType.Release) { toggleFromClickTrigger() }
+        resolvedTrigger == NativeTooltipTrigger.Click -> Modifier
             .then(
                 rememberNativeClickTriggerModifier(
                     enabled = !disabled,
-                    onActivate = ::toggleFromClickTrigger,
+                    onActivate = ::toggleFromKeyboardTrigger,
                 ),
             )
-        resolvedTrigger == NativeTooltipTrigger.Focus -> modifier
+        resolvedTrigger == NativeTooltipTrigger.Focus -> Modifier
             .onFocusChanged { focusState ->
                 setShow(focusState.isFocused || focusState.hasFocus)
             }
             .focusable()
-        else -> modifier
+        else -> Modifier
     }
+        .onFocusChanged { triggerFocused = it.isFocused || it.hasFocus }
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            triggerHovered = true
+            if (hasCustomization) currentInteractions.trigger?.onHoverChange?.invoke(true)
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            triggerHovered = false
+            if (hasCustomization) currentInteractions.trigger?.onHoverChange?.invoke(false)
+        }
+        .nativeOnPointerEvent(PointerEventType.Release) { toggleFromPointerTrigger() }
     val panelHoverModifier = if (
         resolvedTrigger == NativeTooltipTrigger.Hover && keepAliveOnHover && !positionManually
     ) {
@@ -374,11 +518,74 @@ fun NativeTooltip(
     }
     val dismissesOnOutsideClick = nativeTooltipDismissesOnOutsideClick(resolvedTrigger)
 
+    val resolvedPlacement = resolvedPopupPlacement.toNativeTooltipPlacement()
+    val triggerState = nativeTooltipPartState(
+        part = NativeTooltipPart.Trigger,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = triggerHovered,
+        pressed = triggerDispatcher.pressedPart != null,
+        focused = triggerFocused,
+        expanded = mergedShow,
+    )
+    val panelState = nativeTooltipPartState(
+        part = NativeTooltipPart.Panel,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = panelHovered,
+        pressed = panelDispatcher.pressedPart != null,
+        expanded = mergedShow,
+    )
+    val arrowState = nativeTooltipPartState(
+        part = NativeTooltipPart.Arrow,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = arrowHovered,
+        pressed = panelDispatcher.pressedPart == NativeTooltipPart.Arrow,
+        expanded = mergedShow,
+    )
+    val contentState = nativeTooltipPartState(
+        part = NativeTooltipPart.Content,
+        placement = resolvedPlacement,
+        disabled = disabled,
+        hovered = contentHovered,
+        pressed = panelDispatcher.pressedPart == NativeTooltipPart.Content,
+        expanded = mergedShow,
+    )
+    val triggerStyleModifier = style.trigger?.resolve(triggerState) ?: Modifier
+    val panelStyleModifier = style.panel?.resolve(panelState) ?: Modifier
+    val arrowStyleModifier = style.arrow?.resolve(arrowState) ?: Modifier
+    val contentStyleModifier = style.content?.resolve(contentState) ?: Modifier
+
+    NativeComponentInspection(
+        component = "NativeTooltip",
+        modifier = modifier,
+        part = "trigger",
+        state = triggerState.state,
+        properties = nativeInspectionProperties(
+            "trigger" to nativeInspectionChoice(trigger),
+            "placement" to nativeInspectionChoice(placement),
+            "resolvedPlacement" to nativeInspectionChoice(resolvedPlacement),
+            "expanded" to nativeInspectionBoolean(mergedShow),
+            "arrow" to nativeInspectionBoolean(arrow),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = triggerModifier,
+        modifier = inspectedModifier
+            .then(triggerModifier)
+            .then(triggerStyleModifier)
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(triggerDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(triggerDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         if (clickTrigger && !disabled) {
-            NativeClickTriggerActivationScope(onActivate = ::toggleFromClickTrigger) {
+            NativeClickTriggerActivationScope(onActivate = ::toggleFromKeyboardTrigger) {
                 content()
             }
         } else {
@@ -399,17 +606,33 @@ fun NativeTooltip(
         ) { motion ->
             NativeTooltipPanel(
                 tokens = tokens,
-                placement = resolvedPopupPlacement.toNativeTooltipPlacement(),
+                placement = resolvedPlacement,
                 arrow = arrow,
                 maxWidth = maxWidth,
-                modifier = panelHoverModifier.nativeOverlayScaleLayer(
-                    motion = motion,
-                    transformOrigin = nativePopupTransformOrigin(resolvedPopupPlacement),
-                    fadeSurface = true,
-                ),
+                panelState = panelState,
+                arrowState = arrowState,
+                contentState = contentState,
+                panelDispatcher = panelDispatcher,
+                hasCustomization = hasCustomization,
+                customizationScope = customizationScope,
+                touchSlop = touchSlop,
+                interactions = interactions,
+                onPanelHoverChange = { panelHovered = it },
+                onArrowHoverChange = { arrowHovered = it },
+                onContentHoverChange = { contentHovered = it },
+                panelStyleModifier = panelStyleModifier,
+                arrowStyleModifier = arrowStyleModifier,
+                contentStyleModifier = contentStyleModifier,
+                modifier = panelHoverModifier
+                    .nativeOverlayScaleLayer(
+                        motion = motion,
+                        transformOrigin = nativePopupTransformOrigin(resolvedPopupPlacement),
+                        fadeSurface = true,
+                    ),
                 content = tooltip,
             )
         }
+    }
     }
 }
 
@@ -419,6 +642,20 @@ private fun NativeTooltipPanel(
     placement: NativeTooltipPlacement,
     arrow: Boolean,
     maxWidth: Dp,
+    panelState: NativeTooltipPartState,
+    arrowState: NativeTooltipPartState,
+    contentState: NativeTooltipPartState,
+    panelDispatcher: NativePartInteractionDispatcher<NativeTooltipPart>,
+    hasCustomization: Boolean,
+    customizationScope: kotlinx.coroutines.CoroutineScope,
+    touchSlop: Float,
+    interactions: NativeTooltipInteractions,
+    onPanelHoverChange: (Boolean) -> Unit,
+    onArrowHoverChange: (Boolean) -> Unit,
+    onContentHoverChange: (Boolean) -> Unit,
+    panelStyleModifier: Modifier,
+    arrowStyleModifier: Modifier,
+    contentStyleModifier: Modifier,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -435,7 +672,8 @@ private fun NativeTooltipPanel(
                 ),
             ) {
                 Box(
-                    modifier = Modifier
+                    modifier = nativeTrackedPartModifier(
+                        modifier = Modifier
                         .widthIn(max = maxWidth)
                         .nativePopoverBoxShadow(
                             radius = tokens.borderRadius,
@@ -445,7 +683,19 @@ private fun NativeTooltipPanel(
                         .padding(
                             horizontal = tokens.paddingHorizontal,
                             vertical = tokens.paddingVertical,
+                        )
+                        .then(contentStyleModifier)
+                        .nativePartInspection(
+                            component = "NativeTooltip",
+                            part = "content",
+                            state = contentState.state,
                         ),
+                        dispatcher = panelDispatcher,
+                        part = NativeTooltipPart.Content,
+                        enabled = hasCustomization,
+                        hovered = contentState.hovered,
+                        onHoverChange = onContentHoverChange,
+                    ),
                 ) {
                     content()
                 }
@@ -458,11 +708,54 @@ private fun NativeTooltipPanel(
                 placement = placement,
                 color = panelColor,
                 height = tokens.arrowHeight,
+                modifier = nativeTrackedPartModifier(
+                    modifier = arrowStyleModifier.nativePartInspection(
+                        component = "NativeTooltip",
+                        part = "arrow",
+                        state = arrowState.state,
+                    ),
+                    dispatcher = panelDispatcher,
+                    part = NativeTooltipPart.Arrow,
+                    enabled = hasCustomization,
+                    hovered = arrowState.hovered,
+                    onHoverChange = onArrowHoverChange,
+                ),
             )
         }
     }
 
-    Box(modifier = modifier) {
+    Box(
+        modifier = modifier
+            .then(panelStyleModifier)
+            .nativePartInspection(
+                component = "NativeTooltip",
+                part = "panel",
+                state = panelState.state,
+                properties = nativeInspectionProperties(
+                    "placement" to nativeInspectionChoice(panelState.placement),
+                ),
+            )
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(panelDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(panelDispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            panelDispatcher.performPointerClick(NativeTooltipPart.Panel) {}
+                        }
+                } else {
+                    Modifier
+                },
+            )
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                onPanelHoverChange(true)
+                if (hasCustomization) interactions.panel?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                onPanelHoverChange(false)
+                if (hasCustomization) interactions.panel?.onHoverChange?.invoke(false)
+            },
+    ) {
         when (side) {
             NativeTooltipSide.Top -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 body()
@@ -489,15 +782,16 @@ private fun NativeTooltipArrow(
     placement: NativeTooltipPlacement,
     color: Color,
     height: Dp,
+    modifier: Modifier = Modifier,
 ) {
     val side = placement.side()
-    val modifier = when (side) {
+    val sizeModifier = when (side) {
         NativeTooltipSide.Top,
         NativeTooltipSide.Bottom -> Modifier.size(height * 2, height)
         NativeTooltipSide.Left,
         NativeTooltipSide.Right -> Modifier.size(height, height * 2)
     }
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.then(sizeModifier)) {
         val path = Path().apply {
             when (side) {
                 NativeTooltipSide.Top -> {

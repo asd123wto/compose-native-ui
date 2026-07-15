@@ -77,15 +77,25 @@ enum class NativeContextMenuBehavior {
     SuppressDefault,
 }
 
+/** Window-relative anchor for a popup opened from a semantic context action. */
+@Immutable
+data class NativeContextMenuAnchor(
+    val positionInWindow: Offset,
+    val targetBoundsInWindow: Rect? = null,
+)
+
 /**
  * Platform-neutral pointer event delivered by NativeUI customization hooks.
- * [position] is relative to the customized component root.
+ * [position] is relative to the customized component root. Window geometry is
+ * null when no attached layout coordinates exist, such as keyboard activation.
  */
 @Stable
 class NativePointerEvent internal constructor(
     val position: Offset,
     val button: NativePointerButton,
     val modifiers: NativeKeyModifiers,
+    val positionInWindow: Offset? = null,
+    val targetBoundsInWindow: Rect? = null,
 ) {
     var isConsumed: Boolean = false
         private set
@@ -94,6 +104,10 @@ class NativePointerEvent internal constructor(
     fun consume() {
         isConsumed = true
     }
+
+    /** Anchor suitable for [NativeContextMenu], or null without window coordinates. */
+    val contextMenuAnchor: NativeContextMenuAnchor?
+        get() = positionInWindow?.let { NativeContextMenuAnchor(it, targetBoundsInWindow) }
 }
 
 /**
@@ -151,12 +165,16 @@ internal data class NativePartPointerSnapshot<P : Any>(
     val position: Offset,
     val button: NativePointerButton,
     val modifiers: NativeKeyModifiers,
+    val positionInWindow: Offset? = null,
+    val targetBoundsInWindow: Rect? = null,
 ) {
     fun toEvent(): NativePointerEvent {
         return NativePointerEvent(
             position = position,
             button = button,
             modifiers = modifiers,
+            positionInWindow = positionInWindow,
+            targetBoundsInWindow = targetBoundsInWindow,
         )
     }
 }
@@ -195,6 +213,16 @@ internal class NativePartInteractionTracker<P : Any>(
         partBounds[part] = bounds
     }
 
+    fun removePart(part: P) {
+        partBounds.remove(part)
+        if (pendingPrimary?.part == part) pendingPrimary = null
+        if (pendingContext?.part == part) pendingContext = null
+        if (lastClick?.part == part) {
+            lastClick = null
+            lastClickMark = null
+        }
+    }
+
     fun retainParts(parts: Set<P>) {
         partBounds.keys.retainAll(parts)
     }
@@ -204,6 +232,8 @@ internal class NativePartInteractionTracker<P : Any>(
         val localPosition = change?.position ?: Offset.Zero
         val windowPosition = rootCoordinates?.localToWindow(localPosition)
         val targetPart = windowPosition?.let(::targetPartAt) ?: rootPart
+        val targetBounds = partBounds[targetPart]
+            ?: if (targetPart == rootPart) rootCoordinates?.boundsInWindow() else null
         return NativePartPointerSnapshot(
             part = targetPart,
             position = localPosition,
@@ -214,6 +244,8 @@ internal class NativePartInteractionTracker<P : Any>(
                 meta = event.keyboardModifiers.isMetaPressed,
                 shift = event.keyboardModifiers.isShiftPressed,
             ),
+            positionInWindow = windowPosition,
+            targetBoundsInWindow = targetBounds,
         )
     }
 
@@ -254,6 +286,10 @@ internal class NativePartInteractionTracker<P : Any>(
                 button = NativePointerButton.Keyboard,
                 modifiers = NativeKeyModifiers(),
             )
+    }
+
+    fun takePrimary(): NativePartPointerSnapshot<P>? {
+        return pendingPrimary.also { pendingPrimary = null }
     }
 
     fun isDoubleClick(
@@ -320,7 +356,27 @@ internal class NativePartInteractionDispatcher<P : Any>(
         builtIn: () -> Unit,
     ) {
         if (!enabled) return
-        val captured = tracker.takePrimaryOrKeyboard()
+        performCapturedClick(
+            captured = tracker.takePrimaryOrKeyboard(),
+            ownerPart = ownerPart,
+            builtIn = builtIn,
+        )
+    }
+
+    fun performPointerClick(
+        ownerPart: P,
+        builtIn: () -> Unit,
+    ) {
+        if (!enabled) return
+        val captured = tracker.takePrimary() ?: return
+        performCapturedClick(captured, ownerPart, builtIn)
+    }
+
+    private fun performCapturedClick(
+        captured: NativePartPointerSnapshot<P>,
+        ownerPart: P,
+        builtIn: () -> Unit,
+    ) {
         val snapshot = if (captured.button == NativePointerButton.Keyboard && captured.part == rootPart) {
             captured.copy(part = ownerPart)
         } else {
@@ -456,6 +512,34 @@ internal fun <P : Any> Modifier.nativePartInteractionTarget(
         dispatcher.resolveInteractions(part)?.onHoverChange?.invoke(false)
     }
     .then(this)
+
+@Composable
+internal fun <P : Any> nativeTrackedPartModifier(
+    modifier: Modifier,
+    dispatcher: NativePartInteractionDispatcher<P>,
+    part: P,
+    enabled: Boolean,
+    hovered: Boolean,
+    onHoverChange: (Boolean) -> Unit,
+): Modifier {
+    val currentHovered by rememberUpdatedState(hovered)
+    val currentOnHoverChange by rememberUpdatedState(onHoverChange)
+    DisposableEffect(dispatcher, part) {
+        onDispose {
+            if (currentHovered) {
+                currentOnHoverChange(false)
+                dispatcher.resolveInteractions(part)?.onHoverChange?.invoke(false)
+            }
+            dispatcher.tracker.removePart(part)
+        }
+    }
+    if (!enabled) return modifier
+    return modifier.nativePartInteractionTarget(
+        dispatcher = dispatcher,
+        part = part,
+        onHoverChange = onHoverChange,
+    )
+}
 
 private fun PointerEvent.nativePointerButton(): NativePointerButton {
     if (changes.firstOrNull()?.type?.let { it != PointerType.Mouse } == true) {

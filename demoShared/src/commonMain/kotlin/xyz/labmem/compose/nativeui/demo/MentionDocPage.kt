@@ -165,6 +165,20 @@ fun MentionPageAdvanced(
     DocApiSection(
         title = "NativeMention API",
         rows = listOf(
+            DocApiRow(
+                "style",
+                "NativeMentionStyle",
+                "NativeMentionStyle()",
+                "为 input 与 popup menu/option/loading/empty 提供实例级 part 样式，状态包含 pending 与 activePrefix。",
+                descriptionKey = "demo.customization.api.mention.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeMentionInteractions",
+                "NativeMentionInteractions()",
+                "option 使用 value identity；内置插入先执行，再派发 option 与 menu，禁用项不派发操作事件。",
+                descriptionKey = "demo.customization.api.mention.interactions",
+            ),
             DocApiRow("options", "List<NativeMentionOption>", "emptyList()", "提及选项列表。"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰。"),
             DocApiRow("autosize", "NativeMentionAutosize?", "null", "textarea 自动增高配置；null 表示关闭。"),

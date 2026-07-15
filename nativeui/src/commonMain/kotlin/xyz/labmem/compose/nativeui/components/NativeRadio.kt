@@ -466,7 +466,8 @@ fun NativeRadio(
         status = null,
         defaultSize = radioDefaults?.size ?: NativeSize.Medium,
     )
-    val spec = nativeRadioSpec(size ?: group?.size ?: formFieldState.size)
+    val resolvedSize = size ?: group?.size ?: formFieldState.size
+    val spec = nativeRadioSpec(resolvedSize)
     val interactionSource = remember { MutableInteractionSource() }
     val customizationScope = rememberCoroutineScope()
     val touchSlop = LocalViewConfiguration.current.touchSlop
@@ -513,9 +514,17 @@ fun NativeRadio(
         hovered: Boolean,
         onHoverChange: (Boolean) -> Unit,
     ): Modifier {
-        val styleModifier = style.resolve(part)?.resolve(partState(part, hovered)) ?: Modifier
+        val state = partState(part, hovered)
+        val styleModifier = style.resolve(part)?.resolve(state) ?: Modifier
         val targetEnabled = style.resolve(part) != null || interactions.resolve(part) != null
-        return styleModifier.then(this).then(
+        val inspected = if (part == NativeRadioPart.Root) this else {
+            nativePartInspection(
+                component = "NativeRadio",
+                part = nativeInspectionPartName(part),
+                state = state.state,
+            )
+        }
+        return styleModifier.then(inspected).then(
             if (hasCustomization && targetEnabled) {
                 Modifier.nativePartInteractionTarget(customizationDispatcher, part, onHoverChange)
             } else {
@@ -606,8 +615,18 @@ fun NativeRadio(
         label = "nativeRadioDotScale",
     )
 
+    NativeComponentInspection(
+        component = "NativeRadio",
+        modifier = modifier,
+        state = partState(NativeRadioPart.Root, hovered).state,
+        properties = nativeInspectionProperties(
+            "checked" to nativeInspectionBoolean(checkedState),
+            "size" to nativeInspectionChoice(resolvedSize),
+            "grouped" to nativeInspectionBoolean(group != null),
+        ),
+    ) { inspectedModifier ->
     Row(
-        modifier = modifier
+        modifier = inspectedModifier
             .radioPart(NativeRadioPart.Root, hovered) {}
             .then(
                 if (hasCustomization) {
@@ -715,6 +734,7 @@ fun NativeRadio(
                 }
             }
         }
+    }
     }
 }
 

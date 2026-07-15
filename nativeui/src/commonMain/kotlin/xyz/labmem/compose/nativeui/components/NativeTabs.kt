@@ -259,6 +259,22 @@ private fun Modifier.nativeTabsPart(
         pressed = customization.dispatcher.pressedPart == scope,
         focused = focused,
     )
+    val inspected = if (scope.part == NativeTabsPart.Root) {
+        this
+    } else {
+        nativePartInspection(
+            component = "NativeTabs",
+            part = nativeInspectionPartName(scope.part),
+            stableKey = if (scope.index >= 0) "${scope.index}:${scope.label.orEmpty()}" else null,
+            state = state.state,
+            properties = nativeInspectionProperties(
+                "index" to scope.index.takeIf { it >= 0 }?.let { nativeInspectionNumber(it) },
+                "type" to nativeInspectionChoice(state.type),
+                "position" to nativeInspectionChoice(state.position),
+                "closable" to nativeInspectionBoolean(state.closable),
+            ),
+        )
+    }
     val styleModifier = customization.style.resolve(scope.part)?.resolve(state) ?: Modifier
     val targetEnabled = customization.style.resolve(scope.part) != null ||
         customization.interactions.resolve(scope) != null
@@ -304,7 +320,7 @@ private fun Modifier.nativeTabsPart(
     } else {
         Modifier
     }
-    return styleModifier.then(this).then(targetModifier).then(focusModifier).then(rootModifier)
+    return styleModifier.then(inspected).then(targetModifier).then(focusModifier).then(rootModifier)
 }
 
 private fun NativeTabsCustomizationContext?.activate(
@@ -777,7 +793,24 @@ fun NativeTabs(
     customization.position = if (resolvedType == NativeTabsType.Segment) NativeTabsPosition.Top else position
     customizationDispatcher.isPartEnabled = { scope -> scope !in customization.disabledScopes }
     CompositionLocalProvider(LocalNativeTabsCustomization provides customization) {
-        Box(modifier = modifier.nativeTabsPart(NativeTabsRootScope)) {
+        NativeComponentInspection(
+            component = "NativeTabs",
+            modifier = modifier,
+            state = NativePartState(
+                selected = selectedIndex in items.indices,
+                focused = customization.focusedScopes.isNotEmpty(),
+            ),
+            properties = nativeInspectionProperties(
+                "type" to nativeInspectionChoice(resolvedType),
+                "size" to nativeInspectionChoice(resolvedSize),
+                "position" to nativeInspectionChoice(customization.position),
+                "itemCount" to nativeInspectionNumber(items.size),
+                "selectedIndex" to nativeInspectionNumber(selectedIndex),
+                "addable" to nativeInspectionBoolean(effectiveAddable),
+                "closable" to nativeInspectionBoolean(effectiveClosable),
+            ),
+        ) { inspectedModifier ->
+        Box(modifier = inspectedModifier.nativeTabsPart(NativeTabsRootScope)) {
             if (resolvedType == NativeTabsType.Segment) {
                 HorizontalTabs(
             items = items,
@@ -875,6 +908,7 @@ fun NativeTabs(
                     )
                 }
             }
+        }
         }
     }
 }

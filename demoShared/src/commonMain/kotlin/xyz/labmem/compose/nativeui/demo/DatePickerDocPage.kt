@@ -847,6 +847,20 @@ fun DatePickerPageAdvanced(
         title = "NativeDatePicker API",
         titleKey = "demo.datePicker.api.title",
         rows = listOf(
+            DocApiRow(
+                "style",
+                "NativeDatePickerStyle",
+                "NativeDatePickerStyle()",
+                "为触发器、面板、导航、日历单元、时间、action 与 shortcut 提供实例级 part 样式。",
+                descriptionKey = "demo.customization.api.datePicker.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeDatePickerInteractions",
+                "NativeDatePickerInteractions()",
+                "重复单元使用时间戳与 occurrence，导航和快捷项使用稳定 key；内置日期更新先执行。",
+                descriptionKey = "demo.customization.api.datePicker.interactions",
+            ),
             DocApiRow("value / defaultValue", "Any?", "null", "单值使用 Long 时间戳，范围使用 Pair<Long, Long>；defaultValue 只初始化一次。"),
             DocApiRow("formattedValue / defaultFormattedValue", "Any?", "null", "格式化值；范围使用 Pair<String, String>。同时传 value 时 formattedValue 优先。"),
             DocApiRow(

@@ -435,9 +435,17 @@ fun NativeCheckbox(
         hovered: Boolean,
         onHoverChange: (Boolean) -> Unit,
     ): Modifier {
-        val styleModifier = style.resolve(part)?.resolve(partState(part, hovered)) ?: Modifier
+        val state = partState(part, hovered)
+        val styleModifier = style.resolve(part)?.resolve(state) ?: Modifier
         val targetEnabled = style.resolve(part) != null || interactions.resolve(part) != null
-        return styleModifier.then(this).then(
+        val inspected = if (part == NativeCheckboxPart.Root) this else {
+            nativePartInspection(
+                component = "NativeCheckbox",
+                part = nativeInspectionPartName(part),
+                state = state.state,
+            )
+        }
+        return styleModifier.then(inspected).then(
             if (hasCustomization && targetEnabled) {
                 Modifier.nativePartInteractionTarget(customizationDispatcher, part, onHoverChange)
             } else {
@@ -534,8 +542,18 @@ fun NativeCheckbox(
         label = "nativeCheckboxMarkProgress",
     )
 
+    NativeComponentInspection(
+        component = "NativeCheckbox",
+        modifier = modifier,
+        state = partState(NativeCheckboxPart.Root, hovered).state,
+        properties = nativeInspectionProperties(
+            "checked" to nativeInspectionBoolean(checkedState),
+            "indeterminate" to nativeInspectionBoolean(indeterminate),
+            "size" to nativeInspectionChoice(resolvedSize),
+        ),
+    ) { inspectedModifier ->
     Row(
-        modifier = modifier
+        modifier = inspectedModifier
             .checkboxPart(NativeCheckboxPart.Root, hovered) {}
             .then(
                 if (hasCustomization) {
@@ -692,5 +710,6 @@ fun NativeCheckbox(
                 }
             }
         }
+    }
     }
 }

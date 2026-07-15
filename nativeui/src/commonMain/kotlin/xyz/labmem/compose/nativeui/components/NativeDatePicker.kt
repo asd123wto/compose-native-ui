@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -44,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.PopupPositionProvider
+import kotlinx.coroutines.CoroutineScope
 import xyz.labmem.compose.nativeui.core.LocalNativePlatformInfo
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.NativeStatus
@@ -81,6 +83,274 @@ enum class NativeDatePickerPlacement {
  */
 enum class NativeDateRangePosition {
     Start, End
+}
+
+/** Stable public anatomy exposed by [NativeDatePicker]. */
+enum class NativeDatePickerPart {
+    Trigger,
+    Input,
+    Clear,
+    Icon,
+    Panel,
+    Header,
+    Navigation,
+    Calendar,
+    Cell,
+    Time,
+    Action,
+    Shortcut,
+}
+
+/** Identifies the DatePicker node associated with a public part. */
+enum class NativeDatePickerNodeType {
+    Trigger,
+    Input,
+    Clear,
+    Icon,
+    Panel,
+    Header,
+    Navigation,
+    Calendar,
+    Cell,
+    Time,
+    Action,
+    Shortcut,
+}
+
+/** Stable fallback identity for a shortcut whose value is resolved lazily. */
+@Immutable
+data class NativeDatePickerShortcutKey(val label: String)
+
+/** Stable identity for DatePicker navigation controls. */
+enum class NativeDatePickerNavigationKey {
+    PreviousYear,
+    PreviousMonth,
+    NextMonth,
+    NextYear,
+}
+
+/** Stable identity supplied to DatePicker style and interaction resolvers. */
+@Stable
+data class NativeDatePickerPartScope(
+    val part: NativeDatePickerPart,
+    val key: Any?,
+    val nodeType: NativeDatePickerNodeType,
+    val occurrence: String? = null,
+) {
+    val timestamp: Long?
+        get() = if (nodeType == NativeDatePickerNodeType.Cell || nodeType == NativeDatePickerNodeType.Shortcut) {
+            key as? Long
+        } else {
+            null
+        }
+    val action: NativeDatePickerAction?
+        get() = if (nodeType == NativeDatePickerNodeType.Action) key as? NativeDatePickerAction else null
+    val navigationKey: NativeDatePickerNavigationKey?
+        get() = if (nodeType == NativeDatePickerNodeType.Navigation) key as? NativeDatePickerNavigationKey else null
+    val shortcutKey: NativeDatePickerShortcutKey?
+        get() = if (nodeType == NativeDatePickerNodeType.Shortcut) key as? NativeDatePickerShortcutKey else null
+}
+
+/** Common part state plus DatePicker range and calendar state. */
+@Stable
+data class NativeDatePickerPartState(
+    val scope: NativeDatePickerPartScope,
+    val state: NativePartState,
+    val today: Boolean = false,
+    val included: Boolean = false,
+    val pending: Boolean = false,
+    val rangePosition: NativeDateRangePosition? = null,
+) {
+    val part: NativeDatePickerPart get() = scope.part
+    val key: Any? get() = scope.key
+    val nodeType: NativeDatePickerNodeType get() = scope.nodeType
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one DatePicker part's visual modifier. */
+@Stable
+fun interface NativeDatePickerPartStyle {
+    @Composable
+    fun resolve(state: NativeDatePickerPartState): Modifier
+}
+
+/** Resolves semantic handlers for one keyed DatePicker part. */
+@Stable
+fun interface NativeDatePickerPartInteractions {
+    fun resolve(scope: NativeDatePickerPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for DatePicker's public anatomy. */
+@Immutable
+data class NativeDatePickerStyle(
+    val trigger: NativeDatePickerPartStyle? = null,
+    val input: NativeDatePickerPartStyle? = null,
+    val clear: NativeDatePickerPartStyle? = null,
+    val icon: NativeDatePickerPartStyle? = null,
+    val panel: NativeDatePickerPartStyle? = null,
+    val header: NativeDatePickerPartStyle? = null,
+    val navigation: NativeDatePickerPartStyle? = null,
+    val calendar: NativeDatePickerPartStyle? = null,
+    val cell: NativeDatePickerPartStyle? = null,
+    val time: NativeDatePickerPartStyle? = null,
+    val action: NativeDatePickerPartStyle? = null,
+    val shortcut: NativeDatePickerPartStyle? = null,
+)
+
+/** Semantic handlers for fixed and keyed DatePicker parts. */
+@Immutable
+data class NativeDatePickerInteractions(
+    val trigger: NativeInteractions? = null,
+    val input: NativeDatePickerPartInteractions? = null,
+    val clear: NativeInteractions? = null,
+    val icon: NativeInteractions? = null,
+    val panel: NativeInteractions? = null,
+    val header: NativeInteractions? = null,
+    val navigation: NativeDatePickerPartInteractions? = null,
+    val calendar: NativeInteractions? = null,
+    val cell: NativeDatePickerPartInteractions? = null,
+    val time: NativeDatePickerPartInteractions? = null,
+    val action: NativeDatePickerPartInteractions? = null,
+    val shortcut: NativeDatePickerPartInteractions? = null,
+)
+
+internal val NativeDatePickerTriggerScope = NativeDatePickerPartScope(
+    NativeDatePickerPart.Trigger,
+    null,
+    NativeDatePickerNodeType.Trigger,
+)
+internal val NativeDatePickerPanelScope = NativeDatePickerPartScope(
+    NativeDatePickerPart.Panel,
+    null,
+    NativeDatePickerNodeType.Panel,
+)
+internal val NativeDatePickerCalendarScope = NativeDatePickerPartScope(
+    NativeDatePickerPart.Calendar,
+    null,
+    NativeDatePickerNodeType.Calendar,
+)
+internal val NativeDatePickerClearScope = NativeDatePickerPartScope(
+    NativeDatePickerPart.Clear,
+    null,
+    NativeDatePickerNodeType.Clear,
+)
+internal val NativeDatePickerIconScope = NativeDatePickerPartScope(
+    NativeDatePickerPart.Icon,
+    null,
+    NativeDatePickerNodeType.Icon,
+)
+
+internal fun NativeDatePickerStyle.resolve(part: NativeDatePickerPart): NativeDatePickerPartStyle? = when (part) {
+    NativeDatePickerPart.Trigger -> trigger
+    NativeDatePickerPart.Input -> input
+    NativeDatePickerPart.Clear -> clear
+    NativeDatePickerPart.Icon -> icon
+    NativeDatePickerPart.Panel -> panel
+    NativeDatePickerPart.Header -> header
+    NativeDatePickerPart.Navigation -> navigation
+    NativeDatePickerPart.Calendar -> calendar
+    NativeDatePickerPart.Cell -> cell
+    NativeDatePickerPart.Time -> time
+    NativeDatePickerPart.Action -> action
+    NativeDatePickerPart.Shortcut -> shortcut
+}
+
+internal fun NativeDatePickerInteractions.resolve(scope: NativeDatePickerPartScope): NativeInteractions? = when (scope.part) {
+    NativeDatePickerPart.Trigger -> trigger
+    NativeDatePickerPart.Input -> input?.resolve(scope)
+    NativeDatePickerPart.Clear -> clear
+    NativeDatePickerPart.Icon -> icon
+    NativeDatePickerPart.Panel -> panel
+    NativeDatePickerPart.Header -> header
+    NativeDatePickerPart.Navigation -> navigation?.resolve(scope)
+    NativeDatePickerPart.Calendar -> calendar
+    NativeDatePickerPart.Cell -> cell?.resolve(scope)
+    NativeDatePickerPart.Time -> time?.resolve(scope)
+    NativeDatePickerPart.Action -> action?.resolve(scope)
+    NativeDatePickerPart.Shortcut -> shortcut?.resolve(scope)
+}
+
+internal fun nativeDatePickerPartState(
+    scope: NativeDatePickerPartScope,
+    disabled: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    today: Boolean = false,
+    included: Boolean = false,
+    pending: Boolean = false,
+    rangePosition: NativeDateRangePosition? = null,
+): NativeDatePickerPartState = NativeDatePickerPartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    today = today,
+    included = included,
+    pending = pending,
+    rangePosition = rangePosition,
+)
+
+internal data class NativeDatePickerCustomizationContext(
+    val style: NativeDatePickerStyle,
+    val dispatcher: NativePartInteractionDispatcher<NativeDatePickerPartScope>,
+    val hasCustomization: Boolean,
+    val customizationScope: CoroutineScope,
+    val touchSlop: Float,
+    val expanded: Boolean,
+    val activeRangePosition: NativeDateRangePosition?,
+    val partEnabled: MutableMap<NativeDatePickerPartScope, Boolean>,
+)
+
+@Composable
+private fun nativeDatePickerTrackedPartModifier(
+    modifier: Modifier,
+    state: NativeDatePickerPartState,
+    customization: NativeDatePickerCustomizationContext,
+    hovered: Boolean,
+    onHoverChange: (Boolean) -> Unit,
+    properties: Map<String, xyz.labmem.compose.nativeui.inspection.NativeInspectionValue> = emptyMap(),
+): Modifier {
+    SideEffect { customization.partEnabled[state.scope] = state.enabled }
+    DisposableEffect(customization.dispatcher, state.scope) {
+        onDispose { customization.partEnabled.remove(state.scope) }
+    }
+    return nativeTrackedPartModifier(
+        modifier = modifier
+            .then(customization.style.resolve(state.part)?.resolve(state) ?: Modifier)
+            .nativePartInspection(
+                component = "NativeDatePicker",
+                part = nativeInspectionPartName(state.part),
+                stableKey = nativeInspectionCompositeKey(
+                    when (val key = state.key) {
+                        is NativeDatePickerShortcutKey -> key.label
+                        else -> key
+                    },
+                    state.scope.occurrence,
+                ),
+                state = state.state,
+                properties = properties,
+            ),
+        dispatcher = customization.dispatcher,
+        part = state.scope,
+        enabled = customization.hasCustomization,
+        hovered = hovered,
+        onHoverChange = onHoverChange,
+    )
 }
 
 private enum class NativeDatePanelMode {
@@ -629,6 +899,8 @@ fun NativeDatePicker(
     onPrevMonth: (() -> Unit)? = null,
     onNextYear: (() -> Unit)? = null,
     onPrevYear: (() -> Unit)? = null,
+    style: NativeDatePickerStyle = NativeDatePickerStyle(),
+    interactions: NativeDatePickerInteractions = NativeDatePickerInteractions(),
     controller: NativeDatePickerController? = null,
 ) {
     val dateLocale = NativeThemeDefaults.locale.date
@@ -734,6 +1006,8 @@ fun NativeDatePicker(
         onPrevMonth = onPrevMonth,
         onNextYear = onNextYear,
         onPrevYear = onPrevYear,
+        style = style,
+        interactions = interactions,
         controller = controller,
     )
 }
@@ -804,6 +1078,8 @@ private fun NativeDatePickerImpl(
     onPrevMonth: (() -> Unit)?,
     onNextYear: (() -> Unit)?,
     onPrevYear: (() -> Unit)?,
+    style: NativeDatePickerStyle,
+    interactions: NativeDatePickerInteractions,
     controller: NativeDatePickerController?,
 ) {
     val dateLocale = NativeThemeDefaults.locale.date
@@ -814,10 +1090,14 @@ private fun NativeDatePickerImpl(
     val motion = NativeThemeDefaults.motion
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     val interactionSource = remember { MutableInteractionSource() }
-    val hovered = if (supportsMouseHover) interactionSource.collectIsHoveredAsState().value else false
+    val hoveredState = if (supportsMouseHover) interactionSource.collectIsHoveredAsState().value else false
+    var triggerHovered by remember { mutableStateOf(false) }
+    val hovered = supportsMouseHover && (hoveredState || triggerHovered)
     val focused by interactionSource.collectIsFocusedAsState()
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val popupProvider = remember(placement) { NativeDatePickerPopupPositionProvider(placement, 6, 8) }
     var internalShow by remember { mutableStateOf(defaultShow) }
     val mergedShow = show ?: internalShow
@@ -829,6 +1109,45 @@ private fun NativeDatePickerImpl(
     val resolvedFirstDayOfWeek = firstDayOfWeek ?: dateLocale.firstDayOfWeek
     val firstDay = remember(resolvedFirstDayOfWeek) { DayOfWeek.of(resolvedFirstDayOfWeek.coerceIn(0, 6) + 1) }
     val requiresConfirm = remember(actions) { NativeDatePickerAction.Confirm in actions }
+    val hasTriggerCustomization = style.trigger != null || style.input != null || style.clear != null ||
+        style.icon != null || interactions.trigger != null || interactions.input != null ||
+        interactions.clear != null || interactions.icon != null
+    val hasPanelCustomization = style.panel != null || style.header != null || style.navigation != null ||
+        style.calendar != null || style.cell != null || style.time != null || style.action != null ||
+        style.shortcut != null || interactions.panel != null || interactions.header != null ||
+        interactions.navigation != null || interactions.calendar != null || interactions.cell != null ||
+        interactions.time != null || interactions.action != null || interactions.shortcut != null
+    val currentInteractions by rememberUpdatedState(interactions)
+    val triggerPartEnabled = remember { mutableMapOf<NativeDatePickerPartScope, Boolean>() }
+    val panelPartEnabled = remember { mutableMapOf<NativeDatePickerPartScope, Boolean>() }
+    val triggerDispatcher = remember { NativePartInteractionDispatcher(NativeDatePickerTriggerScope) }
+    triggerDispatcher.enabled = hasTriggerCustomization && !disabled
+    triggerDispatcher.resolveInteractions = currentInteractions::resolve
+    triggerDispatcher.isPartEnabled = { triggerPartEnabled[it] != false }
+    val panelDispatcher = remember { NativePartInteractionDispatcher(NativeDatePickerPanelScope) }
+    panelDispatcher.enabled = hasPanelCustomization && !disabled && (panel || mergedShow)
+    panelDispatcher.resolveInteractions = currentInteractions::resolve
+    panelDispatcher.isPartEnabled = { panelPartEnabled[it] != false }
+    val triggerCustomization = NativeDatePickerCustomizationContext(
+        style = style,
+        dispatcher = triggerDispatcher,
+        hasCustomization = hasTriggerCustomization,
+        customizationScope = customizationScope,
+        touchSlop = touchSlop,
+        expanded = mergedShow,
+        activeRangePosition = activeRangePosition,
+        partEnabled = triggerPartEnabled,
+    )
+    val panelCustomization = NativeDatePickerCustomizationContext(
+        style = style,
+        dispatcher = panelDispatcher,
+        hasCustomization = hasPanelCustomization,
+        customizationScope = customizationScope,
+        touchSlop = touchSlop,
+        expanded = panel || mergedShow,
+        activeRangePosition = activeRangePosition,
+        partEnabled = panelPartEnabled,
+    )
 
     fun updateShow(next: Boolean) {
         if (show == null) internalShow = next
@@ -978,6 +1297,7 @@ private fun NativeDatePickerImpl(
                 onNextYear = onNextYear,
                 onClear = ::clearValue,
                 onConfirm = { commit(draftValue, true) },
+                customization = panelCustomization,
                 panelShadow = false,
             )
         }
@@ -991,10 +1311,49 @@ private fun NativeDatePickerImpl(
     }
     val triggerShape = RoundedCornerShape(metrics.radiusSmall)
     val displayValue = formatValue(if (mergedShow) draftValue else value, type, format, localeTag)
+    val triggerState = nativeDatePickerPartState(
+        scope = NativeDatePickerTriggerScope,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = triggerDispatcher.pressedPart != null,
+        focused = focused,
+        selected = value != null,
+        expanded = mergedShow,
+        rangePosition = activeRangePosition.takeIf { isRangeType(type) },
+    )
+    NativeComponentInspection(
+        component = "NativeDatePicker",
+        modifier = modifier.then(style.trigger?.resolve(triggerState) ?: Modifier),
+        part = "trigger",
+        state = triggerState.state,
+        properties = nativeInspectionProperties(
+            "type" to nativeInspectionChoice(type),
+            "expanded" to nativeInspectionBoolean(mergedShow),
+            "selected" to nativeInspectionBoolean(value != null),
+            "placement" to nativeInspectionChoice(placement),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
             .focusRequester(focusRequester)
             .focusable(enabled = !disabled, interactionSource = interactionSource)
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                triggerHovered = true
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                triggerHovered = false
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasTriggerCustomization) {
+                    Modifier
+                        .onGloballyPositioned(triggerDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(triggerDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            )
             .then(
                 if (supportsMouseHover) {
                     Modifier.pointerHoverIcon(if (disabled) PointerIcon.Default else PointerIcon.Hand)
@@ -1023,13 +1382,19 @@ private fun NativeDatePickerImpl(
                 .then(if (bordered) Modifier.border(1.dp, borderColor, triggerShape).clip(triggerShape) else Modifier)
                 .background(if (disabled) palette.cardAlt else palette.card, triggerShape)
                 .clickable(enabled = !disabled, interactionSource = interactionSource, indication = null) {
-                    updateShow(!mergedShow)
+                    val builtIn = { updateShow(!mergedShow) }
+                    if (hasTriggerCustomization) {
+                        triggerDispatcher.performClick(NativeDatePickerTriggerScope, builtIn)
+                    } else {
+                        builtIn()
+                    }
                 },
             borderColor = borderColor.copy(alpha = focusAlpha),
             onClear = if (clearable && !disabled && value != null) ::clearValue else null,
             onInputCommit = ::commitText,
             onRangeInputCommit = ::commitRangeText,
             onInputFocus = { if (!mergedShow) updateShow(true) },
+            customization = triggerCustomization,
         )
         NativePopupLayer(
             visible = mergedShow,
@@ -1135,12 +1500,14 @@ private fun NativeDatePickerImpl(
                                 commit(draftValue, true)
                                 updateShow(false)
                             },
+                            customization = panelCustomization,
                             panelShadow = false,
                         )
                     }
                 }
             }
         }
+    }
     }
 
 @Composable
@@ -1164,10 +1531,45 @@ private fun NativeDatePickerTrigger(
     onInputCommit: (String) -> Unit,
     onRangeInputCommit: (NativeDateRangePosition, String) -> Unit,
     onInputFocus: () -> Unit,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val palette = NativeThemeDefaults.palette
     if (isRangeType(type)) {
         val range = value as? Pair<*, *>
+        val startInputScope = remember {
+            NativeDatePickerPartScope(
+                NativeDatePickerPart.Input,
+                NativeDateRangePosition.Start,
+                NativeDatePickerNodeType.Input,
+            )
+        }
+        val endInputScope = remember {
+            NativeDatePickerPartScope(
+                NativeDatePickerPart.Input,
+                NativeDateRangePosition.End,
+                NativeDatePickerNodeType.Input,
+            )
+        }
+        var startInputHovered by remember { mutableStateOf(false) }
+        var endInputHovered by remember { mutableStateOf(false) }
+        val startInputState = nativeDatePickerPartState(
+            scope = startInputScope,
+            disabled = disabled,
+            hovered = startInputHovered,
+            pressed = customization.dispatcher.pressedPart == startInputScope,
+            selected = range?.first != null,
+            expanded = customization.expanded,
+            rangePosition = NativeDateRangePosition.Start,
+        )
+        val endInputState = nativeDatePickerPartState(
+            scope = endInputScope,
+            disabled = disabled,
+            hovered = endInputHovered,
+            pressed = customization.dispatcher.pressedPart == endInputScope,
+            selected = range?.second != null,
+            expanded = customization.expanded,
+            rangePosition = NativeDateRangePosition.End,
+        )
         var startText by remember(range?.first) { mutableStateOf(range?.first as? String ?: "") }
         var endText by remember(range?.second) { mutableStateOf(range?.second as? String ?: "") }
         fun commitStart() {
@@ -1181,9 +1583,19 @@ private fun NativeDatePickerTrigger(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp),
+                modifier = nativeDatePickerTrackedPartModifier(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                    state = startInputState,
+                    customization = customization,
+                    hovered = startInputHovered,
+                    onHoverChange = { startInputHovered = it },
+                    properties = nativeInspectionProperties(
+                        "value" to NativeInspectionRedacted,
+                        "rangePosition" to nativeInspectionChoice(NativeDateRangePosition.Start),
+                    ),
+                ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (inputReadonly) {
@@ -1205,6 +1617,11 @@ private fun NativeDatePickerTrigger(
                         textAlign = TextAlign.Center,
                         onFocus = onInputFocus,
                         onCommit = ::commitStart,
+                        onPointerClick = {
+                            if (customization.hasCustomization) {
+                                customization.dispatcher.performPointerClick(startInputScope) {}
+                            }
+                        },
                     )
                 }
             }
@@ -1227,10 +1644,21 @@ private fun NativeDatePickerTrigger(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val endInputModifier = nativeDatePickerTrackedPartModifier(
+                    modifier = Modifier.weight(1f),
+                    state = endInputState,
+                    customization = customization,
+                    hovered = endInputHovered,
+                    onHoverChange = { endInputHovered = it },
+                    properties = nativeInspectionProperties(
+                        "value" to NativeInspectionRedacted,
+                        "rangePosition" to nativeInspectionChoice(NativeDateRangePosition.End),
+                    ),
+                )
                 if (inputReadonly) {
                     Text(
                         text = range?.second as? String ?: endPlaceholder,
-                        modifier = Modifier.weight(1f),
+                        modifier = endInputModifier,
                         color = if (range?.second == null) palette.textDisabled else palette.text,
                         fontSize = 13.sp,
                         maxLines = 1,
@@ -1238,7 +1666,7 @@ private fun NativeDatePickerTrigger(
                         textAlign = TextAlign.Center,
                     )
                 } else {
-                    Box(modifier = Modifier.weight(1f)) {
+                    Box(modifier = endInputModifier) {
                         NativeDatePickerInputText(
                             value = endText,
                             onValueChange = { endText = it },
@@ -1247,20 +1675,47 @@ private fun NativeDatePickerTrigger(
                             textAlign = TextAlign.Center,
                             onFocus = onInputFocus,
                             onCommit = ::commitEnd,
+                            onPointerClick = {
+                                if (customization.hasCustomization) {
+                                    customization.dispatcher.performPointerClick(endInputScope) {}
+                                }
+                            },
                         )
                     }
                 }
                 NativeDatePickerSuffixIcon(
                     clearable = clearable,
                     clearVisible = clearVisible,
+                    disabled = disabled,
                     bordered = bordered,
                     borderColor = borderColor,
                     dateIcon = dateIcon,
                     onClear = onClear,
+                    customization = customization,
                 )
             }
         }
     } else {
+        val inputScope = remember {
+            NativeDatePickerPartScope(NativeDatePickerPart.Input, null, NativeDatePickerNodeType.Input)
+        }
+        var inputHovered by remember { mutableStateOf(false) }
+        val inputState = nativeDatePickerPartState(
+            scope = inputScope,
+            disabled = disabled,
+            hovered = inputHovered,
+            pressed = customization.dispatcher.pressedPart == inputScope,
+            selected = value != null,
+            expanded = customization.expanded,
+        )
+        val inputModifier = nativeDatePickerTrackedPartModifier(
+            modifier = Modifier,
+            state = inputState,
+            customization = customization,
+            hovered = inputHovered,
+            onHoverChange = { inputHovered = it },
+            properties = nativeInspectionProperties("value" to NativeInspectionRedacted),
+        )
         var text by remember(value) { mutableStateOf(value as? String ?: "") }
         fun commitText() {
             if (text.isNotBlank()) onInputCommit(text)
@@ -1270,10 +1725,11 @@ private fun NativeDatePickerTrigger(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val weightedInputModifier = inputModifier.weight(1f)
             if (inputReadonly) {
                 Text(
                     text = value as? String ?: placeholder,
-                    modifier = Modifier.weight(1f),
+                    modifier = weightedInputModifier,
                     color = if (value == null) palette.textDisabled else palette.text,
                     fontSize = 13.sp,
                     maxLines = 1,
@@ -1285,18 +1741,25 @@ private fun NativeDatePickerTrigger(
                     onValueChange = { text = it },
                     placeholder = placeholder,
                     disabled = disabled,
-                    modifier = Modifier.weight(1f),
+                    modifier = weightedInputModifier,
                     onFocus = onInputFocus,
                     onCommit = ::commitText,
+                    onPointerClick = {
+                        if (customization.hasCustomization) {
+                            customization.dispatcher.performPointerClick(inputScope) {}
+                        }
+                    },
                 )
             }
             NativeDatePickerSuffixIcon(
                 clearable = clearable,
                 clearVisible = clearVisible,
+                disabled = disabled,
                 bordered = bordered,
                 borderColor = borderColor,
                 dateIcon = dateIcon,
                 onClear = onClear,
+                customization = customization,
             )
         }
     }
@@ -1313,6 +1776,7 @@ private fun NativeDatePickerInputText(
     textAlign: TextAlign = TextAlign.Start,
     onFocus: () -> Unit,
     onCommit: () -> Unit,
+    onPointerClick: () -> Unit = {},
 ) {
     val palette = NativeThemeDefaults.palette
     BasicTextField(
@@ -1330,6 +1794,9 @@ private fun NativeDatePickerInputText(
             .fillMaxWidth()
             .nativeOnPointerEvent(PointerEventType.Press) {
                 if (!disabled) onFocus()
+            }
+            .nativeOnPointerEvent(PointerEventType.Release) {
+                if (!disabled) onPointerClick()
             }
             .onFocusChanged {
                 if (it.hasFocus || it.isFocused) {
@@ -1369,18 +1836,42 @@ private fun NativeDatePickerInputText(
 private fun NativeDatePickerSuffixIcon(
     clearable: Boolean,
     clearVisible: Boolean,
+    disabled: Boolean,
     bordered: Boolean,
     borderColor: Color,
     dateIcon: (@Composable () -> Unit)?,
     onClear: (() -> Unit)?,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val palette = NativeThemeDefaults.palette
+    var iconHovered by remember { mutableStateOf(false) }
+    var clearHovered by remember { mutableStateOf(false) }
+    val iconState = nativeDatePickerPartState(
+        scope = NativeDatePickerIconScope,
+        disabled = disabled,
+        hovered = iconHovered,
+        pressed = customization.dispatcher.pressedPart == NativeDatePickerIconScope,
+        expanded = customization.expanded,
+    )
+    val clearState = nativeDatePickerPartState(
+        scope = NativeDatePickerClearScope,
+        disabled = disabled || onClear == null || !clearVisible,
+        hovered = clearHovered,
+        pressed = customization.dispatcher.pressedPart == NativeDatePickerClearScope,
+        expanded = customization.expanded,
+    )
     Box(
         modifier = Modifier.width(18.dp),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier.alpha(if (onClear != null && clearable && clearVisible) 0f else 1f),
+            modifier = nativeDatePickerTrackedPartModifier(
+                modifier = Modifier.alpha(if (onClear != null && clearable && clearVisible) 0f else 1f),
+                state = iconState,
+                customization = customization,
+                hovered = iconHovered,
+                onHoverChange = { iconHovered = it },
+            ),
             contentAlignment = Alignment.Center,
         ) {
             if (dateIcon != null) {
@@ -1392,11 +1883,28 @@ private fun NativeDatePickerSuffixIcon(
             }
         }
         if (onClear != null && clearable) {
-            NativeFieldClearButton(
-                tokens = NativeThemeDefaults.semantic.input,
-                visible = clearVisible,
-                onClick = { onClear.invoke() },
-            )
+            Box(
+                modifier = nativeDatePickerTrackedPartModifier(
+                    modifier = Modifier,
+                    state = clearState,
+                    customization = customization,
+                    hovered = clearHovered,
+                    onHoverChange = { clearHovered = it },
+                ),
+            ) {
+                NativeFieldClearButton(
+                    tokens = NativeThemeDefaults.semantic.input,
+                    visible = clearVisible,
+                    onClick = {
+                        val builtIn = { onClear.invoke() }
+                        if (customization.hasCustomization) {
+                            customization.dispatcher.performClick(NativeDatePickerClearScope, builtIn)
+                        } else {
+                            builtIn()
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -1514,6 +2022,7 @@ private fun NativeDatePickerPanel(
     onNextYear: (() -> Unit)?,
     onClear: () -> Unit,
     onConfirm: () -> Unit,
+    customization: NativeDatePickerCustomizationContext,
     panelShadow: Boolean = true,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -1660,15 +2169,80 @@ private fun NativeDatePickerPanel(
     val effectiveDisplayMonth = previewSingleMonth ?: displayMonth
     val effectiveStartRangeDisplayMonth = previewRangeValue?.let { displayMonthForValue(it.first, type, defaultCalendarStartTime) } ?: startRangeDisplayMonth
     val effectiveEndRangeDisplayMonth = previewRangeValue?.let { displayMonthForValue(it.second, type, defaultCalendarEndTime) } ?: endRangeDisplayMonth
-    Row(
+    var panelHovered by remember { mutableStateOf(false) }
+    val panelState = nativeDatePickerPartState(
+        scope = NativeDatePickerPanelScope,
+        disabled = false,
+        hovered = panelHovered,
+        pressed = customization.dispatcher.pressedPart != null,
+        selected = effectiveValue != null,
+        expanded = customization.expanded,
+        pending = rangePreviewTimestamp != null || shortcutPreviewValue != null,
+        rangePosition = activeRangePosition.takeIf { isRangeType(type) },
+    )
+    val timeScope = remember {
+        NativeDatePickerPartScope(NativeDatePickerPart.Time, null, NativeDatePickerNodeType.Time)
+    }
+    var timeHovered by remember { mutableStateOf(false) }
+    val timeState = nativeDatePickerPartState(
+        scope = timeScope,
+        disabled = false,
+        hovered = timeHovered,
+        pressed = customization.dispatcher.pressedPart == timeScope,
+        selected = effectiveValue != null,
+        expanded = customization.expanded,
+        rangePosition = activeRangePosition.takeIf { isRangeType(type) },
+    )
+    NativeComponentInspection(
+        component = "NativeDatePicker",
         modifier = Modifier
             .width(panelWidth)
+            .then(customization.style.panel?.resolve(panelState) ?: Modifier),
+        part = "panel",
+        state = panelState.state,
+        properties = nativeInspectionProperties(
+            "type" to nativeInspectionChoice(type),
+            "expanded" to nativeInspectionBoolean(customization.expanded),
+            "pending" to nativeInspectionBoolean(panelState.pending),
+            "rangePosition" to panelState.rangePosition?.let { nativeInspectionChoice(it) },
+        ),
+    ) { inspectedModifier ->
+    Row(
+        modifier = inspectedModifier
             .graphicsLayer {
                 if (panelShadow) shadowElevation = 12.dp.toPx()
                 this.shape = shape
                 clip = false
             }
-            .background(panelColor, shape),
+            .background(panelColor, shape)
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                panelHovered = true
+                if (customization.hasCustomization) {
+                    customization.dispatcher.resolveInteractions(NativeDatePickerPanelScope)?.onHoverChange?.invoke(true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                panelHovered = false
+                if (customization.hasCustomization) {
+                    customization.dispatcher.resolveInteractions(NativeDatePickerPanelScope)?.onHoverChange?.invoke(false)
+                }
+            }
+            .then(
+                if (customization.hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(customization.dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(
+                            customization.dispatcher,
+                            customization.customizationScope,
+                            customization.touchSlop,
+                        )
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            customization.dispatcher.performPointerClick(NativeDatePickerPanelScope) {}
+                        }
+                } else {
+                    Modifier
+                },
+            ),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.Top,
     ) {
@@ -1689,7 +2263,17 @@ private fun NativeDatePickerPanel(
                         locale = dateLocale,
                         dateFormat = dateFormat ?: dateLocale.dateFormat,
                         timePickerFormat = timePickerFormat ?: "HH:mm:ss",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = nativeDatePickerTrackedPartModifier(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            state = timeState,
+                            customization = customization,
+                            hovered = timeHovered,
+                            onHoverChange = { timeHovered = it },
+                            properties = nativeInspectionProperties(
+                                "value" to NativeInspectionRedacted,
+                                "range" to nativeInspectionBoolean(false),
+                            ),
+                        ),
                         onDateChange = { nextDate ->
                             onCommit(applyTimeToDate(nextDate, fallbackDateTime.hour, fallbackDateTime.minute, fallbackDateTime.second))
                         },
@@ -1716,7 +2300,17 @@ private fun NativeDatePickerPanel(
                         locale = dateLocale,
                         dateFormat = dateFormat ?: dateLocale.dateFormat,
                         timePickerFormat = timePickerFormat ?: "HH:mm:ss",
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = nativeDatePickerTrackedPartModifier(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            state = timeState,
+                            customization = customization,
+                            hovered = timeHovered,
+                            onHoverChange = { timeHovered = it },
+                            properties = nativeInspectionProperties(
+                                "value" to NativeInspectionRedacted,
+                                "range" to nativeInspectionBoolean(true),
+                            ),
+                        ),
                         onStartDateChange = { nextDate ->
                             onCommit(applyTimeToDate(nextDate, fallbackStart.hour, fallbackStart.minute, fallbackStart.second) to fallbackRange.second)
                         },
@@ -1797,6 +2391,7 @@ private fun NativeDatePickerPanel(
                     },
                     onMonthYearBoundsChange = { startQuickJumpAnchorBounds = it },
                     modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp),
+                    customization = customization,
                 )
             }
             when {
@@ -1842,6 +2437,7 @@ private fun NativeDatePickerPanel(
                                             toggleQuickJump()
                                         },
                                         onMonthYearBoundsChange = { startQuickJumpAnchorBounds = it },
+                                        customization = customization,
                                     )
                                     NativeDateCalendarGrid(
                                         month = effectiveStartRangeDisplayMonth,
@@ -1853,6 +2449,7 @@ private fun NativeDatePickerPanel(
                                         isDateDisabled = isDateDisabled,
                                         isRangeDateDisabled = isRangeDateDisabled,
                                         calendarDayFormat = calendarDayFormat,
+                                        customization = customization,
                                         onHoverDateChange = { rangePreviewTimestamp = it },
                                     ) { next ->
                                         rangePreviewTimestamp = null
@@ -1899,6 +2496,7 @@ private fun NativeDatePickerPanel(
                                             toggleQuickJump()
                                         },
                                         onMonthYearBoundsChange = { endQuickJumpAnchorBounds = it },
+                                        customization = customization,
                                     )
                                     NativeDateCalendarGrid(
                                         month = effectiveEndRangeDisplayMonth,
@@ -1910,6 +2508,7 @@ private fun NativeDatePickerPanel(
                                         isDateDisabled = isDateDisabled,
                                         isRangeDateDisabled = isRangeDateDisabled,
                                         calendarDayFormat = calendarDayFormat,
+                                        customization = customization,
                                         onHoverDateChange = { rangePreviewTimestamp = it },
                                     ) { next ->
                                         rangePreviewTimestamp = null
@@ -1935,6 +2534,7 @@ private fun NativeDatePickerPanel(
                                     end = NativeDatePanelCalendarHorizontalPadding,
                                     bottom = 4.dp,
                                 ),
+                                customization = customization,
                                 onHoverDateChange = {},
                             ) { next ->
                                 onCommit(applySinglePick(value, next, type, firstDay, defaultTime, defaultTimeResolver))
@@ -1956,6 +2556,7 @@ private fun NativeDatePickerPanel(
                         quarterFormat = quarterFormat,
                         onDisplayMonthChange = onDisplayMonthChange,
                         onCommit = onCommit,
+                        customization = customization,
                     )
                 }
                 else -> {
@@ -1978,6 +2579,7 @@ private fun NativeDatePickerPanel(
                             onCommit(next)
                             onActiveRangePositionChange(nextActive)
                         },
+                        customization = customization,
                     )
                 }
             }
@@ -2024,8 +2626,10 @@ private fun NativeDatePickerPanel(
                     shortcutPreviewValue = null
                     onConfirm()
                 },
+                customization = customization,
             )
         }
+    }
     }
     val quickJumpAnchorBounds =
         if (quickJumpAnchor == NativeDateRangePosition.End) endQuickJumpAnchorBounds else startQuickJumpAnchorBounds
@@ -2037,8 +2641,27 @@ private fun NativeDatePickerPanel(
                 startRangeDisplayMonth
             } else {
                 displayMonth
-            }
+        }
         val quickJumpShape = RoundedCornerShape(10.dp)
+        val quickJumpDispatcher = remember { NativePartInteractionDispatcher(NativeDatePickerCalendarScope) }
+        val quickJumpPartEnabled = remember { mutableMapOf<NativeDatePickerPartScope, Boolean>() }
+        quickJumpDispatcher.enabled = customization.hasCustomization
+        quickJumpDispatcher.resolveInteractions = customization.dispatcher.resolveInteractions
+        quickJumpDispatcher.isPartEnabled = { quickJumpPartEnabled[it] != false }
+        val quickJumpCustomization = customization.copy(
+            dispatcher = quickJumpDispatcher,
+            partEnabled = quickJumpPartEnabled,
+        )
+        var quickJumpHovered by remember { mutableStateOf(false) }
+        val quickJumpState = nativeDatePickerPartState(
+            scope = NativeDatePickerCalendarScope,
+            disabled = false,
+            hovered = quickJumpHovered,
+            pressed = quickJumpDispatcher.pressedPart != null,
+            selected = true,
+            expanded = true,
+            rangePosition = quickJumpAnchor.takeIf { isRangeType(type) },
+        )
         NativePopupLayer(
             visible = true,
             popupPositionProvider = NativeDateAnchoredPopupPositionProvider(quickJumpAnchorBounds, 6, 8),
@@ -2048,8 +2671,19 @@ private fun NativeDatePickerPanel(
                 onPanelModeChange(NativeDatePanelMode.Date)
             },
         ) { popupMotion ->
+            NativeComponentInspection(
+                component = "NativeDatePicker",
+                modifier = customization.style.calendar?.resolve(quickJumpState) ?: Modifier,
+                part = "calendar",
+                state = quickJumpState.state,
+                properties = nativeInspectionProperties(
+                    "quickJump" to nativeInspectionBoolean(true),
+                    "year" to nativeInspectionNumber(quickMonth.year),
+                    "month" to nativeInspectionNumber(quickMonth.monthValue),
+                ),
+            ) { inspectedModifier ->
             Box(
-                modifier = Modifier
+                modifier = inspectedModifier
                     .nativeOverlayScaleLayer(
                         motion = popupMotion,
                         transformOrigin = TransformOrigin(0.5f, 0f),
@@ -2057,6 +2691,34 @@ private fun NativeDatePickerPanel(
                         shape = quickJumpShape,
                     )
                     .background(NativeThemeDefaults.semantic.select.menuBackground, quickJumpShape)
+                    .nativeOnPointerEvent(PointerEventType.Enter) {
+                        quickJumpHovered = true
+                        if (customization.hasCustomization) {
+                            quickJumpDispatcher.resolveInteractions(NativeDatePickerCalendarScope)?.onHoverChange?.invoke(true)
+                        }
+                    }
+                    .nativeOnPointerEvent(PointerEventType.Exit) {
+                        quickJumpHovered = false
+                        if (customization.hasCustomization) {
+                            quickJumpDispatcher.resolveInteractions(NativeDatePickerCalendarScope)?.onHoverChange?.invoke(false)
+                        }
+                    }
+                    .then(
+                        if (customization.hasCustomization) {
+                            Modifier
+                                .onGloballyPositioned(quickJumpDispatcher.tracker::updateRootCoordinates)
+                                .nativePartInteractionRoot(
+                                    quickJumpDispatcher,
+                                    customization.customizationScope,
+                                    customization.touchSlop,
+                                )
+                                .nativeOnPointerEvent(PointerEventType.Release) {
+                                    quickJumpDispatcher.performPointerClick(NativeDatePickerCalendarScope) {}
+                                }
+                        } else {
+                            Modifier
+                        },
+                    )
             ) {
                 NativeDateQuickJumpPanel(
                     displayMonth = quickMonth,
@@ -2083,7 +2745,9 @@ private fun NativeDatePickerPanel(
                         }
                         if (fastMonthSelect) onPanelModeChange(NativeDatePanelMode.Date)
                     },
+                    customization = quickJumpCustomization,
                 )
+            }
             }
         }
     }
@@ -2195,6 +2859,7 @@ private fun NativeDatePanelHeader(
     onNextYear: () -> Unit,
     onToggleMonthYear: () -> Unit,
     onMonthYearBoundsChange: ((IntRect) -> Unit)? = null,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val palette = NativeThemeDefaults.palette
     val dateLikeMode =
@@ -2208,19 +2873,47 @@ private fun NativeDatePanelHeader(
     val yearText = nativeDatePickerFormatYearLabel(displayMonth.year, calendarHeaderYearFormat ?: dateLocale.yearFormat, localeTag)
     val monthText = nativeDatePickerFormatMonthLabel(displayMonth.monthValue, calendarHeaderMonthFormat ?: dateLocale.monthFormat, localeTag)
     val monthBeforeYear = calendarHeaderMonthBeforeYear ?: dateLocale.monthBeforeYear
+    val headerOccurrence = "${displayMonth.year}-${displayMonth.monthValue}"
+    val headerScope = remember(headerOccurrence) {
+        NativeDatePickerPartScope(
+            NativeDatePickerPart.Header,
+            null,
+            NativeDatePickerNodeType.Header,
+            occurrence = headerOccurrence,
+        )
+    }
+    var headerHovered by remember { mutableStateOf(false) }
+    val headerState = nativeDatePickerPartState(
+        scope = headerScope,
+        disabled = false,
+        hovered = headerHovered,
+        pressed = customization.dispatcher.pressedPart == headerScope,
+        expanded = customization.expanded,
+        rangePosition = customization.activeRangePosition,
+    )
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(28.dp),
+        modifier = nativeDatePickerTrackedPartModifier(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(28.dp),
+            state = headerState,
+            customization = customization,
+            hovered = headerHovered,
+            onHoverChange = { headerHovered = it },
+            properties = nativeInspectionProperties(
+                "year" to nativeInspectionNumber(displayMonth.year),
+                "month" to nativeInspectionNumber(displayMonth.monthValue),
+            ),
+        ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
             if (dateLikeMode) {
-                NativeDateHeaderNav(NativeDateNavIcon.PrevYear, prevYearIcon, onPrevYear)
-                NativeDateHeaderNav(NativeDateNavIcon.PrevMonth, prevMonthIcon, onPrevMonth)
+                NativeDateHeaderNav(NativeDateNavIcon.PrevYear, prevYearIcon, onPrevYear, headerOccurrence, customization)
+                NativeDateHeaderNav(NativeDateNavIcon.PrevMonth, prevMonthIcon, onPrevMonth, headerOccurrence, customization)
             } else {
-                NativeDateHeaderNav(NativeDateNavIcon.PrevMonth, prevMonthIcon, onPrevYear)
+                NativeDateHeaderNav(NativeDateNavIcon.PrevMonth, prevMonthIcon, onPrevYear, headerOccurrence, customization)
             }
         }
         Row(
@@ -2240,7 +2933,13 @@ private fun NativeDatePanelHeader(
                     )
                 }
                 .clip(RoundedCornerShape(6.dp))
-                .clickable(enabled = dateLikeMode, onClick = onToggleMonthYear)
+                .clickable(enabled = dateLikeMode) {
+                    if (customization.hasCustomization) {
+                        customization.dispatcher.performClick(headerScope, onToggleMonthYear)
+                    } else {
+                        onToggleMonthYear()
+                    }
+                }
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -2258,10 +2957,10 @@ private fun NativeDatePanelHeader(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
             if (dateLikeMode) {
-                NativeDateHeaderNav(NativeDateNavIcon.NextMonth, nextMonthIcon, onNextMonth)
-                NativeDateHeaderNav(NativeDateNavIcon.NextYear, nextYearIcon, onNextYear)
+                NativeDateHeaderNav(NativeDateNavIcon.NextMonth, nextMonthIcon, onNextMonth, headerOccurrence, customization)
+                NativeDateHeaderNav(NativeDateNavIcon.NextYear, nextYearIcon, onNextYear, headerOccurrence, customization)
             } else {
-                NativeDateHeaderNav(NativeDateNavIcon.NextMonth, nextMonthIcon, onNextYear)
+                NativeDateHeaderNav(NativeDateNavIcon.NextMonth, nextMonthIcon, onNextYear, headerOccurrence, customization)
             }
         }
     }
@@ -2272,6 +2971,8 @@ private fun NativeDateHeaderNav(
     icon: NativeDateNavIcon,
     iconContent: (@Composable () -> Unit)?,
     onClick: () -> Unit,
+    occurrence: String,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val palette = NativeThemeDefaults.palette
     val dateLocale = NativeThemeDefaults.locale.date
@@ -2282,12 +2983,48 @@ private fun NativeDateHeaderNav(
         NativeDateNavIcon.NextMonth -> dateLocale.nextMonthText
         NativeDateNavIcon.NextYear -> dateLocale.nextYearText
     }
+    val key = when (icon) {
+        NativeDateNavIcon.PrevYear -> NativeDatePickerNavigationKey.PreviousYear
+        NativeDateNavIcon.PrevMonth -> NativeDatePickerNavigationKey.PreviousMonth
+        NativeDateNavIcon.NextMonth -> NativeDatePickerNavigationKey.NextMonth
+        NativeDateNavIcon.NextYear -> NativeDatePickerNavigationKey.NextYear
+    }
+    val scope = remember(key, occurrence) {
+        NativeDatePickerPartScope(
+            NativeDatePickerPart.Navigation,
+            key,
+            NativeDatePickerNodeType.Navigation,
+            occurrence = occurrence,
+        )
+    }
+    var hovered by remember(key) { mutableStateOf(false) }
+    val state = nativeDatePickerPartState(
+        scope = scope,
+        disabled = false,
+        hovered = hovered,
+        pressed = customization.dispatcher.pressedPart == scope,
+        expanded = customization.expanded,
+        rangePosition = customization.activeRangePosition,
+    )
     Box(
-        modifier = Modifier
-            .size(28.dp)
-            .clickable(onClick = onClick)
-            .semantics { contentDescription = description }
-            .then(if (supportsMouseHover) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+        modifier = nativeDatePickerTrackedPartModifier(
+            modifier = Modifier
+                .size(28.dp)
+                .clickable {
+                    if (customization.hasCustomization) {
+                        customization.dispatcher.performClick(scope, onClick)
+                    } else {
+                        onClick()
+                    }
+                }
+                .semantics { contentDescription = description }
+                .then(if (supportsMouseHover) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+            state = state,
+            customization = customization,
+            hovered = hovered,
+            onHoverChange = { hovered = it },
+            properties = nativeInspectionProperties("navigation" to nativeInspectionChoice(key)),
+        ),
         contentAlignment = Alignment.Center,
     ) {
         if (iconContent != null) {
@@ -2322,6 +3059,7 @@ private fun NativeDateCalendarGrid(
     isRangeDateDisabled: ((Long, NativeDateRangePosition, NativeDateRangeValue?) -> Boolean)?,
     calendarDayFormat: String? = null,
     modifier: Modifier = Modifier,
+    customization: NativeDatePickerCustomizationContext,
     onHoverDateChange: (Long?) -> Unit,
     onPick: (Long) -> Unit,
 ) {
@@ -2353,14 +3091,45 @@ private fun NativeDateCalendarGrid(
     val today = LocalDate.now()
     val selectedWeekStart = if (type == NativeDatePickerType.Week) selected?.let { toDateTime(it).toLocalDate() } else null
     var hoveredWeekStart by remember(month, type) { mutableStateOf<LocalDate?>(null) }
+    val calendarOccurrence = "${month.year}-${month.monthValue}"
+    val calendarScope = remember(calendarOccurrence) {
+        NativeDatePickerPartScope(
+            NativeDatePickerPart.Calendar,
+            null,
+            NativeDatePickerNodeType.Calendar,
+            occurrence = calendarOccurrence,
+        )
+    }
+    var calendarHovered by remember(month, type) { mutableStateOf(false) }
+    val calendarState = nativeDatePickerPartState(
+        scope = calendarScope,
+        disabled = false,
+        hovered = calendarHovered,
+        pressed = customization.dispatcher.pressedPart == calendarScope,
+        selected = value != null,
+        expanded = customization.expanded,
+        pending = previewTimestamp != null,
+        rangePosition = rangePosition,
+    )
     Column(
         verticalArrangement = Arrangement.spacedBy(0.dp),
-        modifier = modifier.then(
-            if (supportsMouseHover) {
-                Modifier.nativeOnPointerEvent(PointerEventType.Exit) { onHoverDateChange(null) }
-            } else {
-                Modifier
-            },
+        modifier = nativeDatePickerTrackedPartModifier(
+            modifier = modifier.then(
+                if (supportsMouseHover) {
+                    Modifier.nativeOnPointerEvent(PointerEventType.Exit) { onHoverDateChange(null) }
+                } else {
+                    Modifier
+                },
+            ),
+            state = calendarState,
+            customization = customization,
+            hovered = calendarHovered,
+            onHoverChange = { calendarHovered = it },
+            properties = nativeInspectionProperties(
+                "year" to nativeInspectionNumber(month.year),
+                "month" to nativeInspectionNumber(month.monthValue),
+                "pending" to nativeInspectionBoolean(previewTimestamp != null),
+            ),
         ),
     ) {
         Row(
@@ -2424,7 +3193,12 @@ private fun NativeDateCalendarGrid(
                     ) {
                         val weekPick = rowStart
                             .with(TemporalAdjusters.previousOrSame(firstDay))
-                        onPick(timestampAtStartOfDay(weekPick))
+                        val builtIn = { onPick(timestampAtStartOfDay(weekPick)) }
+                        if (customization.hasCustomization) {
+                            customization.dispatcher.performClick(calendarScope, builtIn)
+                        } else {
+                            builtIn()
+                        }
                     }
                     .then(
                         if (supportsMouseHover) {
@@ -2468,6 +3242,16 @@ private fun NativeDateCalendarGrid(
                         rangeStart = rangePosition != null && isRangeEdge && displayTimestamp == (previewStart ?: actualStart),
                         rangeEnd = rangePosition != null && isRangeEdge && displayTimestamp == (previewEnd ?: actualEnd),
                         selectedWeek = type == NativeDatePickerType.Week && rowSelected,
+                        timestamp = displayTimestamp,
+                        occurrence = calendarOccurrence,
+                        included = inRange,
+                        pending = previewTimestamp?.let { normalizePickerTimestamp(it, type, firstDay) == displayTimestamp } == true,
+                        rangePosition = when {
+                            displayTimestamp == (previewStart ?: actualStart) -> NativeDateRangePosition.Start
+                            displayTimestamp == (previewEnd ?: actualEnd) -> NativeDateRangePosition.End
+                            else -> rangePosition.takeIf { rangeAwaitingEnd }
+                        },
+                        customization = customization,
                         onHover = if (type != NativeDatePickerType.Week && rangePosition != null && !disabled) ({ onHoverDateChange(timestamp) }) else null,
                         onClick = { if (!disabled) onPick(timestamp) },
                     )
@@ -2489,6 +3273,7 @@ private fun NativeMonthFamilyPanel(
     quarterFormat: String,
     onDisplayMonthChange: (YearMonth) -> Unit,
     onCommit: (Long) -> Unit,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val localeTag = NativeThemeDefaults.locale.date.localeTag
     val selected = coerceTimestampValue(value)?.let(::toDateTime)
@@ -2510,6 +3295,7 @@ private fun NativeMonthFamilyPanel(
             items = (yearRange.first..yearRange.second).map { year ->
                 NativeDatePickerColumnItem(
                     key = "year-$year",
+                    timestamp = timestampAtStartOfDay(LocalDate.of(year, 1, 1)),
                     label = nativeYearColumnLabel(year, yearFormat, localeTag),
                     selected = year == selectedYear,
                     current = year == LocalDate.now().year,
@@ -2524,6 +3310,7 @@ private fun NativeMonthFamilyPanel(
             },
             initialIndex = (selectedYear - yearRange.first).coerceIn(0, (yearRange.second - yearRange.first).coerceAtLeast(0)),
             width = yearColumnWidth,
+            customization = customization,
         )
         when (type) {
             NativeDatePickerType.Month -> {
@@ -2531,6 +3318,7 @@ private fun NativeMonthFamilyPanel(
                     items = (1..12).map { month ->
                         NativeDatePickerColumnItem(
                             key = "month-$month",
+                            timestamp = timestampAtStartOfDay(LocalDate.of(displayMonth.year, month, 1)),
                             label = nativeMonthColumnLabel(month, monthFormat, localeTag),
                             selected = month == selectedMonth,
                             current = displayMonth.year == LocalDate.now().year && month == LocalDate.now().monthValue,
@@ -2541,6 +3329,7 @@ private fun NativeMonthFamilyPanel(
                     },
                     initialIndex = (selectedMonth - 1).coerceIn(0, 11),
                     width = NativeDatePanelScrollItemWidth,
+                    customization = customization,
                 )
             }
             NativeDatePickerType.Quarter -> {
@@ -2548,6 +3337,7 @@ private fun NativeMonthFamilyPanel(
                     items = (1..4).map { quarter ->
                         NativeDatePickerColumnItem(
                             key = "quarter-$quarter",
+                            timestamp = timestampAtStartOfDay(LocalDate.of(displayMonth.year, ((quarter - 1) * 3) + 1, 1)),
                             label = nativeQuarterColumnLabel(quarter, quarterFormat, localeTag),
                             selected = quarter == selectedQuarter,
                             current = displayMonth.year == LocalDate.now().year && quarter == (((LocalDate.now().monthValue - 1) / 3) + 1),
@@ -2558,6 +3348,7 @@ private fun NativeMonthFamilyPanel(
                     },
                     initialIndex = (selectedQuarter - 1).coerceIn(0, 3),
                     width = NativeDatePanelScrollItemWidth,
+                    customization = customization,
                 )
             }
             else -> Unit
@@ -2582,6 +3373,7 @@ private fun NativeMonthFamilyRangePanel(
     onStartDisplayMonthChange: (YearMonth) -> Unit,
     onEndDisplayMonthChange: (YearMonth) -> Unit,
     onCommit: (NativeDateRangeValue?, NativeDateRangePosition) -> Unit,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val range = coerceRangeValue(value)
     Row(
@@ -2604,6 +3396,7 @@ private fun NativeMonthFamilyRangePanel(
             defaultTimeResolver = defaultTimeResolver,
             onDisplayMonthChange = onStartDisplayMonthChange,
             onCommit = onCommit,
+            customization = customization,
         )
         Box(
             modifier = Modifier
@@ -2626,6 +3419,7 @@ private fun NativeMonthFamilyRangePanel(
             defaultTimeResolver = defaultTimeResolver,
             onDisplayMonthChange = onEndDisplayMonthChange,
             onCommit = onCommit,
+            customization = customization,
         )
     }
 }
@@ -2646,6 +3440,7 @@ private fun NativeMonthFamilyRangeSide(
     defaultTimeResolver: ((Long, NativeDateRangePosition?, NativeDateRangeValue?) -> String?)?,
     onDisplayMonthChange: (YearMonth) -> Unit,
     onCommit: (NativeDateRangeValue?, NativeDateRangePosition) -> Unit,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val localeTag = NativeThemeDefaults.locale.date.localeTag
     val selectedTimestamp = range?.let {
@@ -2669,6 +3464,8 @@ private fun NativeMonthFamilyRangeSide(
                     val ts = timestampAtStartOfDay(LocalDate.of(year, 1, 1))
                     NativeDatePickerColumnItem(
                         key = "${position.name.lowercase()}-year-$year",
+                        timestamp = ts,
+                        rangePosition = position,
                         label = nativeYearColumnLabel(year, yearFormat, localeTag),
                         selected = if (type == NativeDatePickerType.Yearrange) normalizedSelected == ts else year == selectedYear,
                         current = year == LocalDate.now().year,
@@ -2704,6 +3501,7 @@ private fun NativeMonthFamilyRangeSide(
                 },
                 initialIndex = (selectedYear - yearRange.first).coerceIn(0, (yearRange.second - yearRange.first).coerceAtLeast(0)),
                 width = NativeDatePanelScrollItemWidth + 4.dp,
+                customization = customization,
             )
             when (type) {
                 NativeDatePickerType.Monthrange -> {
@@ -2712,6 +3510,8 @@ private fun NativeMonthFamilyRangeSide(
                             val ts = timestampAtStartOfDay(LocalDate.of(displayMonth.year, month, 1))
                             NativeDatePickerColumnItem(
                                 key = "${position.name.lowercase()}-month-$month",
+                                timestamp = ts,
+                                rangePosition = position,
                                 label = nativeMonthColumnLabel(month, monthFormat, localeTag),
                                 selected = normalizedSelected == ts,
                                 current = displayMonth.year == LocalDate.now().year && month == LocalDate.now().monthValue,
@@ -2723,6 +3523,7 @@ private fun NativeMonthFamilyRangeSide(
                         },
                         initialIndex = ((selectedDateTime?.monthValue ?: displayMonth.monthValue) - 1).coerceIn(0, 11),
                         width = NativeDatePanelScrollItemWidth,
+                        customization = customization,
                     )
                 }
                 NativeDatePickerType.Quarterrange -> {
@@ -2731,6 +3532,8 @@ private fun NativeMonthFamilyRangeSide(
                             val ts = timestampAtStartOfDay(LocalDate.of(displayMonth.year, ((quarter - 1) * 3) + 1, 1))
                             NativeDatePickerColumnItem(
                                 key = "${position.name.lowercase()}-quarter-$quarter",
+                                timestamp = ts,
+                                rangePosition = position,
                                 label = nativeQuarterColumnLabel(quarter, quarterFormat, localeTag),
                                 selected = normalizedSelected == ts,
                                 current = displayMonth.year == LocalDate.now().year && quarter == (((LocalDate.now().monthValue - 1) / 3) + 1),
@@ -2742,6 +3545,7 @@ private fun NativeMonthFamilyRangeSide(
                         },
                         initialIndex = ((((selectedDateTime?.monthValue ?: displayMonth.monthValue) - 1) / 3)).coerceIn(0, 3),
                         width = NativeDatePanelScrollItemWidth,
+                        customization = customization,
                     )
                 }
                 else -> Unit
@@ -2752,9 +3556,11 @@ private fun NativeMonthFamilyRangeSide(
 
 private data class NativeDatePickerColumnItem(
     val key: String,
+    val timestamp: Long,
     val label: String,
     val selected: Boolean,
     val current: Boolean,
+    val rangePosition: NativeDateRangePosition? = null,
     val disabled: Boolean = false,
     val onClick: () -> Unit,
 )
@@ -2765,6 +3571,7 @@ private fun NativeDatePickerColumn(
     items: List<NativeDatePickerColumnItem>,
     initialIndex: Int,
     width: androidx.compose.ui.unit.Dp,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val palette = NativeThemeDefaults.palette
     val itemHoverBackground = NativeThemeDefaults.semantic.select.optionHover
@@ -2781,6 +3588,25 @@ private fun NativeDatePickerColumn(
         items(items.size, key = { index -> items[index].key }) { index ->
             val item = items[index]
             var hovered by remember(item.key) { mutableStateOf(false) }
+            val scope = remember(item.timestamp, item.key) {
+                NativeDatePickerPartScope(
+                    NativeDatePickerPart.Cell,
+                    item.timestamp,
+                    NativeDatePickerNodeType.Cell,
+                    occurrence = item.key,
+                )
+            }
+            val state = nativeDatePickerPartState(
+                scope = scope,
+                disabled = item.disabled,
+                hovered = hovered,
+                pressed = customization.dispatcher.pressedPart == scope,
+                selected = item.selected,
+                expanded = customization.expanded,
+                today = item.current,
+                included = item.selected && item.rangePosition != null,
+                rangePosition = item.rangePosition,
+            )
             val background = if (!item.disabled && (item.selected || hovered)) itemHoverBackground else Color.Transparent
             val textColor = when {
                 item.disabled -> palette.textDisabled
@@ -2789,29 +3615,38 @@ private fun NativeDatePickerColumn(
                 else -> palette.text
             }
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(NativeDatePanelScrollItemHeight)
-                    .padding(top = 4.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(background)
-                    .then(
-                        if (supportsMouseHover) {
-                            Modifier
-                                .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
-                                .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable(enabled = !item.disabled, onClick = item.onClick)
-                    .then(
-                        if (supportsMouseHover) {
-                            Modifier.pointerHoverIcon(if (item.disabled) NativePointerIcons.Disabled else PointerIcon.Hand)
-                        } else {
-                            Modifier
-                        },
+                modifier = nativeDatePickerTrackedPartModifier(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(NativeDatePanelScrollItemHeight)
+                        .padding(top = 4.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(background)
+                        .clickable(enabled = !item.disabled) {
+                            if (customization.hasCustomization) {
+                                customization.dispatcher.performClick(scope, item.onClick)
+                            } else {
+                                item.onClick()
+                            }
+                        }
+                        .then(
+                            if (supportsMouseHover) {
+                                Modifier.pointerHoverIcon(if (item.disabled) NativePointerIcons.Disabled else PointerIcon.Hand)
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    state = state,
+                    customization = customization,
+                    hovered = hovered,
+                    onHoverChange = { hovered = it },
+                    properties = nativeInspectionProperties(
+                        "timestamp" to nativeInspectionNumber(item.timestamp, "ms"),
+                        "today" to nativeInspectionBoolean(item.current),
+                        "included" to nativeInspectionBoolean(state.included),
+                        "rangePosition" to item.rangePosition?.let { nativeInspectionChoice(it) },
                     ),
+                ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -2848,6 +3683,9 @@ private fun NativeMonthGrid(
                         label = nativeDatePickerFormatMonthLabel(monthIndex, monthFormat, localeTag),
                         active = active,
                         primary = rangePosition == null && active,
+                        timestamp = ts,
+                        included = active && rangePosition != null,
+                        rangePosition = rangePosition,
                         onClick = { onPick(ym) },
                     )
                 }
@@ -2882,6 +3720,9 @@ private fun NativeYearGrid(
                         active = active,
                         primary = rangePosition == null && active,
                         disabled = disabled,
+                        timestamp = ts,
+                        included = active && rangePosition != null,
+                        rangePosition = rangePosition,
                         onClick = { if (!disabled) onPick(year) },
                     )
                 }
@@ -2912,6 +3753,9 @@ private fun NativeQuarterGrid(
                         label = nativeDatePickerFormatQuarterLabel(quarter, quarterFormat, localeTag),
                         active = active,
                         primary = rangePosition == null && active,
+                        timestamp = ts,
+                        included = active && rangePosition != null,
+                        rangePosition = rangePosition,
                         onClick = { onPick(quarter) },
                     )
                 }
@@ -2933,6 +3777,12 @@ private fun NativeDateCell(
     rangeStart: Boolean = false,
     rangeEnd: Boolean = false,
     selectedWeek: Boolean = false,
+    timestamp: Long,
+    occurrence: String? = null,
+    included: Boolean = active,
+    pending: Boolean = false,
+    rangePosition: NativeDateRangePosition? = null,
+    customization: NativeDatePickerCustomizationContext? = null,
     onHover: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -2941,6 +3791,26 @@ private fun NativeDateCell(
     val itemHoverBackground = NativeThemeDefaults.semantic.select.optionHover
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     var hovered by remember { mutableStateOf(false) }
+    val scope = remember(timestamp, occurrence) {
+        NativeDatePickerPartScope(
+            NativeDatePickerPart.Cell,
+            timestamp,
+            NativeDatePickerNodeType.Cell,
+            occurrence = occurrence,
+        )
+    }
+    val state = nativeDatePickerPartState(
+        scope = scope,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = customization?.dispatcher?.pressedPart == scope,
+        selected = primary || selectedWeek,
+        expanded = customization?.expanded == true,
+        today = currentMarker,
+        included = included,
+        pending = pending,
+        rangePosition = rangePosition,
+    )
     val includedColor = palette.primary.copy(alpha = 0.10f)
     val itemBackground = when {
         disabled -> Color.Transparent
@@ -2954,14 +3824,19 @@ private fun NativeDateCell(
         muted -> palette.textMuted
         else -> palette.text
     }
-    Box(
-        modifier = Modifier
+    val baseModifier = Modifier
             .width(NativeDatePanelCellWidth)
             .height(NativeDatePanelCellHeight)
             .then(
                 if (interactive) {
                     Modifier
-                        .clickable(enabled = !disabled, onClick = onClick)
+                        .clickable(enabled = !disabled) {
+                            if (customization?.hasCustomization == true) {
+                                customization.dispatcher.performClick(scope, onClick)
+                            } else {
+                                onClick()
+                            }
+                        }
                         .then(
                             if (supportsMouseHover) {
                                 Modifier.pointerHoverIcon(if (disabled) NativePointerIcons.Disabled else PointerIcon.Hand)
@@ -2984,7 +3859,27 @@ private fun NativeDateCell(
                 } else {
                     Modifier
                 },
+            )
+    val cellModifier = if (customization != null) {
+        nativeDatePickerTrackedPartModifier(
+            modifier = baseModifier,
+            state = state,
+            customization = customization,
+            hovered = hovered,
+            onHoverChange = { hovered = it },
+            properties = nativeInspectionProperties(
+                "timestamp" to nativeInspectionNumber(timestamp, "ms"),
+                "today" to nativeInspectionBoolean(currentMarker),
+                "included" to nativeInspectionBoolean(included),
+                "pending" to nativeInspectionBoolean(pending),
+                "rangePosition" to rangePosition?.let { nativeInspectionChoice(it) },
             ),
+        )
+    } else {
+        baseModifier
+    }
+    Box(
+        modifier = cellModifier,
         contentAlignment = Alignment.Center,
     ) {
         if (!disabled && active && !selectedWeek) {
@@ -3503,6 +4398,7 @@ private fun NativeDatePickerActions(
     onClear: () -> Unit,
     onNow: () -> Unit,
     onConfirm: () -> Unit,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     val dateLocale = NativeThemeDefaults.locale.date
     val palette = NativeThemeDefaults.palette
@@ -3525,11 +4421,23 @@ private fun NativeDatePickerActions(
                 ) {
                     actions.forEach { action ->
                         when (action) {
-                            NativeDatePickerAction.Clear -> NativeDatePickerActionButton(text = dateLocale.clearText, onClick = onClear)
-                            NativeDatePickerAction.Now -> NativeDatePickerActionButton(text = dateLocale.nowText, onClick = onNow)
+                            NativeDatePickerAction.Clear -> NativeDatePickerActionButton(
+                                text = dateLocale.clearText,
+                                scope = NativeDatePickerPartScope(NativeDatePickerPart.Action, action, NativeDatePickerNodeType.Action),
+                                customization = customization,
+                                onClick = onClear,
+                            )
+                            NativeDatePickerAction.Now -> NativeDatePickerActionButton(
+                                text = dateLocale.nowText,
+                                scope = NativeDatePickerPartScope(NativeDatePickerPart.Action, action, NativeDatePickerNodeType.Action),
+                                customization = customization,
+                                onClick = onNow,
+                            )
                             NativeDatePickerAction.Confirm -> NativeDatePickerActionButton(
                                 text = dateLocale.confirmText,
                                 primary = true,
+                                scope = NativeDatePickerPartScope(NativeDatePickerPart.Action, action, NativeDatePickerNodeType.Action),
+                                customization = customization,
                                 onClick = onConfirm,
                             )
                         }
@@ -3556,8 +4464,19 @@ private fun NativeDatePickerActions(
                     itemVerticalAlignment = Alignment.CenterVertically,
                 ) {
                     shortcuts.forEach { (label, shortcut) ->
+                        val shortcutIdentity = when (shortcut) {
+                            is Long -> shortcut
+                            is Int -> shortcut.toLong()
+                            else -> NativeDatePickerShortcutKey(label)
+                        }
                         NativeDatePickerActionButton(
                             text = label,
+                            scope = NativeDatePickerPartScope(
+                                NativeDatePickerPart.Shortcut,
+                                shortcutIdentity,
+                                NativeDatePickerNodeType.Shortcut,
+                            ),
+                            customization = customization,
                             onHoverStart = { onShortcutPreview(shortcut) },
                             onHoverEnd = { onShortcutPreview(null) },
                             onClick = { onShortcutSelect(shortcut) },
@@ -3571,11 +4490,23 @@ private fun NativeDatePickerActions(
                 ) {
                     actions.forEach { action ->
                         when (action) {
-                            NativeDatePickerAction.Clear -> NativeDatePickerActionButton(text = dateLocale.clearText, onClick = onClear)
-                            NativeDatePickerAction.Now -> NativeDatePickerActionButton(text = dateLocale.nowText, onClick = onNow)
+                            NativeDatePickerAction.Clear -> NativeDatePickerActionButton(
+                                text = dateLocale.clearText,
+                                scope = NativeDatePickerPartScope(NativeDatePickerPart.Action, action, NativeDatePickerNodeType.Action),
+                                customization = customization,
+                                onClick = onClear,
+                            )
+                            NativeDatePickerAction.Now -> NativeDatePickerActionButton(
+                                text = dateLocale.nowText,
+                                scope = NativeDatePickerPartScope(NativeDatePickerPart.Action, action, NativeDatePickerNodeType.Action),
+                                customization = customization,
+                                onClick = onNow,
+                            )
                             NativeDatePickerAction.Confirm -> NativeDatePickerActionButton(
                                 text = dateLocale.confirmText,
                                 primary = true,
+                                scope = NativeDatePickerPartScope(NativeDatePickerPart.Action, action, NativeDatePickerNodeType.Action),
+                                customization = customization,
                                 onClick = onConfirm,
                             )
                         }
@@ -3591,6 +4522,8 @@ private fun NativeDatePickerActions(
 private fun NativeDatePickerActionButton(
     text: String,
     primary: Boolean = false,
+    scope: NativeDatePickerPartScope,
+    customization: NativeDatePickerCustomizationContext,
     onHoverStart: (() -> Unit)? = null,
     onHoverEnd: (() -> Unit)? = null,
     onClick: () -> Unit,
@@ -3599,6 +4532,15 @@ private fun NativeDatePickerActionButton(
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     val shape = RoundedCornerShape(3.dp)
     var hovered by remember { mutableStateOf(false) }
+    val state = nativeDatePickerPartState(
+        scope = scope,
+        disabled = false,
+        hovered = hovered,
+        pressed = customization.dispatcher.pressedPart == scope,
+        selected = primary,
+        expanded = customization.expanded,
+        rangePosition = customization.activeRangePosition,
+    )
     val background = when {
         primary && hovered -> palette.primaryHover
         primary -> palette.primary
@@ -3616,34 +4558,51 @@ private fun NativeDatePickerActionButton(
         else -> palette.text
     }
     Box(
-        modifier = Modifier
-            .height(22.dp)
-            .widthIn(min = 36.dp)
-            .clip(shape)
-            .background(background, shape)
-            .border(1.dp, borderColor, shape)
-            .then(
-                if (supportsMouseHover) {
-                    Modifier
-                        .nativeOnPointerEvent(PointerEventType.Enter) {
-                            hovered = true
-                            onHoverStart?.invoke()
+        modifier = nativeDatePickerTrackedPartModifier(
+            modifier = Modifier
+                .height(22.dp)
+                .widthIn(min = 36.dp)
+                .clip(shape)
+                .background(background, shape)
+                .border(1.dp, borderColor, shape)
+                .then(
+                    if (supportsMouseHover) {
+                        Modifier
+                            .nativeOnPointerEvent(PointerEventType.Enter) {
+                                hovered = true
+                                onHoverStart?.invoke()
+                            }
+                            .nativeOnPointerEvent(PointerEventType.Exit) {
+                                hovered = false
+                                onHoverEnd?.invoke()
+                            }
+                    } else {
+                        Modifier
+                    },
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        if (customization.hasCustomization) {
+                            customization.dispatcher.performClick(scope, onClick)
+                        } else {
+                            onClick()
                         }
-                        .nativeOnPointerEvent(PointerEventType.Exit) {
-                            hovered = false
-                            onHoverEnd?.invoke()
-                        }
-                } else {
-                    Modifier
-                },
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            )
-            .then(if (supportsMouseHover) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
-            .padding(horizontal = 6.dp),
+                    },
+                )
+                .then(if (supportsMouseHover) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                .padding(horizontal = 6.dp),
+            state = state,
+            customization = customization,
+            hovered = hovered,
+            onHoverChange = { hovered = it },
+            properties = nativeInspectionProperties(
+                "action" to scope.action?.let { nativeInspectionChoice(it) },
+                "timestamp" to scope.timestamp?.let { nativeInspectionNumber(it, "ms") },
+                "shortcut" to scope.shortcutKey?.let { nativeInspectionChoice(it.label) },
+            ),
+        ),
         contentAlignment = Alignment.Center,
     ) {
         Text(text = text, color = textColor, fontSize = 12.sp, maxLines = 1)
@@ -3656,41 +4615,53 @@ private fun NativeDateQuickJumpPanel(
     yearRange: Pair<Int, Int>,
     onSelectYear: (Int) -> Unit,
     onSelectMonth: (Int) -> Unit,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.Top) {
         NativeDateQuickJumpList(
-            items = (yearRange.first..yearRange.second).map { it.toString() },
+            items = (yearRange.first..yearRange.second).map { year ->
+                NativeDatePickerColumnItem(
+                    key = "quick-year-$year",
+                    timestamp = timestampAtStartOfDay(LocalDate.of(year, 1, 1)),
+                    label = year.toString(),
+                    selected = year == displayMonth.year,
+                    current = year == LocalDate.now().year,
+                    onClick = { onSelectYear(year) },
+                )
+            },
             selectedIndex = (displayMonth.year - yearRange.first).coerceIn(0, (yearRange.second - yearRange.first).coerceAtLeast(0)),
             width = 72.dp,
-            onSelect = { index -> onSelectYear(yearRange.first + index) },
+            customization = customization,
         )
         NativeDateQuickJumpList(
-            items = (1..12).map { it.toString() },
+            items = (1..12).map { month ->
+                NativeDatePickerColumnItem(
+                    key = "quick-month-$month",
+                    timestamp = timestampAtStartOfDay(LocalDate.of(displayMonth.year, month, 1)),
+                    label = month.toString(),
+                    selected = month == displayMonth.monthValue,
+                    current = displayMonth.year == LocalDate.now().year && month == LocalDate.now().monthValue,
+                    onClick = { onSelectMonth(month) },
+                )
+            },
             selectedIndex = displayMonth.monthValue - 1,
             width = 72.dp,
-            onSelect = { index -> onSelectMonth(index + 1) },
+            customization = customization,
         )
     }
 }
 
 @Composable
 private fun NativeDateQuickJumpList(
-    items: List<String>,
+    items: List<NativeDatePickerColumnItem>,
     selectedIndex: Int,
     width: androidx.compose.ui.unit.Dp,
-    onSelect: (Int) -> Unit,
+    customization: NativeDatePickerCustomizationContext,
 ) {
     NativeDatePickerColumn(
-        items = items.mapIndexed { index, label ->
-            NativeDatePickerColumnItem(
-                key = "quick-$index-$label",
-                label = label,
-                selected = index == selectedIndex,
-                current = false,
-                onClick = { onSelect(index) },
-            )
-        },
+        items = items,
         initialIndex = selectedIndex.coerceAtLeast(0),
         width = width,
+        customization = customization,
     )
 }

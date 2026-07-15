@@ -31,6 +31,7 @@ dependencyResolutionManagement {
 rootProject.name = "try-compose-desktop"
 
 include(":nativeui")
+include(":nativeui-debug")
 include(":nativeXIcons")
 include(":nativeTwemoji")
 include(":desktopDemo")

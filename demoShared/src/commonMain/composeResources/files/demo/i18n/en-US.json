@@ -4813,6 +4813,32 @@
       "platformNote": "Desktop and pointer Web fire on secondary release; Android/touch uses the separate long-press callback. Compose Web suppresses the canvas browser menu globally, so KeepDefault cannot restore it.",
       "anatomyNote": "Styles and events are only guaranteed for the public parts listed above.",
       "event": { "label": "Event", "waiting": "Waiting" },
+      "r3": {
+        "open": "Open",
+        "choose": "Choose",
+        "header": "Header",
+        "footer": "Footer",
+        "confirm": "Continue with this action?",
+        "popupContent": "Popup part content",
+        "inputPlaceholder": "Enter text"
+      },
+      "inspector": {
+        "sectionTitle": "Inspector",
+        "sectionDescription": "Select NativeUI public nodes and inspect their bounds, state, and controlled safe properties.",
+        "cardTitle": "Component Selection And Bounds",
+        "cardDescription": "Selection targets the deepest public node under the pointer; input content is always redacted.",
+        "startSelecting": "Select Component",
+        "stopSelecting": "Stop Selecting",
+        "clearSelection": "Clear Selection",
+        "nodeCount": "{count} nodes",
+        "sampleTitle": "Inspection Workspace",
+        "sampleAction": "Run",
+        "sampleCheck": "Enable Inspection",
+        "sampleInput": "Sensitive input is never collected",
+        "selectedNode": "Selected Node",
+        "properties": "Safe Properties",
+        "none": "None"
+      },
       "components": {
         "button": { "summary": "Supports root, label and icon, with tokens, state styles, semantic events and a headless primitive." },
         "card": { "summary": "Supports root, header, content, footer and action, including a scoped header and part events." },
@@ -4825,7 +4851,19 @@
         "checkbox": { "summary": "Supports root, box, mark and label, including checked, indeterminate, focus and part events." },
         "radio": { "summary": "Supports root, indicator, mark and label while preserving RadioGroup selection and keyboard semantics." },
         "switch": { "summary": "Supports root, rail, thumb, icon, checkedContent and uncheckedContent; loading suppresses operations." },
-        "tabs": { "summary": "Supports root, nav, tab, label, close, add, indicator, prefix and suffix; repeated parts use index + label." }
+        "tabs": { "summary": "Supports root, nav, tab, label, close, add, indicator, prefix and suffix; repeated parts use index + label." },
+        "tooltip": { "summary": "Supports trigger, panel, arrow and content; trigger and Popup use independent roots." },
+        "popover": { "summary": "Supports trigger, panel, arrow, header, content and footer; Popup content propagates inside its own root." },
+        "popconfirm": { "summary": "Supports trigger, panel, icon, content, action and both buttons; confirmation callbacks run before part events." },
+        "popselect": { "summary": "Supports trigger, panel, menu, option, group, header, action, empty and checkmark; options use value identity." },
+        "dropdown": { "summary": "Supports trigger/menu and option/group/divider/icon/label/arrow; nodes use key + level." },
+        "auto-complete": { "summary": "Supports input, menu, option, group and empty; options use value and groups use key." },
+        "cascader": { "summary": "Supports trigger/value/tag/clear/arrow and menu/column/option/checkbox/loading/empty; nodes use value + level." },
+        "color-picker": { "summary": "Supports trigger/preview/value, color panel regions, swatch and action with color/action-key identity." },
+        "date-picker": { "summary": "Supports trigger/input/clear/icon, panel/header/navigation/calendar/cell/time/action/shortcut; cells use timestamp identity." },
+        "time-picker": { "summary": "Supports trigger/input/clear/icon, panel/column/option/action; options use unit + value." },
+        "tree-select": { "summary": "Supports trigger/value/tag/clear/arrow and menu/tree/header/action/empty; tags use selected keys." },
+        "mention": { "summary": "Supports input, menu, option, loading and empty; options use value and expose pending plus activePrefix." }
       },
       "button": {
         "card": { "title": "Button Customization", "description": "One component card covers tokens, root/label/icon, semantic events and a headless primitive." },
@@ -4948,8 +4986,57 @@
         "card": { "title": "Tabs Customization", "description": "Covers navigation anatomy and identifies repeated tab, label and close parts with index + label." },
         "tokens": { "title": "Scoped Tabs Tokens", "description": "Replace indicator and Segment track colors in this Provider subtree." },
         "style": { "title": "Tab / Label / Indicator State Styles", "description": "Each repeated part can read index, label, active, closable, hover, pressed and focus." },
-        "interactions": { "title": "Tab Identity And Close Events", "description": "Selection or close runs first, then the index + label part, followed by root propagation." },
-        "events": { "context": "Tabs root context click", "long": "Tabs root long press" }
+        "interactions": { "title": "Tab Identity And Context Menu", "description": "Selection or close runs first; context click or long press can open the matching tab menu directly from its window anchor." },
+        "events": { "context": "Tabs root context click", "long": "Tabs root long press" },
+        "menu": { "rename": "Rename", "close": "Close" }
+      },
+      "tooltip": {
+        "card": { "title": "Tooltip Customization", "description": "The trigger and Popup panel use independent roots while content and arrow keep real bounds." },
+        "demo": { "title": "Tooltip Part Styles And Events", "description": "Built-in visibility runs first, followed by the hit part and the current region root." }
+      },
+      "popover": {
+        "card": { "title": "Popover Customization", "description": "Panel, header, content and footer can be styled independently inside the Popup root." },
+        "demo": { "title": "Popover Part Styles And Events", "description": "Trigger and popup register separately; popup child parts finally propagate to panel." }
+      },
+      "popconfirm": {
+        "card": { "title": "Popconfirm Customization", "description": "Default action buttons retain confirm/cancel state and dispatch after callbacks." },
+        "demo": { "title": "Confirm Button State And Events", "description": "Confirm or cancel runs first, followed by the button part and panel." }
+      },
+      "popselect": {
+        "card": { "title": "Popselect Customization", "description": "Option/checkmark use value identity while panel and trigger belong to separate roots." },
+        "demo": { "title": "Keyed Option Styles And Events", "description": "Selection updates the value before option/checkmark and menu events run." }
+      },
+      "dropdown": {
+        "card": { "title": "Dropdown Customization", "description": "Option, group and divider use node keys; cascaded items also expose level." },
+        "demo": { "title": "Menu Node Styles And Events", "description": "Node callbacks read key/type/level while built-in selection and expansion remain first." }
+      },
+      "auto-complete": {
+        "card": { "title": "AutoComplete Customization", "description": "Input and menu register separately; options use value and groups use key." },
+        "demo": { "title": "Input And Suggestion Menu Styles", "description": "Selection writes the input value before keyed option and menu events run." }
+      },
+      "cascader": {
+        "card": { "title": "Cascader Customization", "description": "Option/checkbox use typed value + level and every menu column remains a public part." },
+        "demo": { "title": "Cascade Column And Node Styles", "description": "Selection, checking and expansion run before the hit part and menu." }
+      },
+      "color-picker": {
+        "card": { "title": "ColorPicker Customization", "description": "Swatches use color strings and actions use stable action keys." },
+        "demo": { "title": "Color Panel Part Styles", "description": "Color updates or action callbacks finish before part and panel events." }
+      },
+      "date-picker": {
+        "card": { "title": "DatePicker Customization", "description": "Cells use timestamp identity while navigation, action and shortcut use stable keys." },
+        "demo": { "title": "Calendar Cell And Panel Events", "description": "Occurrence distinguishes duplicate dates in dual calendars; fast navigation uses another Popup root." }
+      },
+      "time-picker": {
+        "card": { "title": "TimePicker Customization", "description": "Option identity is unit + value; disabled options and actions dispatch no operations." },
+        "demo": { "title": "Time Column And Option Styles", "description": "Enabled options update the candidate time before option and panel events." }
+      },
+      "tree-select": {
+        "card": { "title": "TreeSelect Customization", "description": "Tags use selected keys; tree registers only the wrapper while NativeTree owns its nodes." },
+        "demo": { "title": "Tag And Tree Region Styles", "description": "TreeSelect does not copy inner tree identity; both anatomies retain their ownership." }
+      },
+      "mention": {
+        "card": { "title": "Mention Customization", "description": "Options use value, state includes pending and activePrefix, and input/menu register separately." },
+        "demo": { "title": "Mention Option Styles And Events", "description": "Text insertion runs before option and menu events; disabled options dispatch no operations." }
       },
       "api": {
         "button": {
@@ -5033,6 +5120,54 @@
           "focus": "Tab/Close/Add report real focus; root aggregates navigation focus and other parts do not fabricate it.",
           "content": "NativeTabsContent is a separate content API and is not part of navigation anatomy.",
           "platform": "Secondary release fires context click; touch uses a separate long press, and scrolling cancels pending gestures."
+        },
+        "tooltip": {
+          "style": "Provides per-instance state styles for trigger, panel, arrow and content.",
+          "interactions": "Trigger and Popup use independent event roots; popup child parts propagate to panel."
+        },
+        "popover": {
+          "style": "Provides per-instance state styles for trigger, panel, arrow, header, content and footer.",
+          "interactions": "Trigger and Popup register independently; header/content/footer propagate to panel."
+        },
+        "popconfirm": {
+          "style": "Provides state styles for trigger, panel, icon, content, action and both buttons.",
+          "interactions": "Confirm/cancel callbacks run before the hit button part and panel."
+        },
+        "popselect": {
+          "style": "Provides styles for trigger, panel/menu, option/group/header/action/empty/checkmark.",
+          "interactions": "Option/checkmark resolve stable values; built-in selection runs before menu propagation."
+        },
+        "dropdown": {
+          "style": "Provides per-instance styles for trigger/menu and keyed option/group/divider/icon/label/arrow nodes.",
+          "interactions": "Fixed parts and keyed nodes bind events; built-in selection/expansion runs before menu propagation."
+        },
+        "autoComplete": {
+          "style": "Provides styles for input/menu/option/group/empty while options and groups retain stable identity.",
+          "interactions": "Selection writes the value before keyed option and menu events run."
+        },
+        "cascader": {
+          "style": "Provides styles for trigger/value/tag/clear/arrow and popup menu/column/option/checkbox/loading/empty.",
+          "interactions": "Repeated option/checkbox parts resolve typed value + level after built-in behavior."
+        },
+        "colorPicker": {
+          "style": "Provides styles for trigger/preview/value, color panel regions, swatch and action.",
+          "interactions": "Swatches use color strings and actions use stable keys; color updates run before propagation."
+        },
+        "datePicker": {
+          "style": "Provides styles for trigger, panel, navigation, calendar cells, time, action and shortcut.",
+          "interactions": "Cells use timestamp + occurrence and navigation/shortcuts use stable keys after date updates."
+        },
+        "timePicker": {
+          "style": "Provides styles for trigger/input/clear/icon and popup panel/column/option/action.",
+          "interactions": "Options use unit + value; disabled options and actions dispatch no operations."
+        },
+        "treeSelect": {
+          "style": "Provides styles for trigger/value/tag/clear/arrow and menu/tree/header/action/empty.",
+          "interactions": "Tags use selected keys; tree is only the TreeSelect wrapper while inner nodes belong to NativeTree."
+        },
+        "mention": {
+          "style": "Provides styles for input and popup menu/option/loading/empty with pending and activePrefix state.",
+          "interactions": "Options use value identity; built-in insertion runs first and disabled options dispatch no operations."
         }
       }
     },

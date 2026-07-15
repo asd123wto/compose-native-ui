@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -19,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -26,9 +28,11 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.PopupPositionProvider
+import kotlinx.coroutines.CoroutineScope
 import xyz.labmem.compose.nativeui.core.*
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -49,6 +53,186 @@ enum class NativeTimePickerAction {
     Clear,
     Now,
     Confirm,
+}
+
+/** Stable public anatomy exposed by [NativeTimePicker]. */
+enum class NativeTimePickerPart {
+    Trigger,
+    Input,
+    Clear,
+    Icon,
+    Panel,
+    Column,
+    Option,
+    Action,
+}
+
+/** Stable unit identity used by TimePicker columns and options. */
+enum class NativeTimePickerUnit {
+    Hour,
+    Minute,
+    Second,
+    AmPm,
+}
+
+/** Stable identity supplied to TimePicker style and interaction resolvers. */
+@Stable
+data class NativeTimePickerPartScope(
+    val part: NativeTimePickerPart,
+    val unit: NativeTimePickerUnit? = null,
+    val value: Int? = null,
+    val action: NativeTimePickerAction? = null,
+)
+
+/** Common part state plus active and pending option state. */
+@Stable
+data class NativeTimePickerPartState(
+    val scope: NativeTimePickerPartScope,
+    val state: NativePartState,
+    val active: Boolean = false,
+    val pending: Boolean = false,
+) {
+    val part: NativeTimePickerPart get() = scope.part
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one TimePicker part's visual modifier. */
+@Stable
+fun interface NativeTimePickerPartStyle {
+    @Composable
+    fun resolve(state: NativeTimePickerPartState): Modifier
+}
+
+/** Resolves semantic handlers for one keyed TimePicker part. */
+@Stable
+fun interface NativeTimePickerPartInteractions {
+    fun resolve(scope: NativeTimePickerPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for TimePicker's public anatomy. */
+@Immutable
+data class NativeTimePickerStyle(
+    val trigger: NativeTimePickerPartStyle? = null,
+    val input: NativeTimePickerPartStyle? = null,
+    val clear: NativeTimePickerPartStyle? = null,
+    val icon: NativeTimePickerPartStyle? = null,
+    val panel: NativeTimePickerPartStyle? = null,
+    val column: NativeTimePickerPartStyle? = null,
+    val option: NativeTimePickerPartStyle? = null,
+    val action: NativeTimePickerPartStyle? = null,
+)
+
+/** Semantic handlers for fixed and keyed TimePicker parts. */
+@Immutable
+data class NativeTimePickerInteractions(
+    val trigger: NativeInteractions? = null,
+    val input: NativeInteractions? = null,
+    val clear: NativeInteractions? = null,
+    val icon: NativeInteractions? = null,
+    val panel: NativeInteractions? = null,
+    val column: NativeTimePickerPartInteractions? = null,
+    val option: NativeTimePickerPartInteractions? = null,
+    val action: NativeTimePickerPartInteractions? = null,
+)
+
+private val NativeTimePickerTriggerScope = NativeTimePickerPartScope(NativeTimePickerPart.Trigger)
+private val NativeTimePickerInputScope = NativeTimePickerPartScope(NativeTimePickerPart.Input)
+private val NativeTimePickerClearScope = NativeTimePickerPartScope(NativeTimePickerPart.Clear)
+private val NativeTimePickerIconScope = NativeTimePickerPartScope(NativeTimePickerPart.Icon)
+private val NativeTimePickerPanelScope = NativeTimePickerPartScope(NativeTimePickerPart.Panel)
+
+private fun NativeTimePickerStyle.resolve(part: NativeTimePickerPart): NativeTimePickerPartStyle? = when (part) {
+    NativeTimePickerPart.Trigger -> trigger
+    NativeTimePickerPart.Input -> input
+    NativeTimePickerPart.Clear -> clear
+    NativeTimePickerPart.Icon -> icon
+    NativeTimePickerPart.Panel -> panel
+    NativeTimePickerPart.Column -> column
+    NativeTimePickerPart.Option -> option
+    NativeTimePickerPart.Action -> action
+}
+
+private fun NativeTimePickerInteractions.resolve(scope: NativeTimePickerPartScope): NativeInteractions? = when (scope.part) {
+    NativeTimePickerPart.Trigger -> trigger
+    NativeTimePickerPart.Input -> input
+    NativeTimePickerPart.Clear -> clear
+    NativeTimePickerPart.Icon -> icon
+    NativeTimePickerPart.Panel -> panel
+    NativeTimePickerPart.Column -> column?.resolve(scope)
+    NativeTimePickerPart.Option -> option?.resolve(scope)
+    NativeTimePickerPart.Action -> action?.resolve(scope)
+}
+
+private fun nativeTimePickerPartState(
+    scope: NativeTimePickerPartScope,
+    disabled: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    active: Boolean = selected,
+    pending: Boolean = false,
+): NativeTimePickerPartState = NativeTimePickerPartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    active = active,
+    pending = pending,
+)
+
+private data class NativeTimePickerCustomizationContext(
+    val style: NativeTimePickerStyle,
+    val dispatcher: NativePartInteractionDispatcher<NativeTimePickerPartScope>,
+    val enabled: Boolean,
+    val scope: CoroutineScope,
+    val touchSlop: Float,
+    val expanded: Boolean,
+    val partEnabled: MutableMap<NativeTimePickerPartScope, Boolean>,
+)
+
+@Composable
+private fun nativeTimePickerTrackedPartModifier(
+    modifier: Modifier,
+    state: NativeTimePickerPartState,
+    customization: NativeTimePickerCustomizationContext,
+    hovered: Boolean,
+    onHoverChange: (Boolean) -> Unit,
+    properties: Map<String, xyz.labmem.compose.nativeui.inspection.NativeInspectionValue> = emptyMap(),
+): Modifier {
+    SideEffect { customization.partEnabled[state.scope] = state.enabled }
+    DisposableEffect(customization.dispatcher, state.scope) {
+        onDispose { customization.partEnabled.remove(state.scope) }
+    }
+    val stableKey = nativeInspectionCompositeKey(state.scope.unit, state.scope.value, state.scope.action)
+    return nativeTrackedPartModifier(
+        modifier = modifier
+            .then(customization.style.resolve(state.part)?.resolve(state) ?: Modifier)
+            .nativePartInspection(
+                component = "NativeTimePicker",
+                part = nativeInspectionPartName(state.part),
+                stableKey = stableKey,
+                state = state.state,
+                properties = properties,
+            ),
+        dispatcher = customization.dispatcher,
+        part = state.scope,
+        enabled = customization.enabled,
+        hovered = hovered,
+        onHoverChange = onHoverChange,
+    )
 }
 
 /**
@@ -379,6 +563,8 @@ fun NativeTimePicker(
     minutes: NativeTimePickerUnitSpec? = null,
     seconds: NativeTimePickerUnitSpec? = null,
     use12Hours: Boolean = false,
+    style: NativeTimePickerStyle = NativeTimePickerStyle(),
+    interactions: NativeTimePickerInteractions = NativeTimePickerInteractions(),
     controller: NativeTimePickerController? = null,
 ) {
     val locale = NativeThemeDefaults.locale
@@ -456,6 +642,8 @@ fun NativeTimePicker(
         minutes = minutes,
         seconds = seconds,
         use12Hours = use12Hours,
+        style = style,
+        interactions = interactions,
         controller = controller,
     )
 }
@@ -489,6 +677,8 @@ internal fun NativeTimeFieldCore(
     minutes: NativeTimePickerUnitSpec? = null,
     seconds: NativeTimePickerUnitSpec? = null,
     use12Hours: Boolean = false,
+    style: NativeTimePickerStyle = NativeTimePickerStyle(),
+    interactions: NativeTimePickerInteractions = NativeTimePickerInteractions(),
     controller: NativeTimePickerController? = null,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -496,14 +686,56 @@ internal fun NativeTimeFieldCore(
     val formItemState = LocalNativeFormItemState.current
     val popupProvider = remember(placement) { NativeTimePickerPopupPositionProvider(placement, 4, 8) }
     val inputController = rememberNativeInputController()
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     var internalShow by remember { mutableStateOf(false) }
     val expanded = show ?: internalShow
+    val hasTriggerCustomization = style.trigger != null || style.input != null || style.clear != null ||
+        style.icon != null || interactions.trigger != null || interactions.input != null ||
+        interactions.clear != null || interactions.icon != null
+    val hasPanelCustomization = style.panel != null || style.column != null || style.option != null ||
+        style.action != null || interactions.panel != null || interactions.column != null ||
+        interactions.option != null || interactions.action != null
+    val currentInteractions by rememberUpdatedState(interactions)
+    val triggerPartEnabled = remember { mutableMapOf<NativeTimePickerPartScope, Boolean>() }
+    val panelPartEnabled = remember { mutableMapOf<NativeTimePickerPartScope, Boolean>() }
+    val triggerDispatcher = remember { NativePartInteractionDispatcher(NativeTimePickerTriggerScope) }
+    triggerDispatcher.enabled = hasTriggerCustomization && !disabled
+    triggerDispatcher.resolveInteractions = currentInteractions::resolve
+    triggerDispatcher.isPartEnabled = { triggerPartEnabled[it] != false }
+    val panelDispatcher = remember { NativePartInteractionDispatcher(NativeTimePickerPanelScope) }
+    panelDispatcher.enabled = hasPanelCustomization && !disabled && expanded
+    panelDispatcher.resolveInteractions = currentInteractions::resolve
+    panelDispatcher.isPartEnabled = { panelPartEnabled[it] != false }
+    val triggerCustomization = NativeTimePickerCustomizationContext(
+        style = style,
+        dispatcher = triggerDispatcher,
+        enabled = hasTriggerCustomization,
+        scope = customizationScope,
+        touchSlop = touchSlop,
+        expanded = expanded,
+        partEnabled = triggerPartEnabled,
+    )
+    val panelCustomization = NativeTimePickerCustomizationContext(
+        style = style,
+        dispatcher = panelDispatcher,
+        enabled = hasPanelCustomization,
+        scope = customizationScope,
+        touchSlop = touchSlop,
+        expanded = expanded,
+        partEnabled = panelPartEnabled,
+    )
     val showHour = remember(format) { Regex("[HhKk]").containsMatchIn(format) }
     val showMinute = remember(format) { format.contains('m') }
     val showSecond = remember(format) { format.contains('s') }
     var text by remember(value, format, localeTag) { mutableStateOf(nativeFormatTimeValue(value, format, localeTag) ?: "") }
     var anchorBounds by remember { mutableStateOf<IntRect?>(null) }
     var memorizedValue by remember { mutableStateOf(value) }
+    var triggerHovered by remember { mutableStateOf(false) }
+    var inputHovered by remember { mutableStateOf(false) }
+    var inputFocused by remember { mutableStateOf(false) }
+    var clearHovered by remember { mutableStateOf(false) }
+    var iconHovered by remember { mutableStateOf(false) }
     val isDisplayedInvalid = nativeIsInvalidTimeValue(value, hours, minutes, seconds, disabledTime)
 
     fun updateShow(next: Boolean) {
@@ -551,14 +783,75 @@ internal fun NativeTimeFieldCore(
         }
     }
 
+    val triggerState = nativeTimePickerPartState(
+        scope = NativeTimePickerTriggerScope,
+        disabled = disabled,
+        hovered = triggerHovered,
+        pressed = triggerDispatcher.pressedPart != null,
+        focused = inputFocused,
+        selected = value != null,
+        expanded = expanded,
+    )
+    val inputState = nativeTimePickerPartState(
+        scope = NativeTimePickerInputScope,
+        disabled = disabled,
+        hovered = inputHovered,
+        pressed = triggerDispatcher.pressedPart == NativeTimePickerInputScope,
+        focused = inputFocused,
+        selected = value != null,
+        expanded = expanded,
+    )
+    val clearState = nativeTimePickerPartState(
+        scope = NativeTimePickerClearScope,
+        disabled = disabled || !clearable || value == null,
+        hovered = clearHovered,
+        pressed = triggerDispatcher.pressedPart == NativeTimePickerClearScope,
+        expanded = expanded,
+    )
+    val iconState = nativeTimePickerPartState(
+        scope = NativeTimePickerIconScope,
+        disabled = disabled,
+        hovered = iconHovered,
+        pressed = triggerDispatcher.pressedPart == NativeTimePickerIconScope,
+        expanded = expanded,
+    )
+    NativeComponentInspection(
+        component = "NativeTimePicker",
+        modifier = modifier.then(style.trigger?.resolve(triggerState) ?: Modifier),
+        part = "trigger",
+        state = triggerState.state,
+        properties = nativeInspectionProperties(
+            "expanded" to nativeInspectionBoolean(expanded),
+            "selected" to nativeInspectionBoolean(value != null),
+            "placement" to nativeInspectionChoice(placement),
+            "use12Hours" to nativeInspectionBoolean(use12Hours),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
             .nativeOnPointerEvent(PointerEventType.Press) {
                 if (!disabled && !expanded) {
                     memorizedValue = value
                     updateShow(true)
                 }
             }
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                triggerHovered = true
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                triggerHovered = false
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasTriggerCustomization) {
+                    Modifier
+                        .onGloballyPositioned(triggerDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(triggerDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            )
             .onGloballyPositioned { coordinates ->
                 val position = runCatching {
                     coordinates.positionInWindow()
@@ -583,7 +876,14 @@ internal fun NativeTimeFieldCore(
                         nativeParseTimeValue(next, format, localeTag)?.let(onValueChange)
                     }
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = nativeTimePickerTrackedPartModifier(
+                    modifier = Modifier.fillMaxWidth(),
+                    state = inputState,
+                    customization = triggerCustomization,
+                    hovered = inputHovered,
+                    onHoverChange = { inputHovered = it },
+                    properties = nativeInspectionProperties("value" to NativeInspectionRedacted),
+                ),
                 placeholder = placeholder,
                 size = size,
                 status = status,
@@ -594,10 +894,12 @@ internal fun NativeTimeFieldCore(
                 controller = inputController,
                 textDecoration = if (isDisplayedInvalid) TextDecoration.LineThrough else null,
                 onFocus = {
+                    inputFocused = true
                     onFocus?.invoke()
                     formItemState?.requestValidation?.invoke(NativeFormTrigger.Focus)
                 },
                 onBlur = {
+                    inputFocused = false
                     if (!expanded) {
                         val parsed = nativeParseTimeValue(text, format, localeTag)
                         if (text.isBlank()) {
@@ -611,17 +913,55 @@ internal fun NativeTimeFieldCore(
                     formItemState?.requestValidation?.invoke(NativeFormTrigger.Blur)
                 },
                 onClear = {
-                    onValueChange(null)
-                    onClear?.invoke()
+                    val builtIn = {
+                        onValueChange(null)
+                        onClear?.invoke()
+                        Unit
+                    }
+                    if (hasTriggerCustomization) {
+                        triggerDispatcher.performClick(NativeTimePickerClearScope, builtIn)
+                    } else {
+                        builtIn()
+                    }
                 },
                 slots = NativeFieldSlots(
                     suffix = if (showIcon && !clearable) {
-                        { NativeTimePickerInputIcon(disabled = disabled, icon = icon) }
+                        {
+                            NativeTimePickerInputIcon(
+                                disabled = disabled,
+                                icon = icon,
+                                state = iconState,
+                                customization = triggerCustomization,
+                                hovered = iconHovered,
+                                onHoverChange = { iconHovered = it },
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    clearIcon = if (clearable) {
+                        {
+                            NativeTimePickerClearIcon(
+                                state = clearState,
+                                customization = triggerCustomization,
+                                hovered = clearHovered,
+                                onHoverChange = { clearHovered = it },
+                            )
+                        }
                     } else {
                         null
                     },
                     clearIconPlaceholder = if (showIcon && clearable) {
-                        { NativeTimePickerInputIcon(disabled = disabled, icon = icon) }
+                        {
+                            NativeTimePickerInputIcon(
+                                disabled = disabled,
+                                icon = icon,
+                                state = iconState,
+                                customization = triggerCustomization,
+                                hovered = iconHovered,
+                                onHoverChange = { iconHovered = it },
+                            )
+                        }
                     } else {
                         null
                     },
@@ -675,11 +1015,13 @@ internal fun NativeTimeFieldCore(
                             showHour = showHour,
                             showMinute = showMinute,
                             showSecond = showSecond,
+                            customization = panelCustomization,
                         )
                     }
                 }
             }
         }
+    }
     }
 }
 
@@ -698,6 +1040,7 @@ private fun NativeTimePanel(
     showHour: Boolean,
     showMinute: Boolean,
     showSecond: Boolean,
+    customization: NativeTimePickerCustomizationContext,
 ) {
     val palette = NativeThemeDefaults.palette
     val panelColor = NativeThemeDefaults.semantic.select.menuBackground
@@ -751,12 +1094,58 @@ private fun NativeTimePanel(
     }
     val columnCount = listOf(showHour, showMinute, showSecond).count { it } + if (use12Hours) 1 else 0
     val panelWidth = nativeTimePickerPanelWidth(columnCount)
+    var panelHovered by remember { mutableStateOf(false) }
+    val panelState = nativeTimePickerPartState(
+        scope = NativeTimePickerPanelScope,
+        disabled = false,
+        hovered = panelHovered,
+        pressed = customization.dispatcher.pressedPart != null,
+        selected = value != null,
+        expanded = customization.expanded,
+    )
 
-    Column(
+    NativeComponentInspection(
+        component = "NativeTimePicker",
         modifier = Modifier
+            .width(panelWidth)
+            .then(customization.style.panel?.resolve(panelState) ?: Modifier),
+        part = "panel",
+        state = panelState.state,
+        properties = nativeInspectionProperties(
+            "expanded" to nativeInspectionBoolean(customization.expanded),
+            "selected" to nativeInspectionBoolean(value != null),
+            "columns" to nativeInspectionNumber(columnCount),
+            "use12Hours" to nativeInspectionBoolean(use12Hours),
+        ),
+    ) { inspectedModifier ->
+    Column(
+        modifier = inspectedModifier
             .clip(panelShape)
             .background(panelColor, panelShape)
-            .width(panelWidth),
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                panelHovered = true
+                if (customization.enabled) {
+                    customization.dispatcher.resolveInteractions(NativeTimePickerPanelScope)?.onHoverChange?.invoke(true)
+                }
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                panelHovered = false
+                if (customization.enabled) {
+                    customization.dispatcher.resolveInteractions(NativeTimePickerPanelScope)?.onHoverChange?.invoke(false)
+                }
+            }
+            .then(
+                if (customization.enabled) {
+                    Modifier
+                        .onGloballyPositioned(customization.dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(customization.dispatcher, customization.scope, customization.touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            customization.dispatcher.performPointerClick(NativeTimePickerPanelScope) {}
+                        }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         var columnIndex = 0
         Row(
@@ -772,6 +1161,8 @@ private fun NativeTimePanel(
                     width = nativeTimePickerColumnWidth(currentIndex, columnCount),
                     firstColumn = currentIndex == 0,
                     invalidActive = isHourInvalid,
+                    unit = NativeTimePickerUnit.Hour,
+                    customization = customization,
                     onSelect = { hour ->
                         val current = value ?: nativeCurrentTimeValue()
                         onValueChange(current.copy(hour = hour))
@@ -786,6 +1177,8 @@ private fun NativeTimePanel(
                     width = nativeTimePickerColumnWidth(currentIndex, columnCount),
                     firstColumn = currentIndex == 0,
                     invalidActive = isMinuteInvalid,
+                    unit = NativeTimePickerUnit.Minute,
+                    customization = customization,
                     onSelect = { minute ->
                         val current = value ?: nativeCurrentTimeValue()
                         onValueChange(current.copy(minute = minute))
@@ -800,6 +1193,8 @@ private fun NativeTimePanel(
                     width = nativeTimePickerColumnWidth(currentIndex, columnCount),
                     firstColumn = currentIndex == 0,
                     invalidActive = isSecondInvalid,
+                    unit = NativeTimePickerUnit.Second,
+                    customization = customization,
                     onSelect = { second ->
                         val current = value ?: nativeCurrentTimeValue()
                         onValueChange(current.copy(second = second))
@@ -813,6 +1208,7 @@ private fun NativeTimePanel(
                     selected = if (value == null) null else amPm,
                     width = nativeTimePickerColumnWidth(currentIndex, columnCount),
                     firstColumn = currentIndex == 0,
+                    customization = customization,
                     onSelect = { next ->
                         val current = value ?: nativeCurrentTimeValue()
                         val currentHour = current.hour
@@ -835,13 +1231,18 @@ private fun NativeTimePanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (NativeTimePickerAction.Clear in actions) {
-                    NativeButton(text = locale.timePickerClearText, size = NativeSize.Tiny, waveOverflowPadding = 0.dp, onClick = { onClear?.invoke() })
+                    NativeTimePickerActionButton(
+                        action = NativeTimePickerAction.Clear,
+                        text = locale.timePickerClearText,
+                        customization = customization,
+                        onClick = { onClear?.invoke() },
+                    )
                 }
                 if (NativeTimePickerAction.Now in actions) {
-                    NativeButton(
+                    NativeTimePickerActionButton(
+                        action = NativeTimePickerAction.Now,
                         text = locale.timePickerNowText,
-                        size = NativeSize.Tiny,
-                        waveOverflowPadding = 0.dp,
+                        customization = customization,
                         onClick = {
                             val now = nativeCurrentTimeValue()
                             onValueChange(
@@ -855,18 +1256,64 @@ private fun NativeTimePanel(
                     )
                 }
                 if (NativeTimePickerAction.Confirm in actions) {
-                    NativeButton(
+                    NativeTimePickerActionButton(
+                        action = NativeTimePickerAction.Confirm,
                         text = locale.timePickerConfirmText,
-                        size = NativeSize.Tiny,
-                        type = NativeButtonType.Primary,
+                        primary = true,
                         disabled = isValueInvalid,
-                        waveOverflowPadding = 0.dp,
+                        customization = customization,
                         onClick = { onConfirm?.invoke() },
                     )
                 }
             }
         }
     }
+    }
+}
+
+@Composable
+private fun NativeTimePickerActionButton(
+    action: NativeTimePickerAction,
+    text: String,
+    customization: NativeTimePickerCustomizationContext,
+    primary: Boolean = false,
+    disabled: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val actionScope = remember(action) {
+        NativeTimePickerPartScope(NativeTimePickerPart.Action, action = action)
+    }
+    var hovered by remember(action) { mutableStateOf(false) }
+    val state = nativeTimePickerPartState(
+        scope = actionScope,
+        disabled = disabled,
+        hovered = hovered,
+        pressed = customization.dispatcher.pressedPart == actionScope,
+        selected = primary,
+        expanded = customization.expanded,
+    )
+    NativeButton(
+        text = text,
+        size = NativeSize.Tiny,
+        type = if (primary) NativeButtonType.Primary else NativeButtonType.Default,
+        disabled = disabled,
+        waveOverflowPadding = 0.dp,
+        modifier = nativeTimePickerTrackedPartModifier(
+            modifier = Modifier,
+            state = state,
+            customization = customization,
+            hovered = hovered,
+            onHoverChange = { hovered = it },
+            properties = nativeInspectionProperties("action" to nativeInspectionChoice(action)),
+        ),
+        onClick = {
+            if (customization.enabled) {
+                customization.dispatcher.performClick(actionScope, onClick)
+            } else {
+                onClick()
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -877,6 +1324,8 @@ private fun NativeTimePickerColumn(
     width: Dp,
     firstColumn: Boolean,
     invalidActive: Boolean = false,
+    unit: NativeTimePickerUnit,
+    customization: NativeTimePickerCustomizationContext,
     onSelect: (Int) -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -890,6 +1339,16 @@ private fun NativeTimePickerColumn(
         items.indexOfFirst { it.value == selected }.coerceAtLeast(0)
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    val columnScope = remember(unit) { NativeTimePickerPartScope(NativeTimePickerPart.Column, unit = unit) }
+    var columnHovered by remember(unit) { mutableStateOf(false) }
+    val columnState = nativeTimePickerPartState(
+        scope = columnScope,
+        disabled = false,
+        hovered = columnHovered,
+        pressed = customization.dispatcher.pressedPart == columnScope,
+        selected = selected != null,
+        expanded = customization.expanded,
+    )
     LaunchedEffect(selected, items) {
         val index = items.indexOfFirst { it.value == selected }.coerceAtLeast(0)
         if (items.isNotEmpty()) {
@@ -899,6 +1358,17 @@ private fun NativeTimePickerColumn(
     NativePickerColumnFrame(
         width = width,
         height = NativeTimePickerPanelHeight,
+        modifier = nativeTimePickerTrackedPartModifier(
+            modifier = Modifier,
+            state = columnState,
+            customization = customization,
+            hovered = columnHovered,
+            onHoverChange = { columnHovered = it },
+            properties = nativeInspectionProperties(
+                "unit" to nativeInspectionChoice(unit),
+                "selected" to selected?.let { nativeInspectionNumber(it) },
+            ),
+        ),
         listState = listState,
         scrollToKey = selected,
         scrollbarItemSize = NativeTimePickerItemHeight,
@@ -906,6 +1376,22 @@ private fun NativeTimePickerColumn(
         items(items, key = { item -> item.value }) { item ->
             val active = item.value == selected
             var itemHovered by remember { mutableStateOf(false) }
+            val optionScope = remember(unit, item.value) {
+                NativeTimePickerPartScope(
+                    part = NativeTimePickerPart.Option,
+                    unit = unit,
+                    value = item.value,
+                )
+            }
+            val optionState = nativeTimePickerPartState(
+                scope = optionScope,
+                disabled = item.disabled,
+                hovered = itemHovered,
+                pressed = customization.dispatcher.pressedPart == optionScope,
+                selected = active,
+                expanded = customization.expanded,
+                active = active,
+            )
             val itemBackground by animateColorAsState(
                 targetValue = if (!item.disabled && (active || itemHovered)) {
                     itemHoverBackground
@@ -925,30 +1411,40 @@ private fun NativeTimePickerColumn(
                 label = "nativeTimePickerItemTextColor",
             )
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(NativeTimePickerItemHeight)
-                    .then(
-                        if (supportsMouseHover) {
-                            Modifier
-                                .nativeOnPointerEvent(PointerEventType.Enter) { itemHovered = true }
-                                .nativeOnPointerEvent(PointerEventType.Exit) { itemHovered = false }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .clickable(
-                        enabled = !item.disabled,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { onSelect(item.value) }
-                    .then(
-                        if (supportsMouseHover) {
-                            Modifier.pointerHoverIcon(nativeClickablePointerIcon(!item.disabled))
-                        } else {
-                            Modifier
-                        },
+                modifier = nativeTimePickerTrackedPartModifier(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(NativeTimePickerItemHeight)
+                        .clickable(
+                            enabled = !item.disabled,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            val builtIn = { onSelect(item.value) }
+                            if (customization.enabled) {
+                                customization.dispatcher.performClick(optionScope, builtIn)
+                            } else {
+                                builtIn()
+                            }
+                        }
+                        .then(
+                            if (supportsMouseHover) {
+                                Modifier.pointerHoverIcon(nativeClickablePointerIcon(!item.disabled))
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    state = optionState,
+                    customization = customization,
+                    hovered = itemHovered,
+                    onHoverChange = { itemHovered = it },
+                    properties = nativeInspectionProperties(
+                        "unit" to nativeInspectionChoice(unit),
+                        "value" to nativeInspectionNumber(item.value),
+                        "active" to nativeInspectionBoolean(active),
+                        "pending" to nativeInspectionBoolean(false),
                     ),
+                ),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -984,6 +1480,7 @@ private fun NativeTimeAmPmColumn(
     selected: String?,
     width: Dp,
     firstColumn: Boolean,
+    customization: NativeTimePickerCustomizationContext,
     onSelect: (String) -> Unit,
 ) {
     val amDisabled = remember(disabledTime) { (0..11).all { disabledTime?.isHourDisabled?.invoke(it) == true } }
@@ -1000,6 +1497,8 @@ private fun NativeTimeAmPmColumn(
         },
         width = width,
         firstColumn = firstColumn,
+        unit = NativeTimePickerUnit.AmPm,
+        customization = customization,
         onSelect = { onSelect(if (it == 0) "am" else "pm") },
     )
 }
@@ -1008,12 +1507,49 @@ private fun NativeTimeAmPmColumn(
 private fun NativeTimePickerInputIcon(
     disabled: Boolean,
     icon: (@Composable () -> Unit)?,
+    state: NativeTimePickerPartState,
+    customization: NativeTimePickerCustomizationContext,
+    hovered: Boolean,
+    onHoverChange: (Boolean) -> Unit,
 ) {
-    if (icon != null) {
-        icon()
-    } else {
-        NativeTimePickerClockGlyph(color = if (disabled) NativeThemeDefaults.palette.textDisabled else NativeThemeDefaults.palette.textMuted)
+    Box(
+        modifier = nativeTimePickerTrackedPartModifier(
+            modifier = Modifier.size(16.dp),
+            state = state,
+            customization = customization,
+            hovered = hovered,
+            onHoverChange = onHoverChange,
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) {
+            icon()
+        } else {
+            NativeTimePickerClockGlyph(color = if (disabled) NativeThemeDefaults.palette.textDisabled else NativeThemeDefaults.palette.textMuted)
+        }
     }
+}
+
+@Composable
+private fun NativeTimePickerClearIcon(
+    state: NativeTimePickerPartState,
+    customization: NativeTimePickerCustomizationContext,
+    hovered: Boolean,
+    onHoverChange: (Boolean) -> Unit,
+) {
+    val painter = rememberNativeResourcePainter("drawable/input_clear.svg") ?: return
+    Image(
+        painter = painter,
+        contentDescription = null,
+        colorFilter = ColorFilter.tint(NativeThemeDefaults.palette.textMuted),
+        modifier = nativeTimePickerTrackedPartModifier(
+            modifier = Modifier.size(16.dp),
+            state = state,
+            customization = customization,
+            hovered = hovered,
+            onHoverChange = onHoverChange,
+        ),
+    )
 }
 
 @Composable

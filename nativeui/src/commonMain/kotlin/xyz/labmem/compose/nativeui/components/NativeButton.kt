@@ -844,6 +844,7 @@ fun NativeButton(
     )
     val labelPartState = rootPartState.copy(hovered = labelHovered)
     val iconPartState = rootPartState.copy(hovered = iconHovered)
+    val inspectionEnabled = nativeInspectionEnabled()
     val rootStyleModifier = style.root?.resolve(rootPartState) ?: Modifier
     val labelStyleModifier = style.label?.resolve(labelPartState) ?: Modifier
     val iconStyleModifier = style.icon?.resolve(iconPartState) ?: Modifier
@@ -884,6 +885,29 @@ fun NativeButton(
         part: NativeButtonPartTarget,
         onHoverChange: (Boolean) -> Unit,
     ): Modifier {
+        val inspected = nativePartInspection(
+            component = "NativeButton",
+            part = when (part) {
+                NativeButtonPartTarget.Root -> "root"
+                NativeButtonPartTarget.Label -> "label"
+                NativeButtonPartTarget.LeadingIcon,
+                NativeButtonPartTarget.TrailingIcon,
+                NativeButtonPartTarget.CircleIcon -> "icon"
+            },
+            stableKey = when (part) {
+                NativeButtonPartTarget.LeadingIcon -> "leading"
+                NativeButtonPartTarget.TrailingIcon -> "trailing"
+                NativeButtonPartTarget.CircleIcon -> "circle"
+                else -> null
+            },
+            state = when (part) {
+                NativeButtonPartTarget.Root -> rootPartState
+                NativeButtonPartTarget.Label -> labelPartState
+                NativeButtonPartTarget.LeadingIcon,
+                NativeButtonPartTarget.TrailingIcon,
+                NativeButtonPartTarget.CircleIcon -> iconPartState
+            },
+        )
         val enabled = when (part) {
             NativeButtonPartTarget.Root -> style.root != null || interactions.root != null
             NativeButtonPartTarget.Label -> style.label != null || interactions.label != null
@@ -891,7 +915,7 @@ fun NativeButton(
             NativeButtonPartTarget.TrailingIcon,
             NativeButtonPartTarget.CircleIcon -> style.icon != null || interactions.icon != null
         }
-        if (!enabled) return this
+        if (!enabled) return inspected
         return Modifier
             .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
             .nativeOnPointerEvent(PointerEventType.Enter) {
@@ -904,7 +928,7 @@ fun NativeButton(
                 onHoverChange(false)
                 partInteractions(part)?.onHoverChange?.invoke(false)
             }
-            .then(this)
+            .then(inspected)
     }
 
     var rootHoverInitialized by remember { mutableStateOf(false) }
@@ -992,8 +1016,21 @@ fun NativeButton(
     } else {
         Modifier
     }
+    NativeComponentInspection(
+        component = "NativeButton",
+        modifier = modifier,
+        state = rootPartState,
+        properties = nativeInspectionProperties(
+            "type" to nativeInspectionChoice(type ?: NativeButtonType.Default),
+            "tone" to nativeInspectionChoice(resolvedTone),
+            "level" to nativeInspectionChoice(resolvedLevel),
+            "size" to nativeInspectionChoice(resolvedSize),
+            "loading" to nativeInspectionBoolean(loading),
+            "circle" to nativeInspectionBoolean(effectiveCircle),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
             .zIndex(resolvedZIndex)
             .then(if (block && !effectiveCircle) Modifier.fillMaxWidth() else Modifier)
             .then(if (effectiveCircle) Modifier.size(minHeight) else Modifier),
@@ -1207,7 +1244,7 @@ fun NativeButton(
                         LocalContentColor provides foreground,
                     ) {
                         when {
-                            loading -> if (hasIconCustomization) {
+                            loading -> if (hasIconCustomization || inspectionEnabled) {
                                 Box(
                                     modifier = iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.CircleIcon) {
                                         iconHovered = it
@@ -1227,7 +1264,7 @@ fun NativeButton(
                                 verticalAlignment = Alignment.CenterVertically,
                                 content = content,
                             )
-                            icon != null -> if (hasIconCustomization) {
+                            icon != null -> if (hasIconCustomization || inspectionEnabled) {
                                 Box(
                                     modifier = iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.CircleIcon) {
                                         iconHovered = it
@@ -1239,7 +1276,7 @@ fun NativeButton(
                             } else {
                                 icon()
                             }
-                            leading != null -> if (hasIconCustomization) {
+                            leading != null -> if (hasIconCustomization || inspectionEnabled) {
                                 Box(
                                     modifier = iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.CircleIcon) {
                                         iconHovered = it
@@ -1263,7 +1300,7 @@ fun NativeButton(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            trailing != null -> if (hasIconCustomization) {
+                            trailing != null -> if (hasIconCustomization || inspectionEnabled) {
                                 Box(
                                     modifier = iconStyleModifier.buttonPartTarget(NativeButtonPartTarget.CircleIcon) {
                                         iconHovered = it
@@ -1398,6 +1435,7 @@ fun NativeButton(
             }
             }
         }
+    }
     }
 }
 

@@ -1,46 +1,15 @@
 package xyz.labmem.compose.nativeui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -53,17 +22,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventType
-import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -72,14 +37,16 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.coroutines.delay
 import xyz.labmem.compose.nativeui.core.LocalNativePlatformInfo
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.NativeStatus
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.max
+import kotlin.ranges.coerceAtLeast
+import kotlin.ranges.coerceAtMost
 import kotlin.time.TimeSource
 
 typealias NativeTreeSelectOption = NativeTreeOption
@@ -104,6 +71,203 @@ enum class NativeTreeSelectUpdateAction {
 data class NativeTreeSelectUpdateMeta(
     val option: NativeTreeSelectOption?,
     val action: NativeTreeSelectUpdateAction,
+)
+
+/** Stable public anatomy exposed by [NativeTreeSelect]. */
+enum class NativeTreeSelectPart {
+    Trigger,
+    Value,
+    Tag,
+    Clear,
+    Arrow,
+    Menu,
+    Tree,
+    Header,
+    Action,
+    Empty,
+}
+
+/** Identifies the keyed TreeSelect node associated with a public part. */
+enum class NativeTreeSelectNodeType {
+    Trigger,
+    Value,
+    Tag,
+    Clear,
+    Arrow,
+    Menu,
+    Tree,
+    Header,
+    Action,
+    Empty,
+}
+
+/** Stable identity supplied to TreeSelect style and interaction resolvers. */
+@Stable
+data class NativeTreeSelectPartScope(
+    val part: NativeTreeSelectPart,
+    val nodeKey: Any?,
+    val nodeType: NativeTreeSelectNodeType,
+)
+
+/** Common part state plus TreeSelect's pending context. */
+@Stable
+data class NativeTreeSelectPartState(
+    val scope: NativeTreeSelectPartScope,
+    val state: NativePartState,
+    val pending: Boolean = false,
+) {
+    val part: NativeTreeSelectPart get() = scope.part
+    val nodeKey: Any? get() = scope.nodeKey
+    val nodeType: NativeTreeSelectNodeType get() = scope.nodeType
+    val enabled: Boolean get() = state.enabled
+    val disabled: Boolean get() = state.disabled
+    val loading: Boolean get() = state.loading
+    val hovered: Boolean get() = state.hovered
+    val pressed: Boolean get() = state.pressed
+    val focused: Boolean get() = state.focused
+    val selected: Boolean get() = state.selected
+    val expanded: Boolean get() = state.expanded
+}
+
+/** Resolves one TreeSelect part's visual modifier. */
+@Stable
+fun interface NativeTreeSelectPartStyle {
+    @Composable
+    fun resolve(state: NativeTreeSelectPartState): Modifier
+}
+
+/** Resolves semantic handlers for one keyed TreeSelect part. */
+@Stable
+fun interface NativeTreeSelectPartInteractions {
+    fun resolve(scope: NativeTreeSelectPartScope): NativeInteractions?
+}
+
+/** Per-instance visual overrides for TreeSelect's public anatomy. */
+@Immutable
+data class NativeTreeSelectStyle(
+    val trigger: NativeTreeSelectPartStyle? = null,
+    val value: NativeTreeSelectPartStyle? = null,
+    val tag: NativeTreeSelectPartStyle? = null,
+    val clear: NativeTreeSelectPartStyle? = null,
+    val arrow: NativeTreeSelectPartStyle? = null,
+    val menu: NativeTreeSelectPartStyle? = null,
+    val tree: NativeTreeSelectPartStyle? = null,
+    val header: NativeTreeSelectPartStyle? = null,
+    val action: NativeTreeSelectPartStyle? = null,
+    val empty: NativeTreeSelectPartStyle? = null,
+)
+
+/** Semantic handlers for fixed and keyed TreeSelect parts. */
+@Immutable
+data class NativeTreeSelectInteractions(
+    val trigger: NativeInteractions? = null,
+    val value: NativeInteractions? = null,
+    val tag: NativeTreeSelectPartInteractions? = null,
+    val clear: NativeInteractions? = null,
+    val arrow: NativeInteractions? = null,
+    val menu: NativeInteractions? = null,
+    val tree: NativeInteractions? = null,
+    val header: NativeInteractions? = null,
+    val action: NativeInteractions? = null,
+    val empty: NativeInteractions? = null,
+)
+
+internal val NativeTreeSelectTriggerScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Trigger,
+    null,
+    NativeTreeSelectNodeType.Trigger,
+)
+internal val NativeTreeSelectValueScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Value,
+    null,
+    NativeTreeSelectNodeType.Value,
+)
+internal val NativeTreeSelectClearScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Clear,
+    null,
+    NativeTreeSelectNodeType.Clear,
+)
+internal val NativeTreeSelectArrowScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Arrow,
+    null,
+    NativeTreeSelectNodeType.Arrow,
+)
+internal val NativeTreeSelectMenuScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Menu,
+    null,
+    NativeTreeSelectNodeType.Menu,
+)
+internal val NativeTreeSelectTreeScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Tree,
+    null,
+    NativeTreeSelectNodeType.Tree,
+)
+internal val NativeTreeSelectHeaderScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Header,
+    null,
+    NativeTreeSelectNodeType.Header,
+)
+internal val NativeTreeSelectActionScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Action,
+    null,
+    NativeTreeSelectNodeType.Action,
+)
+internal val NativeTreeSelectEmptyScope = NativeTreeSelectPartScope(
+    NativeTreeSelectPart.Empty,
+    null,
+    NativeTreeSelectNodeType.Empty,
+)
+
+internal fun NativeTreeSelectStyle.resolve(part: NativeTreeSelectPart): NativeTreeSelectPartStyle? = when (part) {
+    NativeTreeSelectPart.Trigger -> trigger
+    NativeTreeSelectPart.Value -> value
+    NativeTreeSelectPart.Tag -> tag
+    NativeTreeSelectPart.Clear -> clear
+    NativeTreeSelectPart.Arrow -> arrow
+    NativeTreeSelectPart.Menu -> menu
+    NativeTreeSelectPart.Tree -> tree
+    NativeTreeSelectPart.Header -> header
+    NativeTreeSelectPart.Action -> action
+    NativeTreeSelectPart.Empty -> empty
+}
+
+internal fun NativeTreeSelectInteractions.resolve(scope: NativeTreeSelectPartScope): NativeInteractions? =
+    when (scope.part) {
+        NativeTreeSelectPart.Trigger -> trigger
+        NativeTreeSelectPart.Value -> value
+        NativeTreeSelectPart.Tag -> tag?.resolve(scope)
+        NativeTreeSelectPart.Clear -> clear
+        NativeTreeSelectPart.Arrow -> arrow
+        NativeTreeSelectPart.Menu -> menu
+        NativeTreeSelectPart.Tree -> tree
+        NativeTreeSelectPart.Header -> header
+        NativeTreeSelectPart.Action -> action
+        NativeTreeSelectPart.Empty -> empty
+    }
+
+internal fun nativeTreeSelectPartState(
+    scope: NativeTreeSelectPartScope,
+    disabled: Boolean,
+    loading: Boolean,
+    hovered: Boolean = false,
+    pressed: Boolean = false,
+    focused: Boolean = false,
+    selected: Boolean = false,
+    expanded: Boolean = false,
+    pending: Boolean = false,
+): NativeTreeSelectPartState = NativeTreeSelectPartState(
+    scope = scope,
+    state = NativePartState(
+        enabled = !disabled,
+        disabled = disabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = pressed,
+        focused = focused,
+        selected = selected,
+        expanded = expanded,
+    ),
+    pending = pending,
 )
 
 /**
@@ -630,6 +794,8 @@ fun NativeTreeSelect(
     action: (@Composable () -> Unit)? = null,
     empty: (@Composable () -> Unit)? = null,
     arrow: (@Composable (Boolean) -> Unit)? = null,
+    style: NativeTreeSelectStyle = NativeTreeSelectStyle(),
+    interactions: NativeTreeSelectInteractions = NativeTreeSelectInteractions(),
     controller: NativeTreeSelectController? = null,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -711,6 +877,35 @@ fun NativeTreeSelect(
     }
     val allPaths = remember(options) { nativeTreeSelectCollectAllPaths(options) }
     val optionByKey = remember(allPaths) { allPaths.associate { it.key to it.last } }
+    val hasTriggerCustomization = style.trigger != null || style.value != null || style.tag != null ||
+        style.clear != null || style.arrow != null || interactions.trigger != null ||
+        interactions.value != null || interactions.tag != null || interactions.clear != null ||
+        interactions.arrow != null
+    val hasMenuCustomization = style.menu != null || style.tree != null || style.header != null ||
+        style.action != null || style.empty != null || interactions.menu != null ||
+        interactions.tree != null || interactions.header != null || interactions.action != null ||
+        interactions.empty != null
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val currentInteractions by rememberUpdatedState(interactions)
+    val triggerDispatcher = remember { NativePartInteractionDispatcher(NativeTreeSelectTriggerScope) }
+    triggerDispatcher.enabled = hasTriggerCustomization && !resolvedDisabled
+    triggerDispatcher.resolveInteractions = currentInteractions::resolve
+    triggerDispatcher.isPartEnabled = { partScope ->
+        partScope.nodeType != NativeTreeSelectNodeType.Tag ||
+            optionByKey[partScope.nodeKey]?.disabled != true
+    }
+    val menuDispatcher = remember { NativePartInteractionDispatcher(NativeTreeSelectMenuScope) }
+    menuDispatcher.enabled = hasMenuCustomization && menuAnimatingIn && !resolvedDisabled
+    menuDispatcher.resolveInteractions = currentInteractions::resolve
+    var valueHovered by remember { mutableStateOf(false) }
+    var clearHovered by remember { mutableStateOf(false) }
+    var arrowHovered by remember { mutableStateOf(false) }
+    var menuHovered by remember { mutableStateOf(false) }
+    var treeHovered by remember { mutableStateOf(false) }
+    var headerHovered by remember { mutableStateOf(false) }
+    var actionHovered by remember { mutableStateOf(false) }
+    var emptyHovered by remember { mutableStateOf(false) }
     val allExpandableKeys = remember(options) { nativeTreeSelectCollectExpandableKeys(options) }
     var innerExpandedKeys by remember {
         mutableStateOf(if (defaultExpandAll) allExpandableKeys else defaultExpandedKeys.distinct())
@@ -759,6 +954,7 @@ fun NativeTreeSelect(
             onBlur?.invoke()
             requestFormValidation(NativeFormTrigger.Blur)
         }
+        if (hasTriggerCustomization) currentInteractions.trigger?.onFocusChange?.invoke(next)
     }
 
     fun setExpanded(next: Boolean, returnFocus: Boolean = false) {
@@ -1018,19 +1214,138 @@ fun NativeTreeSelect(
     val menuPositionProvider = remember(placement) {
         NativeTreeSelectPopupPositionProvider(placement = placement, gapPx = 4, marginPx = 8)
     }
+    val triggerState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectTriggerScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = hovered,
+        pressed = triggerDispatcher.pressedPart != null,
+        focused = triggerFocused,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
+    val valueState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectValueScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = valueHovered,
+        pressed = triggerDispatcher.pressedPart == NativeTreeSelectValueScope,
+        focused = triggerFocused,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
+    val clearState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectClearScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = clearHovered,
+        pressed = triggerDispatcher.pressedPart == NativeTreeSelectClearScope,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
+    val arrowState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectArrowScope,
+        disabled = resolvedDisabled,
+        loading = loading,
+        hovered = arrowHovered,
+        pressed = triggerDispatcher.pressedPart == NativeTreeSelectArrowScope,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
+    val menuDisabled = resolvedDisabled || !menuAnimatingIn
+    val menuState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectMenuScope,
+        disabled = menuDisabled,
+        loading = loading,
+        hovered = menuHovered,
+        pressed = menuDispatcher.pressedPart != null,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
+    val treeState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectTreeScope,
+        disabled = menuDisabled,
+        loading = loading,
+        hovered = treeHovered,
+        pressed = menuDispatcher.pressedPart == NativeTreeSelectTreeScope,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
+    val headerState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectHeaderScope,
+        disabled = menuDisabled,
+        loading = loading,
+        hovered = headerHovered,
+        pressed = menuDispatcher.pressedPart == NativeTreeSelectHeaderScope,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
+    val actionState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectActionScope,
+        disabled = menuDisabled,
+        loading = loading,
+        hovered = actionHovered,
+        pressed = menuDispatcher.pressedPart == NativeTreeSelectActionScope,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
+    val emptyState = nativeTreeSelectPartState(
+        scope = NativeTreeSelectEmptyScope,
+        disabled = menuDisabled,
+        loading = loading,
+        hovered = emptyHovered,
+        pressed = menuDispatcher.pressedPart == NativeTreeSelectEmptyScope,
+        selected = hasSelection,
+        expanded = expanded,
+        pending = loading,
+    )
 
-    Box(modifier = modifier) {
+    NativeComponentInspection(
+        component = "NativeTreeSelect",
+        modifier = modifier.then(style.trigger?.resolve(triggerState) ?: Modifier),
+        part = "trigger",
+        state = triggerState.state,
+        properties = nativeInspectionProperties(
+            "multiple" to nativeInspectionBoolean(multiple),
+            "expanded" to nativeInspectionBoolean(expanded),
+            "filterable" to nativeInspectionBoolean(filterable),
+            "checkable" to nativeInspectionBoolean(checkable),
+            "placement" to nativeInspectionChoice(placement),
+            "selectedCount" to nativeInspectionNumber(displayPaths.size),
+        ),
+    ) { inspectedModifier ->
+    Box(
+        modifier = inspectedModifier
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                hovered = true
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                hovered = false
+                if (hasTriggerCustomization) currentInteractions.trigger?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasTriggerCustomization) {
+                    Modifier
+                        .onGloballyPositioned(triggerDispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(triggerDispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .onSizeChanged { widthPx = it.width }
-                .then(
-                    if (supportsMouseHover) {
-                        Modifier
-                            .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
-                            .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
-                    } else Modifier,
-                )
                 .nativeOnPointerEvent(PointerEventType.Press) {
                     if (!resolvedDisabled && expanded && !filterable) {
                         suppressNextToggle = true
@@ -1088,16 +1403,24 @@ fun NativeTreeSelect(
                     indication = null,
                     interactionSource = triggerInteraction,
                 ) {
-                    if (suppressNextToggle) {
-                        suppressNextToggle = false
-                        return@clickable
+                    val builtIn = {
+                        if (suppressNextToggle) {
+                            suppressNextToggle = false
+                        } else {
+                            val now = dismissGuardClockStart.elapsedNow().inWholeMilliseconds
+                            if (!expanded && now - lastDismissMillis < NativeTreeSelectDismissGuardMillis) {
+                                Unit
+                            } else if (expanded && !filterable) {
+                                setExpanded(false, returnFocus = true)
+                            } else {
+                                setExpanded(true)
+                            }
+                        }
                     }
-                    val now = dismissGuardClockStart.elapsedNow().inWholeMilliseconds
-                    if (!expanded && now - lastDismissMillis < NativeTreeSelectDismissGuardMillis) return@clickable
-                    if (expanded && !filterable) {
-                        setExpanded(false, returnFocus = true)
+                    if (hasTriggerCustomization) {
+                        triggerDispatcher.performClick(NativeTreeSelectTriggerScope, builtIn)
                     } else {
-                        setExpanded(true)
+                        builtIn()
                     }
                 }
                 .padding(
@@ -1108,10 +1431,23 @@ fun NativeTreeSelect(
                 ),
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(end = suffixReservedWidth)
-                    .align(Alignment.CenterStart),
+                modifier = nativeTrackedPartModifier(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = suffixReservedWidth)
+                        .align(Alignment.CenterStart)
+                        .then(style.value?.resolve(valueState) ?: Modifier)
+                        .nativePartInspection(
+                            component = "NativeTreeSelect",
+                            part = "value",
+                            state = valueState.state,
+                        ),
+                    dispatcher = triggerDispatcher,
+                    part = NativeTreeSelectValueScope,
+                    enabled = hasTriggerCustomization,
+                    hovered = valueHovered,
+                    onHoverChange = { valueHovered = it },
+                ),
             ) {
                 if (multiple) {
                     NativeTreeSelectMultiTrigger(
@@ -1133,6 +1469,11 @@ fun NativeTreeSelect(
                         onInputFocusChanged = ::updateFocused,
                         onInputPreviewKeyEvent = { handleTriggerKeyEvent(it, fromInput = true) },
                         onRemove = ::removePath,
+                        expanded = expanded,
+                        loading = loading,
+                        style = style,
+                        dispatcher = triggerDispatcher,
+                        hasCustomization = hasTriggerCustomization,
                     )
                 } else {
                     val showInput = filterable && expanded
@@ -1194,15 +1535,65 @@ fun NativeTreeSelect(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NativeFieldClearButton(
-                    tokens = inputTokens,
-                    visible = showClear,
-                    onClick = { clearSelection() },
-                )
-                if (!showClear && loading) {
-                    NativeTreeSelectLoadingGlyph(color = palette.primary, size = tokens.arrowSize)
-                } else if (!showClear) {
-                    if (arrow != null) arrow(expanded) else NativeTreeSelectArrow(expanded, palette.textMuted, tokens.arrowSize)
+                Box(
+                    modifier = nativeTrackedPartModifier(
+                        modifier = Modifier.then(
+                            if (showClear) {
+                                (style.clear?.resolve(clearState) ?: Modifier).nativePartInspection(
+                                    component = "NativeTreeSelect",
+                                    part = "clear",
+                                    state = clearState.state,
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
+                        dispatcher = triggerDispatcher,
+                        part = NativeTreeSelectClearScope,
+                        enabled = hasTriggerCustomization && showClear,
+                        hovered = clearHovered,
+                        onHoverChange = { clearHovered = it },
+                    ),
+                ) {
+                    NativeFieldClearButton(
+                        tokens = inputTokens,
+                        visible = showClear,
+                        onClick = {
+                            val builtIn = { clearSelection() }
+                            if (hasTriggerCustomization) {
+                                triggerDispatcher.performClick(NativeTreeSelectClearScope, builtIn)
+                            } else {
+                                builtIn()
+                            }
+                        },
+                    )
+                }
+                if (!showClear) {
+                    Box(
+                        modifier = nativeTrackedPartModifier(
+                            modifier = (style.arrow?.resolve(arrowState) ?: Modifier).nativePartInspection(
+                                component = "NativeTreeSelect",
+                                part = "arrow",
+                                state = arrowState.state,
+                                properties = nativeInspectionProperties(
+                                    "pending" to nativeInspectionBoolean(loading),
+                                ),
+                            ),
+                            dispatcher = triggerDispatcher,
+                            part = NativeTreeSelectArrowScope,
+                            enabled = hasTriggerCustomization,
+                            hovered = arrowHovered,
+                            onHoverChange = { arrowHovered = it },
+                        ),
+                    ) {
+                        if (loading) {
+                            NativeTreeSelectLoadingGlyph(color = palette.primary, size = tokens.arrowSize)
+                        } else if (arrow != null) {
+                            arrow(expanded)
+                        } else {
+                            NativeTreeSelectArrow(expanded, palette.textMuted, tokens.arrowSize)
+                        }
+                    }
                 }
             }
         }
@@ -1221,7 +1612,8 @@ fun NativeTreeSelect(
                         setExpanded(false)
                     },
                 ) { popupMotion ->
-                    Column(
+                    NativeComponentInspection(
+                        component = "NativeTreeSelect",
                         modifier = Modifier
                             .then(
                                 if (consistentMenuWidth) {
@@ -1232,6 +1624,18 @@ fun NativeTreeSelect(
                                         .width(IntrinsicSize.Max)
                                 },
                             )
+                            .then(style.menu?.resolve(menuState) ?: Modifier),
+                        part = "menu",
+                        state = menuState.state,
+                        properties = nativeInspectionProperties(
+                            "placement" to nativeInspectionChoice(placement),
+                            "expanded" to nativeInspectionBoolean(expanded),
+                            "filtering" to nativeInspectionBoolean(filterable && query.isNotBlank()),
+                            "virtualScroll" to nativeInspectionBoolean(consistentMenuWidth && virtualScroll),
+                        ),
+                    ) { inspectedMenuModifier ->
+                    Column(
+                        modifier = inspectedMenuModifier
                             .nativeOverlayScaleLayer(
                                 motion = popupMotion,
                                 transformOrigin = transformOrigin,
@@ -1239,16 +1643,49 @@ fun NativeTreeSelect(
                                 shape = menuShape,
                             )
                             .background(tokens.menuBackground, menuShape)
-                            .border(1.dp, tokens.menuBorder, menuShape),
+                            .border(1.dp, tokens.menuBorder, menuShape)
+                            .nativeOnPointerEvent(PointerEventType.Enter) {
+                                menuHovered = true
+                                if (hasMenuCustomization) currentInteractions.menu?.onHoverChange?.invoke(true)
+                            }
+                            .nativeOnPointerEvent(PointerEventType.Exit) {
+                                menuHovered = false
+                                if (hasMenuCustomization) currentInteractions.menu?.onHoverChange?.invoke(false)
+                            }
+                            .then(
+                                if (hasMenuCustomization) {
+                                    Modifier
+                                        .onGloballyPositioned(menuDispatcher.tracker::updateRootCoordinates)
+                                        .nativePartInteractionRoot(menuDispatcher, customizationScope, touchSlop)
+                                        .nativeOnPointerEvent(PointerEventType.Release) {
+                                            menuDispatcher.performPointerClick(NativeTreeSelectMenuScope) {}
+                                        }
+                                } else {
+                                    Modifier
+                                },
+                            ),
                     ) {
                         header?.let {
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        horizontal = tokens.headerActionPaddingHorizontal,
-                                        vertical = tokens.headerActionPaddingVertical,
-                                    ),
+                                modifier = nativeTrackedPartModifier(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = tokens.headerActionPaddingHorizontal,
+                                            vertical = tokens.headerActionPaddingVertical,
+                                        )
+                                        .then(style.header?.resolve(headerState) ?: Modifier)
+                                        .nativePartInspection(
+                                            component = "NativeTreeSelect",
+                                            part = "header",
+                                            state = headerState.state,
+                                        ),
+                                    dispatcher = menuDispatcher,
+                                    part = NativeTreeSelectHeaderScope,
+                                    enabled = hasMenuCustomization,
+                                    hovered = headerHovered,
+                                    onHoverChange = { headerHovered = it },
+                                ),
                             ) {
                                 it()
                             }
@@ -1263,17 +1700,30 @@ fun NativeTreeSelect(
                         val treeScrollState = rememberScrollState()
                         var treeMenuHovered by remember { mutableStateOf(false) }
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = menuMaxHeightResolved)
-                                .then(
-                                    if (supportsMouseHover) {
-                                        Modifier
-                                            .nativeOnPointerEvent(PointerEventType.Enter) { treeMenuHovered = true }
-                                            .nativeOnPointerEvent(PointerEventType.Exit) { treeMenuHovered = false }
-                                    } else Modifier,
-                                )
-                                .padding(vertical = tokens.menuVerticalPadding),
+                            modifier = nativeTrackedPartModifier(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = menuMaxHeightResolved)
+                                    .then(
+                                        if (supportsMouseHover) {
+                                            Modifier
+                                                .nativeOnPointerEvent(PointerEventType.Enter) { treeMenuHovered = true }
+                                                .nativeOnPointerEvent(PointerEventType.Exit) { treeMenuHovered = false }
+                                        } else Modifier,
+                                    )
+                                    .padding(vertical = tokens.menuVerticalPadding)
+                                    .then(style.tree?.resolve(treeState) ?: Modifier)
+                                    .nativePartInspection(
+                                        component = "NativeTreeSelect",
+                                        part = "tree",
+                                        state = treeState.state,
+                                    ),
+                                dispatcher = menuDispatcher,
+                                part = NativeTreeSelectTreeScope,
+                                enabled = hasMenuCustomization,
+                                hovered = treeHovered,
+                                onHoverChange = { treeHovered = it },
+                            ),
                         ) {
                             NativeTree(
                                 data = options,
@@ -1368,15 +1818,30 @@ fun NativeTreeSelect(
                                     }
                                 },
                                 empty = {
-                                    if (empty != null) {
-                                        empty()
-                                    } else {
-                                        NativeEmpty(
-                                            text = locale.emptyDescription,
-                                            iconColor = tokens.emptyText,
-                                            textColor = tokens.emptyText,
-                                            verticalPadding = 4.dp,
-                                        )
+                                    Box(
+                                        modifier = nativeTrackedPartModifier(
+                                            modifier = (style.empty?.resolve(emptyState) ?: Modifier).nativePartInspection(
+                                                component = "NativeTreeSelect",
+                                                part = "empty",
+                                                state = emptyState.state,
+                                            ),
+                                            dispatcher = menuDispatcher,
+                                            part = NativeTreeSelectEmptyScope,
+                                            enabled = hasMenuCustomization,
+                                            hovered = emptyHovered,
+                                            onHoverChange = { emptyHovered = it },
+                                        ),
+                                    ) {
+                                        if (empty != null) {
+                                            empty()
+                                        } else {
+                                            NativeEmpty(
+                                                text = locale.emptyDescription,
+                                                iconColor = tokens.emptyText,
+                                                textColor = tokens.emptyText,
+                                                verticalPadding = 4.dp,
+                                            )
+                                        }
                                     }
                                 },
                             )
@@ -1399,20 +1864,35 @@ fun NativeTreeSelect(
                                     .background(inputTokens.border),
                             )
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(
-                                        horizontal = tokens.headerActionPaddingHorizontal,
-                                        vertical = tokens.headerActionPaddingVertical,
-                                    ),
+                                modifier = nativeTrackedPartModifier(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = tokens.headerActionPaddingHorizontal,
+                                            vertical = tokens.headerActionPaddingVertical,
+                                        )
+                                        .then(style.action?.resolve(actionState) ?: Modifier)
+                                        .nativePartInspection(
+                                            component = "NativeTreeSelect",
+                                            part = "action",
+                                            state = actionState.state,
+                                        ),
+                                    dispatcher = menuDispatcher,
+                                    part = NativeTreeSelectActionScope,
+                                    enabled = hasMenuCustomization,
+                                    hovered = actionHovered,
+                                    onHoverChange = { actionHovered = it },
+                                ),
                             ) {
                                 it()
                             }
                         }
                     }
+                    }
                 }
             }
         }
+    }
     }
 }
 
@@ -1436,6 +1916,11 @@ private fun NativeTreeSelectMultiTrigger(
     onInputFocusChanged: (Boolean) -> Unit,
     onInputPreviewKeyEvent: ((KeyEvent) -> Boolean)?,
     onRemove: (NativeTreeSelectPath) -> Unit,
+    expanded: Boolean,
+    loading: Boolean,
+    style: NativeTreeSelectStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTreeSelectPartScope>,
+    hasCustomization: Boolean,
 ) {
     val metrics = NativeThemeDefaults.metrics
     val inputTagHeight = when (size) {
@@ -1452,15 +1937,67 @@ private fun NativeTreeSelectMultiTrigger(
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         paths.forEach { path ->
-            Box(modifier = Modifier.padding(end = 7.dp, bottom = 3.dp)) {
+            val tagScope = remember(path.key) {
+                NativeTreeSelectPartScope(
+                    part = NativeTreeSelectPart.Tag,
+                    nodeKey = path.key,
+                    nodeType = NativeTreeSelectNodeType.Tag,
+                )
+            }
+            var tagHovered by remember(path.key) { mutableStateOf(false) }
+            val tagDisabled = disabled || path.last.disabled
+            val tagState = nativeTreeSelectPartState(
+                scope = tagScope,
+                disabled = tagDisabled,
+                loading = loading,
+                hovered = tagHovered,
+                pressed = dispatcher.pressedPart == tagScope,
+                selected = true,
+                expanded = expanded,
+                pending = loading,
+            )
+            Box(
+                modifier = nativeTrackedPartModifier(
+                    modifier = Modifier
+                        .padding(end = 7.dp, bottom = 3.dp)
+                        .then(style.tag?.resolve(tagState) ?: Modifier)
+                        .nativePartInspection(
+                            component = "NativeTreeSelect",
+                            part = "tag",
+                            stableKey = path.key,
+                            state = tagState.state,
+                        ),
+                    dispatcher = dispatcher,
+                    part = tagScope,
+                    enabled = hasCustomization && !tagDisabled,
+                    hovered = tagHovered,
+                    onHoverChange = { tagHovered = it },
+                ),
+            ) {
                 if (renderTag != null) {
-                    renderTag(path.last) { if (!disabled) onRemove(path) }
+                    renderTag(path.last) {
+                        if (!tagDisabled) {
+                            val builtIn = { onRemove(path) }
+                            if (hasCustomization) {
+                                dispatcher.performClick(tagScope, builtIn)
+                            } else {
+                                builtIn()
+                            }
+                        }
+                    }
                 } else {
                     NativeTag(
                         size = size,
-                        closable = !disabled && !path.last.disabled,
-                        disabled = disabled || path.last.disabled,
-                        onClose = { onRemove(path) },
+                        closable = !tagDisabled,
+                        disabled = tagDisabled,
+                        onClose = {
+                            val builtIn = { onRemove(path) }
+                            if (hasCustomization) {
+                                dispatcher.performClick(tagScope, builtIn)
+                            } else {
+                                builtIn()
+                            }
+                        },
                     ) {
                         NativeTagText(labelForPath(path))
                     }

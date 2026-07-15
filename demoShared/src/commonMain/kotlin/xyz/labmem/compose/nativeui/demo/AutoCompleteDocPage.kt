@@ -381,6 +381,20 @@ fun AutoCompletePageAdvanced() {
         title = "NativeAutoComplete API",
         titleKey = "demo.autoComplete.api.title",
         rows = listOf(
+            DocApiRow(
+                "style",
+                "NativeAutoCompleteStyle",
+                "NativeAutoCompleteStyle()",
+                "为 input/menu/option/group/empty 提供实例级 part 样式，选项和分组保留稳定 identity。",
+                descriptionKey = "demo.customization.api.autoComplete.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeAutoCompleteInteractions",
+                "NativeAutoCompleteInteractions()",
+                "为输入区、菜单和 keyed 选项绑定语义事件；选中值写回后再派发 option 与 menu。",
+                descriptionKey = "demo.customization.api.autoComplete.interactions",
+            ),
             autoCompleteApiRow("value", "value", "String?", "-", "受控值；null 表示空值"),
             autoCompleteApiRow("onValueChange", "onValueChange", "(String?) -> Unit", "-", "输入值变化回调"),
             autoCompleteApiRow("options", "options", "List<NativeAutoCompleteEntry>", "emptyList()", "普通选项或分组选项；字符串数组请先映射为 NativeAutoCompleteOption"),
