@@ -486,8 +486,10 @@ private fun NativeStepIndexText(
     color: Color,
     spec: NativeStepsSizeSpec,
 ) {
+    // Compose centers the line box; compact digits need optical correction to center their visible glyphs.
     Text(
         text = index.toString(),
+        modifier = Modifier.offset(y = spec.indicatorIndexVerticalOffset),
         color = color,
         fontSize = spec.indicatorIndexFontSize,
         lineHeight = spec.indicatorIconSize.toSpLineHeight(),
@@ -662,6 +664,7 @@ private fun NativeStepCloseIcon(color: Color) {
 private data class NativeStepsSizeSpec(
     val headerFontSize: TextUnit,
     val indicatorIndexFontSize: TextUnit,
+    val indicatorIndexVerticalOffset: Dp,
     val indicatorSize: Dp,
     val indicatorIconSize: Dp,
 )
@@ -698,6 +701,7 @@ private fun nativeStepsSizeSpec(size: NativeSize, tokens: NativeStepsTokens): Na
         NativeSize.Small -> NativeStepsSizeSpec(
             headerFontSize = tokens.stepHeaderFontSizeSmall,
             indicatorIndexFontSize = tokens.indicatorIndexFontSizeSmall,
+            indicatorIndexVerticalOffset = (-2).dp,
             indicatorSize = tokens.indicatorSizeSmall,
             indicatorIconSize = tokens.indicatorIconSizeSmall,
         )
@@ -706,6 +710,7 @@ private fun nativeStepsSizeSpec(size: NativeSize, tokens: NativeStepsTokens): Na
         NativeSize.Large -> NativeStepsSizeSpec(
             headerFontSize = tokens.stepHeaderFontSizeMedium,
             indicatorIndexFontSize = tokens.indicatorIndexFontSizeMedium,
+            indicatorIndexVerticalOffset = 0.dp,
             indicatorSize = tokens.indicatorSizeMedium,
             indicatorIconSize = tokens.indicatorIconSizeMedium,
         )

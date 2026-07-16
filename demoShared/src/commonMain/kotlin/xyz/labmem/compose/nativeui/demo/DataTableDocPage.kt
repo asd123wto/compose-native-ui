@@ -273,7 +273,7 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
         dataTableCard("size", "尺寸", "Small、Medium、Large 三种尺寸对齐 Naive UI。", dataTableSizeCode()) {
             DataTableSizeDemo()
         },
-        dataTableCard("rowProps", "自定义行属性", "rowProps 在 Compose 中映射为行 Modifier、点击和右键回调。", dataTableRowPropsCode()) {
+        dataTableCard("rowProps", "自定义行属性", "rowProps 在 Compose 中映射为行 Modifier、整行短点击和右键回调；默认文本仍可拖动选择。", dataTableRowPropsCode()) {
             DataTableRowPropsDemo(onPushMessage)
         },
         dataTableCard("mergeCell", "合并单元格", "通过 titleColSpan、colSpan 和 rowSpan 控制表头与单元格合并。", dataTableMergeCellCode()) {
@@ -321,7 +321,7 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
         dataTableCard("fixedHeader", "固定头部", "设置 maxHeight 后表头固定，表体独立滚动。", dataTableFixedHeaderCode()) {
             DataTableFixedHeaderDemo()
         },
-        dataTableCard("fixedHeaderColumn", "固定头部和列", "如果设定了固定列，需要同时设置 scrollX。", dataTableFixedHeaderColumnCode()) {
+        dataTableCard("fixedHeaderColumn", "固定头部和列", "固定列和分组表头按表体有效 viewport 贴边；纵向滚动条会自动避让，Left/Right 始终表示物理方向。", dataTableFixedHeaderColumnCode()) {
             DataTableFixedHeaderColumnDemo()
         },
         dataTableCard("summary", "总结栏", "summary 根据当前展示数据生成汇总行。", dataTableSummaryCode()) {
@@ -472,7 +472,7 @@ private fun DataTablePropsApiSection() {
             dataTableApiRow("props", "renderCell", "renderCell", "@Composable NativeDataTableCellScope<T>.() -> Unit", "null", "全局单元格渲染；列级 render 优先。"),
             dataTableApiRow("props", "loadingContent", "loadingContent", "@Composable () -> Unit", "null", "自定义加载遮罩内容。"),
             dataTableApiRow("props", "renderExpandIcon", "renderExpandIcon", "@Composable NativeDataTableExpandIconScope<T>.() -> Unit", "null", "自定义展开按钮图标。"),
-            dataTableApiRow("props", "rowProps", "rowProps", "(T, Int) -> NativeDataTableRowProps<T>", "null", "Compose 版 row-props，提供行 Modifier、背景、点击和右键菜单回调；触屏/触控笔点击带按压反馈。"),
+            dataTableApiRow("props", "rowProps", "rowProps", "(T, Int) -> NativeDataTableRowProps<T>", "null", "Compose 版 row-props，提供行 Modifier、背景、整行短点击和右键菜单回调；默认文本可拖选，触屏/触控笔短点击带按压反馈。"),
             dataTableApiRow("props", "rowModifier", "rowModifier", "(T, Int) -> Modifier", "null", "按行追加 Modifier，适合补充测试 tag、语义或布局修饰。"),
             dataTableApiRow("props", "controller", "controller", "NativeDataTableController?", "null", "命令式控制器，支持清理筛选/排序、跳页、排序、滚动、替换筛选和生成 CSV。"),
             dataTableApiRow("props", "getCsvCell", "getCsvCell / getCsvHeader", "lambda", "null", "自定义 controller.downloadCsv() 生成的 CSV 单元格和表头文本。"),
@@ -489,7 +489,7 @@ private fun DataTablePropsApiSection() {
             dataTableApiRow("props", "onScroll", "onScroll", "(horizontal: Int, vertical: Int) -> Unit", "null", "表体滚动时触发。"),
             dataTableApiRow("props", "onUnstableColumnResize", "onUnstableColumnResize", "(column, width) -> Unit", "null", "拖拽列宽结束时触发。"),
             dataTableApiRow("props", "onLoad", "onLoad", "(T) -> Unit", "null", "异步展开树节点时触发；Compose 侧通过外部状态写回子节点。"),
-            dataTableApiRow("props", "onRowClick", "onRowClick", "(T) -> Unit", "null", "点击数据行时触发。"),
+            dataTableApiRow("props", "onRowClick", "onRowClick", "(T) -> Unit", "null", "短点击数据行任意非独占子控件区域时触发；拖选文本以及 selection/expand 控件不会触发行点击。"),
         ),
     )
 }
@@ -506,7 +506,7 @@ private fun DataTableUsageApiSection() {
             dataTableApiRow("usage", "columnRender", "render / renderHeader / renderExpand", "@Composable scope.() -> Unit", "null", "对应 Naive 的 render、render-header 和 render-expand。"),
             dataTableApiRow("usage", "ellipsisTooltip", "ellipsis / ellipsisTooltip", "Boolean", "false", "单元格文本省略和溢出 tooltip；内部使用 NativePerformantEllipsis，指针平台首次 hover 后才启用完整测量。"),
             dataTableApiRow("usage", "columnChildren", "children", "List<NativeDataTableColumn<T>>", "empty", "用于表头分组；叶子列参与数据渲染。"),
-            dataTableApiRow("usage", "columnLayout", "width / minWidth / maxWidth / fixed / resizable", "Dp / Boolean", "-", "列宽、固定列和可拖拽宽度配置；固定列需要配合 scrollX。"),
+            dataTableApiRow("usage", "columnLayout", "width / minWidth / maxWidth / fixed / resizable", "Dp / Boolean", "-", "列宽、固定列和可拖拽宽度配置；固定列需要配合 scrollX，分组父列与叶子列使用相同 fixed，Left/Right 始终表示物理方向。"),
             dataTableApiRow("usage", "columnMerge", "titleColSpan / colSpan / rowSpan", "Int / lambda", "1", "表头和单元格合并；virtualScroll 或 virtualScrollX 下 rowSpan 不生效，虚拟表头也不保留分组 span。"),
             dataTableApiRow("usage", "columnStyle", "cellModifier / cellStyle", "lambda", "null", "Compose 版 className/cellProps，用 Modifier 和 NativeDataTableCellStyle 表达。"),
             dataTableApiRow("usage", "columnDisabled", "disabled", "(T) -> Boolean", "null", "选择列禁用单行选择，禁用行不参与当前页全选。"),
@@ -529,7 +529,7 @@ private fun DataTableUsageApiSection() {
             dataTableApiRow("usage", "flexHeightDifference", "flexHeight", "Compose layout", "-", "Naive 的 flex-height 用 CSS 高度；Compose 侧用外层固定高度、Modifier.weight 和 maxHeight 组合表达。"),
             dataTableApiRow("usage", "csvDownload", "downloadCsv", "String", "-", "三端都返回 RFC 4180 风格 CSV 字符串，不直接创建文件；keepOriginalData=false 导出当前展示页，true 导出原始输入数据。"),
             dataTableApiRow("usage", "csvOptions", "NativeDataTableCsvOptions", "fileName / keepOriginalData", "data.csv / false", "fileName 为 Naive 兼容元数据，返回字符串时不参与内容；调用方保存时自行使用该名称。"),
-            dataTableApiRow("usage", "rowInteraction", "row click / feedback", "pointer", "-", "Touch、Stylus、Eraser 不依赖鼠标 button state；Mouse 只接受主键。纯触控平台跳过 hover 观察并以 press 显示行反馈。"),
+            dataTableApiRow("usage", "rowInteraction", "row click / feedback", "pointer", "-", "短距离主键释放触发行点击，拖动交给文本选择或滚动；Touch、Stylus、Eraser 不依赖鼠标 button state，Mouse 只接受主键。"),
             dataTableApiRow("usage", "customization", "NativeDataTablePartScope", "part / rowKey / columnKey / rowIndex", "-", "公开 anatomy 共 14 个 part；row 以 rowKey 标识，cell/selection/expand 以 rowKey + columnKey 标识，虚拟行列不会改变 identity。"),
             dataTableApiRow("usage", "customizationOrder", "interaction order", "built-in -> rowProps/onRowClick -> part -> root", "-", "consume() 只停止 part 到 root，不撤销已经完成的选择、展开、排序、筛选或兼容回调；selection/expand 不额外触发行点击。"),
             dataTableApiRow("usage", "customizationLoading", "loading interaction", "disabled", "-", "loading 时不派发操作类 part/root 事件；hover/focus 只作为状态观察，加载遮罩拥有独立 loading part。"),
@@ -1359,7 +1359,14 @@ private fun dataTableFixedColumns(): List<NativeDataTableColumn<DataTableFixedRo
 @Composable
 private fun DataTableFixedHeaderColumnDemo() {
     NativeDataTable(
-        columns = dataTableFixedColumns(),
+        columns = dataTableFixedColumns().let { columns ->
+            columns.dropLast(2) + NativeDataTableColumn(
+                key = "right-fixed-group",
+                title = "Details",
+                fixed = NativeDataTableFixed.Right,
+                children = columns.takeLast(2),
+            )
+        },
         data = DataTableFixedRows,
         rowKey = { it.key },
         maxHeight = 250.dp,
@@ -3038,8 +3045,15 @@ private fun dataTableFixedHeaderColumnCode(): String = """
         NativeDataTableColumn<Row>(key = "age", title = "Age", fixed = NativeDataTableFixed.Left, width = 100.dp, value = { it.age }),
         NativeDataTableColumn<Row>(key = "row", title = "Row", minWidth = 220.dp, value = { "row ${'$'}{it.key}" }),
         NativeDataTableColumn<Row>(key = "row1", title = "Row1", minWidth = 220.dp, value = { "row ${'$'}{it.key}" }),
-        NativeDataTableColumn<Row>(key = "row2", title = "Row2", fixed = NativeDataTableFixed.Right, width = 100.dp, value = { "row ${'$'}{it.key}" }),
-        NativeDataTableColumn<Row>(key = "address", title = "Address", fixed = NativeDataTableFixed.Right, width = 200.dp, value = { it.address })
+        NativeDataTableColumn<Row>(
+            key = "right-fixed-group",
+            title = "Details",
+            fixed = NativeDataTableFixed.Right,
+            children = listOf(
+                NativeDataTableColumn<Row>(key = "row2", title = "Row2", fixed = NativeDataTableFixed.Right, width = 100.dp, value = { "row ${'$'}{it.key}" }),
+                NativeDataTableColumn<Row>(key = "address", title = "Address", fixed = NativeDataTableFixed.Right, width = 200.dp, value = { it.address })
+            )
+        )
     )
 
     NativeDataTable(

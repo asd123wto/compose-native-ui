@@ -42,6 +42,7 @@ import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.max
 
 private val NativeSwitchEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val NativeSwitchContentVerticalOffset = (-2).dp
 
 /** Stable public anatomy exposed by [NativeSwitch]. */
 enum class NativeSwitchPart {
@@ -622,7 +623,7 @@ fun NativeSwitch(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .offset(x = knobOffset)
+                                        .offset(x = knobOffset, y = NativeSwitchContentVerticalOffset)
                                         .width(resolvedTrackWidthDp)
                                         .height(spec.knobSize)
                                         .padding(start = contentPadding)
@@ -649,7 +650,7 @@ fun NativeSwitch(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .offset(x = checkedContentOffset)
+                                        .offset(x = checkedContentOffset, y = NativeSwitchContentVerticalOffset)
                                         .width(resolvedTrackWidthDp)
                                         .height(spec.knobSize)
                                         .padding(end = contentPadding)

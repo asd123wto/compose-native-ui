@@ -36,7 +36,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +49,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -1837,25 +1841,18 @@ private fun <T> NativeDataTableSurface(
     val verticalScrollbarOffset = with(density) {
         horizontalScrollPx + viewportWidthPx - totalWidth.roundToPx()
     }
-    val bodyContentHeightPx = remember(rows, rowHeight, heightForRow, density) {
-        rows.sumOf { displayRow ->
-            with(density) {
-                nativeDataTableResolvedRowHeight(
-                    heightForRow?.invoke(displayRow.row, displayRow.rowIndex),
-                    rowHeight,
-                ).roundToPx()
-            }
-        }
+    val verticalScrollbarVisible = if (virtualScroll) {
+        virtualLazyListState.canScrollBackward || virtualLazyListState.canScrollForward
+    } else {
+        maxHeight != null && verticalScrollState.maxValue > 0
     }
     val fixedViewportWidthPx = with(density) {
-        val maxBodyHeightPx = maxHeight?.takeIf { it.isSpecified && it.value.isFinite() }?.roundToPx()
         val verticalScrollbarWidthPx = (NativeThemeDefaults.semantic.scrollbar.width + 4.dp).roundToPx()
         // 右固定列贴的是表体可视宽度；出现纵向滚动条时要扣掉轨道，阴影判断仍使用真实横向 viewport。
         nativeDataTableFixedViewportWidthPx(
             viewportWidthPx = viewportWidthPx,
             contentWidthPx = fixedMetrics.contentWidthPx,
-            bodyContentHeightPx = bodyContentHeightPx,
-            maxBodyHeightPx = maxBodyHeightPx,
+            verticalScrollbarVisible = verticalScrollbarVisible,
             verticalScrollbarWidthPx = verticalScrollbarWidthPx,
         )
     }
@@ -2186,6 +2183,7 @@ private fun <T> NativeDataTableHeaderRows(
         }
     }
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val rowHeightPx = with(density) { headerRowHeight.roundToPx() }
     val totalHeight = headerRowHeight * effectiveRows.size
     var headerHovered by remember { mutableStateOf(false) }
@@ -2230,7 +2228,11 @@ private fun <T> NativeDataTableHeaderRows(
                         singleLine = singleLine,
                         fixedShadow = nativeDataTableFixedShadow(
                             columns = columns,
-                            index = info.leafStart,
+                            index = nativeDataTableHeaderFixedBoundaryIndex(
+                                fixed = info.column.fixed,
+                                leafStart = info.leafStart,
+                                leafSpan = info.leafSpan,
+                            ),
                             horizontalScrollPx = horizontalScrollPx,
                             viewportWidthPx = shadowViewportWidthPx,
                             fixedMetrics = fixedMetrics,
@@ -2275,7 +2277,13 @@ private fun <T> NativeDataTableHeaderRows(
                 )
                 placeables += placeable
                 positions += NativeDataTableHeaderPlacement(
-                    columnKey = info.column.key,
+                    columnKey = columns.getOrNull(
+                        nativeDataTableHeaderFixedAnchorIndex(
+                            fixed = info.column.fixed,
+                            leafStart = info.leafStart,
+                            leafSpan = info.leafSpan,
+                        ),
+                    )?.column?.key ?: info.column.key,
                     x = with(density) { start.roundToPx() },
                     y = rowIndex * rowHeightPx,
                     width = widthPx,
@@ -2298,8 +2306,10 @@ private fun <T> NativeDataTableHeaderRows(
                             originalX = position.x,
                             horizontalScrollPx = horizontalScrollPx,
                             viewportWidthPx = viewportWidthPx,
+                            scrollViewportWidthPx = shadowViewportWidthPx,
                             widthPx = position.width,
                             fixedMetrics = fixedMetrics,
+                            layoutDirection = layoutDirection,
                         ),
                         position.y,
                         zIndex = nativeDataTableFixedZIndex(position.fixed),
@@ -2891,6 +2901,7 @@ private fun <T> NativeDataTableBodyRow(
     val rowIndex = displayRow.rowIndex
     val rowKey = displayRow.key
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val interactionSource = remember { MutableInteractionSource() }
     val props = rowProps?.invoke(row, rowIndex)
     val rowClick = props?.onClick ?: onRowClick
@@ -2901,6 +2912,9 @@ private fun <T> NativeDataTableBodyRow(
             rowKey = rowKey,
             rowIndex = rowIndex,
         )
+    }
+    val rowActivation = rememberUpdatedState<() -> Unit> {
+        customization.onActivate(rowPartScope, null, { rowClick?.invoke(row) })
     }
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     val hovered = if (supportsMouseHover) interactionSource.collectIsHoveredAsState().value else false
@@ -2998,7 +3012,13 @@ private fun <T> NativeDataTableBodyRow(
                     Modifier
                         .pointerHoverIcon(nativeClickablePointerIcon(true))
                         .nativeDataTableRowClick(interactionSource) {
-                            customization.onActivate(rowPartScope, null, { rowClick(row) })
+                            rowActivation.value()
+                        }
+                        .semantics {
+                            onClick {
+                                rowActivation.value()
+                                true
+                            }
                         }
                 } else {
                     Modifier
@@ -3301,8 +3321,10 @@ private fun <T> NativeDataTableBodyRow(
                             originalX = placement.x,
                             horizontalScrollPx = horizontalScrollPx,
                             viewportWidthPx = viewportWidthPx,
+                            scrollViewportWidthPx = shadowViewportWidthPx,
                             widthPx = placement.width,
                             fixedMetrics = fixedMetrics,
+                            layoutDirection = layoutDirection,
                         ),
                         0,
                         zIndex = nativeDataTableFixedZIndex(placement.fixed),
@@ -3380,6 +3402,7 @@ private fun <T> NativeDataTableSummaryRow(
 ) {
     val cellMap = remember(summaryCells) { summaryCells.associateBy { it.key } }
     val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
     val totalWidth = columns.fold(0.dp) { acc, column -> acc + column.width }
     val renderedColumns = remember(columns, visibleColumnIndices) {
         columns.mapIndexedNotNull { index, resolved ->
@@ -3499,8 +3522,10 @@ private fun <T> NativeDataTableSummaryRow(
                             originalX = placement.x,
                             horizontalScrollPx = horizontalScrollPx,
                             viewportWidthPx = viewportWidthPx,
+                            scrollViewportWidthPx = shadowViewportWidthPx,
                             widthPx = placement.width,
                             fixedMetrics = fixedMetrics,
+                            layoutDirection = layoutDirection,
                         ),
                         0,
                         zIndex = nativeDataTableFixedZIndex(placement.fixed),
@@ -4620,21 +4645,49 @@ internal fun nativeDataTableFixedPlacedX(
     originalX: Int,
     horizontalScrollPx: Int,
     viewportWidthPx: Int,
+    scrollViewportWidthPx: Int,
     widthPx: Int,
     fixedMetrics: NativeDataTableFixedMetrics,
+    layoutDirection: LayoutDirection,
 ): Int {
+    if (fixed == null) return originalX
+    if (scrollViewportWidthPx >= fixedMetrics.contentWidthPx) return originalX
     return when (fixed) {
-        null -> originalX
         NativeDataTableFixed.Left -> {
             val leftOffset = fixedMetrics.leftOffsetsPx[columnKey] ?: 0
-            horizontalScrollPx + leftOffset
+            when (layoutDirection) {
+                LayoutDirection.Ltr -> horizontalScrollPx + leftOffset
+                LayoutDirection.Rtl -> scrollViewportWidthPx + horizontalScrollPx - widthPx - leftOffset
+            }
         }
         NativeDataTableFixed.Right -> {
-            if (viewportWidthPx >= fixedMetrics.contentWidthPx) return originalX
             val rightOffset = fixedMetrics.rightOffsetsPx[columnKey] ?: 0
-            horizontalScrollPx + viewportWidthPx - widthPx - rightOffset
+            when (layoutDirection) {
+                LayoutDirection.Ltr -> horizontalScrollPx + viewportWidthPx - widthPx - rightOffset
+                LayoutDirection.Rtl -> scrollViewportWidthPx + horizontalScrollPx - viewportWidthPx + rightOffset
+            }
         }
     }
+}
+
+internal fun nativeDataTableHeaderFixedAnchorIndex(
+    fixed: NativeDataTableFixed?,
+    leafStart: Int,
+    leafSpan: Int,
+): Int = when (fixed) {
+    NativeDataTableFixed.Right -> leafStart + leafSpan.coerceAtLeast(1) - 1
+    NativeDataTableFixed.Left,
+    null -> leafStart
+}
+
+internal fun nativeDataTableHeaderFixedBoundaryIndex(
+    fixed: NativeDataTableFixed?,
+    leafStart: Int,
+    leafSpan: Int,
+): Int = when (fixed) {
+    NativeDataTableFixed.Left -> leafStart + leafSpan.coerceAtLeast(1) - 1
+    NativeDataTableFixed.Right,
+    null -> leafStart
 }
 
 internal fun nativeDataTableFixedZIndex(fixed: NativeDataTableFixed?): Float {
@@ -4718,11 +4771,10 @@ private fun Modifier.drawNativeDataTableFixedShadow(
 internal fun nativeDataTableFixedViewportWidthPx(
     viewportWidthPx: Int,
     contentWidthPx: Int,
-    bodyContentHeightPx: Int,
-    maxBodyHeightPx: Int?,
+    verticalScrollbarVisible: Boolean,
     verticalScrollbarWidthPx: Int,
 ): Int {
-    return if (contentWidthPx > viewportWidthPx && maxBodyHeightPx != null && bodyContentHeightPx > maxBodyHeightPx) {
+    return if (contentWidthPx > viewportWidthPx && verticalScrollbarVisible) {
         (viewportWidthPx - verticalScrollbarWidthPx).coerceAtLeast(0)
     } else {
         viewportWidthPx
@@ -4818,37 +4870,69 @@ private fun <T> nativeDataTableNextSortState(
     }
 }
 
-internal fun nativeDataTableAcceptsRowPress(
-    pointerType: PointerType,
-    primaryButtonPressed: Boolean,
-): Boolean = pointerType != PointerType.Mouse || primaryButtonPressed
-
 internal fun nativeDataTableRowShowsInteractionFeedback(
     hovered: Boolean,
     pressed: Boolean,
 ): Boolean = hovered || pressed
 
+internal fun nativeDataTableAcceptsRowPress(
+    pointerType: PointerType,
+    primaryButtonPressed: Boolean,
+): Boolean = pointerType != PointerType.Mouse || primaryButtonPressed
+
 private fun Modifier.nativeDataTableRowClick(
     interactionSource: MutableInteractionSource,
     onClick: () -> Unit,
-): Modifier = pointerInput(interactionSource, onClick) {
+): Modifier = pointerInput(interactionSource) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (!nativeDataTableAcceptsRowPress(down.type, currentEvent.buttons.isPrimaryPressed)) return@awaitEachGesture
-        val press = PressInteraction.Press(down.position)
+
+        val pointerId = down.id
+        val downPosition = down.position
+        val downAfterChildren = awaitPointerEvent(PointerEventPass.Final)
+            .changes
+            .firstOrNull { it.id == pointerId }
+        if (downAfterChildren == null || downAfterChildren.isConsumed) return@awaitEachGesture
+
+        val press = PressInteraction.Press(downPosition)
         interactionSource.tryEmit(press)
-        val up = waitForUpOrCancellation(pass = PointerEventPass.Final)
-        if (up == null || !up.changedToUp() || down.isConsumed || up.isConsumed) {
-            interactionSource.tryEmit(PressInteraction.Cancel(press))
-            return@awaitEachGesture
+        var pressFinished = false
+        var gestureCanceled = false
+
+        try {
+            while (true) {
+                val initialEvent = awaitPointerEvent(PointerEventPass.Initial)
+                val initialChange = initialEvent.changes.firstOrNull { it.id == pointerId }
+                if (initialChange == null) {
+                    gestureCanceled = true
+                    break
+                }
+
+                val released = initialChange.changedToUpIgnoreConsumed() || !initialChange.pressed
+                val movedPastSlop = downPosition.nativeDataTableDistanceTo(initialChange.position) > viewConfiguration.touchSlop
+                val finalEvent = awaitPointerEvent(PointerEventPass.Final)
+                val finalChange = finalEvent.changes.firstOrNull { it.id == pointerId }
+                val childConsumedEvent = finalChange?.isConsumed != false
+
+                if (!gestureCanceled && (movedPastSlop || (!released && childConsumedEvent))) {
+                    interactionSource.tryEmit(PressInteraction.Cancel(press))
+                    pressFinished = true
+                    gestureCanceled = true
+                }
+
+                if (released) {
+                    if (!gestureCanceled && !childConsumedEvent) {
+                        interactionSource.tryEmit(PressInteraction.Release(press))
+                        pressFinished = true
+                        onClick()
+                    }
+                    break
+                }
+            }
+        } finally {
+            if (!pressFinished) interactionSource.tryEmit(PressInteraction.Cancel(press))
         }
-        val distance = down.position.nativeDataTableDistanceTo(up.position)
-        if (distance > viewConfiguration.touchSlop) {
-            interactionSource.tryEmit(PressInteraction.Cancel(press))
-            return@awaitEachGesture
-        }
-        interactionSource.tryEmit(PressInteraction.Release(press))
-        onClick()
     }
 }
 

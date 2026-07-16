@@ -324,9 +324,7 @@ internal fun NativePopupTransitionHost(
             targetVisible = true
         } else {
             targetVisible = false
-            if (resolvedExitDuration > 0) {
-                delay(resolvedExitDuration.toLong())
-            }
+            nativePopupAwaitExitAnimation(resolvedExitDuration)
             mounted = false
         }
     }
@@ -369,4 +367,16 @@ internal fun NativePopupTransitionHost(
             popupContent()
         }
     }
+}
+
+internal suspend fun nativePopupAwaitExitAnimation(
+    durationMillis: Int,
+    awaitFrame: suspend () -> Unit = { withFrameNanos { } },
+    awaitDuration: suspend (Long) -> Unit = { duration -> delay(duration) },
+) {
+    if (durationMillis <= 0) return
+    // Commit the hidden target before starting the timer, then let the final animation frame settle before unmounting.
+    awaitFrame()
+    awaitDuration(durationMillis.toLong())
+    awaitFrame()
 }

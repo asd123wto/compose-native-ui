@@ -3561,7 +3561,7 @@
           },
           "rowProps": {
             "title": "自定义行属性",
-            "description": "rowProps 在 Compose 中映射为行 Modifier、背景、点击和右键回调。"
+            "description": "rowProps 在 Compose 中映射为行 Modifier、背景、整行短点击和右键回调；默认文本仍可拖动选择。"
           },
           "mergeCell": {
             "title": "合并单元格",
@@ -3629,7 +3629,7 @@
           },
           "fixedHeaderColumn": {
             "title": "固定头部和列",
-            "description": "注意：如果设定了固定的列，你需要同时设定 scrollX。"
+            "description": "固定列和分组表头按表体有效 viewport 贴边；纵向滚动条会自动避让，Left/Right 始终表示物理方向。"
           },
           "virtual": {
             "title": "大量数据",
@@ -3761,7 +3761,7 @@
             "summaryPlacement": "汇总行显示在表头下方或表体下方。",
             "empty": "自定义空状态内容；默认使用 NativeEmpty。",
             "renderCell": "全局单元格渲染；列级 render 优先。",
-            "rowProps": "Compose 版 row-props，提供行 Modifier、背景、点击和右键菜单回调；触屏/触控笔点击带按压反馈。",
+            "rowProps": "Compose 版 row-props，提供行 Modifier、背景、整行短点击和右键菜单回调；默认文本可拖选，触屏/触控笔短点击带按压反馈。",
             "rowModifier": "按行追加 Modifier，适合补充测试 tag、语义或布局修饰。",
             "controller": "命令式控制器，支持清理筛选/排序、跳页、排序、滚动、替换筛选和生成 CSV。",
             "getCsvCell": "自定义 controller.downloadCsv() 生成的 CSV 单元格和表头文本。",
@@ -3773,7 +3773,7 @@
             "onUpdateExpandedRowKeys": "展开变化时触发。",
             "onScroll": "表体滚动时触发。",
             "onUnstableColumnResize": "拖拽列宽结束时触发。",
-            "onRowClick": "点击数据行时触发。",
+            "onRowClick": "短点击数据行任意非独占子控件区域时触发；拖选文本以及 selection/expand 控件不会触发行点击。",
             "virtualScrollX": "按横向 viewport 裁剪普通表体列，并保留半屏 overscan 与所有 fixed 列；需为列提供稳定宽度并设置 scrollX。",
             "virtualScrollHeader": "仅在 virtualScrollX=true 时虚拟化表头；开启后按单层叶子列渲染，分组 colSpan/rowSpan 不生效；关闭时仍完整渲染分组表头。",
             "headerHeight": "自定义表头行高；未设置时跟随当前 size 的行高。",
@@ -3794,7 +3794,7 @@
             "columnAlign": "正文默认左对齐；表头默认继承 align，也可用 titleAlign 单独设置。",
             "columnRender": "对应 Naive 的 render、render-header 和 render-expand。",
             "columnChildren": "用于表头分组；叶子列参与数据渲染。",
-            "columnLayout": "列宽、固定列和可拖拽宽度配置；固定列需要配合 scrollX。",
+            "columnLayout": "列宽、固定列和可拖拽宽度配置；固定列需要配合 scrollX，分组父列与叶子列使用相同 fixed，Left/Right 始终表示物理方向。",
             "columnMerge": "表头和单元格合并；virtualScroll 或 virtualScrollX 下 rowSpan 不生效，虚拟表头也不保留分组 span。",
             "columnStyle": "Compose 版 className/cellProps，用 Modifier 和 NativeDataTableCellStyle 表达。",
             "columnDisabled": "选择列禁用单行选择，禁用行不参与当前页全选。",
@@ -3821,7 +3821,7 @@
             "flexHeightDifference": "Naive 的 flex-height 用 CSS 高度；Compose 侧用外层固定高度、Modifier.weight 和 maxHeight 组合表达。",
             "csvDownload": "三端都返回 RFC 4180 风格 CSV 字符串，不直接创建文件；keepOriginalData=false 导出当前展示页，true 导出原始输入数据。",
             "csvOptions": "fileName 为 Naive 兼容元数据，返回字符串时不参与内容；调用方保存时自行使用该名称。",
-            "rowInteraction": "Touch、Stylus、Eraser 不依赖鼠标 button state；Mouse 只接受主键。纯触控平台跳过 hover 观察并以 press 显示行反馈。",
+            "rowInteraction": "短距离主键释放触发行点击，拖动交给文本选择或滚动；Touch、Stylus、Eraser 不依赖鼠标 button state，Mouse 只接受主键。",
             "contextMenu": "只由鼠标/外接指针右键触发，x/y 是窗口物理像素；Android 触摸长按不会隐式映射，需提供操作列或普通点击菜单。"
           }
         },

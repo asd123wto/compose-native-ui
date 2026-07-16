@@ -1,7 +1,26 @@
 package xyz.labmem.compose.nativeui.components
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.PointerButton
+import androidx.compose.ui.input.pointer.PointerButtons
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
+import xyz.labmem.compose.nativeui.theme.NativeTheme
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -51,6 +70,330 @@ class NativeDataTableTest {
             sorter = compareBy { it.score },
         ),
     )
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun rowPropsClickCoversTextAndWhitespaceAcrossTheWholeRow() {
+        var rowBounds = Rect.Zero
+        var clickCount = 0
+        val scene = ImageComposeScene(
+            width = 600,
+            height = 120,
+            density = Density(1f),
+        ) {
+            NativeTheme(darkTheme = false) {
+                NativeDataTable(
+                    modifier = Modifier.width(600.dp),
+                    columns = listOf(
+                        NativeDataTableColumn<Row>(
+                            key = "name",
+                            title = "Name",
+                            width = 200.dp,
+                            value = { it.name },
+                        ),
+                        NativeDataTableColumn(
+                            key = "status",
+                            title = "Status",
+                            width = 200.dp,
+                            value = { it.status },
+                        ),
+                        NativeDataTableColumn(
+                            key = "score",
+                            title = "Score",
+                            width = 200.dp,
+                            value = { it.score },
+                        ),
+                    ),
+                    data = rows.take(1),
+                    rowKey = { it.id },
+                    scrollX = 600.dp,
+                    rowProps = { row, _ ->
+                        NativeDataTableRowProps(
+                            modifier = Modifier.onGloballyPositioned { rowBounds = it.boundsInRoot() },
+                            onClick = { clicked ->
+                                assertEquals(row.id, clicked.id)
+                                clickCount++
+                            },
+                        )
+                    },
+                )
+            }
+        }
+
+        try {
+            scene.render()
+            assertTrue(rowBounds.width > 500f, "Expected a full-width data row, got $rowBounds")
+            val y = rowBounds.center.y
+
+            listOf(
+                rowBounds.left + 20f,
+                rowBounds.left + 150f,
+                rowBounds.right - 20f,
+            ).forEach { x ->
+                scene.clickAt(Offset(x, y))
+            }
+
+            assertEquals(3, clickCount)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun draggingDefaultTextSelectsWithoutFiringRowClick() {
+        val selectableRow = rows.first().copy(name = "Alpha Beta Gamma Delta Epsilon")
+        var rowBounds = Rect.Zero
+        var rowClickCount = 0
+        val scene = ImageComposeScene(
+            width = 600,
+            height = 120,
+            density = Density(1f),
+        ) {
+            NativeTheme(darkTheme = false) {
+                NativeDataTable(
+                    modifier = Modifier.width(600.dp),
+                    columns = listOf(
+                        NativeDataTableColumn<Row>(
+                            key = "name",
+                            title = "Name",
+                            width = 600.dp,
+                            value = { it.name },
+                        ),
+                    ),
+                    data = listOf(selectableRow),
+                    rowKey = { it.id },
+                    scrollX = 600.dp,
+                    rowProps = { row, _ ->
+                        NativeDataTableRowProps(
+                            modifier = Modifier.onGloballyPositioned { rowBounds = it.boundsInRoot() },
+                            onClick = { clicked ->
+                                assertEquals(row.id, clicked.id)
+                                rowClickCount++
+                            },
+                        )
+                    },
+                )
+            }
+        }
+
+        try {
+            scene.render()
+            val start = Offset(rowBounds.left + 16f, rowBounds.center.y)
+            val end = Offset(rowBounds.left + 170f, rowBounds.center.y)
+            scene.moveTo(start)
+            val beforeSelectionPixels = scene.render().nativeSelectionPixelCount(rowBounds)
+
+            scene.dragFromTo(start, end)
+            val afterSelectionPixels = scene.render().nativeSelectionPixelCount(rowBounds)
+
+            assertEquals(0, rowClickCount)
+            assertTrue(
+                afterSelectionPixels > beforeSelectionPixels + 20,
+                "Expected a visible text selection highlight, before=$beforeSelectionPixels after=$afterSelectionPixels",
+            )
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun selectionControlClickDoesNotAlsoFireRowClick() {
+        var rowBounds = Rect.Zero
+        var rowClickCount = 0
+        var selectionUpdateCount = 0
+        val scene = ImageComposeScene(
+            width = 600,
+            height = 120,
+            density = Density(1f),
+        ) {
+            NativeTheme(darkTheme = false) {
+                NativeDataTable(
+                    modifier = Modifier.width(600.dp),
+                    columns = listOf(
+                        NativeDataTableColumn<Row>(
+                            key = "selection",
+                            width = 48.dp,
+                            type = NativeDataTableColumnType.Selection,
+                        ),
+                        NativeDataTableColumn(
+                            key = "name",
+                            title = "Name",
+                            width = 552.dp,
+                            value = { it.name },
+                        ),
+                    ),
+                    data = rows.take(1),
+                    rowKey = { it.id },
+                    scrollX = 600.dp,
+                    rowProps = { row, _ ->
+                        NativeDataTableRowProps(
+                            modifier = Modifier.onGloballyPositioned { rowBounds = it.boundsInRoot() },
+                            onClick = { clicked ->
+                                assertEquals(row.id, clicked.id)
+                                rowClickCount++
+                            },
+                        )
+                    },
+                    onUpdateCheckedRowKeys = { keys, _ ->
+                        if (rows.first().id in keys) selectionUpdateCount++
+                    },
+                )
+            }
+        }
+
+        try {
+            scene.render()
+            scene.clickAt(Offset(rowBounds.left + 24f, rowBounds.center.y))
+
+            assertEquals(1, selectionUpdateCount)
+            assertEquals(0, rowClickCount)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun expandControlClickDoesNotAlsoFireRowClick() {
+        var rowBounds = Rect.Zero
+        var rowClickCount = 0
+        var expansionUpdateCount = 0
+        val scene = ImageComposeScene(
+            width = 600,
+            height = 120,
+            density = Density(1f),
+        ) {
+            NativeTheme(darkTheme = false) {
+                NativeDataTable(
+                    modifier = Modifier.width(600.dp),
+                    columns = listOf(
+                        NativeDataTableColumn<Row>(
+                            key = "expand",
+                            width = 48.dp,
+                            type = NativeDataTableColumnType.Expand,
+                            renderExpand = {},
+                        ),
+                        NativeDataTableColumn(
+                            key = "name",
+                            title = "Name",
+                            width = 552.dp,
+                            value = { it.name },
+                        ),
+                    ),
+                    data = rows.take(1),
+                    rowKey = { it.id },
+                    scrollX = 600.dp,
+                    rowProps = { row, _ ->
+                        NativeDataTableRowProps(
+                            modifier = Modifier.onGloballyPositioned { rowBounds = it.boundsInRoot() },
+                            onClick = { clicked ->
+                                assertEquals(row.id, clicked.id)
+                                rowClickCount++
+                            },
+                        )
+                    },
+                    onUpdateExpandedRowKeys = { keys, _ ->
+                        if (rows.first().id in keys) expansionUpdateCount++
+                    },
+                )
+            }
+        }
+
+        try {
+            scene.render()
+            scene.clickAt(Offset(rowBounds.left + 24f, rowBounds.center.y))
+
+            assertEquals(1, expansionUpdateCount)
+            assertEquals(0, rowClickCount)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun ImageComposeScene.clickAt(position: Offset) {
+        moveTo(position)
+        render()
+        sendPointerEvent(
+            eventType = PointerEventType.Press,
+            position = position,
+            buttons = PointerButtons(isPrimaryPressed = true),
+            button = PointerButton.Primary,
+        )
+        sendPointerEvent(
+            eventType = PointerEventType.Release,
+            position = position,
+            buttons = PointerButtons(),
+            button = PointerButton.Primary,
+        )
+        render()
+    }
+
+    private fun assertRect(actual: Rect, left: Float, right: Float) {
+        assertTrue(kotlin.math.abs(actual.left - left) < 0.5f, "Expected left=$left, got $actual")
+        assertTrue(kotlin.math.abs(actual.right - right) < 0.5f, "Expected right=$right, got $actual")
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun ImageComposeScene.moveTo(position: Offset) {
+        sendPointerEvent(
+            eventType = PointerEventType.Move,
+            position = position,
+            buttons = PointerButtons(),
+        )
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun ImageComposeScene.dragFromTo(start: Offset, end: Offset) {
+        sendPointerEvent(
+            eventType = PointerEventType.Press,
+            position = start,
+            buttons = PointerButtons(isPrimaryPressed = true),
+            button = PointerButton.Primary,
+        )
+        repeat(4) { step ->
+            val fraction = (step + 1) / 4f
+            sendPointerEvent(
+                eventType = PointerEventType.Move,
+                position = Offset(
+                    x = start.x + (end.x - start.x) * fraction,
+                    y = start.y + (end.y - start.y) * fraction,
+                ),
+                buttons = PointerButtons(isPrimaryPressed = true),
+            )
+            render()
+        }
+        sendPointerEvent(
+            eventType = PointerEventType.Release,
+            position = end,
+            buttons = PointerButtons(),
+            button = PointerButton.Primary,
+        )
+        render()
+    }
+
+    private fun Image.nativeSelectionPixelCount(bounds: Rect): Int {
+        val png = encodeToData(EncodedImageFormat.PNG) ?: return 0
+        val image = ImageIO.read(ByteArrayInputStream(png.bytes)) ?: return 0
+        val left = bounds.left.toInt().coerceIn(0, image.width)
+        val top = bounds.top.toInt().coerceIn(0, image.height)
+        val right = bounds.right.toInt().coerceIn(left, image.width)
+        val bottom = bounds.bottom.toInt().coerceIn(top, image.height)
+        var count = 0
+        for (y in top until bottom) {
+            for (x in left until right) {
+                val color = image.getRGB(x, y)
+                val alpha = color ushr 24 and 0xff
+                val red = color ushr 16 and 0xff
+                val green = color ushr 8 and 0xff
+                val blue = color and 0xff
+                if (alpha > 32 && green - red > 25 && green - blue > 15) count++
+            }
+        }
+        return count
+    }
 
     @Test
     fun filtersRowsWithAnySelectedOptionPerColumn() {
@@ -573,6 +916,263 @@ class NativeDataTableTest {
     }
 
     @Test
+    fun groupedHeaderFixedAnchorsFollowTheCoveredLeafBoundary() {
+        assertEquals(
+            2,
+            nativeDataTableHeaderFixedAnchorIndex(
+                fixed = NativeDataTableFixed.Left,
+                leafStart = 2,
+                leafSpan = 3,
+            ),
+        )
+        assertEquals(
+            4,
+            nativeDataTableHeaderFixedBoundaryIndex(
+                fixed = NativeDataTableFixed.Left,
+                leafStart = 2,
+                leafSpan = 3,
+            ),
+        )
+        assertEquals(
+            4,
+            nativeDataTableHeaderFixedAnchorIndex(
+                fixed = NativeDataTableFixed.Right,
+                leafStart = 2,
+                leafSpan = 3,
+            ),
+        )
+        assertEquals(
+            2,
+            nativeDataTableHeaderFixedBoundaryIndex(
+                fixed = NativeDataTableFixed.Right,
+                leafStart = 2,
+                leafSpan = 3,
+            ),
+        )
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun groupedRightFixedHeadersAlignWithTheirBodyColumns() {
+        val headerBounds = mutableMapOf<Any, Rect>()
+        val bodyBounds = mutableMapOf<Any, Rect>()
+        val scene = ImageComposeScene(
+            width = 400,
+            height = 160,
+            density = Density(1f),
+        ) {
+            NativeTheme(darkTheme = false) {
+                NativeDataTable(
+                    modifier = Modifier.width(400.dp),
+                    columns = listOf(
+                        NativeDataTableColumn<Row>(
+                            key = "normal",
+                            title = "Normal",
+                            width = 300.dp,
+                            value = { it.name },
+                        ),
+                        NativeDataTableColumn<Row>(
+                            key = "group-a",
+                            title = "Group A",
+                            fixed = NativeDataTableFixed.Right,
+                            children = listOf(
+                                NativeDataTableColumn(
+                                    key = "a1",
+                                    title = "A1",
+                                    width = 100.dp,
+                                    fixed = NativeDataTableFixed.Right,
+                                    value = { it.status },
+                                ),
+                                NativeDataTableColumn(
+                                    key = "a2",
+                                    title = "A2",
+                                    width = 100.dp,
+                                    fixed = NativeDataTableFixed.Right,
+                                    value = { it.score },
+                                ),
+                            ),
+                        ),
+                        NativeDataTableColumn<Row>(
+                            key = "group-b",
+                            title = "Group B",
+                            fixed = NativeDataTableFixed.Right,
+                            children = listOf(
+                                NativeDataTableColumn(
+                                    key = "b1",
+                                    title = "B1",
+                                    width = 100.dp,
+                                    fixed = NativeDataTableFixed.Right,
+                                    value = { it.status },
+                                ),
+                                NativeDataTableColumn(
+                                    key = "b2",
+                                    title = "B2",
+                                    width = 100.dp,
+                                    fixed = NativeDataTableFixed.Right,
+                                    value = { it.score },
+                                ),
+                            ),
+                        ),
+                    ),
+                    data = rows.take(1),
+                    rowKey = { it.id },
+                    scrollX = 700.dp,
+                    style = NativeDataTableStyle(
+                        headerCell = NativeDataTablePartStyle { state ->
+                            Modifier.onGloballyPositioned { coordinates ->
+                                state.columnKey?.let { headerBounds[it] = coordinates.boundsInRoot() }
+                            }
+                        },
+                        cell = NativeDataTablePartStyle { state ->
+                            Modifier.onGloballyPositioned { coordinates ->
+                                if (state.rowIndex == 0) {
+                                    state.columnKey?.let { bodyBounds[it] = coordinates.boundsInRoot() }
+                                }
+                            }
+                        },
+                    ),
+                )
+            }
+        }
+
+        try {
+            scene.render()
+
+            assertRect(headerBounds.getValue("group-a"), left = 0f, right = 200f)
+            assertRect(headerBounds.getValue("group-b"), left = 200f, right = 400f)
+            assertEquals(headerBounds.getValue("group-a").left, bodyBounds.getValue("a1").left)
+            assertEquals(headerBounds.getValue("group-b").left, bodyBounds.getValue("b1").left)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun rightFixedHeaderAndBodyStayOnThePhysicalRightInRtl() {
+        var headerBounds = Rect.Zero
+        var bodyBounds = Rect.Zero
+        val scene = ImageComposeScene(
+            width = 400,
+            height = 120,
+            density = Density(1f),
+        ) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                NativeTheme(darkTheme = false) {
+                    NativeDataTable(
+                        modifier = Modifier.width(400.dp),
+                        columns = listOf(
+                            NativeDataTableColumn<Row>(
+                                key = "normal",
+                                title = "Normal",
+                                width = 500.dp,
+                                value = { it.name },
+                            ),
+                            NativeDataTableColumn(
+                                key = "fixed",
+                                title = "Fixed",
+                                width = 100.dp,
+                                fixed = NativeDataTableFixed.Right,
+                                value = { it.status },
+                            ),
+                        ),
+                        data = rows.take(1),
+                        rowKey = { it.id },
+                        scrollX = 600.dp,
+                        style = NativeDataTableStyle(
+                            headerCell = NativeDataTablePartStyle { state ->
+                                if (state.columnKey == "fixed") {
+                                    Modifier.onGloballyPositioned { headerBounds = it.boundsInRoot() }
+                                } else {
+                                    Modifier
+                                }
+                            },
+                            cell = NativeDataTablePartStyle { state ->
+                                if (state.rowIndex == 0 && state.columnKey == "fixed") {
+                                    Modifier.onGloballyPositioned { bodyBounds = it.boundsInRoot() }
+                                } else {
+                                    Modifier
+                                }
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+
+        try {
+            scene.render()
+
+            assertRect(headerBounds, left = 300f, right = 400f)
+            assertRect(bodyBounds, left = 300f, right = 400f)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun virtualScrollDefaultHeightKeepsRightFixedCellsBeforeTheScrollbar() {
+        var headerBounds = Rect.Zero
+        var bodyBounds = Rect.Zero
+        val scene = ImageComposeScene(
+            width = 400,
+            height = 400,
+            density = Density(1f),
+        ) {
+            NativeTheme(darkTheme = false) {
+                NativeDataTable(
+                    modifier = Modifier.width(400.dp),
+                    columns = listOf(
+                        NativeDataTableColumn<Row>(
+                            key = "normal",
+                            title = "Normal",
+                            width = 500.dp,
+                            value = { it.name },
+                        ),
+                        NativeDataTableColumn(
+                            key = "fixed",
+                            title = "Fixed",
+                            width = 100.dp,
+                            fixed = NativeDataTableFixed.Right,
+                            value = { it.status },
+                        ),
+                    ),
+                    data = List(20) { index -> rows[index % rows.size].copy(id = index) },
+                    rowKey = { it.id },
+                    scrollX = 600.dp,
+                    virtualScroll = true,
+                    style = NativeDataTableStyle(
+                        headerCell = NativeDataTablePartStyle { state ->
+                            if (state.columnKey == "fixed") {
+                                Modifier.onGloballyPositioned { headerBounds = it.boundsInRoot() }
+                            } else {
+                                Modifier
+                            }
+                        },
+                        cell = NativeDataTablePartStyle { state ->
+                            if (state.rowIndex == 0 && state.columnKey == "fixed") {
+                                Modifier.onGloballyPositioned { bodyBounds = it.boundsInRoot() }
+                            } else {
+                                Modifier
+                            }
+                        },
+                    ),
+                )
+            }
+        }
+
+        try {
+            repeat(3) { scene.render() }
+
+            assertRect(headerBounds, left = 291f, right = 391f)
+            assertRect(bodyBounds, left = 291f, right = 391f)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
     fun fixedMetricsAccumulateLeftAndRightOffsets() {
         val resolved = listOf(
             NativeDataTableResolvedColumn(
@@ -619,8 +1219,10 @@ class NativeDataTableTest {
                 originalX = 0,
                 horizontalScrollPx = 120,
                 viewportWidthPx = 360,
+                scrollViewportWidthPx = 360,
                 widthPx = 48,
                 fixedMetrics = metrics,
+                layoutDirection = LayoutDirection.Ltr,
             ),
         )
         assertEquals(
@@ -631,8 +1233,10 @@ class NativeDataTableTest {
                 originalX = 48,
                 horizontalScrollPx = 120,
                 viewportWidthPx = 360,
+                scrollViewportWidthPx = 360,
                 widthPx = 160,
                 fixedMetrics = metrics,
+                layoutDirection = LayoutDirection.Ltr,
             ),
         )
         assertEquals(
@@ -643,8 +1247,10 @@ class NativeDataTableTest {
                 originalX = 424,
                 horizontalScrollPx = 120,
                 viewportWidthPx = 360,
+                scrollViewportWidthPx = 360,
                 widthPx = 112,
                 fixedMetrics = metrics,
+                layoutDirection = LayoutDirection.Ltr,
             ),
         )
         assertEquals(
@@ -655,8 +1261,10 @@ class NativeDataTableTest {
                 originalX = 328,
                 horizontalScrollPx = 120,
                 viewportWidthPx = 360,
+                scrollViewportWidthPx = 360,
                 widthPx = 96,
                 fixedMetrics = metrics,
+                layoutDirection = LayoutDirection.Ltr,
             ),
         )
         assertEquals(
@@ -667,8 +1275,48 @@ class NativeDataTableTest {
                 originalX = 424,
                 horizontalScrollPx = 0,
                 viewportWidthPx = 600,
+                scrollViewportWidthPx = 600,
                 widthPx = 112,
                 fixedMetrics = metrics,
+                layoutDirection = LayoutDirection.Ltr,
+            ),
+        )
+    }
+
+    @Test
+    fun fixedPlacementPreservesPhysicalSidesInRtl() {
+        val metrics = NativeDataTableFixedMetrics(
+            leftOffsetsPx = mapOf("left" to 0),
+            rightOffsetsPx = mapOf("right" to 0),
+            contentWidthPx = 600,
+        )
+
+        assertEquals(
+            420,
+            nativeDataTableFixedPlacedX(
+                fixed = NativeDataTableFixed.Left,
+                columnKey = "left",
+                originalX = 0,
+                horizontalScrollPx = 120,
+                viewportWidthPx = 388,
+                scrollViewportWidthPx = 400,
+                widthPx = 100,
+                fixedMetrics = metrics,
+                layoutDirection = LayoutDirection.Rtl,
+            ),
+        )
+        assertEquals(
+            132,
+            nativeDataTableFixedPlacedX(
+                fixed = NativeDataTableFixed.Right,
+                columnKey = "right",
+                originalX = 500,
+                horizontalScrollPx = 120,
+                viewportWidthPx = 388,
+                scrollViewportWidthPx = 400,
+                widthPx = 100,
+                fixedMetrics = metrics,
+                layoutDirection = LayoutDirection.Rtl,
             ),
         )
     }
@@ -775,8 +1423,7 @@ class NativeDataTableTest {
             nativeDataTableFixedViewportWidthPx(
                 viewportWidthPx = 360,
                 contentWidthPx = 536,
-                bodyContentHeightPx = 1000,
-                maxBodyHeightPx = 320,
+                verticalScrollbarVisible = true,
                 verticalScrollbarWidthPx = 12,
             ),
         )
@@ -785,8 +1432,7 @@ class NativeDataTableTest {
             nativeDataTableFixedViewportWidthPx(
                 viewportWidthPx = 360,
                 contentWidthPx = 360,
-                bodyContentHeightPx = 1000,
-                maxBodyHeightPx = 320,
+                verticalScrollbarVisible = true,
                 verticalScrollbarWidthPx = 12,
             ),
         )
@@ -795,8 +1441,7 @@ class NativeDataTableTest {
             nativeDataTableFixedViewportWidthPx(
                 viewportWidthPx = 360,
                 contentWidthPx = 536,
-                bodyContentHeightPx = 240,
-                maxBodyHeightPx = 320,
+                verticalScrollbarVisible = false,
                 verticalScrollbarWidthPx = 12,
             ),
         )
@@ -811,8 +1456,7 @@ class NativeDataTableTest {
         val effectiveViewport = nativeDataTableFixedViewportWidthPx(
             viewportWidthPx = 360,
             contentWidthPx = 536,
-            bodyContentHeightPx = 1000,
-            maxBodyHeightPx = 320,
+            verticalScrollbarVisible = true,
             verticalScrollbarWidthPx = 12,
         )
 
@@ -824,8 +1468,10 @@ class NativeDataTableTest {
                 originalX = 424,
                 horizontalScrollPx = 120,
                 viewportWidthPx = effectiveViewport,
+                scrollViewportWidthPx = 360,
                 widthPx = 112,
                 fixedMetrics = metrics,
+                layoutDirection = LayoutDirection.Ltr,
             ),
         )
     }
@@ -850,8 +1496,7 @@ class NativeDataTableTest {
         val effectiveViewport = nativeDataTableFixedViewportWidthPx(
             viewportWidthPx = 360,
             contentWidthPx = 536,
-            bodyContentHeightPx = 1000,
-            maxBodyHeightPx = 320,
+            verticalScrollbarVisible = true,
             verticalScrollbarWidthPx = 12,
         )
 

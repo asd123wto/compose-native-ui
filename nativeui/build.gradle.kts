@@ -68,6 +68,7 @@ kotlin {
         }
         val desktopTest by getting {
             dependencies {
+                implementation(compose.desktop.currentOs)
                 implementation(libs.kotlin.test.junit)
             }
         }

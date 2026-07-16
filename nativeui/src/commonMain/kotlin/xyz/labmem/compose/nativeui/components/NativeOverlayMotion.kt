@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
-internal val NativeOverlayEaseOut = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+internal val NativeOverlayEaseOut = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 internal val NativeOverlayEaseIn = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 internal val NativeOverlayEaseInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
@@ -57,9 +57,9 @@ internal fun Modifier.nativeOverlayScaleLayer(
     shadowElevation: Dp = 0.dp,
     shape: Shape? = null,
     clip: Boolean = false,
-    fadeSurface: Boolean = false,
+    fadeSurface: Boolean = true,
 ): Modifier = graphicsLayer {
-    alpha = if (fadeSurface) motion.alpha else if (motion.progress <= 0.001f) 0f else 1f
+    alpha = nativeOverlayLayerAlpha(motion, fadeSurface)
     scaleX = motion.scale
     scaleY = motion.scale
     this.transformOrigin = transformOrigin
@@ -70,4 +70,15 @@ internal fun Modifier.nativeOverlayScaleLayer(
     if (shadowElevation > 0.dp) {
         this.shadowElevation = shadowElevation.toPx()
     }
+}
+
+internal fun nativeOverlayLayerAlpha(
+    motion: NativeOverlayScaleMotion,
+    fadeSurface: Boolean = true,
+): Float = if (fadeSurface) {
+    motion.alpha
+} else if (motion.progress <= 0.001f) {
+    0f
+} else {
+    1f
 }
