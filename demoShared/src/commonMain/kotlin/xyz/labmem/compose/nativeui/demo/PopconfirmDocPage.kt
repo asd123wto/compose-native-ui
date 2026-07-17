@@ -353,7 +353,7 @@ private fun PopconfirmApiSections() {
             popconfirmApiRow("usage", "onNegativeClick", "onNegativeClick", "() -> Any?", "null", "点击取消后的回调；只有返回 false 时保持弹层打开，其它返回值都会关闭。"),
             popconfirmApiRow("usage", "async", "onPositiveClickAsync / onNegativeClickAsync", "suspend () -> Any?", "null", "对应 Naive Promise 语义；挂起结束后再决定是否关闭。"),
             popconfirmApiRow("usage", "onUpdateShow", "onUpdateShow", "(Boolean) -> Unit", "null", "显示状态变化回调，对应 on-update:show。"),
-            popconfirmApiRow("usage", "onClickOutside", "onClickOutside", "() -> Unit", "null", "点击外部时触发；只有 Click trigger 会关闭，Hover / Focus / Manual 仅回调。"),
+            popconfirmApiRow("usage", "onClickOutside", "onClickOutside", "() -> Unit", "null", "点击实际面板（含箭头）之外时触发；透明阴影安全区也属于外部。只有 Click trigger 会关闭，Hover / Focus / Manual 仅回调。"),
             popconfirmApiRow("usage", "triggerSlot", "content", "@Composable () -> Unit", "-", "触发内容，对应 Naive trigger slot。"),
             popconfirmApiRow("usage", "defaultSlot", "popconfirm", "@Composable () -> Unit", "-", "弹出确认的主体内容，对应 default slot。"),
             popconfirmApiRow("usage", "iconSlot", "icon", "@Composable () -> Unit", "null", "自定义图标，对应 icon slot。"),

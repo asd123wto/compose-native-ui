@@ -21,12 +21,14 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -42,6 +44,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import xyz.labmem.compose.nativeui.core.NativeCardSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.roundToInt
 import kotlin.ranges.coerceAtLeast
@@ -74,6 +77,19 @@ enum class NativeModalPreset {
 enum class NativeModalDisplayDirective {
     If,
     Show,
+}
+
+/**
+ * Modal 的挂载边界。
+ *
+ * [Window] 使用独立 Popup 覆盖当前 Compose Window；[Parent] 直接在父级有界容器内渲染，
+ * 调用方应将页面内容和 Modal 放在同一个 Box 中。
+ *
+ * @author ltty
+ */
+enum class NativeModalMountTarget {
+    Window,
+    Parent,
 }
 
 /**
@@ -175,6 +191,7 @@ fun NativeModalPointerTracker(
 data class NativeModalOptions(
     val id: Long = 0L,
     val preset: NativeModalPreset = NativeModalPreset.Card,
+    val mountTarget: NativeModalMountTarget = NativeModalMountTarget.Window,
     val title: String? = null,
     val content: String? = null,
     val positiveText: String? = null,
@@ -196,6 +213,8 @@ data class NativeModalOptions(
     val onAfterEnter: (() -> Unit)? = null,
     val onBeforeLeave: (() -> Unit)? = null,
     val onAfterLeave: (() -> Unit)? = null,
+    val style: NativeModalStyle = NativeModalStyle(),
+    val interactions: NativeModalInteractions = NativeModalInteractions(),
     val body: (@Composable NativeModalScope.() -> Unit)? = null,
     val footer: (@Composable BoxScope.() -> Unit)? = null,
     val action: (@Composable RowScope.() -> Unit)? = null,
@@ -205,6 +224,7 @@ data class NativeModalOptions(
             id = id,
             show = true,
             preset = preset,
+            mountTarget = mountTarget,
             title = title,
             content = content,
             positiveText = positiveText,
@@ -226,6 +246,8 @@ data class NativeModalOptions(
             onAfterEnter = onAfterEnter,
             onBeforeLeave = onBeforeLeave,
             onAfterLeave = onAfterLeave,
+            style = style,
+            interactions = interactions,
             body = body,
             footer = footer,
             action = action,
@@ -240,6 +262,7 @@ data class NativeModalItem(
     val id: Long,
     val show: Boolean = true,
     val preset: NativeModalPreset = NativeModalPreset.Card,
+    val mountTarget: NativeModalMountTarget = NativeModalMountTarget.Window,
     val title: String? = null,
     val content: String? = null,
     val positiveText: String? = null,
@@ -261,6 +284,8 @@ data class NativeModalItem(
     val onAfterEnter: (() -> Unit)? = null,
     val onBeforeLeave: (() -> Unit)? = null,
     val onAfterLeave: (() -> Unit)? = null,
+    val style: NativeModalStyle = NativeModalStyle(),
+    val interactions: NativeModalInteractions = NativeModalInteractions(),
     val body: (@Composable NativeModalScope.() -> Unit)? = null,
     val footer: (@Composable BoxScope.() -> Unit)? = null,
     val action: (@Composable RowScope.() -> Unit)? = null,
@@ -397,6 +422,21 @@ fun rememberNativeModalState(): NativeModalHostState = remember { NativeModalHos
 private val LocalNativeModalState = staticCompositionLocalOf<NativeModalHostState?> { null }
 private val LocalNativeModalPointerState = staticCompositionLocalOf<NativeModalPointerState?> { null }
 
+@Stable
+private class NativeModalCustomizationContext(
+    val dispatcher: NativePartInteractionDispatcher<NativeModalPart>,
+    val hovered: MutableMap<NativeModalPart, Boolean>,
+    val style: NativeModalStyle,
+    val modalId: Long?,
+    val preset: NativeModalPreset,
+    val draggable: Boolean,
+    val closable: Boolean,
+    val visible: Boolean,
+)
+
+private val LocalNativeModalCustomization =
+    staticCompositionLocalOf<NativeModalCustomizationContext?> { null }
+
 @Composable
 fun useNativeModal(): NativeModalHostState {
     return LocalNativeModalState.current
@@ -423,6 +463,7 @@ fun NativeModalHost(state: NativeModalHostState) {
         NativeModal(
             show = item.show,
             preset = item.preset,
+            mountTarget = item.mountTarget,
             title = item.title,
             text = item.content,
             positiveText = item.positiveText,
@@ -436,6 +477,7 @@ fun NativeModalHost(state: NativeModalHostState) {
             draggable = item.draggable,
             dragBounds = item.dragBounds,
             transformOrigin = item.transformOrigin,
+            modalId = item.id,
             onUpdateShow = { visible ->
                 if (!visible) state.destroy(item.id)
             },
@@ -452,6 +494,8 @@ fun NativeModalHost(state: NativeModalHostState) {
                     state.remove(item.id)
                 }
             },
+            style = item.style,
+            interactions = item.interactions,
             body = item.body,
             footer = item.footer,
             action = item.action,
@@ -463,7 +507,9 @@ fun NativeModalHost(state: NativeModalHostState) {
 fun NativeModal(
     show: Boolean,
     modifier: Modifier = Modifier,
+    modalId: Long? = null,
     preset: NativeModalPreset = NativeModalPreset.None,
+    mountTarget: NativeModalMountTarget = NativeModalMountTarget.Window,
     displayDirective: NativeModalDisplayDirective = NativeModalDisplayDirective.If,
     showMask: Boolean = true,
     maskClosable: Boolean = true,
@@ -498,6 +544,8 @@ fun NativeModal(
     onNegativeClick: (() -> Boolean)? = null,
     onMaskClick: (() -> Unit)? = null,
     onEsc: (() -> Unit)? = null,
+    style: NativeModalStyle = NativeModalStyle(),
+    interactions: NativeModalInteractions = NativeModalInteractions(),
     header: (@Composable RowScope.() -> Unit)? = null,
     headerExtra: (@Composable RowScope.() -> Unit)? = null,
     footer: (@Composable BoxScope.() -> Unit)? = null,
@@ -586,6 +634,24 @@ fun NativeModal(
         onEsc?.invoke()
         if (closeOnEsc) requestShow(false)
     }
+    val dispatcher = remember(modalId) { NativePartInteractionDispatcher(NativeModalPart.Root) }
+    val hovered = remember(modalId) { mutableStateMapOf<NativeModalPart, Boolean>() }
+    SideEffect {
+        dispatcher.enabled = panelVisible
+        dispatcher.resolveInteractions = { part ->
+            interactions.resolve(NativeModalPartScope(part = part, modalId = modalId))
+        }
+    }
+    val customization = NativeModalCustomizationContext(
+        dispatcher = dispatcher,
+        hovered = hovered,
+        style = style,
+        modalId = modalId,
+        preset = preset,
+        draggable = draggable,
+        closable = closable,
+        visible = panelVisible,
+    )
 
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
@@ -593,7 +659,59 @@ fun NativeModal(
         IntSize(containerSize.width, containerSize.height)
     }
 
-    if (showMask) {
+    CompositionLocalProvider(LocalNativeModalCustomization provides customization) {
+    if (mountTarget == NativeModalMountTarget.Parent) {
+        var viewportPositionInWindow by remember { mutableStateOf(IntOffset.Zero) }
+        NativeModalInspection(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coordinates ->
+                    viewportPositionInWindow = coordinates.positionInWindow().round()
+                },
+            showMask = showMask,
+            transformOrigin = transformOrigin,
+        ) { inspectedModifier ->
+            NativeModalOverlay(
+                modifier = inspectedModifier,
+                panelModifier = modifier,
+                preset = preset,
+                showMask = showMask,
+                maskAlpha = maskAlpha,
+                panelAlpha = alpha,
+                panelScale = scale,
+                transformOrigin = transformOrigin,
+                mouseOriginInWindow = mouseOriginInWindow,
+                viewportPositionInWindow = viewportPositionInWindow,
+                width = width,
+                position = position,
+                closable = closable,
+                draggable = draggable,
+                dragBounds = dragBounds,
+                dragState = dragState,
+                title = title,
+                text = text,
+                positiveText = positiveText,
+                negativeText = negativeText,
+                dialogType = dialogType,
+                showIcon = showIcon,
+                cardSize = cardSize,
+                bordered = bordered,
+                segmented = segmented,
+                contentScrollable = contentScrollable,
+                contentHeight = contentHeight,
+                onMaskClick = requestMask,
+                onClose = requestClose,
+                onPositiveClick = requestPositive,
+                onNegativeClick = requestNegative,
+                onEsc = requestEsc,
+                header = header,
+                headerExtra = headerExtra,
+                footer = footer,
+                action = action,
+                body = body,
+            )
+        }
+    } else if (showMask) {
         Popup(
             popupPositionProvider = NativeModalWindowOriginPositionProvider,
             onDismissRequest = {
@@ -605,13 +723,20 @@ fun NativeModal(
                 dismissOnClickOutside = false,
             ),
         ) {
-            NativeModalOverlay(
+            NativeIndependentInspectionRoot(kind = "modal") {
+            NativeModalInspection(
                 modifier = Modifier.requiredSize(
                     with(density) { windowSize.width.toDp() },
                     with(density) { windowSize.height.toDp() },
                 ),
+                showMask = showMask,
+                transformOrigin = transformOrigin,
+            ) { inspectedModifier ->
+            NativeModalOverlay(
+                modifier = inspectedModifier,
                 panelModifier = modifier,
                 preset = preset,
+                showMask = true,
                 maskAlpha = maskAlpha,
                 panelAlpha = alpha,
                 panelScale = scale,
@@ -645,6 +770,8 @@ fun NativeModal(
                 action = action,
                 body = body,
             )
+            }
+            }
         }
     } else {
         val panelBase = resolveNativeModalBaseOffset(windowSize, dragState.panelSize, position, density = density)
@@ -661,8 +788,14 @@ fun NativeModal(
                 dismissOnClickOutside = false,
             ),
         ) {
-            NativeModalPanel(
+            NativeIndependentInspectionRoot(kind = "modal") {
+            NativeModalInspection(
                 modifier = modifier,
+                showMask = showMask,
+                transformOrigin = transformOrigin,
+            ) { inspectedModifier ->
+            NativeModalPanel(
+                modifier = inspectedModifier,
                 preset = preset,
                 panelAlpha = alpha,
                 panelScale = scale,
@@ -698,7 +831,10 @@ fun NativeModal(
                 action = action,
                 body = body,
             )
+            }
+            }
         }
+    }
     }
 
     blockScroll
@@ -706,15 +842,75 @@ fun NativeModal(
 }
 
 @Composable
+private fun NativeModalInspection(
+    modifier: Modifier,
+    showMask: Boolean,
+    transformOrigin: NativeModalTransformOrigin,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val customization = LocalNativeModalCustomization.current ?: return content(modifier)
+    val dispatcher = customization.dispatcher
+    val rootState = nativeModalPartState(
+        scope = NativeModalPartScope(NativeModalPart.Root, customization.modalId),
+        preset = customization.preset,
+        draggable = customization.draggable,
+        closable = customization.closable,
+        visible = customization.visible,
+        hovered = customization.hovered[NativeModalPart.Root] == true,
+        pressed = dispatcher.pressedPart == NativeModalPart.Root,
+    )
+    val scope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    NativeComponentInspection(
+        component = "NativeModal",
+        modifier = modifier,
+        stableKey = customization.modalId,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "preset" to nativeInspectionChoice(customization.preset),
+            "draggable" to nativeInspectionBoolean(customization.draggable),
+            "closable" to nativeInspectionBoolean(customization.closable),
+            "showMask" to nativeInspectionBoolean(showMask),
+            "transformOrigin" to nativeInspectionChoice(transformOrigin),
+        ),
+    ) { inspectedModifier ->
+        content(
+            inspectedModifier
+                .then(customization.style.root?.resolve(rootState) ?: Modifier)
+                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                .nativeFixedInteractionTarget(
+                    part = NativeModalPart.Root,
+                    dispatcher = dispatcher,
+                    hovered = customization.hovered[NativeModalPart.Root] == true,
+                    onHoverChange = { customization.hovered[NativeModalPart.Root] = it },
+                )
+                .nativePartInteractionRoot(dispatcher, scope, touchSlop)
+                .nativeOnPointerEvent(PointerEventType.Release) {
+                    dispatcher.performPointerClickUnless(
+                        setOf(
+                            NativeModalPart.Mask,
+                            NativeModalPart.Close,
+                            NativeModalPart.PositiveButton,
+                            NativeModalPart.NegativeButton,
+                        ),
+                    )
+                },
+        )
+    }
+}
+
+@Composable
 private fun NativeModalOverlay(
     modifier: Modifier,
     panelModifier: Modifier,
     preset: NativeModalPreset,
+    showMask: Boolean,
     maskAlpha: Float,
     panelAlpha: Float,
     panelScale: Float,
     transformOrigin: NativeModalTransformOrigin,
     mouseOriginInWindow: Offset?,
+    viewportPositionInWindow: IntOffset = IntOffset.Zero,
     width: Dp,
     position: NativeModalPosition?,
     closable: Boolean,
@@ -745,9 +941,16 @@ private fun NativeModalOverlay(
 ) {
     val tokens = NativeThemeDefaults.semantic.modal
     val density = LocalDensity.current
+    val customization = LocalNativeModalCustomization.current
     BoxWithConstraints(
         modifier = modifier
-            .background(tokens.maskColor.copy(alpha = tokens.maskColor.alpha * maskAlpha))
+            .then(
+                if (showMask) {
+                    Modifier.background(tokens.maskColor.copy(alpha = tokens.maskColor.alpha * maskAlpha))
+                } else {
+                    Modifier
+                },
+            )
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                     onEsc()
@@ -756,12 +959,21 @@ private fun NativeModalOverlay(
                     false
                 }
             }
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onMaskClick,
-            ),
     ) {
+        if (showMask) {
+            Box(
+                modifier = nativeModalPartModifier(NativeModalPart.Mask, customization)
+                    .matchParentSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            customization?.dispatcher?.performClick(NativeModalPart.Mask, onMaskClick)
+                                ?: onMaskClick()
+                        },
+                    ),
+            )
+        }
         val panelSize = dragState.panelSize
         val windowSize = IntSize(
             with(density) { maxWidth.roundToPx() },
@@ -783,7 +995,7 @@ private fun NativeModalOverlay(
             panelScale = panelScale,
             transformOrigin = transformOrigin,
             mouseOriginInWindow = mouseOriginInWindow,
-            panelWindowOffset = panelBase + dragState.offset.round(),
+            panelWindowOffset = viewportPositionInWindow + panelBase + dragState.offset.round(),
             width = width,
             maxPanelWidth = (maxWidth - NativeModalViewportInset * 2).coerceAtLeast(0.dp),
             maxPanelHeight = (maxHeight - NativeModalViewportInset * 2).coerceAtLeast(0.dp),
@@ -882,6 +1094,7 @@ private fun NativeModalPanel(
         panelWindowOffset = animatedLayerWindowOffset,
         panelSize = animatedLayerSize,
     )
+    val customization = LocalNativeModalCustomization.current
 
     // alpha < 1 的 graphicsLayer 会离屏合成并裁剪到自身 bounds；动画层必须把 shadow inset 算进尺寸。
     Box(
@@ -897,7 +1110,7 @@ private fun NativeModalPanel(
             modifier = Modifier.padding(NativeModalPopupShadowInset)
         ) {
             Box(
-                modifier = Modifier
+                modifier = nativeModalPartModifier(NativeModalPart.Panel, customization)
                     .width(resolvedWidth.coerceAtMost(maxPanelWidth))
                     .widthIn(max = maxPanelWidth)
                     .heightIn(max = maxPanelHeight)
@@ -930,10 +1143,15 @@ private fun NativeModalPanel(
                         footer = footer,
                         body = body,
                         scope = scope,
+                        customization = customization,
+                        action = action,
                     )
 
                     NativeModalPreset.Dialog,
-                    NativeModalPreset.Confirm -> NativeDialogCard(
+                    NativeModalPreset.Confirm -> CompositionLocalProvider(
+                        LocalNativeDialogInspectionEnabled provides false,
+                    ) {
+                    NativeDialogCard(
                         modifier = Modifier.fillMaxWidth(),
                         type = dialogType,
                         title = title,
@@ -944,10 +1162,25 @@ private fun NativeModalPanel(
                         bordered = bordered,
                         elevated = false,
                         showIcon = showIcon,
-                        headerModifier = draggableModifier,
-                        onPositiveClick = onPositiveClick,
-                        onNegativeClick = onNegativeClick,
-                        onClose = onClose,
+                        headerModifier = nativeModalPartModifier(NativeModalPart.Header, customization)
+                            .then(draggableModifier),
+                        onPositiveClick = {
+                            customization?.dispatcher?.performClick(
+                                NativeModalPart.PositiveButton,
+                                onPositiveClick,
+                            ) ?: onPositiveClick()
+                        },
+                        onNegativeClick = {
+                            customization?.dispatcher?.performClick(
+                                NativeModalPart.NegativeButton,
+                                onNegativeClick,
+                            ) ?: onNegativeClick()
+                        },
+                        onClose = {
+                            customization?.dispatcher?.performClick(NativeModalPart.Close, onClose)
+                                ?: onClose()
+                        },
+                        style = nativeModalDialogStyle(customization),
                         header = header?.let { headerSlot ->
                             { Row(content = headerSlot) }
                         },
@@ -958,9 +1191,11 @@ private fun NativeModalPanel(
                             { scope.bodySlot() }
                         },
                     )
+                    }
 
                     NativeModalPreset.None -> Box(
-                        modifier = Modifier.graphicsLayer(clip = false)
+                        modifier = nativeModalPartModifier(NativeModalPart.Content, customization)
+                            .graphicsLayer(clip = false)
                     ) {
                         ProvideTextStyle(MaterialTheme.typography.bodyMedium.copy(color = tokens.textColor)) {
                             body?.invoke(scope)
@@ -990,7 +1225,13 @@ private fun NativeModalCardPreset(
     footer: (@Composable BoxScope.() -> Unit)?,
     body: (@Composable NativeModalScope.() -> Unit)?,
     scope: NativeModalScope,
+    customization: NativeModalCustomizationContext?,
+    action: (@Composable RowScope.() -> Unit)?,
 ) {
+    CompositionLocalProvider(
+        LocalNativeCardCloseModifier provides nativeModalPartModifier(NativeModalPart.Close, customization),
+        LocalNativeCardInspectionEnabled provides false,
+    ) {
     NativeCard(
         modifier = modifier,
         title = title,
@@ -1000,11 +1241,23 @@ private fun NativeModalCardPreset(
         closable = closable,
         contentScrollable = contentScrollable,
         contentHeight = contentHeight,
-        headerModifier = draggableModifier,
-        onClose = onClose,
+        headerModifier = nativeModalPartModifier(NativeModalPart.Header, customization)
+            .then(draggableModifier),
+        onClose = {
+            customization?.dispatcher?.performClick(NativeModalPart.Close, onClose)
+                ?: onClose()
+        },
         header = header,
         headerExtra = headerExtra,
         footer = footer,
+        action = action?.let { actionSlot ->
+            { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), content = actionSlot) }
+        },
+        style = NativeCardStyle(
+            content = NativePartStyle { nativeModalPartModifier(NativeModalPart.Content, customization) },
+            footer = NativePartStyle { nativeModalPartModifier(NativeModalPart.Footer, customization) },
+            action = NativePartStyle { nativeModalPartModifier(NativeModalPart.Action, customization) },
+        ),
     ) {
         if (body != null) {
             scope.body()
@@ -1012,7 +1265,57 @@ private fun NativeModalCardPreset(
             Text(text = text, fontSize = 14.sp, color = NativeThemeDefaults.semantic.modal.textColor)
         }
     }
+    }
 }
+
+@Composable
+private fun nativeModalPartModifier(
+    part: NativeModalPart,
+    customization: NativeModalCustomizationContext?,
+): Modifier {
+    if (customization == null) return Modifier
+    val scope = NativeModalPartScope(part = part, modalId = customization.modalId)
+    val state = nativeModalPartState(
+        scope = scope,
+        preset = customization.preset,
+        draggable = customization.draggable,
+        closable = customization.closable,
+        visible = customization.visible,
+        hovered = customization.hovered[part] == true,
+        pressed = customization.dispatcher.pressedPart == part,
+    )
+    return (customization.style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeModal",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = customization.dispatcher,
+        state = state.state,
+        hovered = customization.hovered[part] == true,
+        onHoverChange = { customization.hovered[part] = it },
+        stableKey = customization.modalId,
+    )
+}
+
+@Composable
+private fun nativeModalDialogStyle(
+    customization: NativeModalCustomizationContext?,
+): NativeDialogStyle = NativeDialogStyle(
+    content = NativeDialogPartStyle {
+        nativeModalPartModifier(NativeModalPart.Content, customization)
+    },
+    action = NativeDialogPartStyle {
+        nativeModalPartModifier(NativeModalPart.Action, customization)
+    },
+    positiveButton = NativeDialogPartStyle {
+        nativeModalPartModifier(NativeModalPart.PositiveButton, customization)
+    },
+    negativeButton = NativeDialogPartStyle {
+        nativeModalPartModifier(NativeModalPart.NegativeButton, customization)
+    },
+    close = NativeDialogPartStyle {
+        nativeModalPartModifier(NativeModalPart.Close, customization)
+    },
+)
 
 private object NativeModalWindowOriginPositionProvider : PopupPositionProvider {
     override fun calculatePosition(

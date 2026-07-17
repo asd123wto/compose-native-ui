@@ -29,7 +29,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -118,6 +120,8 @@ data class NativeMessageOptions(
     val onClose: (() -> Unit)? = null,
     val onLeave: (() -> Unit)? = null,
     val onAfterLeave: (() -> Unit)? = null,
+    val style: NativeMessageStyle = NativeMessageStyle(),
+    val interactions: NativeMessageInteractions = NativeMessageInteractions(),
 )
 
 /**
@@ -143,6 +147,8 @@ data class NativeMessageItem(
     val onClose: (() -> Unit)? = null,
     val onLeave: (() -> Unit)? = null,
     val onAfterLeave: (() -> Unit)? = null,
+    val style: NativeMessageStyle = NativeMessageStyle(),
+    val interactions: NativeMessageInteractions = NativeMessageInteractions(),
 )
 
 private val MessageEaseInOut = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -204,6 +210,8 @@ private fun NativeMessageOptions.toItem(
         onClose = onClose,
         onLeave = onLeave,
         onAfterLeave = onAfterLeave,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -256,6 +264,122 @@ fun NativeMessage(
     onLeave: (() -> Unit)? = null,
     onAfterLeave: (() -> Unit)? = null,
 ) {
+    NativeMessageImpl(
+        content = content,
+        modifier = modifier,
+        title = title,
+        type = type,
+        closable = closable,
+        durationMillis = durationMillis,
+        visible = visible,
+        showIcon = showIcon,
+        keepAliveOnHover = keepAliveOnHover,
+        timestampText = timestampText,
+        multiline = multiline,
+        maxLines = maxLines,
+        icon = icon,
+        spinProps = spinProps,
+        renderContent = renderContent,
+        renderMessage = renderMessage,
+        placement = placement,
+        animateVisibility = animateVisibility,
+        onClose = onClose,
+        onRequestClose = onRequestClose,
+        onLeave = onLeave,
+        onAfterLeave = onAfterLeave,
+        style = NativeMessageStyle(),
+        interactions = NativeMessageInteractions(),
+        inspectionKey = null,
+    )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun NativeMessage(
+    content: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    type: NativeMessageType = NativeMessageType.Info,
+    closable: Boolean? = null,
+    durationMillis: Long? = null,
+    visible: Boolean = true,
+    showIcon: Boolean = true,
+    keepAliveOnHover: Boolean? = null,
+    timestampText: String? = null,
+    multiline: Boolean = false,
+    maxLines: Int = 2,
+    style: NativeMessageStyle,
+    interactions: NativeMessageInteractions = NativeMessageInteractions(),
+    inspectionKey: Long? = null,
+    icon: (@Composable () -> Unit)? = null,
+    spinProps: NativeMessageSpinProps? = null,
+    renderContent: (@Composable ColumnScope.() -> Unit)? = null,
+    renderMessage: (@Composable (NativeMessageRenderProps) -> Unit)? = null,
+    placement: NativeMessagePlacement = NativeMessagePlacement.Top,
+    animateVisibility: Boolean = true,
+    onClose: (() -> Unit)? = null,
+    onRequestClose: (() -> Unit)? = null,
+    onLeave: (() -> Unit)? = null,
+    onAfterLeave: (() -> Unit)? = null,
+) {
+    NativeMessageImpl(
+        content = content,
+        modifier = modifier,
+        title = title,
+        type = type,
+        closable = closable,
+        durationMillis = durationMillis,
+        visible = visible,
+        showIcon = showIcon,
+        keepAliveOnHover = keepAliveOnHover,
+        timestampText = timestampText,
+        multiline = multiline,
+        maxLines = maxLines,
+        icon = icon,
+        spinProps = spinProps,
+        renderContent = renderContent,
+        renderMessage = renderMessage,
+        placement = placement,
+        animateVisibility = animateVisibility,
+        onClose = onClose,
+        onRequestClose = onRequestClose,
+        onLeave = onLeave,
+        onAfterLeave = onAfterLeave,
+        style = style,
+        interactions = interactions,
+        inspectionKey = inspectionKey,
+    )
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun NativeMessageImpl(
+    content: String,
+    modifier: Modifier,
+    title: String?,
+    type: NativeMessageType,
+    closable: Boolean?,
+    durationMillis: Long?,
+    visible: Boolean,
+    showIcon: Boolean,
+    keepAliveOnHover: Boolean?,
+    timestampText: String?,
+    multiline: Boolean,
+    maxLines: Int,
+    icon: (@Composable () -> Unit)?,
+    spinProps: NativeMessageSpinProps?,
+    renderContent: (@Composable ColumnScope.() -> Unit)?,
+    renderMessage: (@Composable (NativeMessageRenderProps) -> Unit)?,
+    placement: NativeMessagePlacement,
+    animateVisibility: Boolean,
+    onClose: (() -> Unit)?,
+    onRequestClose: (() -> Unit)?,
+    onLeave: (() -> Unit)?,
+    onAfterLeave: (() -> Unit)?,
+    style: NativeMessageStyle,
+    interactions: NativeMessageInteractions,
+    inspectionKey: Long?,
+) {
     val palette = NativeThemeDefaults.palette
     val messageTokens = NativeThemeDefaults.semantic.message
     val messageDefaults = NativeThemeDefaults.componentDefaults.message
@@ -279,6 +403,15 @@ fun NativeMessage(
     var leaveStarted by remember { mutableStateOf(false) }
     val pauseAutoClose = resolvedKeepAlive && hovered
     val fromBottom = remember(placement) { placement.isBottomPlacement() }
+    val rootScope = remember(inspectionKey) { NativeMessagePartScope(NativeMessagePart.Root, inspectionKey) }
+    val dispatcher = remember(rootScope) { NativePartInteractionDispatcher(rootScope) }
+    val partHovered = remember(inspectionKey) { mutableStateMapOf<NativeMessagePart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    SideEffect {
+        dispatcher.enabled = visible
+        dispatcher.resolveInteractions = { scope -> interactions.resolve(scope) }
+    }
 
     fun requestCloseFromButton() {
         onClose?.invoke()
@@ -361,12 +494,60 @@ fun NativeMessage(
                 maxLines = maxLines,
                 renderContent = renderContent,
                 onClose = ::requestCloseFromButton,
+                style = style,
+                dispatcher = dispatcher,
+                partHovered = partHovered,
+                messageId = inspectionKey,
+                placement = placement,
+                visible = visible,
             )
         }
     }
 
+    val inspectedMessageContent: @Composable () -> Unit = {
+        val rootState = nativeMessagePartState(
+            scope = rootScope,
+            type = type,
+            placement = placement,
+            closable = resolvedClosable,
+            visible = visible,
+            hovered = partHovered[NativeMessagePart.Root] == true,
+            pressed = dispatcher.pressedPart == rootScope,
+        )
+        NativeComponentInspection(
+            component = "NativeMessage",
+            modifier = modifier,
+            stableKey = inspectionKey,
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "type" to nativeInspectionChoice(type),
+                "placement" to nativeInspectionChoice(placement),
+                "closable" to nativeInspectionBoolean(resolvedClosable),
+            ),
+        ) { inspectedModifier ->
+            Box(
+                modifier = inspectedModifier
+                    .then(style.root?.resolve(rootState) ?: Modifier)
+                    .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                    .nativeFixedInteractionTarget(
+                        part = rootScope,
+                        dispatcher = dispatcher,
+                        hovered = partHovered[NativeMessagePart.Root] == true,
+                        onHoverChange = { partHovered[NativeMessagePart.Root] = it },
+                    )
+                    .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                    .nativeOnPointerEvent(PointerEventType.Release) {
+                        dispatcher.performPointerClickUnless(
+                            setOf(NativeMessagePartScope(NativeMessagePart.Close, inspectionKey)),
+                        )
+                    },
+                contentAlignment = placement.messageBoxAlignment(),
+            ) { messageContent() }
+        }
+    }
+
     if (!animateVisibility) {
-        if (visible) Box(modifier = modifier, contentAlignment = Alignment.Center) { messageContent() }
+        if (visible) inspectedMessageContent()
         return
     }
 
@@ -392,9 +573,9 @@ fun NativeMessage(
                 targetScale = 0.85f,
                 transformOrigin = NativeMessageTransformOrigin,
             ),
-        modifier = modifier,
+        modifier = Modifier,
     ) {
-        Box(contentAlignment = Alignment.Center) { messageContent() }
+        inspectedMessageContent()
     }
 }
 
@@ -416,6 +597,12 @@ private fun NativeMessageBody(
     renderContent: (@Composable ColumnScope.() -> Unit)?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    style: NativeMessageStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeMessagePartScope>,
+    partHovered: MutableMap<NativeMessagePart, Boolean>,
+    messageId: Long?,
+    placement: NativeMessagePlacement,
+    visible: Boolean,
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
@@ -455,7 +642,17 @@ private fun NativeMessageBody(
         ) {
             if (hasIcon) {
                 Box(
-                    modifier = Modifier
+                    modifier = nativeMessagePartModifier(
+                        part = NativeMessagePart.Icon,
+                        style = style,
+                        dispatcher = dispatcher,
+                        partHovered = partHovered,
+                        messageId = messageId,
+                        type = type,
+                        placement = placement,
+                        closable = closable,
+                        visible = visible,
+                    )
                         .size(20.dp)
                         .padding(top = if (multiline || title != null || timestampText != null) 1.dp else 0.dp),
                     contentAlignment = Alignment.Center,
@@ -471,7 +668,17 @@ private fun NativeMessageBody(
             }
 
             Column(
-                modifier = Modifier.widthIn(max = contentMaxWidth),
+                modifier = nativeMessagePartModifier(
+                    part = NativeMessagePart.Content,
+                    style = style,
+                    dispatcher = dispatcher,
+                    partHovered = partHovered,
+                    messageId = messageId,
+                    type = type,
+                    placement = placement,
+                    closable = closable,
+                    visible = visible,
+                ).widthIn(max = contentMaxWidth),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (title != null || timestampText != null) {
@@ -488,6 +695,17 @@ private fun NativeMessageBody(
                                 lineHeight = 22.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = nativeMessagePartModifier(
+                                    part = NativeMessagePart.Header,
+                                    style = style,
+                                    dispatcher = dispatcher,
+                                    partHovered = partHovered,
+                                    messageId = messageId,
+                                    type = type,
+                                    placement = placement,
+                                    closable = closable,
+                                    visible = visible,
+                                ),
                             )
                         } else {
                             Box(modifier = Modifier.weight(1f))
@@ -498,6 +716,17 @@ private fun NativeMessageBody(
                                 color = palette.textMuted,
                                 fontSize = 12.sp,
                                 lineHeight = 20.sp,
+                                modifier = nativeMessagePartModifier(
+                                    part = NativeMessagePart.Timestamp,
+                                    style = style,
+                                    dispatcher = dispatcher,
+                                    partHovered = partHovered,
+                                    messageId = messageId,
+                                    type = type,
+                                    placement = placement,
+                                    closable = closable,
+                                    visible = visible,
+                                ),
                             )
                         }
                     }
@@ -522,7 +751,23 @@ private fun NativeMessageBody(
                 NativeMessageCloseButton(
                     baseColor = closeIconColor,
                     hoverColor = closeIconHoverColor,
-                    onClick = onClose,
+                    onClick = {
+                        dispatcher.performClick(
+                            NativeMessagePartScope(NativeMessagePart.Close, messageId),
+                            onClose,
+                        )
+                    },
+                    modifier = nativeMessagePartModifier(
+                        part = NativeMessagePart.Close,
+                        style = style,
+                        dispatcher = dispatcher,
+                        partHovered = partHovered,
+                        messageId = messageId,
+                        type = type,
+                        placement = placement,
+                        closable = closable,
+                        visible = visible,
+                    ),
                 )
             }
         }
@@ -570,6 +815,7 @@ private fun NativeMessageCloseButton(
     baseColor: Color,
     hoverColor: Color,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
@@ -598,7 +844,7 @@ private fun NativeMessageCloseButton(
     )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(16.dp)
             .pointerHoverIcon(nativeClickablePointerIcon(true))
             .clickable(
@@ -633,6 +879,40 @@ private fun NativeMessageCloseButton(
             }
         }
     }
+}
+
+@Composable
+private fun nativeMessagePartModifier(
+    part: NativeMessagePart,
+    style: NativeMessageStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeMessagePartScope>,
+    partHovered: MutableMap<NativeMessagePart, Boolean>,
+    messageId: Long?,
+    type: NativeMessageType,
+    placement: NativeMessagePlacement,
+    closable: Boolean,
+    visible: Boolean,
+): Modifier {
+    val scope = NativeMessagePartScope(part, messageId)
+    val state = nativeMessagePartState(
+        scope = scope,
+        type = type,
+        placement = placement,
+        closable = closable,
+        visible = visible,
+        hovered = partHovered[part] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeMessage",
+        partName = nativeInspectionPartName(part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = partHovered[part] == true,
+        onHoverChange = { partHovered[part] = it },
+        stableKey = messageId,
+    )
 }
 
 @Composable
@@ -786,6 +1066,7 @@ fun NativeMessageViewport(
                         clippingEnabled = false,
                     ),
                 ) {
+                    NativeIndependentInspectionRoot(kind = "message") {
                     NativeMessagePlacementColumn(
                         nodes = placementNodes,
                         groupPlacement = groupPlacement,
@@ -797,6 +1078,7 @@ fun NativeMessageViewport(
                         onExited = { id -> nodes = nodes.filterNot { it.item.id == id } },
                         fillPlacementWidth = false,
                     )
+                    }
                 }
             }
         }
@@ -947,6 +1229,9 @@ private fun NativeMessagePlacementItem(
                 renderMessage = node.item.renderMessage,
                 placement = groupPlacement,
                 animateVisibility = false,
+                style = node.item.style,
+                interactions = node.item.interactions,
+                inspectionKey = node.item.id,
                 onClose = node.item.onClose,
                 onRequestClose = {
                     if (node.phase == NativeMessagePhase.Visible) {

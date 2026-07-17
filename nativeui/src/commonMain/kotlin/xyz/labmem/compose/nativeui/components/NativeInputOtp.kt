@@ -24,8 +24,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -134,7 +137,11 @@ fun NativeInputOtp(
     onFinish: ((List<String>) -> Unit)? = null,
     controller: NativeInputOtpController? = null,
     content: (@Composable RowScope.(NativeInputOtpDefaultSlotScope) -> Unit)? = null,
+    style: NativeInputOtpStyle = NativeInputOtpStyle(),
+    interactions: NativeInputOtpInteractions = NativeInputOtpInteractions(),
 ) {
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val safeLength = length.coerceAtLeast(0)
     var uncontrolledValue by remember { mutableStateOf(defaultValue) }
     val mergedValue = value ?: uncontrolledValue
@@ -159,6 +166,49 @@ fun NativeInputOtp(
     var componentFocused by remember { mutableStateOf(false) }
     var latestFocusedIndices by remember { mutableStateOf(focusedIndices) }
     val scope = rememberCoroutineScope()
+    val rootPart = remember { NativeInputOtpPartScope(NativeInputOtpPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val hasCustomization = style != NativeInputOtpStyle() || interactions != NativeInputOtpInteractions()
+    val hoveredParts = remember { mutableStateMapOf<NativeInputOtpPartScope, Boolean>() }
+    var rootHovered by remember { mutableStateOf(false) }
+    dispatcher.enabled = hasCustomization && !resolvedDisabled
+    dispatcher.resolveInteractions = interactions::resolve
+
+    @Composable
+    fun cellModifier(index: Int): Modifier {
+        val cellPart = NativeInputOtpPartScope(NativeInputOtpPart.Cell, index)
+        val hovered = hoveredParts[cellPart] == true
+        val state = nativeInputOtpPartState(
+            scope = cellPart,
+            disabled = resolvedDisabled,
+            readonly = readOnly,
+            hovered = hovered,
+            pressed = dispatcher.pressedPart == cellPart,
+            focused = index in focusedIndices,
+            filled = perItemValue[index].isNotEmpty(),
+            masked = mask,
+            status = resolvedStatus,
+        )
+        return nativeTrackedPartModifier(
+            modifier = (style.cell?.resolve(state) ?: Modifier).nativePartInspection(
+                component = "NativeInputOtp",
+                part = "cell",
+                stableKey = index,
+                state = state.state,
+                properties = nativeInspectionProperties(
+                    "index" to nativeInspectionNumber(index),
+                    "filled" to nativeInspectionBoolean(state.filled),
+                    "masked" to nativeInspectionBoolean(mask),
+                    "status" to nativeInspectionChoice(resolvedStatus),
+                ),
+            ),
+            dispatcher = dispatcher,
+            part = cellPart,
+            enabled = hasCustomization,
+            hovered = hovered,
+            onHoverChange = { hoveredParts[cellPart] = it },
+        )
+    }
 
     while (focusRequesters.size < safeLength) {
         focusRequesters.add(FocusRequester())
@@ -309,11 +359,17 @@ fun NativeInputOtp(
     }
 
     fun handleFocusChange(index: Int, focused: Boolean) {
+        if (hasCustomization) {
+            interactions.resolve(NativeInputOtpPartScope(NativeInputOtpPart.Cell, index))
+                ?.onFocusChange
+                ?.invoke(focused)
+        }
         if (focused) {
             val wasOutside = !componentFocused
             componentFocused = true
             focusedIndices = focusedIndices + index
             if (wasOutside) {
+                if (hasCustomization) interactions.root?.onFocusChange?.invoke(true)
                 onFocus?.invoke(index)
                 formFieldState.triggerFocus()
             }
@@ -323,6 +379,7 @@ fun NativeInputOtp(
                 delay(24)
                 if (componentFocused && latestFocusedIndices.isEmpty()) {
                     componentFocused = false
+                    if (hasCustomization) interactions.root?.onFocusChange?.invoke(false)
                     onBlur?.invoke(index)
                     formFieldState.triggerBlur()
                 }
@@ -330,8 +387,50 @@ fun NativeInputOtp(
         }
     }
 
+    val rootState = nativeInputOtpPartState(
+        scope = rootPart,
+        disabled = resolvedDisabled,
+        readonly = readOnly,
+        hovered = rootHovered,
+        pressed = dispatcher.pressedPart == rootPart,
+        focused = componentFocused,
+        filled = perItemValue.any { it.isNotEmpty() },
+        masked = mask,
+        status = resolvedStatus,
+    )
+    NativeComponentInspection(
+        component = "NativeInputOtp",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "length" to nativeInspectionNumber(safeLength),
+            "size" to nativeInspectionChoice(resolvedSize),
+            "status" to nativeInspectionChoice(resolvedStatus),
+            "masked" to nativeInspectionBoolean(mask),
+            "readonly" to nativeInspectionBoolean(readOnly),
+        ),
+    ) { inspectedModifier ->
     Row(
-        modifier = modifier.then(if (block) Modifier.fillMaxWidth() else Modifier),
+        modifier = inspectedModifier
+            .then(if (block) Modifier.fillMaxWidth() else Modifier)
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                rootHovered = true
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                rootHovered = false
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) {
+                            dispatcher.performPointerClick(rootPart) {}
+                        }
+                } else Modifier,
+            ),
         horizontalArrangement = Arrangement.spacedBy(resolvedGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -346,7 +445,7 @@ fun NativeInputOtp(
                     NativeInputOtpField(
                         value = perItemValue[index],
                         onValueChange = { handleInput(it, index) },
-                        modifier = slotModifier.then(inputModifier),
+                        modifier = slotModifier.then(cellModifier(index)).then(inputModifier),
                         placeholder = placeholder,
                         mask = mask,
                         size = resolvedSize,
@@ -378,6 +477,7 @@ fun NativeInputOtp(
                 }
             }
         }
+    }
     }
 }
 

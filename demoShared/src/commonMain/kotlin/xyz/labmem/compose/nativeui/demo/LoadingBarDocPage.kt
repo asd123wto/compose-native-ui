@@ -81,7 +81,14 @@ fun LoadingBarPageAdvanced() {
             loadingBarApiRow("providerProps", "modifier", "modifier", "Modifier", "Modifier", "Provider 外层容器修饰符；通常用于决定加载条可覆盖的区域。"),
             loadingBarApiRow("providerProps", "containerModifier", "containerModifier", "Modifier", "Modifier", "加载条容器修饰符，对应 Naive container-style / container-class 的 Compose 映射。"),
             loadingBarApiRow("providerProps", "loadingBarModifier", "loadingBarModifier", "Modifier", "Modifier", "加载条本体修饰符；用于补充裁剪、透明度等 Compose 样式。"),
-            loadingBarApiRow("providerProps", "loadingBarStyle", "loadingBarStyle", "NativeLoadingBarStyle", "NativeLoadingBarStyle()", "加载条 loading/error 颜色和高度覆盖，对应 Naive loading-bar-style。"),
+            loadingBarApiRow("providerProps", "loadingBarStyle", "loadingBarStyle", "NativeLoadingBarStyle", "NativeLoadingBarStyle()", "覆盖 loading/error 颜色和高度，并为 root/bar 提供读取 status/progress 的 part 样式。"),
+            DocApiRow(
+                "interactions",
+                "NativeLoadingBarInteractions",
+                "NativeLoadingBarInteractions()",
+                "为 root/bar 绑定语义事件；组件只在命令式加载条可见与离场期间登记 Inspector。",
+                descriptionKey = "demo.customization.api.loadingBar.interactions",
+            ),
             loadingBarApiRow("providerProps", "content", "content", "@Composable BoxScope.() -> Unit", "-", "默认内容 slot；调用 useNativeLoadingBar() 的内容应位于该 Provider 内部。"),
         ),
     )
@@ -103,7 +110,7 @@ fun LoadingBarPageAdvanced() {
         title = "Style / Theme / Differences",
         titleKey = loadingBarApiSectionKey("usage"),
         rows = listOf(
-            loadingBarApiRow("usage", "style", "NativeLoadingBarStyle", "data class", "loadingColor = null, errorColor = null, height = Dp.Unspecified", "局部样式覆盖；未设置时读取 NativeLoadingBarTokens。"),
+            loadingBarApiRow("usage", "style", "NativeLoadingBarStyle", "data class", "colors/height + root/bar", "局部颜色与高度未设置时读取 NativeLoadingBarTokens；root/bar resolver 读取实时 status、progress 与 visible 状态。"),
             loadingBarApiRow("usage", "tokens", "NativeComponentThemeOverrides.loadingBar", "((NativeLoadingBarTokens) -> NativeLoadingBarTokens)?", "null", "主题 token 覆盖入口；默认高度为 2.dp，loading 色为 primary，暗色 error 色对齐 Naive UI 使用 red。"),
             loadingBarApiRow("usage", "provider", "useNativeLoadingBar()", "@Composable () -> NativeLoadingBarState", "-", "对应 Naive useLoadingBar；必须在 NativeLoadingBarProvider 内调用。"),
             loadingBarApiRow("usage", "discrete", "createNativeDiscreteApi(...).loadingBar", "NativeLoadingBarState", "-", "离散 API 复用同一套状态和动画，适合在 Provider 外触发全局加载条。"),

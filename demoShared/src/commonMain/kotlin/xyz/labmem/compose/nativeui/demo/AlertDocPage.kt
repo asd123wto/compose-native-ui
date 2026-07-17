@@ -69,6 +69,20 @@ fun AlertPageAdvanced() {
             alertApiRow("props", "onClose", "onClose", "() -> Boolean", "{ true }", "点击关闭按钮时触发；返回 false 可阻止关闭。"),
             alertApiRow("props", "onAfterLeave", "onAfterLeave", "() -> Unit", "{}", "关闭折叠动画结束后触发。"),
             alertApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
+            DocApiRow(
+                "style",
+                "NativeAlertStyle",
+                "NativeAlertStyle()",
+                "为 root/icon/header/content/close 提供实例级状态样式。",
+                descriptionKey = "demo.customization.api.alert.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeAlertInteractions",
+                "NativeAlertInteractions()",
+                "为五个公开 part 绑定语义事件；关闭 veto 先执行，再派发 close 与 root。",
+                descriptionKey = "demo.customization.api.alert.interactions",
+            ),
         ),
     )
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -646,6 +647,10 @@ fun NativePopover(
     }
 
     val dismissesOnOutsideClick = nativePopoverDismissesOnOutsideClick(resolvedTrigger)
+    fun dismissFromOutside() {
+        onClickOutside?.invoke()
+        if (dismissesOnOutsideClick) setShow(false)
+    }
     val resolvedPlacement = resolvedPopupPlacement.toNativePopoverPlacement()
     val triggerState = nativePopoverPartState(
         part = NativePopoverPart.Trigger,
@@ -752,10 +757,7 @@ fun NativePopover(
             focusable = dismissesOnOutsideClick || onClickOutside != null,
             dismissOnBackPress = false,
             dismissOnClickOutside = dismissesOnOutsideClick || onClickOutside != null,
-            onDismissRequest = {
-                onClickOutside?.invoke()
-                if (dismissesOnOutsideClick) setShow(false)
-            },
+            onDismissRequest = ::dismissFromOutside,
             exitDurationMillis = if (animated) NativePopoverTransitionMillis else 0,
             hiddenScale = NativePopoverHiddenScale,
         ) { motion ->
@@ -787,6 +789,11 @@ fun NativePopover(
                 customizationScope = customizationScope,
                 touchSlop = touchSlop,
                 resolveInteractions = ::resolveInteractions,
+                onShadowInsetClick = if (dismissesOnOutsideClick || onClickOutside != null) {
+                    ::dismissFromOutside
+                } else {
+                    null
+                },
                 onPanelHoverChange = { panelHovered = it },
                 onArrowHoverChange = { arrowHovered = it },
                 onHeaderHoverChange = { headerHovered = it },
@@ -842,6 +849,7 @@ private fun NativePopoverPanel(
     customizationScope: kotlinx.coroutines.CoroutineScope,
     touchSlop: Float,
     resolveInteractions: (NativePopoverPart) -> NativeInteractions?,
+    onShadowInsetClick: (() -> Unit)?,
     onPanelHoverChange: (Boolean) -> Unit,
     onArrowHoverChange: (Boolean) -> Unit,
     onHeaderHoverChange: (Boolean) -> Unit,
@@ -856,6 +864,9 @@ private fun NativePopoverPanel(
     content: @Composable () -> Unit,
 ) {
     val side = placement.side()
+    val density = LocalDensity.current
+    val shadowInsetPx = with(density) { NativePopoverShadowInset.toPx() }
+    var popupSize by remember { mutableStateOf(IntSize.Zero) }
     val body: @Composable () -> Unit = {
         NativePopoverBody(
             componentName = componentName,
@@ -915,6 +926,19 @@ private fun NativePopoverPanel(
 
     Box(
         modifier = modifier
+            .onSizeChanged { popupSize = it }
+            .then(
+                if (onShadowInsetClick != null) {
+                    Modifier.nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Initial) { event ->
+                        val position = event.changes.firstOrNull()?.position ?: return@nativeOnPointerEvent
+                        if (nativePopoverPointerHitsShadowInset(position, popupSize, shadowInsetPx)) {
+                            onShadowInsetClick()
+                        }
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .padding(NativePopoverShadowInset)
             .then(panelStyleModifier)
             .then(
@@ -969,6 +993,18 @@ private fun NativePopoverPanel(
             }
         }
     }
+}
+
+internal fun nativePopoverPointerHitsShadowInset(
+    position: Offset,
+    popupSize: IntSize,
+    shadowInsetPx: Float,
+): Boolean {
+    if (popupSize == IntSize.Zero || shadowInsetPx <= 0f) return false
+    return position.x < shadowInsetPx ||
+        position.y < shadowInsetPx ||
+        position.x >= popupSize.width - shadowInsetPx ||
+        position.y >= popupSize.height - shadowInsetPx
 }
 
 @Composable

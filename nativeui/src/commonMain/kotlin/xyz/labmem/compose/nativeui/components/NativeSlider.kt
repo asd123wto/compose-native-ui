@@ -26,12 +26,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -124,6 +127,59 @@ private fun nativeSliderSpec(size: NativeSize): NativeSliderSpec = when (size) {
     NativeSize.Large -> NativeSliderSpec(4.dp, 22.dp, 8.dp, 10.dp, 10.dp, 220.dp, 28.dp, 8.dp)
 }
 
+private data class NativeSliderCustomization(
+    val style: NativeSliderStyle,
+    val interactions: NativeSliderInteractions,
+    val dispatcher: NativePartInteractionDispatcher<NativeSliderPartScope>,
+    val hasCustomization: Boolean,
+    val hoveredParts: MutableMap<NativeSliderPartScope, Boolean>,
+    val disabled: Boolean,
+    val dragging: Boolean,
+    val vertical: Boolean,
+    val reverse: Boolean,
+) {
+    @Composable
+    fun modifier(
+        scope: NativeSliderPartScope,
+        focused: Boolean = false,
+        selected: Boolean = false,
+        active: Boolean = false,
+    ): Modifier {
+        val hovered = hoveredParts[scope] == true
+        val state = nativeSliderPartState(
+            scope = scope,
+            disabled = disabled,
+            hovered = hovered,
+            pressed = dispatcher.pressedPart == scope,
+            focused = focused,
+            selected = selected,
+            dragging = dragging,
+            active = active,
+            vertical = vertical,
+            reverse = reverse,
+        )
+        return nativeTrackedPartModifier(
+            modifier = (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativePartInspection(
+                component = "NativeSlider",
+                part = nativeInspectionPartName(scope.part),
+                stableKey = nativeInspectionCompositeKey(scope.index, scope.value),
+                state = state.state,
+                properties = nativeInspectionProperties(
+                    "index" to scope.index?.let(::nativeInspectionNumber),
+                    "value" to scope.value?.let(::nativeInspectionNumber),
+                    "dragging" to nativeInspectionBoolean(dragging),
+                    "active" to nativeInspectionBoolean(active),
+                ),
+            ),
+            dispatcher = dispatcher,
+            part = scope,
+            enabled = hasCustomization,
+            hovered = hovered,
+            onHoverChange = { hoveredParts[scope] = it },
+        )
+    }
+}
+
 @Composable
 fun NativeSlider(
     value: NativeSliderValue? = null,
@@ -150,6 +206,121 @@ fun NativeSlider(
     onDragEnd: (() -> Unit)? = null,
     thumb: (@Composable (Boolean) -> Unit)? = null,
 ) {
+    NativeSlider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        defaultValue = defaultValue,
+        controlled = controlled,
+        marks = marks,
+        disabled = disabled,
+        formatTooltip = formatTooltip,
+        keyboard = keyboard,
+        min = min,
+        max = max,
+        step = step,
+        range = range,
+        vertical = vertical,
+        reverse = reverse,
+        tooltip = tooltip,
+        placement = placement,
+        showTooltip = showTooltip,
+        size = size,
+        onUpdateValue = onUpdateValue,
+        onDragStart = onDragStart,
+        onDragEnd = onDragEnd,
+        style = NativeSliderStyle(),
+        interactions = NativeSliderInteractions(),
+        thumb = thumb,
+    )
+}
+
+@Composable
+fun NativeSlider(
+    value: NativeSliderValue? = null,
+    onValueChange: ((NativeSliderValue) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    defaultValue: NativeSliderValue = NativeSliderSingleValue(0f),
+    controlled: Boolean = false,
+    marks: Map<Float, NativeSliderMark> = emptyMap(),
+    disabled: Boolean? = null,
+    formatTooltip: ((Float) -> String)? = null,
+    keyboard: Boolean = true,
+    min: Float = 0f,
+    max: Float = 100f,
+    step: NativeSliderStep = NativeSliderStep.Fixed(1f),
+    range: Boolean = false,
+    vertical: Boolean = false,
+    reverse: Boolean = false,
+    tooltip: Boolean = true,
+    placement: NativeSliderTooltipPlacement? = null,
+    showTooltip: Boolean = false,
+    size: NativeSize? = null,
+    onUpdateValue: ((NativeSliderValue) -> Unit)? = null,
+    onDragStart: (() -> Unit)? = null,
+    onDragEnd: (() -> Unit)? = null,
+    interactions: NativeSliderInteractions,
+    thumb: (@Composable (Boolean) -> Unit)? = null,
+) {
+    NativeSlider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        defaultValue = defaultValue,
+        controlled = controlled,
+        marks = marks,
+        disabled = disabled,
+        formatTooltip = formatTooltip,
+        keyboard = keyboard,
+        min = min,
+        max = max,
+        step = step,
+        range = range,
+        vertical = vertical,
+        reverse = reverse,
+        tooltip = tooltip,
+        placement = placement,
+        showTooltip = showTooltip,
+        size = size,
+        onUpdateValue = onUpdateValue,
+        onDragStart = onDragStart,
+        onDragEnd = onDragEnd,
+        style = NativeSliderStyle(),
+        interactions = interactions,
+        thumb = thumb,
+    )
+}
+
+@Composable
+fun NativeSlider(
+    value: NativeSliderValue? = null,
+    onValueChange: ((NativeSliderValue) -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    defaultValue: NativeSliderValue = NativeSliderSingleValue(0f),
+    controlled: Boolean = false,
+    marks: Map<Float, NativeSliderMark> = emptyMap(),
+    disabled: Boolean? = null,
+    formatTooltip: ((Float) -> String)? = null,
+    keyboard: Boolean = true,
+    min: Float = 0f,
+    max: Float = 100f,
+    step: NativeSliderStep = NativeSliderStep.Fixed(1f),
+    range: Boolean = false,
+    vertical: Boolean = false,
+    reverse: Boolean = false,
+    tooltip: Boolean = true,
+    placement: NativeSliderTooltipPlacement? = null,
+    showTooltip: Boolean = false,
+    size: NativeSize? = null,
+    onUpdateValue: ((NativeSliderValue) -> Unit)? = null,
+    onDragStart: (() -> Unit)? = null,
+    onDragEnd: (() -> Unit)? = null,
+    style: NativeSliderStyle,
+    interactions: NativeSliderInteractions = NativeSliderInteractions(),
+    thumb: (@Composable (Boolean) -> Unit)? = null,
+) {
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val sliderDefaults = NativeThemeDefaults.componentDefaults.slider
     val formFieldState = rememberNativeFormFieldState(
         size = size,
@@ -179,6 +350,13 @@ fun NativeSlider(
     var focusIndex by remember { mutableIntStateOf(-1) }
     var activeIndex by remember { mutableIntStateOf(-1) }
     var dragging by remember { mutableStateOf(false) }
+    var rootHovered by remember { mutableStateOf(false) }
+    val rootPart = remember { NativeSliderPartScope(NativeSliderPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val hoveredParts = remember { mutableStateMapOf<NativeSliderPartScope, Boolean>() }
+    val hasCustomization = style != NativeSliderStyle() || interactions != NativeSliderInteractions()
+    dispatcher.enabled = hasCustomization && !resolvedDisabled
+    dispatcher.resolveInteractions = interactions::resolve
 
     val isControlled = nativeSliderIsControlled(value, controlled)
     val normalizedUncontrolledValue = nativeSliderNormalizeValue(
@@ -282,9 +460,63 @@ fun NativeSlider(
         }
     }
 
+    val customization = NativeSliderCustomization(
+        style = style,
+        interactions = interactions,
+        dispatcher = dispatcher,
+        hasCustomization = hasCustomization,
+        hoveredParts = hoveredParts,
+        disabled = resolvedDisabled,
+        dragging = dragging,
+        vertical = vertical,
+        reverse = physicalReverse,
+    )
+    val rootState = nativeSliderPartState(
+        scope = rootPart,
+        disabled = resolvedDisabled,
+        hovered = rootHovered,
+        pressed = dispatcher.pressedPart == rootPart,
+        focused = focusIndex >= 0,
+        dragging = dragging,
+        active = activeIndex >= 0,
+        vertical = vertical,
+        reverse = physicalReverse,
+    )
+    NativeComponentInspection(
+        component = "NativeSlider",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "controlled" to nativeInspectionBoolean(isControlled),
+            "range" to nativeInspectionBoolean(effectiveRange),
+            "vertical" to nativeInspectionBoolean(vertical),
+            "reverse" to nativeInspectionBoolean(reverse),
+            "disabled" to nativeInspectionBoolean(resolvedDisabled),
+        ),
+    ) { inspectedModifier ->
+    val rootModifier = inspectedModifier
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            rootHovered = true
+            if (hasCustomization) interactions.root?.onHoverChange?.invoke(true)
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            rootHovered = false
+            if (hasCustomization) interactions.root?.onHoverChange?.invoke(false)
+        }
+        .then(
+            if (hasCustomization) {
+                Modifier
+                    .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                    .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                    .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) {
+                        dispatcher.performPointerClick(rootPart) {}
+                    }
+            } else Modifier,
+        )
+
     if (vertical) {
         NativeVerticalSliderLayout(
-            modifier = modifier,
+            modifier = rootModifier,
             spec = spec,
             disabled = resolvedDisabled,
             tooltip = tooltip,
@@ -313,6 +545,8 @@ fun NativeSlider(
             onActiveIndexChange = { activeIndex = it },
             onBeginDrag = ::beginDrag,
             onFinishDrag = ::finishDrag,
+            onCancelCustomizationClick = { dispatcher.cancel(resetLongPress = true) },
+            onCustomizationClick = { owner -> dispatcher.performPointerClick(owner) {} },
             onNearestHandleIndex = ::nearestHandleIndex,
             onUpdateFromPosition = ::updateFromPosition,
             onSetProgress = { index, target ->
@@ -333,10 +567,11 @@ fun NativeSlider(
                 updateHandle(index, raw, direction)
             },
             thumb = thumb,
+            customization = customization,
         )
     } else {
         NativeHorizontalSliderLayout(
-            modifier = modifier,
+            modifier = rootModifier,
             spec = spec,
             disabled = resolvedDisabled,
             tooltip = tooltip,
@@ -365,6 +600,8 @@ fun NativeSlider(
             onActiveIndexChange = { activeIndex = it },
             onBeginDrag = ::beginDrag,
             onFinishDrag = ::finishDrag,
+            onCancelCustomizationClick = { dispatcher.cancel(resetLongPress = true) },
+            onCustomizationClick = { owner -> dispatcher.performPointerClick(owner) {} },
             onNearestHandleIndex = ::nearestHandleIndex,
             onUpdateFromPosition = ::updateFromPosition,
             onSetProgress = { index, target ->
@@ -385,7 +622,9 @@ fun NativeSlider(
                 updateHandle(index, raw, direction)
             },
             thumb = thumb,
+            customization = customization,
         )
+    }
     }
 }
 
@@ -420,11 +659,14 @@ private fun NativeHorizontalSliderLayout(
     onActiveIndexChange: (Int) -> Unit,
     onBeginDrag: (Int, Float) -> Unit,
     onFinishDrag: () -> Unit,
+    onCancelCustomizationClick: () -> Unit,
+    onCustomizationClick: (NativeSliderPartScope) -> Unit,
     onNearestHandleIndex: (Float) -> Int,
     onUpdateFromPosition: (Int, Float) -> Unit,
     onSetProgress: (Int, Float) -> Boolean,
     onUpdateByKeyboard: (Int, Int) -> Unit,
     thumb: (@Composable (Boolean) -> Unit)?,
+    customization: NativeSliderCustomization,
 ) {
     val density = LocalDensity.current
     val tokens = NativeThemeDefaults.semantic.slider
@@ -441,6 +683,9 @@ private fun NativeHorizontalSliderLayout(
     val currentOnUpdateFromPosition = rememberUpdatedState(onUpdateFromPosition)
     val currentOnBeginDrag = rememberUpdatedState(onBeginDrag)
     val currentOnFinishDrag = rememberUpdatedState(onFinishDrag)
+    val currentOnCancelCustomizationClick = rememberUpdatedState(onCancelCustomizationClick)
+    val currentOnCustomizationClick = rememberUpdatedState(onCustomizationClick)
+    val railScope = remember { NativeSliderPartScope(NativeSliderPart.Rail) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -470,12 +715,14 @@ private fun NativeHorizontalSliderLayout(
                             runCatching { focusRequesters[index].requestFocus() }
                             currentOnBeginDrag.value(index, offset.x)
                             currentOnFinishDrag.value()
+                            currentOnCustomizationClick.value(railScope)
                         }
                     }
                     .pointerInput(disabled, focusRequesters) {
                         if (disabled) return@pointerInput
                         detectHorizontalDragGestures(
                             onDragStart = { offset ->
+                                currentOnCancelCustomizationClick.value()
                                 dragHandleIndex = currentOnNearestHandleIndex.value(offset.x)
                                 currentOnActiveIndexChange.value(dragHandleIndex)
                                 val index = dragHandleIndex
@@ -508,6 +755,7 @@ private fun NativeHorizontalSliderLayout(
                     railSize = railSize,
                     vertical = false,
                     reverse = reverse,
+                    customization = customization,
                 )
                 if (marks.isNotEmpty()) {
                     NativeSliderMarkDots(
@@ -520,6 +768,7 @@ private fun NativeHorizontalSliderLayout(
                         min = min,
                         max = max,
                         reverse = reverse,
+                        customization = customization,
                     )
                 }
                 handleValues.indices.forEach { index ->
@@ -533,12 +782,25 @@ private fun NativeHorizontalSliderLayout(
                             .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                             .focusRequester(focusRequesters[index])
                             .onFocusChanged {
+                                val thumbScope = NativeSliderPartScope(
+                                    NativeSliderPart.Thumb,
+                                    index,
+                                    handleValues[index],
+                                )
                                 if (it.isFocused) {
                                     onFocusIndexChange(index)
                                     onActiveIndexChange(index)
                                 } else if (focusIndex == index) {
                                     onFocusIndexChange(-1)
                                     if (!dragging && activeIndex == index) onActiveIndexChange(-1)
+                                }
+                                if (customization.hasCustomization) {
+                                    val partInteractions = customization.interactions.resolve(thumbScope)
+                                    val rootInteractions = customization.interactions.root
+                                    partInteractions?.onFocusChange?.invoke(it.isFocused)
+                                    if (partInteractions !== rootInteractions) {
+                                        rootInteractions?.onFocusChange?.invoke(it.isFocused)
+                                    }
                                 }
                             }
                             .then(
@@ -580,7 +842,19 @@ private fun NativeHorizontalSliderLayout(
                                 ) ?: return@onPreviewKeyEvent false
                                 onUpdateByKeyboard(index, direction)
                                 true
-                            },
+                            }
+                            .then(
+                                customization.modifier(
+                                    scope = NativeSliderPartScope(
+                                        NativeSliderPart.Thumb,
+                                        index,
+                                        handleValues[index],
+                                    ),
+                                    focused = focusIndex == index,
+                                    selected = activeIndex == index,
+                                    active = activeIndex == index,
+                                ),
+                            ),
                         active = activeIndex == index,
                         focused = focusIndex == index,
                         hovered = hoverIndex == index,
@@ -619,7 +893,18 @@ private fun NativeHorizontalSliderLayout(
                                         railSize = railSize,
                                         gapPx = tooltipGapPx,
                                     )
-                                },
+                                }
+                                .then(
+                                    customization.modifier(
+                                        scope = NativeSliderPartScope(
+                                            NativeSliderPart.Tooltip,
+                                            index,
+                                            handleValues[index],
+                                        ),
+                                        focused = focusIndex == index,
+                                        active = true,
+                                    ),
+                                ),
                             text = (formatTooltip ?: { it.roundToInt().toString() })(handleValues[index]),
                         )
                     }
@@ -638,6 +923,7 @@ private fun NativeHorizontalSliderLayout(
                 min = min,
                 max = max,
                 reverse = reverse,
+                customization = customization,
             )
         }
     }
@@ -674,11 +960,14 @@ private fun NativeVerticalSliderLayout(
     onActiveIndexChange: (Int) -> Unit,
     onBeginDrag: (Int, Float) -> Unit,
     onFinishDrag: () -> Unit,
+    onCancelCustomizationClick: () -> Unit,
+    onCustomizationClick: (NativeSliderPartScope) -> Unit,
     onNearestHandleIndex: (Float) -> Int,
     onUpdateFromPosition: (Int, Float) -> Unit,
     onSetProgress: (Int, Float) -> Boolean,
     onUpdateByKeyboard: (Int, Int) -> Unit,
     thumb: (@Composable (Boolean) -> Unit)?,
+    customization: NativeSliderCustomization,
 ) {
     val density = LocalDensity.current
     val tokens = NativeThemeDefaults.semantic.slider
@@ -695,6 +984,9 @@ private fun NativeVerticalSliderLayout(
     val currentOnUpdateFromPosition = rememberUpdatedState(onUpdateFromPosition)
     val currentOnBeginDrag = rememberUpdatedState(onBeginDrag)
     val currentOnFinishDrag = rememberUpdatedState(onFinishDrag)
+    val currentOnCancelCustomizationClick = rememberUpdatedState(onCancelCustomizationClick)
+    val currentOnCustomizationClick = rememberUpdatedState(onCustomizationClick)
+    val railScope = remember { NativeSliderPartScope(NativeSliderPart.Rail) }
     Row(
         modifier = modifier
             .alpha(if (disabled) tokens.disabledOpacity else 1f)
@@ -727,12 +1019,14 @@ private fun NativeVerticalSliderLayout(
                             runCatching { focusRequesters[index].requestFocus() }
                             currentOnBeginDrag.value(index, offset.y)
                             currentOnFinishDrag.value()
+                            currentOnCustomizationClick.value(railScope)
                         }
                     }
                     .pointerInput(disabled, focusRequesters) {
                         if (disabled) return@pointerInput
                         detectVerticalDragGestures(
                             onDragStart = { offset ->
+                                currentOnCancelCustomizationClick.value()
                                 dragHandleIndex = currentOnNearestHandleIndex.value(offset.y)
                                 currentOnActiveIndexChange.value(dragHandleIndex)
                                 val index = dragHandleIndex
@@ -765,6 +1059,7 @@ private fun NativeVerticalSliderLayout(
                     railSize = railSize,
                     vertical = true,
                     reverse = reverse,
+                    customization = customization,
                 )
                 if (marks.isNotEmpty()) {
                     NativeSliderMarkDots(
@@ -777,6 +1072,7 @@ private fun NativeVerticalSliderLayout(
                         min = min,
                         max = max,
                         reverse = reverse,
+                        customization = customization,
                     )
                 }
                 handleValues.indices.forEach { index ->
@@ -790,12 +1086,25 @@ private fun NativeVerticalSliderLayout(
                             .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                             .focusRequester(focusRequesters[index])
                             .onFocusChanged {
+                                val thumbScope = NativeSliderPartScope(
+                                    NativeSliderPart.Thumb,
+                                    index,
+                                    handleValues[index],
+                                )
                                 if (it.isFocused) {
                                     onFocusIndexChange(index)
                                     onActiveIndexChange(index)
                                 } else if (focusIndex == index) {
                                     onFocusIndexChange(-1)
                                     if (!dragging && activeIndex == index) onActiveIndexChange(-1)
+                                }
+                                if (customization.hasCustomization) {
+                                    val partInteractions = customization.interactions.resolve(thumbScope)
+                                    val rootInteractions = customization.interactions.root
+                                    partInteractions?.onFocusChange?.invoke(it.isFocused)
+                                    if (partInteractions !== rootInteractions) {
+                                        rootInteractions?.onFocusChange?.invoke(it.isFocused)
+                                    }
                                 }
                             }
                             .then(
@@ -837,7 +1146,15 @@ private fun NativeVerticalSliderLayout(
                                 ) ?: return@onPreviewKeyEvent false
                                 onUpdateByKeyboard(index, direction)
                                 true
-                            },
+                            }
+                            .then(
+                                customization.modifier(
+                                    scope = NativeSliderPartScope(NativeSliderPart.Thumb, index, handleValues[index]),
+                                    focused = focusIndex == index,
+                                    selected = activeIndex == index,
+                                    active = activeIndex == index,
+                                ),
+                            ),
                         active = activeIndex == index,
                         focused = focusIndex == index,
                         hovered = hoverIndex == index,
@@ -876,7 +1193,18 @@ private fun NativeVerticalSliderLayout(
                                         railSize = railSize,
                                         gapPx = tooltipGapPx,
                                     )
-                                },
+                                }
+                                .then(
+                                    customization.modifier(
+                                        scope = NativeSliderPartScope(
+                                            NativeSliderPart.Tooltip,
+                                            index,
+                                            handleValues[index],
+                                        ),
+                                        focused = focusIndex == index,
+                                        active = true,
+                                    ),
+                                ),
                             text = (formatTooltip ?: { it.roundToInt().toString() })(handleValues[index]),
                         )
                     }
@@ -895,6 +1223,7 @@ private fun NativeVerticalSliderLayout(
                 min = min,
                 max = max,
                 reverse = reverse,
+                customization = customization,
             )
         }
     }
@@ -910,6 +1239,7 @@ private fun NativeSliderRail(
     railSize: IntSize,
     vertical: Boolean,
     reverse: Boolean,
+    customization: NativeSliderCustomization,
 ) {
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.slider
@@ -934,8 +1264,14 @@ private fun NativeSliderRail(
         label = "nativeSliderFill",
     )
     val sorted = remember(fractions) { fractions.sorted() }
+    val railModifier = modifier.then(
+        customization.modifier(
+            scope = NativeSliderPartScope(NativeSliderPart.Rail),
+            active = dragging,
+        ),
+    )
     if (fractions.size > 2) {
-        Box(modifier = modifier.background(background, RoundedCornerShape(999.dp)))
+        Box(modifier = railModifier.background(background, RoundedCornerShape(999.dp)))
         return
     }
     val startFraction = when {
@@ -948,24 +1284,28 @@ private fun NativeSliderRail(
         reverse -> 1f
         else -> sorted.lastOrNull() ?: 0f
     }
-    Box(modifier = modifier.background(background, RoundedCornerShape(999.dp))) {
+    Box(modifier = railModifier.background(background, RoundedCornerShape(999.dp))) {
         if (vertical) {
+            val fillScope = NativeSliderPartScope(NativeSliderPart.Fill)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .fillMaxHeight(max(0f, endFraction - startFraction))
                     .graphicsLayer { translationY = -(railSize.height.toFloat() * startFraction) }
-                    .background(fill, RoundedCornerShape(999.dp)),
+                    .background(fill, RoundedCornerShape(999.dp))
+                    .then(customization.modifier(fillScope, active = endFraction > startFraction)),
             )
         } else {
+            val fillScope = NativeSliderPartScope(NativeSliderPart.Fill)
             Box(
                 modifier = Modifier
                     .align(AbsoluteAlignment.CenterLeft)
                     .fillMaxHeight()
                     .fillMaxWidth(max(0f, endFraction - startFraction))
                     .graphicsLayer { translationX = railSize.width.toFloat() * startFraction }
-                    .background(fill, RoundedCornerShape(999.dp)),
+                    .background(fill, RoundedCornerShape(999.dp))
+                    .then(customization.modifier(fillScope, active = endFraction > startFraction)),
             )
         }
     }
@@ -1047,6 +1387,7 @@ private fun NativeSliderMarkDots(
     min: Float,
     max: Float,
     reverse: Boolean,
+    customization: NativeSliderCustomization,
 ) {
     val lengthPx = if (vertical) railSize.height.toFloat() else railSize.width.toFloat()
     val thumbPx = with(LocalDensity.current) { spec.thumbSize.toPx() }
@@ -1065,6 +1406,8 @@ private fun NativeSliderMarkDots(
                 } else {
                     nativeSliderMarkTranslation(fraction, railTravelPx, thumbPx, false)
                 },
+                value = value,
+                customization = customization,
             )
         }
     }
@@ -1078,6 +1421,8 @@ private fun NativeSliderMarkDot(
     vertical: Boolean,
     railSize: IntSize,
     translation: Float,
+    value: Float,
+    customization: NativeSliderCustomization,
 ) {
     val tokens = NativeThemeDefaults.semantic.slider
     val dotSizePx = with(LocalDensity.current) { spec.tickSize.roundToPx() }
@@ -1096,7 +1441,14 @@ private fun NativeSliderMarkDot(
                 }
                 .size(spec.tickSize)
                 .background(NativeThemeDefaults.palette.card, CircleShape)
-                .border(2.dp, tickColor, CircleShape),
+                .border(2.dp, tickColor, CircleShape)
+                .then(
+                    customization.modifier(
+                        NativeSliderPartScope(NativeSliderPart.Mark, value = value),
+                        selected = active,
+                        active = active,
+                    ),
+                ),
         )
     } else {
         Box(
@@ -1109,7 +1461,14 @@ private fun NativeSliderMarkDot(
                 }
                 .size(spec.tickSize)
                 .background(NativeThemeDefaults.palette.card, CircleShape)
-                .border(2.dp, tickColor, CircleShape),
+                .border(2.dp, tickColor, CircleShape)
+                .then(
+                    customization.modifier(
+                        NativeSliderPartScope(NativeSliderPart.Mark, value = value),
+                        selected = active,
+                        active = active,
+                    ),
+                ),
         )
     }
 }
@@ -1126,6 +1485,7 @@ private fun NativeSliderMarkLabels(
     min: Float,
     max: Float,
     reverse: Boolean,
+    customization: NativeSliderCustomization,
 ) {
     val lengthPx = if (vertical) railSize.height.toFloat() else railSize.width.toFloat()
     val thumbPx = with(LocalDensity.current) { spec.thumbSize.toPx() }
@@ -1143,6 +1503,7 @@ private fun NativeSliderMarkLabels(
                 active = activeRange?.let { value in it } == true,
                 vertical = vertical,
                 translation = nativeSliderMarkTranslation(fraction, railTravelPx, thumbPx, vertical),
+                customization = customization,
             )
         }
     }
@@ -1156,6 +1517,7 @@ private fun NativeSliderMarkLabelItem(
     active: Boolean,
     vertical: Boolean,
     translation: Float,
+    customization: NativeSliderCustomization,
 ) {
     val tokens = NativeThemeDefaults.semantic.slider
     val textColor = when {
@@ -1167,7 +1529,14 @@ private fun NativeSliderMarkLabelItem(
         Box(
             modifier = Modifier
                 .onSizeChanged { itemSize = it }
-                .offset { IntOffset(0, (translation - itemSize.height / 2f).roundToInt()) },
+                .offset { IntOffset(0, (translation - itemSize.height / 2f).roundToInt()) }
+                .then(
+                    customization.modifier(
+                        NativeSliderPartScope(NativeSliderPart.MarkLabel, value = value),
+                        selected = active,
+                        active = active,
+                    ),
+                ),
         ) {
             NativeSliderMarkContent(mark, value, textColor)
         }
@@ -1175,7 +1544,14 @@ private fun NativeSliderMarkLabelItem(
         Box(
             modifier = Modifier
                 .onSizeChanged { itemSize = it }
-                .absoluteOffset { IntOffset((translation - itemSize.width / 2f).roundToInt(), 0) },
+                .absoluteOffset { IntOffset((translation - itemSize.width / 2f).roundToInt(), 0) }
+                .then(
+                    customization.modifier(
+                        NativeSliderPartScope(NativeSliderPart.MarkLabel, value = value),
+                        selected = active,
+                        active = active,
+                    ),
+                ),
             contentAlignment = Alignment.TopCenter,
         ) {
             NativeSliderMarkContent(mark, value, textColor)

@@ -254,6 +254,20 @@ fun DynamicTagsPageAdvanced() {
             DocApiRow("trigger scope", "NativeDynamicTagsTriggerScope", "-", "trigger slot 参数：activate()、disabled、size、height；自定义触发按钮建议使用 scope.size 和 scope.height。"),
             DocApiRow("NativeDynamicTagsOption", "data class", "-", "对象格式标签值，包含 label 与 value。"),
             DocApiRow("inputModifier / tagModifier", "Modifier", "Modifier", "Compose 扩展：替代 inputStyle / tagStyle 这类 DOM 样式注入。"),
+            DocApiRow(
+                "style",
+                "NativeDynamicTagsStyle",
+                "NativeDynamicTagsStyle()",
+                "为 root/tag/input/trigger 提供实例级状态样式；tag 状态包含稳定 tagKey、index 与 active/maxReached。",
+                descriptionKey = "demo.customization.api.dynamicTags.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeDynamicTagsInteractions",
+                "NativeDynamicTagsInteractions()",
+                "tag resolver 读取稳定 tagKey 与 index；创建、删除或激活先执行，再派发命中 part 与 root。",
+                descriptionKey = "demo.customization.api.dynamicTags.interactions",
+            ),
             DocApiRow("controller", "NativeDynamicTagsController?", "null", "activate / deactivate 方法；disabled 或达到 max 时不会新增标签。"),
         ),
         eventRows = listOf(

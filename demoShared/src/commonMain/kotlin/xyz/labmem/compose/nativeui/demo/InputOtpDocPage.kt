@@ -285,6 +285,20 @@ private fun inputOtpApiRows(): List<DocApiRow> = listOf(
     DocApiRow("placeholder", "String", "\"\"", "输入框占位内容。"),
     DocApiRow("allowInput", "(String, Int, List<String>) -> Boolean", "null", "校验当前输入是否合法；返回 false 时忽略本次输入。"),
     DocApiRow("controller", "NativeInputOtpController?", "null", "暴露 focusOnChar(charIndex) 方法。"),
+    DocApiRow(
+        "style",
+        "NativeInputOtpStyle",
+        "NativeInputOtpStyle()",
+        "为 root 与每个 cell 提供实例级样式；cell 状态包含 index、filled、masked、status 与真实焦点。",
+        descriptionKey = "demo.customization.api.inputOtp.style",
+    ),
+    DocApiRow(
+        "interactions",
+        "NativeInputOtpInteractions",
+        "NativeInputOtpInteractions()",
+        "cell resolver 使用 index identity；输入焦点和选择先处理，再派发 cell 与 root，readonly 仍保留焦点交互。",
+        descriptionKey = "demo.customization.api.inputOtp.interactions",
+    ),
     DocApiRow("content", "RowScope.(NativeInputOtpDefaultSlotScope) -> Unit", "null", "自定义每个输入区域；scope.Input() 会渲染默认输入框。"),
     DocApiRow("NativeInputOtpDefaultSlotScope", "index, value, masked, size, placeholder, disabled, readOnly, status, Input()", "-", "默认 slot 参数。Compose 使用 typed scope 代替 Vue 的 input props 透传。"),
 )

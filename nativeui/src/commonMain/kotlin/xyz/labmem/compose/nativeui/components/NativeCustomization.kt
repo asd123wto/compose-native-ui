@@ -372,6 +372,46 @@ internal class NativePartInteractionDispatcher<P : Any>(
         performCapturedClick(captured, ownerPart, builtIn)
     }
 
+    fun performPointerClickUnless(excludedParts: Set<P>) {
+        if (!enabled) return
+        val captured = tracker.takePrimary() ?: return
+        if (captured.part in excludedParts) {
+            tracker.rememberPrimary(captured)
+            return
+        }
+        performCapturedClick(captured, rootPart) {}
+    }
+
+    fun performSuspendingClick(
+        ownerPart: P,
+        scope: CoroutineScope,
+        builtIn: suspend () -> Unit,
+    ) {
+        if (!enabled) return
+        val captured = tracker.takePrimaryOrKeyboard()
+        val snapshot = if (captured.button == NativePointerButton.Keyboard && captured.part == rootPart) {
+            captured.copy(part = ownerPart)
+        } else {
+            captured
+        }
+        pressedPart = null
+        pendingPressPosition = null
+        longPressJob?.cancel()
+        longPressJob = null
+        if (longPressFired) {
+            longPressFired = false
+            return
+        }
+        if (!isPartEnabled(snapshot.part)) return
+        scope.launch {
+            builtIn()
+            dispatch(snapshot, NativeInteractionKind.Click)
+            if (tracker.isDoubleClick(snapshot)) {
+                dispatch(snapshot, NativeInteractionKind.DoubleClick)
+            }
+        }
+    }
+
     private fun performCapturedClick(
         captured: NativePartPointerSnapshot<P>,
         ownerPart: P,

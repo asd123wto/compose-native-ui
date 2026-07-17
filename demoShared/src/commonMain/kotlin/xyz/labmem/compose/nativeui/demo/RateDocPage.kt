@@ -6,21 +6,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeRate
-import xyz.labmem.compose.nativeui.components.NativeRateSize
-import xyz.labmem.compose.nativeui.components.NativeSpace
-import xyz.labmem.compose.nativeui.components.NativeSwitch
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeLocale
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -165,6 +156,20 @@ fun RatePageAdvanced() {
             ratePropRow(locale, "clearable", "Boolean", "false"),
             ratePropRow(locale, "color", "Color?", "null"),
             ratePropRow(locale, "icon", "@Composable (Int) -> Unit", "null"),
+            DocApiRow(
+                "style",
+                "NativeRateStyle",
+                "NativeRateStyle()",
+                "为 root/item/icon 提供实例级样式；item 与实际 icon 分开登记并公开 index、active 与 preview 状态。",
+                descriptionKey = "demo.customization.api.rate.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeRateInteractions",
+                "NativeRateInteractions()",
+                "item/icon resolver 使用 index identity；评分更新或 clear 完成后，再派发命中 part 与 root。",
+                descriptionKey = "demo.customization.api.rate.interactions",
+            ),
             ratePropRow(locale, "modifier", "Modifier", "Modifier"),
         ),
         eventRows = listOf(

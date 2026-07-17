@@ -551,6 +551,20 @@ private fun ModalApiSections() {
             modalApiRow("props", "contentHeight", "contentHeight", "Dp?", "null", "Card 预设内容区高度，通常与 contentScrollable 搭配。"),
             modalApiRow("props", "dialogType", "dialogType", "NativeDialogType", "Default", "Dialog/Confirm 预设的状态类型。"),
             modalApiRow("props", "showIcon", "showIcon", "Boolean", "true", "Dialog/Confirm 预设是否显示状态图标。"),
+            DocApiRow(
+                "style",
+                "NativeModalStyle",
+                "NativeModalStyle()",
+                "为 root/mask/panel/header/content/footer/action/close/positiveButton/negativeButton 提供状态样式。",
+                descriptionKey = "demo.customization.api.modal.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeModalInteractions",
+                "NativeModalInteractions()",
+                "resolver 可读取 modalId；预设内置行为先执行，再派发命中 part 与 Modal root。",
+                descriptionKey = "demo.customization.api.modal.interactions",
+            ),
         ),
         eventRows = listOf(
             modalApiRow("events", "onUpdateShow", "onUpdateShow", "(Boolean) -> Unit", "null", "Modal 请求更新显示状态时触发。"),
@@ -579,6 +593,13 @@ private fun ModalApiSections() {
             modalApiRow("provider", "destroy", "NativeModalHostState.destroy", "(Long) -> Unit", "-", "请求指定 Modal 进入离开动画。"),
             modalApiRow("provider", "destroyAll", "NativeModalHostState.destroyAll", "() -> Unit", "-", "请求所有 Modal 进入离开动画。"),
             modalApiRow("provider", "reactive", "NativeModalReactive", "title/content/positiveText/negativeText/preset/destroy", "-", "命令式 Modal 的响应式句柄，对齐 Naive ModalReactive 的可更新语义。"),
+            DocApiRow(
+                "NativeModalOptions.style / interactions",
+                "NativeModalStyle / NativeModalInteractions",
+                "empty",
+                "命令式创建时随 item 保留，并通过稳定 modalId 解析重复实例的样式、事件与 Inspector 身份。",
+                descriptionKey = "demo.customization.api.modal.command",
+            ),
         ),
     )
 
@@ -610,6 +631,13 @@ private fun ModalApiSections() {
             modalApiRow("usage", "dom", "to / class / style / zIndex", "-", "-", "Naive 的 DOM Teleport、class/style 和 z-index 不直接搬运；Compose 使用 Provider 放置位置、Modifier、position 和 Popup 层表达。"),
             modalApiRow("usage", "focus", "autoFocus / trapFocus / blockScroll", "Boolean", "true", "Compose Desktop 的焦点锁定和 body 滚动没有浏览器等价物；参数保留语义，showMask=false 时不强制焦点。"),
             modalApiRow("usage", "asyncCallbacks", "Promise callbacks", "-", "-", "Naive 支持 Promise 返回值；Compose 事件回调同步返回 Boolean，返回 false 阻止关闭。"),
+            DocApiRow(
+                "Inspector ownership",
+                "NativeModal",
+                "-",
+                "Popup 使用独立 root；Card/Dialog 预设不重复登记内部 NativeCard/NativeDialog，关闭卸载后注销。",
+                descriptionKey = "demo.customization.api.modal.inspector",
+            ),
         ),
     )
 }

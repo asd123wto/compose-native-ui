@@ -15,9 +15,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.isSpecified
 import kotlinx.coroutines.delay
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeLoadingBarTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -38,6 +42,8 @@ data class NativeLoadingBarStyle(
     val loadingColor: Color? = null,
     val errorColor: Color? = null,
     val height: Dp = Dp.Unspecified,
+    val root: NativeLoadingBarPartStyle? = null,
+    val bar: NativeLoadingBarPartStyle? = null,
 )
 
 /**
@@ -185,6 +191,7 @@ fun NativeLoadingBarProvider(
     containerModifier: Modifier = Modifier,
     loadingBarModifier: Modifier = Modifier,
     loadingBarStyle: NativeLoadingBarStyle = NativeLoadingBarStyle(),
+    interactions: NativeLoadingBarInteractions = NativeLoadingBarInteractions(),
     content: @Composable BoxScope.() -> Unit,
 ) {
     CompositionLocalProvider(LocalNativeLoadingBarState provides state) {
@@ -195,6 +202,7 @@ fun NativeLoadingBarProvider(
                 modifier = containerModifier,
                 loadingBarModifier = loadingBarModifier,
                 style = loadingBarStyle,
+                interactions = interactions,
             )
         }
     }
@@ -206,9 +214,18 @@ fun BoxScope.NativeLoadingBarHost(
     modifier: Modifier = Modifier,
     loadingBarModifier: Modifier = Modifier,
     style: NativeLoadingBarStyle = NativeLoadingBarStyle(),
+    interactions: NativeLoadingBarInteractions = NativeLoadingBarInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.loadingBar
     val progress = remember { Animatable(state.progress.coerceIn(0f, 1f)) }
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeLoadingBarPart.Root) }
+    val hovered = remember { mutableStateMapOf<NativeLoadingBarPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    SideEffect {
+        dispatcher.enabled = state.visible
+        dispatcher.resolveInteractions = interactions::resolve
+    }
     LaunchedEffect(state.commandVersion) {
         val version = state.commandVersion
         when (state.action) {
@@ -268,13 +285,46 @@ fun BoxScope.NativeLoadingBarHost(
             exit = fadeOut(tween(NativeLoadingBarFadeOutMillis)),
             modifier = Modifier.align(Alignment.TopStart),
         ) {
-            NativeLoadingBarTrack(
-                tokens = tokens,
-                state = state,
+            val rootPartState = nativeLoadingBarPartState(
+                part = NativeLoadingBarPart.Root,
+                status = state.status,
                 progress = progress.value,
-                style = style,
-                modifier = loadingBarModifier,
+                visible = state.visible,
+                hovered = hovered[NativeLoadingBarPart.Root] == true,
+                pressed = dispatcher.pressedPart == NativeLoadingBarPart.Root,
             )
+            NativeComponentInspection(
+                component = "NativeLoadingBar",
+                modifier = Modifier,
+                state = rootPartState.state,
+                properties = nativeInspectionProperties(
+                    "status" to nativeInspectionChoice(state.status),
+                    "progress" to nativeInspectionNumber(progress.value),
+                ),
+            ) { inspectedModifier ->
+                NativeLoadingBarTrack(
+                    tokens = tokens,
+                    state = state,
+                    progress = progress.value,
+                    style = style,
+                    modifier = inspectedModifier
+                        .then(style.root?.resolve(rootPartState) ?: Modifier)
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = NativeLoadingBarPart.Root,
+                            dispatcher = dispatcher,
+                            hovered = hovered[NativeLoadingBarPart.Root] == true,
+                            onHoverChange = { hovered[NativeLoadingBarPart.Root] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClick(NativeLoadingBarPart.Root) {}
+                        }
+                        .then(loadingBarModifier),
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                )
+            }
         }
     }
 }
@@ -286,7 +336,17 @@ private fun NativeLoadingBarTrack(
     progress: Float,
     style: NativeLoadingBarStyle,
     modifier: Modifier,
+    dispatcher: NativePartInteractionDispatcher<NativeLoadingBarPart>,
+    hovered: MutableMap<NativeLoadingBarPart, Boolean>,
 ) {
+    val barState = nativeLoadingBarPartState(
+        part = NativeLoadingBarPart.Bar,
+        status = state.status,
+        progress = progress,
+        visible = state.visible,
+        hovered = hovered[NativeLoadingBarPart.Bar] == true,
+        pressed = dispatcher.pressedPart == NativeLoadingBarPart.Bar,
+    )
     Box(
         modifier = modifier
             .fillMaxWidth(progress.coerceIn(0f, 1f))
@@ -297,6 +357,20 @@ private fun NativeLoadingBarTrack(
                 } else {
                     style.loadingColor ?: tokens.loadingColor
                 },
+            )
+            .then(style.bar?.resolve(barState) ?: Modifier)
+            .nativeFixedPart(
+                component = "NativeLoadingBar",
+                partName = "bar",
+                part = NativeLoadingBarPart.Bar,
+                dispatcher = dispatcher,
+                state = barState.state,
+                hovered = hovered[NativeLoadingBarPart.Bar] == true,
+                onHoverChange = { hovered[NativeLoadingBarPart.Bar] = it },
+                properties = nativeInspectionProperties(
+                    "progress" to nativeInspectionNumber(progress),
+                    "status" to nativeInspectionChoice(state.status),
+                ),
             ),
     )
 }

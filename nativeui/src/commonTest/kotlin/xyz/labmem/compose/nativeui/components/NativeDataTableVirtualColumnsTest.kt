@@ -23,6 +23,55 @@ class NativeDataTableVirtualColumnsTest {
     }
 
     @Test
+    fun lastRowBorderFollowsExplicitAndLegacyBorderSettings() {
+        assertFalse(
+            nativeDataTableShouldDrawRowBottom(
+                isLastRow = true,
+                singleColumn = false,
+                bordered = true,
+                bottomBordered = false,
+                lastRowBordered = false,
+            ),
+        )
+        assertTrue(
+            nativeDataTableShouldDrawRowBottom(
+                isLastRow = true,
+                singleColumn = false,
+                bordered = true,
+                bottomBordered = false,
+                lastRowBordered = true,
+            ),
+        )
+        assertTrue(
+            nativeDataTableShouldDrawRowBottom(
+                isLastRow = true,
+                singleColumn = false,
+                bordered = false,
+                bottomBordered = true,
+                lastRowBordered = false,
+            ),
+        )
+        assertFalse(
+            nativeDataTableShouldDrawRowBottom(
+                isLastRow = true,
+                singleColumn = true,
+                bordered = true,
+                bottomBordered = true,
+                lastRowBordered = true,
+            ),
+        )
+        assertTrue(
+            nativeDataTableShouldDrawRowBottom(
+                isLastRow = false,
+                singleColumn = false,
+                bordered = true,
+                bottomBordered = false,
+                lastRowBordered = false,
+            ),
+        )
+    }
+
+    @Test
     fun controllerSortRejectsUnknownAndUnsortableColumns() {
         val columns = listOf(
             NativeDataTableColumn<Row>(key = "plain", value = { it.value }),

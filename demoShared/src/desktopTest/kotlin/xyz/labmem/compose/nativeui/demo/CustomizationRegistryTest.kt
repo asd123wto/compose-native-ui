@@ -40,6 +40,22 @@ class CustomizationRegistryTest {
                 "time-picker",
                 "tree-select",
                 "mention",
+                "dynamic-input",
+                "dynamic-tags",
+                "form",
+                "input-number",
+                "input-otp",
+                "rate",
+                "slider",
+                "upload",
+                "alert",
+                "dialog",
+                "drawer",
+                "message",
+                "modal",
+                "notification",
+                "loading-bar",
+                "spin",
             ),
             specs.mapTo(linkedSetOf()) { it.componentKey },
         )
@@ -193,6 +209,42 @@ class CustomizationRegistryTest {
             assertFalse(spec.supportsSlotScope)
             assertFalse(spec.supportsPrimitive)
         }
+
+        val r4InputParts = linkedMapOf(
+            "dynamic-input" to listOf("root", "createButton", "item", "content", "action", "remove", "add", "moveUp", "moveDown"),
+            "dynamic-tags" to listOf("root", "tag", "input", "trigger"),
+            "form" to listOf("root", "item", "label", "content", "feedback"),
+            "input-number" to listOf("root", "input", "prefix", "suffix", "clear", "add", "minus"),
+            "input-otp" to listOf("root", "cell"),
+            "rate" to listOf("root", "item", "icon"),
+            "slider" to listOf("root", "rail", "fill", "thumb", "mark", "markLabel", "tooltip"),
+            "upload" to listOf("root", "trigger", "dragger", "fileList", "file", "name", "action", "progress"),
+        )
+        r4InputParts.forEach { (componentKey, expectedParts) ->
+            val spec = specs.single { it.componentKey == componentKey }
+            assertEquals(expectedParts, spec.supportedParts)
+            assertEquals(listOf("style", "interactions"), spec.demoKeys)
+            assertFalse(spec.supportsSlotScope)
+            assertFalse(spec.supportsPrimitive)
+        }
+
+        val r4FeedbackParts = linkedMapOf(
+            "alert" to listOf("root", "icon", "header", "content", "close"),
+            "dialog" to listOf("root", "mask", "panel", "icon", "header", "content", "action", "positiveButton", "negativeButton", "close"),
+            "drawer" to listOf("root", "mask", "panel", "header", "content", "footer", "close", "resizer"),
+            "message" to listOf("root", "icon", "header", "content", "timestamp", "close"),
+            "modal" to listOf("root", "mask", "panel", "header", "content", "footer", "action", "close", "positiveButton", "negativeButton"),
+            "notification" to listOf("root", "avatar", "header", "description", "content", "meta", "action", "close"),
+            "loading-bar" to listOf("root", "bar"),
+            "spin" to listOf("root", "content", "overlay", "indicator", "description"),
+        )
+        r4FeedbackParts.forEach { (componentKey, expectedParts) ->
+            val spec = specs.single { it.componentKey == componentKey }
+            assertEquals(expectedParts, spec.supportedParts)
+            assertEquals(listOf("style", "interactions"), spec.demoKeys)
+            assertFalse(spec.supportsSlotScope)
+            assertFalse(spec.supportsPrimitive)
+        }
     }
 
     @Test
@@ -269,6 +321,52 @@ class CustomizationRegistryTest {
             )
         }
 
+        val r4InputPageSource = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationR4InputDocCards.kt",
+        ).readText()
+        listOf(
+            "dynamicInput",
+            "dynamicTags",
+            "form",
+            "inputNumber",
+            "inputOtp",
+            "rate",
+            "slider",
+            "upload",
+        ).forEach { functionPrefix ->
+            assertEquals(
+                1,
+                Regex("internal fun ${functionPrefix}CustomizationCard\\(\\): DocDemoCardSpec")
+                    .findAll(r4InputPageSource)
+                    .count(),
+            )
+        }
+        assertTrue(r4InputPageSource.contains("titleKey = \"demo.customization.\$componentKey.card.title\""))
+        assertTrue(r4InputPageSource.contains("descriptionKey = \"demo.customization.\$componentKey.card.description\""))
+
+        val r4FeedbackPageSource = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationR4FeedbackDocCards.kt",
+        ).readText()
+        listOf(
+            "alert",
+            "dialog",
+            "drawer",
+            "message",
+            "modal",
+            "notification",
+            "loadingBar",
+            "spin",
+        ).forEach { functionPrefix ->
+            assertEquals(
+                1,
+                Regex("internal fun ${functionPrefix}CustomizationCard\\(\\): DocDemoCardSpec")
+                    .findAll(r4FeedbackPageSource)
+                    .count(),
+            )
+        }
+        assertTrue(r4FeedbackPageSource.contains("titleKey = \"demo.customization.\$componentKey.card.title\""))
+        assertTrue(r4FeedbackPageSource.contains("descriptionKey = \"demo.customization.\$componentKey.card.description\""))
+
         val inspectorSource = root.resolve(
             "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationInspectorDocCard.kt",
         ).readText()
@@ -278,7 +376,7 @@ class CustomizationRegistryTest {
     }
 
     @Test
-    fun inspectorInstrumentationCoversLegacyAndPopupSelectorComponents() {
+    fun inspectorInstrumentationCoversLegacyPopupAndR4InputComponents() {
         val root = locateRepositoryRoot()
         val components = linkedMapOf(
             "NativeButton.kt" to "NativeButton",
@@ -334,6 +432,38 @@ class CustomizationRegistryTest {
             assertTrue(source.contains("NativePartInteractionDispatcher"))
         }
 
+        val r4ContractSource = sourceRoot.resolve("NativeR4InputCustomization.kt").readText()
+        val r4Components = linkedMapOf(
+            "NativeDynamicInput.kt" to "NativeDynamicInput",
+            "NativeDynamicTags.kt" to "NativeDynamicTags",
+            "NativeForm.kt" to "NativeForm",
+            "NativeInputNumber.kt" to "NativeInputNumber",
+            "NativeInputOtp.kt" to "NativeInputOtp",
+            "NativeRate.kt" to "NativeRate",
+            "NativeSlider.kt" to "NativeSlider",
+            "NativeUpload.kt" to "NativeUpload",
+        )
+        r4Components.forEach { (fileName, componentName) ->
+            val source = sourceRoot.resolve(fileName).readText()
+            assertTrue(r4ContractSource.contains("enum class ${componentName}Part"))
+            assertTrue(r4ContractSource.contains("data class ${componentName}Style"))
+            assertTrue(r4ContractSource.contains("data class ${componentName}Interactions"))
+            assertEquals(
+                1,
+                Regex("NativeComponentInspection\\(").findAll(source).count(),
+                "$componentName must expose exactly one Inspector root",
+            )
+            assertTrue(source.contains("component = \"$componentName\""))
+            assertTrue(source.contains("style: ${componentName}Style"))
+            assertTrue(source.contains("interactions: ${componentName}Interactions"))
+            if (componentName == "NativeInputNumber") {
+                assertTrue(source.contains("nativeInputNumberPropagatingInteractions"))
+                assertTrue(source.contains("NativeTextField("))
+            } else {
+                assertTrue(source.contains("NativePartInteractionDispatcher"))
+            }
+        }
+
         listOf("NativeColorPicker.kt", "NativeDatePicker.kt", "NativeTimePicker.kt", "NativeMention.kt")
             .forEach { fileName ->
                 val source = sourceRoot.resolve(fileName).readText()
@@ -349,9 +479,114 @@ class CustomizationRegistryTest {
         val inputSource = sourceRoot.resolve("NativeTextField.kt").readText()
         assertTrue(inputSource.contains("\"value\" to NativeInspectionRedacted"))
 
+        val inputNumberSource = sourceRoot.resolve("NativeInputNumber.kt").readText()
+        assertTrue(inputNumberSource.contains("\"value\" to NativeInspectionRedacted"))
+        val inputOtpSource = sourceRoot.resolve("NativeInputOtp.kt").readText()
+        assertFalse(inputOtpSource.contains("\"value\" to nativeInspection"))
+        assertTrue(inputOtpSource.contains("\"masked\" to nativeInspectionBoolean(mask)"))
+        val dynamicInputSource = sourceRoot.resolve("NativeDynamicInput.kt").readText()
+        val dynamicTagsSource = sourceRoot.resolve("NativeDynamicTags.kt").readText()
+        assertFalse(dynamicInputSource.contains("\"value\" to nativeInspection"))
+        assertFalse(dynamicTagsSource.contains("\"value\" to nativeInspection"))
+
         val popupSource = sourceRoot.resolve("NativePopupLayer.kt").readText()
         assertTrue(popupSource.contains("inspectionSink.allocateRootId("))
         assertTrue(popupSource.contains("NativeInspectionRoot(rootId = popupRootId)"))
+    }
+
+    @Test
+    fun feedbackHostsKeepInspectorIdentityRootsAndUnmountLifecycle() {
+        val root = locateRepositoryRoot()
+        val sourceRoot = root.resolve(
+            "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/components",
+        )
+        val contractSource = sourceRoot.resolve("NativeR4FeedbackCustomization.kt").readText()
+        val feedbackComponents = linkedMapOf(
+            "NativeAlert.kt" to "NativeAlert",
+            "NativeDialog.kt" to "NativeDialog",
+            "NativeDrawer.kt" to "NativeDrawer",
+            "NativeMessage.kt" to "NativeMessage",
+            "NativeModal.kt" to "NativeModal",
+            "NativeNotification.kt" to "NativeNotification",
+            "NativeLoadingBar.kt" to "NativeLoadingBar",
+            "NativeLoading.kt" to "NativeSpin",
+        )
+
+        feedbackComponents.forEach { (fileName, componentName) ->
+            val source = sourceRoot.resolve(fileName).readText()
+            val publicSurface = contractSource + source
+            assertTrue(publicSurface.contains("enum class ${componentName}Part"))
+            assertTrue(publicSurface.contains("data class ${componentName}Style"))
+            assertTrue(publicSurface.contains("data class ${componentName}Interactions"))
+            assertTrue(source.contains("component = \"$componentName\""))
+        }
+
+        listOf(
+            Triple("NativeDialog.kt", "dialog", "NativeDialog"),
+            Triple("NativeDrawer.kt", "drawer", "NativeDrawer"),
+            Triple("NativeModal.kt", "modal", "NativeModal"),
+        ).forEach { (fileName, rootKind, componentName) ->
+            val source = sourceRoot.resolve(fileName).readText()
+            val popupCount = Regex("(?m)^\\s*Popup\\(").findAll(source).count()
+            val inspectionRootCount = Regex(
+                "NativeIndependentInspectionRoot\\(kind = \"$rootKind\"\\)",
+            ).findAll(source).count()
+            assertTrue(popupCount > 0, "$componentName must render through Popup")
+            assertEquals(
+                popupCount,
+                inspectionRootCount,
+                "$componentName must isolate every Popup in its own Inspector root",
+            )
+        }
+
+        val messageSource = sourceRoot.resolve("NativeMessage.kt").readText()
+        val messagePopupLoop = messageSource
+            .substringAfter("NativeMessagePlacementRenderOrder.forEach { groupPlacement ->")
+            .substringBefore("    } else {")
+        assertTrue(messagePopupLoop.contains("Popup("))
+        assertTrue(messagePopupLoop.contains("NativeIndependentInspectionRoot(kind = \"message\")"))
+        assertTrue(messagePopupLoop.contains("groupPlacement = groupPlacement"))
+        assertTrue(messageSource.contains("stableKey = inspectionKey"))
+        assertTrue(messageSource.contains("inspectionKey = node.item.id"))
+
+        val modalSource = sourceRoot.resolve("NativeModal.kt").readText()
+        assertTrue(modalSource.contains("stableKey = customization.modalId"))
+        assertTrue(modalSource.contains("LocalNativeCardInspectionEnabled provides false"))
+        assertTrue(modalSource.contains("LocalNativeDialogInspectionEnabled provides false"))
+        val cardSource = sourceRoot.resolve("NativeCard.kt").readText()
+        val dialogSource = sourceRoot.resolve("NativeDialog.kt").readText()
+        assertTrue(cardSource.contains("LocalNativeCardInspectionEnabled.current"))
+        assertTrue(cardSource.contains("if (!inspectionEnabled)"))
+        assertTrue(dialogSource.contains("LocalNativeDialogInspectionEnabled.current"))
+        assertTrue(dialogSource.contains("if (!inspectionEnabled)"))
+
+        val notificationSource = sourceRoot.resolve("NativeNotification.kt").readText()
+        assertTrue(notificationSource.contains("stableKey = notificationId"))
+        val sensitiveProperty = Regex(
+            "\\\"(?:content|title|description|timestampText|text)\\\"\\s+to\\s+nativeInspection",
+        )
+        assertFalse(sensitiveProperty.containsMatchIn(messageSource), "Message text must stay out of Inspector properties")
+        assertFalse(
+            sensitiveProperty.containsMatchIn(notificationSource),
+            "Notification text must stay out of Inspector properties",
+        )
+
+        val loadingBarSource = sourceRoot.resolve("NativeLoadingBar.kt").readText()
+        val loadingAnimationIndex = loadingBarSource.indexOf("AnimatedVisibility(")
+        val loadingInspectionIndex = loadingBarSource.indexOf("NativeComponentInspection(", loadingAnimationIndex)
+        val loadingTrackIndex = loadingBarSource.indexOf("private fun NativeLoadingBarTrack")
+        assertTrue(loadingAnimationIndex >= 0)
+        assertTrue(loadingInspectionIndex > loadingAnimationIndex)
+        assertTrue(loadingInspectionIndex < loadingTrackIndex, "LoadingBar inspection must unmount with visibility")
+
+        assertTrue(messageSource.contains("node.copy(phase = NativeMessagePhase.Exiting)"))
+        assertTrue(messageSource.contains("delay(exitCleanupMillis)"))
+        assertTrue(messageSource.contains("onExited(node.item.id)"))
+        assertTrue(messageSource.contains("AnimatedVisibility("))
+        assertTrue(notificationSource.contains("node.copy(phase = NativeNotificationPhase.Exiting)"))
+        assertTrue(notificationSource.contains("delay(exitCleanupMillis)"))
+        assertTrue(notificationSource.contains("nodes = nodes.filterNot { it.item.id == node.item.id }"))
+        assertTrue(notificationSource.contains("AnimatedVisibility("))
     }
 
     private fun locateRepositoryRoot(): Path {

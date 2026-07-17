@@ -145,6 +145,20 @@ fun DialogPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
             DocApiRow("showIcon", "Boolean", "true", "是否显示类型图标"),
             DocApiRow("iconPlacement", "NativeDialogIconPlacement", "Left", "图标位置：Left / Top"),
             DocApiRow("modifier", "Modifier", "Modifier", "弹窗卡片修饰符"),
+            DocApiRow(
+                "style",
+                "NativeDialogStyle",
+                "NativeDialogStyle()",
+                "为 root/mask/panel/icon/header/content/action/positiveButton/negativeButton/close 提供状态样式。",
+                descriptionKey = "demo.customization.api.dialog.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeDialogInteractions",
+                "NativeDialogInteractions()",
+                "内置关闭与按钮回调先执行，再派发命中 part 与 Dialog root；Popup 使用独立 Inspector root。",
+                descriptionKey = "demo.customization.api.dialog.interactions",
+            ),
         ),
         eventRows = listOf(
             DocApiRow("onPositiveClick", "() -> Boolean", "null", "确认点击回调；返回 false 可阻止后续 onConfirm"),

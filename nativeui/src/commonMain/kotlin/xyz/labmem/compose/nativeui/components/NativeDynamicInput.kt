@@ -8,11 +8,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 /**
@@ -142,7 +147,11 @@ fun NativeDynamicInput(
     createButtonIcon: (@Composable () -> Unit)? = null,
     action: (@Composable (NativeDynamicInputActionSlotScope) -> Unit)? = null,
     content: (@Composable RowScope.(NativeDynamicInputDefaultSlotScope) -> Unit)? = null,
+    style: NativeDynamicInputStyle = NativeDynamicInputStyle(),
+    interactions: NativeDynamicInputInteractions = NativeDynamicInputInteractions(),
 ) {
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     var uncontrolledValue by remember { mutableStateOf(defaultValue) }
     val controlledMode = nativeDynamicInputIsControlled(value, controlled)
     val mergedValue = if (controlledMode) value.orEmpty() else uncontrolledValue
@@ -163,6 +172,54 @@ fun NativeDynamicInput(
     val bounds = nativeDynamicInputBounds(min, max)
     val insertionDisabled = bounds.max != null && mergedValue.size >= bounds.max
     val removeDisabled = mergedValue.size <= bounds.min
+    val rootPart = remember { NativeDynamicInputPartScope(NativeDynamicInputPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val hasCustomization = style != NativeDynamicInputStyle() || interactions != NativeDynamicInputInteractions()
+    var rootHovered by remember { mutableStateOf(false) }
+    val hoveredParts = remember { mutableStateMapOf<NativeDynamicInputPartScope, Boolean>() }
+    dispatcher.enabled = hasCustomization && !resolvedDisabled
+    dispatcher.resolveInteractions = interactions::resolve
+    dispatcher.isPartEnabled = { scope ->
+        when (scope.part) {
+            NativeDynamicInputPart.CreateButton,
+            NativeDynamicInputPart.Add -> !insertionDisabled
+            NativeDynamicInputPart.Remove -> !removeDisabled
+            NativeDynamicInputPart.MoveUp -> scope.index?.let { it > 0 } == true
+            NativeDynamicInputPart.MoveDown -> scope.index?.let { it < mergedValue.lastIndex } == true
+            else -> true
+        }
+    }
+
+    @Composable
+    fun partModifier(scope: NativeDynamicInputPartScope, disabledNow: Boolean = resolvedDisabled): Modifier {
+        val hovered = hoveredParts[scope] == true
+        val state = nativeDynamicInputPartState(
+            scope = scope,
+            disabled = disabledNow,
+            hovered = hovered,
+            pressed = dispatcher.pressedPart == scope,
+            insertionDisabled = insertionDisabled,
+            removeDisabled = removeDisabled,
+        )
+        return nativeTrackedPartModifier(
+            modifier = (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativePartInspection(
+                component = "NativeDynamicInput",
+                part = nativeInspectionPartName(scope.part),
+                stableKey = scope.rowKey,
+                state = state.state,
+                properties = nativeInspectionProperties(
+                    "index" to scope.index?.let(::nativeInspectionNumber),
+                    "insertionDisabled" to nativeInspectionBoolean(insertionDisabled),
+                    "removeDisabled" to nativeInspectionBoolean(removeDisabled),
+                ),
+            ),
+            dispatcher = dispatcher,
+            part = scope,
+            enabled = hasCustomization,
+            hovered = hovered,
+            onHoverChange = { hoveredParts[scope] = it },
+        )
+    }
 
     SideEffect {
         latestOperationValue = mergedValue
@@ -285,9 +342,51 @@ fun NativeDynamicInput(
         moveItem(type, resolveRowIndex(rowKey, fallbackIndex))
     }
 
-    Box(modifier = modifier.fillMaxWidth()) {
+    val rootState = nativeDynamicInputPartState(
+        scope = rootPart,
+        disabled = resolvedDisabled,
+        hovered = rootHovered,
+        pressed = dispatcher.pressedPart == rootPart,
+        insertionDisabled = insertionDisabled,
+        removeDisabled = removeDisabled,
+    )
+    NativeComponentInspection(
+        component = "NativeDynamicInput",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "controlled" to nativeInspectionBoolean(controlledMode),
+            "disabled" to nativeInspectionBoolean(resolvedDisabled),
+            "preset" to nativeInspectionChoice(preset),
+            "itemCount" to nativeInspectionNumber(mergedValue.size),
+        ),
+    ) { inspectedModifier ->
+    Box(
+        modifier = inspectedModifier
+            .fillMaxWidth()
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                rootHovered = true
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                rootHovered = false
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) {
+                            dispatcher.performPointerClick(rootPart) {}
+                        }
+                } else Modifier,
+            ),
+    ) {
         if (mergedValue.isEmpty()) {
+            val createPart = NativeDynamicInputPartScope(NativeDynamicInputPart.CreateButton)
             NativeDynamicInputCreateButton(
+                modifier = partModifier(createPart, resolvedDisabled || insertionDisabled),
                 disabled = resolvedDisabled || insertionDisabled,
                 buttonSize = resolvedButtonSize,
                 createButtonProps = createButtonProps,
@@ -329,16 +428,19 @@ fun NativeDynamicInput(
                             onCreateByRow = ::createItemByRow,
                             onRemoveByRow = ::removeItemByRow,
                             onMoveByRow = ::moveItemByRow,
+                            partModifier = ::partModifier,
                         )
                     }
                 }
             }
         }
     }
+    }
 }
 
 @Composable
 private fun NativeDynamicInputCreateButton(
+    modifier: Modifier,
     disabled: Boolean,
     buttonSize: NativeSize?,
     createButtonProps: NativeDynamicInputCreateButtonProps,
@@ -348,7 +450,7 @@ private fun NativeDynamicInputCreateButton(
 ) {
     NativeButton(
         text = "",
-        modifier = if (createButtonProps.block) Modifier.fillMaxWidth() else Modifier,
+        modifier = modifier.then(if (createButtonProps.block) Modifier.fillMaxWidth() else Modifier),
         type = createButtonProps.type,
         level = createButtonProps.level,
         dashed = createButtonProps.dashed,
@@ -403,46 +505,58 @@ private fun NativeDynamicInputItem(
     onCreateByRow: (String, Int) -> Unit,
     onRemoveByRow: (String, Int) -> Unit,
     onMoveByRow: (NativeDynamicInputMove, String, Int) -> Unit,
+    partModifier: @Composable (NativeDynamicInputPartScope, Boolean) -> Modifier,
 ) {
+    val itemScope = NativeDynamicInputPartScope(NativeDynamicInputPart.Item, rowKey, index)
+    val contentScope = NativeDynamicInputPartScope(NativeDynamicInputPart.Content, rowKey, index)
+    val actionScope = NativeDynamicInputPartScope(NativeDynamicInputPart.Action, rowKey, index)
     Row(
-        modifier = itemModifier.fillMaxWidth(),
+        modifier = itemModifier
+            .then(partModifier(itemScope, disabled))
+            .fillMaxWidth(),
         verticalAlignment = Alignment.Top,
     ) {
-        if (content != null) {
-            content(
-                NativeDynamicInputDefaultSlotScope(
-                    value = item,
-                    index = index,
-                    update = { onUpdateItem(index, it) },
-                ),
-            )
-        } else {
-            when (preset) {
-                NativeDynamicInputPreset.Input -> NativeDynamicInputInputPreset(
-                    value = item as? String ?: "",
-                    placeholder = placeholder,
-                    disabled = disabled,
-                    onValueChange = { onUpdateItem(index, it) },
-                )
-                NativeDynamicInputPreset.Pair -> NativeDynamicInputPairPreset(
-                    value = nativeDynamicInputPairFrom(item),
-                    keyPlaceholder = keyPlaceholder,
-                    valuePlaceholder = valuePlaceholder,
-                    disabled = disabled,
-                    onValueChange = { onUpdateItem(index, it) },
-                )
+        Box(modifier = partModifier(contentScope, disabled).weight(1f)) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                if (content != null) {
+                    content(
+                        NativeDynamicInputDefaultSlotScope(
+                            value = item,
+                            index = index,
+                            update = { onUpdateItem(index, it) },
+                        ),
+                    )
+                } else {
+                    when (preset) {
+                        NativeDynamicInputPreset.Input -> NativeDynamicInputInputPreset(
+                            value = item as? String ?: "",
+                            placeholder = placeholder,
+                            disabled = disabled,
+                            onValueChange = { onUpdateItem(index, it) },
+                        )
+                        NativeDynamicInputPreset.Pair -> NativeDynamicInputPairPreset(
+                            value = nativeDynamicInputPairFrom(item),
+                            keyPlaceholder = keyPlaceholder,
+                            valuePlaceholder = valuePlaceholder,
+                            disabled = disabled,
+                            onValueChange = { onUpdateItem(index, it) },
+                        )
+                    }
+                }
             }
         }
         if (action != null) {
-            action(
-                NativeDynamicInputActionSlotScope(
-                    value = item,
-                    index = index,
-                    create = onCreate,
-                    remove = onRemove,
-                    move = onMove,
-                ),
-            )
+            Box(modifier = partModifier(actionScope, disabled)) {
+                action(
+                    NativeDynamicInputActionSlotScope(
+                        value = item,
+                        index = index,
+                        create = onCreate,
+                        remove = onRemove,
+                        move = onMove,
+                    ),
+                )
+            }
         } else {
             NativeDynamicInputDefaultAction(
                 index = index,
@@ -456,6 +570,7 @@ private fun NativeDynamicInputItem(
                 onCreate = onCreateByRow,
                 onRemove = onRemoveByRow,
                 onMove = onMoveByRow,
+                partModifier = partModifier,
             )
         }
     }
@@ -527,12 +642,18 @@ private fun NativeDynamicInputDefaultAction(
     onCreate: (String, Int) -> Unit,
     onRemove: (String, Int) -> Unit,
     onMove: (NativeDynamicInputMove, String, Int) -> Unit,
+    partModifier: @Composable (NativeDynamicInputPartScope, Boolean) -> Modifier,
 ) {
-    Box(modifier = Modifier.padding(start = 20.dp)) {
+    val actionScope = NativeDynamicInputPartScope(NativeDynamicInputPart.Action, rowKey, index)
+    Box(modifier = partModifier(actionScope, disabled).padding(start = 20.dp)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             NativeButtonGroup(size = buttonSize, waveOverflowPadding = 0.dp) {
                 NativeButton(
                     text = "",
+                    modifier = partModifier(
+                        NativeDynamicInputPartScope(NativeDynamicInputPart.Remove, rowKey, index),
+                        disabled || removeDisabled,
+                    ),
                     circle = true,
                     disabled = disabled || removeDisabled,
                     icon = { NativeDynamicInputIcon(NativeDynamicInputIconKind.Remove) },
@@ -540,6 +661,10 @@ private fun NativeDynamicInputDefaultAction(
                 )
                 NativeButton(
                     text = "",
+                    modifier = partModifier(
+                        NativeDynamicInputPartScope(NativeDynamicInputPart.Add, rowKey, index),
+                        disabled || insertionDisabled,
+                    ),
                     circle = true,
                     disabled = disabled || insertionDisabled,
                     icon = { NativeDynamicInputIcon(NativeDynamicInputIconKind.Add) },
@@ -548,6 +673,10 @@ private fun NativeDynamicInputDefaultAction(
                 if (showSortButton) {
                     NativeButton(
                         text = "",
+                        modifier = partModifier(
+                            NativeDynamicInputPartScope(NativeDynamicInputPart.MoveUp, rowKey, index),
+                            disabled || index == 0,
+                        ),
                         circle = true,
                         disabled = disabled || index == 0,
                         icon = { NativeDynamicInputIcon(NativeDynamicInputIconKind.ArrowUp) },
@@ -555,6 +684,10 @@ private fun NativeDynamicInputDefaultAction(
                     )
                     NativeButton(
                         text = "",
+                        modifier = partModifier(
+                            NativeDynamicInputPartScope(NativeDynamicInputPart.MoveDown, rowKey, index),
+                            disabled || isLast,
+                        ),
                         circle = true,
                         disabled = disabled || isLast,
                         icon = { NativeDynamicInputIcon(NativeDynamicInputIconKind.ArrowDown) },

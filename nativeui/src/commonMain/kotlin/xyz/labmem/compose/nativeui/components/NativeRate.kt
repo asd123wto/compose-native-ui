@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -23,8 +24,10 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -64,6 +67,81 @@ fun NativeRate(
     onUpdateValue: ((Float?) -> Unit)? = null,
     icon: (@Composable (index: Int) -> Unit)? = null,
 ) {
+    NativeRate(
+        modifier = modifier,
+        allowHalf = allowHalf,
+        count = count,
+        value = value,
+        controlled = controlled,
+        defaultValue = defaultValue,
+        readonly = readonly,
+        size = size,
+        clearable = clearable,
+        color = color,
+        onClear = onClear,
+        onUpdateValue = onUpdateValue,
+        style = NativeRateStyle(),
+        interactions = NativeRateInteractions(),
+        icon = icon,
+    )
+}
+
+@Composable
+fun NativeRate(
+    modifier: Modifier = Modifier,
+    allowHalf: Boolean = false,
+    count: Int = 5,
+    value: Float? = null,
+    controlled: Boolean = false,
+    defaultValue: Float? = null,
+    readonly: Boolean = false,
+    size: NativeRateSize? = null,
+    clearable: Boolean = false,
+    color: Color? = null,
+    onClear: (() -> Unit)? = null,
+    onUpdateValue: ((Float?) -> Unit)? = null,
+    interactions: NativeRateInteractions,
+    icon: (@Composable (index: Int) -> Unit)? = null,
+) {
+    NativeRate(
+        modifier = modifier,
+        allowHalf = allowHalf,
+        count = count,
+        value = value,
+        controlled = controlled,
+        defaultValue = defaultValue,
+        readonly = readonly,
+        size = size,
+        clearable = clearable,
+        color = color,
+        onClear = onClear,
+        onUpdateValue = onUpdateValue,
+        style = NativeRateStyle(),
+        interactions = interactions,
+        icon = icon,
+    )
+}
+
+@Composable
+fun NativeRate(
+    modifier: Modifier = Modifier,
+    allowHalf: Boolean = false,
+    count: Int = 5,
+    value: Float? = null,
+    controlled: Boolean = false,
+    defaultValue: Float? = null,
+    readonly: Boolean = false,
+    size: NativeRateSize? = null,
+    clearable: Boolean = false,
+    color: Color? = null,
+    onClear: (() -> Unit)? = null,
+    onUpdateValue: ((Float?) -> Unit)? = null,
+    style: NativeRateStyle,
+    interactions: NativeRateInteractions = NativeRateInteractions(),
+    icon: (@Composable (index: Int) -> Unit)? = null,
+) {
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.rate
     val density = LocalDensity.current
@@ -97,6 +175,13 @@ fun NativeRate(
         count = countValue,
         allowHalf = allowHalf,
     )
+    val rootPart = remember { NativeRatePartScope(NativeRatePart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val hasCustomization = style != NativeRateStyle() || interactions != NativeRateInteractions()
+    var rootHovered by remember { mutableStateOf(false) }
+    var rootFocused by remember { mutableStateOf(false) }
+    dispatcher.enabled = hasCustomization && !readonly
+    dispatcher.resolveInteractions = interactions::resolve
 
     LaunchedEffect(countValue) {
         uncontrolledValue = nativeRateNormalizeValue(uncontrolledValue, countValue)
@@ -151,11 +236,38 @@ fun NativeRate(
     }
 
     val currentProgress = nativeRateVisualValue(mergedValue, countValue, allowHalf)
+    val rootState = nativeRatePartState(
+        scope = rootPart,
+        readonly = readonly,
+        hovered = rootHovered,
+        pressed = dispatcher.pressedPart == rootPart,
+        focused = rootFocused,
+        value = mergedValue,
+        active = mergedValue != null,
+    )
+    NativeComponentInspection(
+        component = "NativeRate",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "value" to mergedValue?.let(::nativeInspectionNumber),
+            "count" to nativeInspectionNumber(countValue),
+            "allowHalf" to nativeInspectionBoolean(allowHalf),
+            "readonly" to nativeInspectionBoolean(readonly),
+            "controlled" to nativeInspectionBoolean(controlledMode),
+        ),
+    ) { inspectedModifier ->
     Row(
-        modifier = modifier
+        modifier = inspectedModifier
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                rootHovered = true
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(true)
+            }
             .then(
                 if (supportsMouseHover) {
                     Modifier.nativeOnPointerEvent(PointerEventType.Exit) {
+                        rootHovered = false
+                        if (hasCustomization) interactions.root?.onHoverChange?.invoke(false)
                         hoverValue = null
                         hoveredIndex = -1
                         pressedIndex = -1
@@ -163,6 +275,13 @@ fun NativeRate(
                 } else {
                     Modifier
                 },
+            )
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                } else Modifier,
             )
             .semantics(mergeDescendants = true) {
                 progressBarRangeInfo = ProgressBarRangeInfo(
@@ -173,6 +292,12 @@ fun NativeRate(
                 stateDescription = nativeRateStateDescription(currentProgress, countValue)
                 if (!readonly && countValue > 0) {
                     setProgress { target -> requestProgress(target) }
+                }
+            }
+            .onFocusChanged { state ->
+                if (rootFocused != state.isFocused) {
+                    rootFocused = state.isFocused
+                    if (hasCustomization) interactions.root?.onFocusChange?.invoke(state.isFocused)
                 }
             }
             .focusable(enabled = countValue > 0)
@@ -210,6 +335,10 @@ fun NativeRate(
                 durationFast = motion.durationFast,
                 durationMid = motion.durationMid,
                 icon = icon,
+                style = style,
+                dispatcher = dispatcher,
+                hasCustomization = hasCustomization,
+                mergedValue = mergedValue,
                 onHoverEnter = {
                     cleared = false
                     hoveredIndex = index
@@ -238,7 +367,9 @@ fun NativeRate(
                         layoutDirection = layoutDirection,
                     )
                 },
-                onRelease = { pressedIndex = -1 },
+                onRelease = {
+                    pressedIndex = -1
+                },
                 onCommit = { pointerX ->
                     commitDerived(
                         index = index,
@@ -250,9 +381,15 @@ fun NativeRate(
                             layoutDirection = layoutDirection,
                         ),
                     )
+                    if (hasCustomization) {
+                        dispatcher.performPointerClick(
+                            NativeRatePartScope(NativeRatePart.Item, index),
+                        ) {}
+                    }
                 },
             )
         }
+    }
     }
 }
 
@@ -274,6 +411,10 @@ private fun NativeRateItem(
     durationFast: Int,
     durationMid: Int,
     icon: (@Composable (index: Int) -> Unit)?,
+    style: NativeRateStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeRatePartScope>,
+    hasCustomization: Boolean,
+    mergedValue: Float?,
     onHoverEnter: () -> Unit,
     onHoverMove: (Float) -> Unit,
     onPress: (Float) -> Unit,
@@ -306,8 +447,38 @@ private fun NativeRateItem(
         label = "nativeRateScale$index",
     )
 
+    val itemScope = NativeRatePartScope(NativeRatePart.Item, index)
+    val iconScope = NativeRatePartScope(NativeRatePart.Icon, index)
+    val itemState = nativeRatePartState(
+        scope = itemScope,
+        readonly = readonly,
+        hovered = hovered,
+        pressed = pressed,
+        value = mergedValue,
+        active = fullActive,
+        halfActive = halfActive,
+    )
+    val iconState = itemState.copy(scope = iconScope)
+    val itemModifier = nativeTrackedPartModifier(
+        modifier = (style.item?.resolve(itemState) ?: Modifier).nativePartInspection(
+            component = "NativeRate",
+            part = "item",
+            stableKey = index,
+            state = itemState.state,
+            properties = nativeInspectionProperties(
+                "index" to nativeInspectionNumber(index),
+                "active" to nativeInspectionBoolean(fullActive),
+                "halfActive" to nativeInspectionBoolean(halfActive),
+            ),
+        ),
+        dispatcher = dispatcher,
+        part = itemScope,
+        enabled = hasCustomization,
+        hovered = hovered,
+        onHoverChange = {},
+    )
     Box(
-        modifier = Modifier
+        modifier = itemModifier
             .size(itemSize)
             .graphicsLayer {
                 scaleX = scale
@@ -348,7 +519,23 @@ private fun NativeRateItem(
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides baseColor) {
-            NativeRateItemIcon(index = index, icon = icon)
+            Box(
+                modifier = nativeTrackedPartModifier(
+                    modifier = (style.icon?.resolve(iconState) ?: Modifier).nativePartInspection(
+                        component = "NativeRate",
+                        part = "icon",
+                        stableKey = index,
+                        state = iconState.state,
+                    ),
+                    dispatcher = dispatcher,
+                    part = iconScope,
+                    enabled = hasCustomization,
+                    hovered = hovered,
+                    onHoverChange = {},
+                ),
+            ) {
+                NativeRateItemIcon(index = index, icon = icon)
+            }
         }
         if (allowHalf && (halfActive || halfActiveAlpha > 0.001f)) {
             Box(

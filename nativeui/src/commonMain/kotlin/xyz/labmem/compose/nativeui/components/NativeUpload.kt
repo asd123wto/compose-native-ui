@@ -13,40 +13,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draganddrop.DragAndDropEvent
-import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -57,29 +35,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
-import xyz.labmem.compose.nativeui.generated.resources.Res
-import xyz.labmem.compose.nativeui.generated.resources.upload_add
-import xyz.labmem.compose.nativeui.generated.resources.upload_attach
-import xyz.labmem.compose.nativeui.generated.resources.upload_cancel
-import xyz.labmem.compose.nativeui.generated.resources.upload_document
-import xyz.labmem.compose.nativeui.generated.resources.upload_download
-import xyz.labmem.compose.nativeui.generated.resources.upload_eye
-import xyz.labmem.compose.nativeui.generated.resources.upload_folder
-import xyz.labmem.compose.nativeui.generated.resources.upload_image
-import xyz.labmem.compose.nativeui.generated.resources.upload_retry
-import xyz.labmem.compose.nativeui.generated.resources.upload_trash
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 private val NativeUploadEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
@@ -337,6 +303,59 @@ class NativeUploadController {
 @Composable
 fun rememberNativeUploadController(): NativeUploadController = remember { NativeUploadController() }
 
+private data class NativeUploadCustomization(
+    val style: NativeUploadStyle,
+    val dispatcher: NativePartInteractionDispatcher<NativeUploadPartScope>,
+    val hasCustomization: Boolean,
+    val hoveredParts: MutableMap<NativeUploadPartScope, Boolean>,
+    val disabled: Boolean,
+    val dragOver: Boolean,
+    val maxReached: Boolean,
+    val listType: NativeUploadListType,
+) {
+    @Composable
+    fun modifier(
+        scope: NativeUploadPartScope,
+        file: NativeUploadFileInfo? = null,
+        selected: Boolean = false,
+        disabledOverride: Boolean = disabled,
+    ): Modifier {
+        val hovered = hoveredParts[scope] == true
+        val state = nativeUploadPartState(
+            scope = scope,
+            disabled = disabledOverride,
+            hovered = hovered,
+            pressed = dispatcher.pressedPart == scope,
+            selected = selected,
+            fileStatus = file?.status,
+            percentage = file?.percentage,
+            dragOver = dragOver,
+            maxReached = maxReached,
+            listType = listType,
+        )
+        return nativeTrackedPartModifier(
+            modifier = (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativePartInspection(
+                component = "NativeUpload",
+                part = nativeInspectionPartName(scope.part),
+                stableKey = nativeInspectionCompositeKey(scope.fileId, scope.action),
+                state = state.state,
+                properties = nativeInspectionProperties(
+                    "fileId" to scope.fileId?.let(::nativeInspectionChoice),
+                    "action" to scope.action?.let(::nativeInspectionChoice),
+                    "status" to file?.status?.let(::nativeInspectionChoice),
+                    "percentage" to file?.percentage?.let(::nativeInspectionNumber),
+                    "listType" to nativeInspectionChoice(listType),
+                ),
+            ),
+            dispatcher = dispatcher,
+            part = scope,
+            enabled = hasCustomization,
+            hovered = hovered,
+            onHoverChange = { hoveredParts[scope] = it },
+        )
+    }
+}
+
 /**
  * Upload 文件上传组件。组件本身不绑定 HTTP 客户端；需要真实上传时使用 [customRequest]
  * 接入业务侧请求框架，并通过回调驱动进度、成功和失败状态。缩略图逻辑对应
@@ -398,12 +417,15 @@ fun NativeUpload(
     renderIcon: (@Composable (NativeUploadFileInfo) -> Unit)? = null,
     trigger: (@Composable (open: () -> Unit) -> Unit)? = null,
     draggerContent: (@Composable () -> Unit)? = null,
+    style: NativeUploadStyle = NativeUploadStyle(),
+    interactions: NativeUploadInteractions = NativeUploadInteractions(),
 ) {
     check(!abstract || listType != NativeUploadListType.ImageCard) {
         "[native/upload]: when the listType is ImageCard, abstract is not supported."
     }
     val locale = NativeThemeDefaults.locale
     val scope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val formState = rememberNativeFormFieldState(size = size, disabled = disabled, status = null)
     val resolvedDisabled = formState.disabled
     var innerFileList by remember { mutableStateOf(defaultFileList.map(::nativeUploadSettleFile)) }
@@ -434,6 +456,14 @@ fun NativeUpload(
     var previewImageSources by remember { mutableStateOf(emptyList<String>()) }
     var previewImageCurrent by remember { mutableStateOf(0) }
     var previewImageVisible by remember { mutableStateOf(false) }
+    var rootHovered by remember { mutableStateOf(false) }
+    var dragOver by remember { mutableStateOf(false) }
+    val rootPart = remember { NativeUploadPartScope(NativeUploadPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val hoveredParts = remember { mutableStateMapOf<NativeUploadPartScope, Boolean>() }
+    val hasCustomization = style != NativeUploadStyle() || interactions != NativeUploadInteractions()
+    dispatcher.enabled = hasCustomization && !resolvedDisabled
+    dispatcher.resolveInteractions = interactions::resolve
 
     fun currentList(): List<NativeUploadFileInfo> = operationFileList ?: latestFileList.value
 
@@ -692,44 +722,122 @@ fun NativeUpload(
     }
 
     val triggerDisabled = resolvedDisabled || maxReached
-    val open = { openFileDialog() }
+    val customization = NativeUploadCustomization(
+        style = style,
+        dispatcher = dispatcher,
+        hasCustomization = hasCustomization,
+        hoveredParts = hoveredParts,
+        disabled = resolvedDisabled,
+        dragOver = dragOver,
+        maxReached = maxReached,
+        listType = listType,
+    )
+    val triggerPart = remember { NativeUploadPartScope(NativeUploadPart.Trigger) }
+    val draggerPart = remember { NativeUploadPartScope(NativeUploadPart.Dragger) }
+    val fileListPart = remember { NativeUploadPartScope(NativeUploadPart.FileList) }
+    val openTrigger = {
+        openFileDialog()
+        if (hasCustomization) dispatcher.performClick(triggerPart) {}
+    }
+    val openDragger = {
+        openFileDialog()
+        if (hasCustomization) dispatcher.performClick(draggerPart) {}
+    }
     val triggerContent: @Composable () -> Unit = {
+        val triggerModifier = customization.modifier(triggerPart, disabledOverride = triggerDisabled)
+        val draggerModifier = customization.modifier(draggerPart, disabledOverride = triggerDisabled)
         when {
             trigger != null -> NativeUploadTriggerContent(
+                modifier = triggerModifier,
                 disabled = triggerDisabled,
                 formState = formState,
             ) {
-                trigger(open)
+                trigger(openTrigger)
             }
-            dragger -> NativeUploadDragger(
+            dragger -> NativeUploadTriggerContent(
+                modifier = triggerModifier,
                 disabled = triggerDisabled,
-                onClick = open,
-                onFilesDropped = { addFiles(it, fromDrop = true) },
+                formState = formState,
             ) {
-                if (draggerContent != null) {
-                    draggerContent()
-                } else {
-                    NativeUploadDefaultDraggerContent()
+                NativeUploadDragger(
+                    modifier = draggerModifier,
+                    disabled = triggerDisabled,
+                    onClick = openDragger,
+                    onFilesDropped = { addFiles(it, fromDrop = true) },
+                    onDragOverChange = { dragOver = it },
+                ) {
+                    if (draggerContent != null) {
+                        draggerContent()
+                    } else {
+                        NativeUploadDefaultDraggerContent()
+                    }
                 }
             }
-            listType == NativeUploadListType.ImageCard -> NativeUploadImageCardTrigger(
+            listType == NativeUploadListType.ImageCard -> NativeUploadTriggerContent(
+                modifier = triggerModifier,
                 disabled = triggerDisabled,
-                onClick = open,
-                content = draggerContent,
-            )
+                formState = formState,
+            ) {
+                NativeUploadImageCardTrigger(
+                    modifier = draggerModifier,
+                    disabled = triggerDisabled,
+                    onClick = openDragger,
+                    content = draggerContent,
+                )
+            }
             else -> NativeButton(
                 text = triggerText ?: locale.uploadButtonText,
+                modifier = triggerModifier,
                 disabled = triggerDisabled,
                 size = formState.size,
-                onClick = open,
+                onClick = openTrigger,
             )
         }
     }
 
+    val rootState = nativeUploadPartState(
+        scope = rootPart,
+        disabled = resolvedDisabled,
+        hovered = rootHovered,
+        pressed = dispatcher.pressedPart == rootPart,
+        dragOver = dragOver,
+        maxReached = maxReached,
+        listType = listType,
+    )
+    NativeComponentInspection(
+        component = "NativeUpload",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "fileCount" to nativeInspectionNumber(mergedFileList.size),
+            "listType" to nativeInspectionChoice(listType),
+            "disabled" to nativeInspectionBoolean(resolvedDisabled),
+            "maxReached" to nativeInspectionBoolean(maxReached),
+            "dragOver" to nativeInspectionBoolean(dragOver),
+        ),
+    ) { inspectedModifier ->
     Column(
-        modifier = modifier
+        modifier = inspectedModifier
             .then(if (abstract) Modifier else Modifier.fillMaxWidth())
-            .alpha(if (resolvedDisabled) 0.5f else 1f),
+            .alpha(if (resolvedDisabled) 0.5f else 1f)
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                rootHovered = true
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                rootHovered = false
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(dispatcher, scope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) {
+                            dispatcher.performPointerClick(rootPart) {}
+                        }
+                } else Modifier,
+            ),
         verticalArrangement = Arrangement.spacedBy(if (listType == NativeUploadListType.ImageCard) 0.dp else 8.dp),
     ) {
         if (showTrigger && listType != NativeUploadListType.ImageCard && !maxReached) {
@@ -738,7 +846,7 @@ fun NativeUpload(
         if (showFileList) {
             if (listType == NativeUploadListType.ImageCard) {
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = customization.modifier(fileListPart).fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -757,10 +865,9 @@ fun NativeUpload(
                             shouldUseThumbnailSource = latestShouldUseThumbnailSource.value,
                             createThumbnailSource = latestCreateThumbnailSource.value,
                             onRemove = { target ->
-                                scope.launch {
-                                    val current = currentList()
-                                    val currentIndex = current.indexOfFirst { it.id == target.id }
-                                    if (currentIndex < 0) return@launch
+                                val current = currentList()
+                                val currentIndex = current.indexOfFirst { it.id == target.id }
+                                if (currentIndex >= 0) {
                                     val allowed = latestOnRemove.value?.invoke(
                                         NativeUploadRemove(file = target, fileList = current, index = currentIndex),
                                     ) != false
@@ -768,16 +875,14 @@ fun NativeUpload(
                                 }
                             },
                             onRetry = { target ->
-                                scope.launch {
-                                    val allowed = latestOnRetry.value?.invoke(NativeUploadRetry(target)) != false
-                                    if (allowed) submit(fileId = target.id, retry = true)
-                                }
+                                val allowed = latestOnRetry.value?.invoke(NativeUploadRetry(target)) != false
+                                if (allowed) submit(fileId = target.id, retry = true)
                             },
                             onDownload = { target ->
-                                scope.launch { nativeUploadDownload(target, downloadMode, latestOnDownload.value, latestOnDownloadRequest.value) }
+                                nativeUploadDownload(target, downloadMode, latestOnDownload.value, latestOnDownloadRequest.value)
                             },
                             onOpenContainingFolder = { target ->
-                                scope.launch { nativeUploadOpenContainingFolder(target, latestOnOpenContainingFolder.value) }
+                                nativeUploadOpenContainingFolder(target, latestOnOpenContainingFolder.value)
                             },
                             onPreview = { target ->
                                 val externalPreview = latestOnPreview.value
@@ -787,12 +892,13 @@ fun NativeUpload(
                                     showInternalImagePreview(target)
                                 }
                             },
+                            customization = customization,
                         )
                     }
                     if (showTrigger && !maxReached) triggerContent()
                 }
             } else {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = customization.modifier(fileListPart).fillMaxWidth()) {
                     mergedFileList.forEachIndexed { index, file ->
                         NativeUploadFileRow(
                             file = file,
@@ -809,10 +915,9 @@ fun NativeUpload(
                             createThumbnailSource = latestCreateThumbnailSource.value,
                             hasCustomPreview = latestOnPreview.value != null,
                             onRemove = { target ->
-                                scope.launch {
-                                    val current = currentList()
-                                    val currentIndex = current.indexOfFirst { it.id == target.id }
-                                    if (currentIndex < 0) return@launch
+                                val current = currentList()
+                                val currentIndex = current.indexOfFirst { it.id == target.id }
+                                if (currentIndex >= 0) {
                                     val allowed = latestOnRemove.value?.invoke(
                                         NativeUploadRemove(file = target, fileList = current, index = currentIndex),
                                     ) != false
@@ -820,23 +925,23 @@ fun NativeUpload(
                                 }
                             },
                             onRetry = { target ->
-                                scope.launch {
-                                    val allowed = latestOnRetry.value?.invoke(NativeUploadRetry(target)) != false
-                                    if (allowed) submit(fileId = target.id, retry = true)
-                                }
+                                val allowed = latestOnRetry.value?.invoke(NativeUploadRetry(target)) != false
+                                if (allowed) submit(fileId = target.id, retry = true)
                             },
                             onDownload = { target ->
-                                scope.launch { nativeUploadDownload(target, downloadMode, latestOnDownload.value, latestOnDownloadRequest.value) }
+                                nativeUploadDownload(target, downloadMode, latestOnDownload.value, latestOnDownloadRequest.value)
                             },
                             onOpenContainingFolder = { target ->
-                                scope.launch { nativeUploadOpenContainingFolder(target, latestOnOpenContainingFolder.value) }
+                                nativeUploadOpenContainingFolder(target, latestOnOpenContainingFolder.value)
                             },
                             onPreview = { target -> latestOnPreview.value?.invoke(target) ?: nativeUploadOpen(target) },
+                            customization = customization,
                         )
                     }
                 }
             }
         }
+    }
     }
 
     NativeImagePreview(
@@ -855,6 +960,7 @@ fun NativeUpload(
 
 @Composable
 private fun NativeUploadTriggerContent(
+    modifier: Modifier = Modifier,
     disabled: Boolean,
     formState: NativeFormFieldState,
     content: @Composable () -> Unit,
@@ -875,7 +981,7 @@ private fun NativeUploadTriggerContent(
     )
     CompositionLocalProvider(LocalNativeFormItemState provides triggerFormItemState) {
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
                 .then(
                     if (disabled) {
@@ -903,6 +1009,7 @@ fun NativeUploadDragger(
     disabled: Boolean = false,
     onClick: () -> Unit,
     onFilesDropped: (List<NativeUploadPlatformFile>) -> Unit = {},
+    onDragOverChange: (Boolean) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.upload
@@ -912,22 +1019,29 @@ fun NativeUploadDragger(
     var dragOver by remember { mutableStateOf(false) }
     val latestFilesDropped = rememberUpdatedState(onFilesDropped)
     val latestDisabled = rememberUpdatedState(disabled)
+    val latestDragOverChange = rememberUpdatedState(onDragOverChange)
     val dropTarget = remember {
         object : DragAndDropTarget {
             override fun onEntered(event: DragAndDropEvent) {
-                if (!latestDisabled.value) dragOver = true
+                if (!latestDisabled.value) {
+                    dragOver = true
+                    latestDragOverChange.value(true)
+                }
             }
 
             override fun onExited(event: DragAndDropEvent) {
                 dragOver = false
+                latestDragOverChange.value(false)
             }
 
             override fun onEnded(event: DragAndDropEvent) {
                 dragOver = false
+                latestDragOverChange.value(false)
             }
 
             override fun onDrop(event: DragAndDropEvent): Boolean {
                 dragOver = false
+                latestDragOverChange.value(false)
                 if (latestDisabled.value) return false
                 val files = event.nativeUploadReadDroppedFiles()
                 if (files.isEmpty()) return false
@@ -1011,11 +1125,12 @@ private fun NativeUploadFileRow(
     shouldUseThumbnailSource: (NativeUploadFileInfo) -> Boolean,
     createThumbnailSource: (suspend (NativeUploadFileInfo) -> String?)?,
     hasCustomPreview: Boolean,
-    onRemove: (NativeUploadFileInfo) -> Unit,
-    onRetry: (NativeUploadFileInfo) -> Unit,
-    onDownload: (NativeUploadFileInfo) -> Unit,
-    onOpenContainingFolder: (NativeUploadFileInfo) -> Unit,
+    onRemove: suspend (NativeUploadFileInfo) -> Unit,
+    onRetry: suspend (NativeUploadFileInfo) -> Unit,
+    onDownload: suspend (NativeUploadFileInfo) -> Unit,
+    onOpenContainingFolder: suspend (NativeUploadFileInfo) -> Unit,
     onPreview: (NativeUploadFileInfo) -> Unit,
+    customization: NativeUploadCustomization,
 ) {
     val palette = NativeThemeDefaults.palette
     val tokens = NativeThemeDefaults.semantic.upload
@@ -1034,8 +1149,10 @@ private fun NativeUploadFileRow(
         animationSpec = tween(motion.durationFast, easing = NativeUploadEasing),
         label = "nativeUploadActionAlpha",
     )
+    val fileScope = NativeUploadPartScope(NativeUploadPart.File, file.id)
+    val nameScope = NativeUploadPartScope(NativeUploadPart.Name, file.id, NativeUploadAction.Preview)
     Column(
-        modifier = Modifier
+        modifier = customization.modifier(fileScope, file = file)
             .fillMaxWidth()
             .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
             .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
@@ -1076,11 +1193,18 @@ private fun NativeUploadFileRow(
                     .weight(1f)
                     .padding(horizontal = 8.dp)
                     .then(if (nameClickable) Modifier.pointerHoverIcon(nativeClickablePointerIcon(true)) else Modifier)
+                    .then(customization.modifier(nameScope, file = file, disabledOverride = !nameClickable))
                     .clickable(
                         enabled = nameClickable,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = { onPreview(file) },
+                        onClick = {
+                            if (customization.hasCustomization) {
+                                customization.dispatcher.performClick(nameScope) { onPreview(file) }
+                            } else {
+                                onPreview(file)
+                            }
+                        },
                     ),
             )
             NativeUploadActions(
@@ -1099,6 +1223,7 @@ private fun NativeUploadFileRow(
                 onDownload = onDownload,
                 onOpenContainingFolder = onOpenContainingFolder,
                 onPreview = onPreview,
+                customization = customization,
             )
         }
         if (error && !file.errorMessage.isNullOrBlank()) {
@@ -1120,6 +1245,8 @@ private fun NativeUploadFileRow(
                 percent = file.percentage ?: 0,
                 error = false,
                 modifier = Modifier.padding(top = if (listType == NativeUploadListType.Image) 2.dp else 6.dp),
+                customization = customization,
+                file = file,
             )
         }
     }
@@ -1142,11 +1269,12 @@ private fun NativeUploadFileCard(
     renderIcon: (@Composable (NativeUploadFileInfo) -> Unit)?,
     shouldUseThumbnailSource: (NativeUploadFileInfo) -> Boolean,
     createThumbnailSource: (suspend (NativeUploadFileInfo) -> String?)?,
-    onRemove: (NativeUploadFileInfo) -> Unit,
-    onRetry: (NativeUploadFileInfo) -> Unit,
-    onDownload: (NativeUploadFileInfo) -> Unit,
-    onOpenContainingFolder: (NativeUploadFileInfo) -> Unit,
+    onRemove: suspend (NativeUploadFileInfo) -> Unit,
+    onRetry: suspend (NativeUploadFileInfo) -> Unit,
+    onDownload: suspend (NativeUploadFileInfo) -> Unit,
+    onOpenContainingFolder: suspend (NativeUploadFileInfo) -> Unit,
     onPreview: (NativeUploadFileInfo) -> Unit,
+    customization: NativeUploadCustomization,
 ) {
     val tokens = NativeThemeDefaults.semantic.upload
     val metrics = NativeThemeDefaults.metrics
@@ -1160,8 +1288,9 @@ private fun NativeUploadFileCard(
         animationSpec = tween(motion.durationMid, easing = NativeUploadEasing),
         label = "nativeUploadCardBorder",
     )
+    val fileScope = NativeUploadPartScope(NativeUploadPart.File, file.id)
     Box(
-        modifier = Modifier
+        modifier = customization.modifier(fileScope, file = file)
             .size(96.dp)
             .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
             .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
@@ -1172,7 +1301,13 @@ private fun NativeUploadFileCard(
                 enabled = previewable && !disabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = { onPreview(file) },
+                onClick = {
+                    if (customization.hasCustomization) {
+                        customization.dispatcher.performClick(fileScope) { onPreview(file) }
+                    } else {
+                        onPreview(file)
+                    }
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -1208,12 +1343,18 @@ private fun NativeUploadFileCard(
             onDownload = onDownload,
             onOpenContainingFolder = onOpenContainingFolder,
             onPreview = onPreview,
+            customization = customization,
         )
         AnimatedVisibility(
             visible = file.status == NativeUploadFileStatus.Uploading,
             modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            NativeUploadProgress(percent = file.percentage ?: 0, error = false)
+            NativeUploadProgress(
+                percent = file.percentage ?: 0,
+                error = false,
+                customization = customization,
+                file = file,
+            )
         }
     }
     if (index < 0) Unit
@@ -1231,11 +1372,12 @@ private fun NativeUploadActions(
     showPreviewButton: Boolean,
     alpha: Float,
     interactive: Boolean,
-    onRemove: (NativeUploadFileInfo) -> Unit,
-    onRetry: (NativeUploadFileInfo) -> Unit,
-    onDownload: (NativeUploadFileInfo) -> Unit,
-    onOpenContainingFolder: (NativeUploadFileInfo) -> Unit,
+    onRemove: suspend (NativeUploadFileInfo) -> Unit,
+    onRetry: suspend (NativeUploadFileInfo) -> Unit,
+    onDownload: suspend (NativeUploadFileInfo) -> Unit,
+    onOpenContainingFolder: suspend (NativeUploadFileInfo) -> Unit,
     onPreview: (NativeUploadFileInfo) -> Unit,
+    customization: NativeUploadCustomization,
 ) {
     Row(
         modifier = Modifier.alpha(alpha),
@@ -1243,23 +1385,49 @@ private fun NativeUploadActions(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         if (showPreviewButton && file.status == NativeUploadFileStatus.Finished) {
-            NativeUploadActionButton(NativeUploadIconKind.Eye, disabled || !interactive) { onPreview(file) }
+            NativeUploadActionButton(
+                icon = NativeUploadIconKind.Eye,
+                disabled = disabled || !interactive,
+                action = NativeUploadAction.Preview,
+                file = file,
+                customization = customization,
+                onClick = { onPreview(file) },
+            )
         }
         if (!disabled && showCancelButton && file.status in setOf(NativeUploadFileStatus.Pending, NativeUploadFileStatus.Uploading, NativeUploadFileStatus.Error)) {
             val icon = if (file.status == NativeUploadFileStatus.Uploading) NativeUploadIconKind.Cancel else NativeUploadIconKind.Trash
-            NativeUploadActionButton(icon, !interactive) { onRemove(file) }
+            NativeUploadActionButton(
+                icon = icon,
+                disabled = !interactive,
+                action = if (file.status == NativeUploadFileStatus.Uploading) {
+                    NativeUploadAction.Cancel
+                } else {
+                    NativeUploadAction.Remove
+                },
+                file = file,
+                customization = customization,
+                onClick = { onRemove(file) },
+            )
         }
         if (!disabled && showRemoveButton && file.status == NativeUploadFileStatus.Finished) {
-            NativeUploadActionButton(NativeUploadIconKind.Trash, !interactive) { onRemove(file) }
+            NativeUploadActionButton(NativeUploadIconKind.Trash, !interactive, NativeUploadAction.Remove, file, customization) {
+                onRemove(file)
+            }
         }
         if (!disabled && showRetryButton && file.status == NativeUploadFileStatus.Error) {
-            NativeUploadActionButton(NativeUploadIconKind.Retry, !interactive) { onRetry(file) }
+            NativeUploadActionButton(NativeUploadIconKind.Retry, !interactive, NativeUploadAction.Retry, file, customization) {
+                onRetry(file)
+            }
         }
         if (showDownloadButton && file.status == NativeUploadFileStatus.Finished) {
-            NativeUploadActionButton(NativeUploadIconKind.Download, disabled || !interactive) { onDownload(file) }
+            NativeUploadActionButton(NativeUploadIconKind.Download, disabled || !interactive, NativeUploadAction.Download, file, customization) {
+                onDownload(file)
+            }
         }
         if (showOpenFolderButton && file.status == NativeUploadFileStatus.Finished) {
-            NativeUploadActionButton(NativeUploadIconKind.Folder, disabled || !interactive) { onOpenContainingFolder(file) }
+            NativeUploadActionButton(NativeUploadIconKind.Folder, disabled || !interactive, NativeUploadAction.OpenFolder, file, customization) {
+                onOpenContainingFolder(file)
+            }
         }
     }
 }
@@ -1268,10 +1436,14 @@ private fun NativeUploadActions(
 private fun NativeUploadActionButton(
     icon: NativeUploadIconKind,
     disabled: Boolean,
-    onClick: () -> Unit,
+    action: NativeUploadAction,
+    file: NativeUploadFileInfo,
+    customization: NativeUploadCustomization,
+    onClick: suspend () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
+    val coroutineScope = rememberCoroutineScope()
     var hovered by remember { mutableStateOf(false) }
     val hoverAlpha by animateFloatAsState(
         targetValue = if (hovered && !disabled) 1f else 0f,
@@ -1279,8 +1451,9 @@ private fun NativeUploadActionButton(
         label = "nativeUploadActionHover",
     )
     val hoverColor = if (palette.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+    val actionScope = NativeUploadPartScope(NativeUploadPart.Action, file.id, action)
     Box(
-        modifier = Modifier
+        modifier = customization.modifier(actionScope, file = file, disabledOverride = disabled)
             .size(24.dp)
             .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
             .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
@@ -1298,7 +1471,13 @@ private fun NativeUploadActionButton(
                 enabled = !disabled,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    if (customization.hasCustomization) {
+                        customization.dispatcher.performSuspendingClick(actionScope, coroutineScope, onClick)
+                    } else {
+                        coroutineScope.launch { onClick() }
+                    }
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -1310,6 +1489,7 @@ private fun NativeUploadActionButton(
 
 @Composable
 private fun NativeUploadImageCardTrigger(
+    modifier: Modifier = Modifier,
     disabled: Boolean,
     onClick: () -> Unit,
     content: (@Composable () -> Unit)?,
@@ -1324,7 +1504,7 @@ private fun NativeUploadImageCardTrigger(
         label = "nativeUploadCardTriggerBorder",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(96.dp)
             .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
             .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
@@ -1348,11 +1528,14 @@ private fun NativeUploadProgress(
     percent: Int,
     error: Boolean,
     modifier: Modifier = Modifier,
+    customization: NativeUploadCustomization,
+    file: NativeUploadFileInfo,
 ) {
     val palette = NativeThemeDefaults.palette
     val progress = percent.coerceIn(0, 100) / 100f
     Box(
         modifier = modifier
+            .then(customization.modifier(NativeUploadPartScope(NativeUploadPart.Progress, file.id), file = file))
             .fillMaxWidth()
             .height(2.dp)
             .background(if (palette.isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f), RoundedCornerShape(1.dp)),

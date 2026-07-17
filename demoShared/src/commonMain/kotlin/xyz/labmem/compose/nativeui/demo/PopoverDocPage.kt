@@ -107,7 +107,7 @@ fun PopoverPageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
         ),
         eventRows = listOf(
             popoverApiRow("events", "onUpdateShow", "onUpdateShow", "(Boolean) -> Unit", "null", "显示状态变化回调，对应 on-update:show。"),
-            popoverApiRow("events", "onClickOutside", "onClickOutside", "() -> Unit", "null", "点击外部时触发；只有 Click trigger 会关闭，Hover / Focus / Manual 仅回调。"),
+            popoverApiRow("events", "onClickOutside", "onClickOutside", "() -> Unit", "null", "点击实际面板（含箭头）之外时触发；透明阴影安全区也属于外部。只有 Click trigger 会关闭，Hover / Focus / Manual 仅回调。"),
         ),
     )
 

@@ -51,6 +51,24 @@ private const val NaiveTabsContentDurationMillis = 200
 private val NaiveTabsScrollShadowSize = 10.dp
 private const val NaiveTabsScrollShadowAlpha = 0.12f
 
+/** 计算选中标签进入可视区所需的轴向滚动位置；已完整可见时保持当前位置。 */
+internal fun nativeTabsSelectedScrollTarget(
+    currentScroll: Float,
+    viewportSize: Float,
+    itemStart: Float,
+    itemSize: Float,
+    padding: Float = 8f,
+): Float? {
+    if (viewportSize <= 0f || itemSize <= 0f) return null
+    val itemEnd = itemStart + itemSize
+    val viewEnd = currentScroll + viewportSize
+    return when {
+        itemStart < currentScroll + padding -> (itemStart - padding).coerceAtLeast(0f)
+        itemEnd > viewEnd - padding -> (itemEnd - viewportSize + padding).coerceAtLeast(0f)
+        else -> null
+    }
+}
+
 /** Stable public anatomy exposed by [NativeTabs]. */
 enum class NativeTabsPart {
     Root,
@@ -1313,17 +1331,13 @@ private fun LineTabs(
             track = tracks[selectedIndex]
         }
         val selectedTrack = track ?: return@LaunchedEffect
-        val current = scrollState.value.toFloat()
-        val padding = 8f
-        val tabStart = selectedTrack.left
-        val tabEnd = selectedTrack.left + selectedTrack.width
-        val viewStart = current
-        val viewEnd = current + viewportWidth
-        val target = when {
-            tabStart < viewStart + padding -> (tabStart - padding).coerceAtLeast(0f)
-            tabEnd > viewEnd - padding -> (tabEnd - viewportWidth + padding).coerceAtLeast(0f)
-            else -> return@LaunchedEffect
-        }
+        withFrameNanos { }
+        val target = nativeTabsSelectedScrollTarget(
+            currentScroll = scrollState.value.toFloat(),
+            viewportSize = viewportWidth,
+            itemStart = selectedTrack.left,
+            itemSize = selectedTrack.width,
+        ) ?: return@LaunchedEffect
         scrollState.animateScrollTo(target.toInt().coerceIn(0, scrollState.maxValue))
     }
 
@@ -1357,6 +1371,7 @@ private fun LineTabs(
         modifier = modifier
             .fillMaxWidth()
             .height(lineTabsNavHeight(size, barStyle))
+            .onSizeChanged { viewportWidth = it.width.toFloat() }
             .clipToBounds()
             .nativeOnPointerEvent(PointerEventType.Exit) { hoverIndex = null },
     ) {
@@ -1393,7 +1408,6 @@ private fun LineTabs(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .onSizeChanged { viewportWidth = it.width.toFloat() }
                 .then(if (useFlexJustify) Modifier else Modifier.horizontalScroll(scrollState))
                 .nativeOnPointerEvent(PointerEventType.Scroll) { event ->
                     if (useFlexJustify) return@nativeOnPointerEvent
@@ -1758,18 +1772,13 @@ private fun CardTabs(
             track = tracks[selectedIndex]
         }
         val selectedTrack = track ?: return@LaunchedEffect
-        val current = scrollState.value.toFloat()
-        val padding = 8f
-        val tabStart = selectedTrack.left
-        val tabEnd = selectedTrack.left + selectedTrack.width
-        val viewStart = current
-        val viewEnd = current + viewportWidth
-
-        val target = when {
-            tabStart < viewStart + padding -> (tabStart - padding).coerceAtLeast(0f)
-            tabEnd > viewEnd - padding -> (tabEnd - viewportWidth + padding).coerceAtLeast(0f)
-            else -> return@LaunchedEffect
-        }
+        withFrameNanos { }
+        val target = nativeTabsSelectedScrollTarget(
+            currentScroll = scrollState.value.toFloat(),
+            viewportSize = viewportWidth,
+            itemStart = selectedTrack.left,
+            itemSize = selectedTrack.width,
+        ) ?: return@LaunchedEffect
         scrollState.animateScrollTo(target.toInt().coerceIn(0, scrollState.maxValue))
     }
 
@@ -1788,7 +1797,11 @@ private fun CardTabs(
         horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = tabsAlignment,
     ) {
-        Box(modifier = Modifier.weight(1f)) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .onSizeChanged { viewportWidth = it.width.toFloat() },
+        ) {
             Box(
                 modifier = Modifier
                     .align(baselineAlignment)
@@ -1800,7 +1813,6 @@ private fun CardTabs(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(scrollState)
-                    .onSizeChanged { viewportWidth = it.width.toFloat() }
                     .nativeOnPointerEvent(PointerEventType.Scroll) { event ->
                         val deltaY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                         if (deltaY != 0f) {
@@ -2127,19 +2139,13 @@ private fun VerticalTabs(
             track = tracks[selectedIndex]
         }
         val selectedTrack = track ?: return@LaunchedEffect
-        val current = scrollState.value.toFloat()
-        val viewportHeight = scrollState.viewportSize.toFloat()
-        if (viewportHeight <= 0f) return@LaunchedEffect
-        val padding = 8f
-        val tabStart = selectedTrack.top
-        val tabEnd = selectedTrack.top + selectedTrack.height
-        val viewStart = current
-        val viewEnd = current + viewportHeight
-        val target = when {
-            tabStart < viewStart + padding -> (tabStart - padding).coerceAtLeast(0f)
-            tabEnd > viewEnd - padding -> (tabEnd - viewportHeight + padding).coerceAtLeast(0f)
-            else -> return@LaunchedEffect
-        }
+        withFrameNanos { }
+        val target = nativeTabsSelectedScrollTarget(
+            currentScroll = scrollState.value.toFloat(),
+            viewportSize = scrollState.viewportSize.toFloat(),
+            itemStart = selectedTrack.top,
+            itemSize = selectedTrack.height,
+        ) ?: return@LaunchedEffect
         scrollState.animateScrollTo(target.toInt().coerceIn(0, scrollState.maxValue))
     }
     LaunchedEffect(items.size, autoScrollToEndOnAdd) {

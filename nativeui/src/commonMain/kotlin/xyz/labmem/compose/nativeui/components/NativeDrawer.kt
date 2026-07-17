@@ -23,9 +23,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
@@ -34,6 +37,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.roundToInt
 
@@ -85,6 +89,20 @@ enum class NativeDrawerMount {
 
 private val LocalNativeDrawerClose = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+@Stable
+private class NativeDrawerCustomizationContext(
+    val dispatcher: NativePartInteractionDispatcher<NativeDrawerPart>,
+    val hovered: MutableMap<NativeDrawerPart, Boolean>,
+    val dragging: MutableState<Boolean>,
+    val style: NativeDrawerStyle,
+    val placement: NativeDrawerPlacement,
+    val visible: Boolean,
+    val resizable: Boolean,
+)
+
+private val LocalNativeDrawerCustomization =
+    staticCompositionLocalOf<NativeDrawerCustomizationContext?> { null }
+
 @Composable
 fun NativeDrawer(
     show: Boolean,
@@ -116,6 +134,8 @@ fun NativeDrawer(
     onEsc: (() -> Unit)? = null,
     onAfterEnter: (() -> Unit)? = null,
     onAfterLeave: (() -> Unit)? = null,
+    style: NativeDrawerStyle = NativeDrawerStyle(),
+    interactions: NativeDrawerInteractions = NativeDrawerInteractions(),
     content: @Composable BoxScope.() -> Unit,
 ) {
     var mounted by remember { mutableStateOf(show) }
@@ -185,28 +205,51 @@ fun NativeDrawer(
         onEsc?.invoke()
         if (closeOnEsc) close()
     }
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeDrawerPart.Root) }
+    val hovered = remember { mutableStateMapOf<NativeDrawerPart, Boolean>() }
+    val dragging = remember { mutableStateOf(false) }
+    SideEffect {
+        dispatcher.enabled = panelVisible
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val customization = NativeDrawerCustomizationContext(
+        dispatcher = dispatcher,
+        hovered = hovered,
+        dragging = dragging,
+        style = style,
+        placement = placement,
+        visible = panelVisible,
+        resizable = resizable,
+    )
 
-    if (mount == NativeDrawerMount.Parent) {
-        NativeDrawerOverlay(
-            modifier = modifier,
-            placement = placement,
-            width = resolvedWidth,
-            height = resolvedHeight,
-            resizable = resizable,
-            showMask = showMask,
-            nativeScrollbar = nativeScrollbar,
-            panelProgress = panelProgress,
-            maskAlpha = maskAlpha,
-            closeOnEsc = closeOnEsc,
-            zIndex = zIndex,
-            onClose = close,
-            onMaskClick = requestMask,
-            onEsc = requestEsc,
-            onUpdateWidth = updateWidth,
-            onUpdateHeight = updateHeight,
-            content = content,
-        )
-    } else {
+    CompositionLocalProvider(LocalNativeDrawerCustomization provides customization) {
+        if (mount == NativeDrawerMount.Parent) {
+            NativeDrawerInspection(
+                modifier = modifier,
+                showMask = showMask,
+                mount = mount,
+            ) { inspectedModifier ->
+                NativeDrawerOverlay(
+                    modifier = inspectedModifier,
+                    placement = placement,
+                    width = resolvedWidth,
+                    height = resolvedHeight,
+                    resizable = resizable,
+                    showMask = showMask,
+                    nativeScrollbar = nativeScrollbar,
+                    panelProgress = panelProgress,
+                    maskAlpha = maskAlpha,
+                    closeOnEsc = closeOnEsc,
+                    zIndex = zIndex,
+                    onClose = close,
+                    onMaskClick = requestMask,
+                    onEsc = requestEsc,
+                    onUpdateWidth = updateWidth,
+                    onUpdateHeight = updateHeight,
+                    content = content,
+                )
+            }
+        } else {
         val density = LocalDensity.current
         val windowSize = LocalWindowInfo.current.containerSize
         val panelSizePx = with(density) {
@@ -236,25 +279,33 @@ fun NativeDrawer(
                     dismissOnClickOutside = false,
                 ),
             ) {
-                NativeDrawerPanel(
-                    modifier = modifier.onPreviewKeyEvent { event ->
-                        if (closeOnEsc && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                            requestEsc()
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                    placement = placement,
-                    panelWidth = with(density) { panelSizePx.width.toDp() },
-                    panelHeight = with(density) { panelSizePx.height.toDp() },
-                    resizable = resizable,
-                    nativeScrollbar = nativeScrollbar,
-                    onClose = close,
-                    onUpdateWidth = updateWidth,
-                    onUpdateHeight = updateHeight,
-                    content = content,
-                )
+                NativeIndependentInspectionRoot(kind = "drawer") {
+                    NativeDrawerInspection(
+                        modifier = modifier.onPreviewKeyEvent { event ->
+                            if (closeOnEsc && event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                                requestEsc()
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                        showMask = showMask,
+                        mount = mount,
+                    ) { inspectedModifier ->
+                        NativeDrawerPanel(
+                            modifier = inspectedModifier,
+                            placement = placement,
+                            panelWidth = with(density) { panelSizePx.width.toDp() },
+                            panelHeight = with(density) { panelSizePx.height.toDp() },
+                            resizable = resizable,
+                            nativeScrollbar = nativeScrollbar,
+                            onClose = close,
+                            onUpdateWidth = updateWidth,
+                            onUpdateHeight = updateHeight,
+                            content = content,
+                        )
+                    }
+                }
             }
         } else {
             Popup(
@@ -268,34 +319,94 @@ fun NativeDrawer(
                     dismissOnClickOutside = false,
                 ),
             ) {
-                NativeDrawerOverlay(
-                    modifier = Modifier.requiredSize(
-                        with(density) { windowSize.width.toDp() },
-                        with(density) { windowSize.height.toDp() },
-                    ),
-                    placement = placement,
-                    width = resolvedWidth,
-                    height = resolvedHeight,
-                    resizable = resizable,
-                    showMask = showMask,
-                    nativeScrollbar = nativeScrollbar,
-                    panelProgress = panelProgress,
-                    maskAlpha = maskAlpha,
-                    closeOnEsc = closeOnEsc,
-                    zIndex = zIndex,
-                    onClose = close,
-                    onMaskClick = requestMask,
-                    onEsc = requestEsc,
-                    onUpdateWidth = updateWidth,
-                    onUpdateHeight = updateHeight,
-                    content = content,
-                )
+                NativeIndependentInspectionRoot(kind = "drawer") {
+                    NativeDrawerInspection(
+                        modifier = Modifier.requiredSize(
+                            with(density) { windowSize.width.toDp() },
+                            with(density) { windowSize.height.toDp() },
+                        ),
+                        showMask = showMask,
+                        mount = mount,
+                    ) { inspectedModifier ->
+                        NativeDrawerOverlay(
+                            modifier = inspectedModifier,
+                            placement = placement,
+                            width = resolvedWidth,
+                            height = resolvedHeight,
+                            resizable = resizable,
+                            showMask = showMask,
+                            nativeScrollbar = nativeScrollbar,
+                            panelProgress = panelProgress,
+                            maskAlpha = maskAlpha,
+                            closeOnEsc = closeOnEsc,
+                            zIndex = zIndex,
+                            onClose = close,
+                            onMaskClick = requestMask,
+                            onEsc = requestEsc,
+                            onUpdateWidth = updateWidth,
+                            onUpdateHeight = updateHeight,
+                            content = content,
+                        )
+                    }
+                }
             }
         }
+    }
     }
 
     displayDirective
     blockScroll
+}
+
+@Composable
+private fun NativeDrawerInspection(
+    modifier: Modifier,
+    showMask: NativeDrawerMask,
+    mount: NativeDrawerMount,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val customization = LocalNativeDrawerCustomization.current ?: return content(modifier)
+    val dispatcher = customization.dispatcher
+    val rootState = nativeDrawerPartState(
+        part = NativeDrawerPart.Root,
+        placement = customization.placement,
+        visible = customization.visible,
+        resizable = customization.resizable,
+        hovered = customization.hovered[NativeDrawerPart.Root] == true,
+        pressed = dispatcher.pressedPart == NativeDrawerPart.Root,
+        dragging = customization.dragging.value,
+    )
+    val scope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    NativeComponentInspection(
+        component = "NativeDrawer",
+        modifier = modifier,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "placement" to nativeInspectionChoice(customization.placement),
+            "resizable" to nativeInspectionBoolean(customization.resizable),
+            "showMask" to nativeInspectionChoice(showMask),
+            "mount" to nativeInspectionChoice(mount),
+        ),
+    ) { inspectedModifier ->
+        content(
+            inspectedModifier
+                .then(customization.style.root?.resolve(rootState) ?: Modifier)
+                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                .nativeFixedInteractionTarget(
+                    part = NativeDrawerPart.Root,
+                    dispatcher = dispatcher,
+                    hovered = customization.hovered[NativeDrawerPart.Root] == true,
+                    onHoverChange = { customization.hovered[NativeDrawerPart.Root] = it },
+                )
+                .nativePartInteractionRoot(dispatcher, scope, touchSlop)
+                .nativeOnPointerEvent(PointerEventType.Release) {
+                    dispatcher.performPointerClickUnless(
+                        setOf(NativeDrawerPart.Mask, NativeDrawerPart.Close),
+                    )
+                },
+        )
+    }
 }
 
 @Composable
@@ -310,6 +421,7 @@ fun NativeDrawerContent(
 ) {
     val tokens = NativeThemeDefaults.semantic.drawer
     val close = LocalNativeDrawerClose.current
+    val customization = LocalNativeDrawerCustomization.current
     val textStyle = MaterialTheme.typography.bodyMedium.copy(
         color = tokens.textColor,
         fontSize = 14.sp,
@@ -322,7 +434,7 @@ fun NativeDrawerContent(
     ) {
         if (header != null || title != null || closable) {
             Row(
-                modifier = Modifier
+                modifier = nativeDrawerPartModifier(NativeDrawerPart.Header, customization)
                     .fillMaxWidth()
                     .background(tokens.color)
                     .padding(
@@ -349,7 +461,14 @@ fun NativeDrawerContent(
                     }
                 }
                 if (closable) {
-                    NativeDrawerCloseButton(onClick = { close?.invoke() })
+                    NativeDrawerCloseButton(
+                        modifier = nativeDrawerPartModifier(NativeDrawerPart.Close, customization),
+                        onClick = {
+                            customization?.dispatcher?.performClick(NativeDrawerPart.Close) {
+                                close?.invoke()
+                            } ?: close?.invoke()
+                        },
+                    )
                 }
             }
             Box(
@@ -375,7 +494,7 @@ fun NativeDrawerContent(
         }
         if (nativeScrollbar) {
             Box(
-                modifier = Modifier
+                modifier = nativeDrawerPartModifier(NativeDrawerPart.Content, customization)
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState()),
@@ -383,7 +502,7 @@ fun NativeDrawerContent(
             )
         } else {
             NativeScrollbar(
-                modifier = Modifier
+                modifier = nativeDrawerPartModifier(NativeDrawerPart.Content, customization)
                     .weight(1f)
                     .fillMaxWidth(),
             ) {
@@ -399,7 +518,7 @@ fun NativeDrawerContent(
                     .background(tokens.dividerColor),
             )
             Row(
-                modifier = Modifier
+                modifier = nativeDrawerPartModifier(NativeDrawerPart.Footer, customization)
                     .fillMaxWidth()
                     .background(tokens.color)
                     .padding(
@@ -436,6 +555,7 @@ private fun NativeDrawerOverlay(
 ) {
     val tokens = NativeThemeDefaults.semantic.drawer
     val density = LocalDensity.current
+    val customization = LocalNativeDrawerCustomization.current
     BoxWithConstraints(
         modifier = modifier
             .then(if (zIndex != null) Modifier.zIndex(zIndex) else Modifier)
@@ -455,13 +575,16 @@ private fun NativeDrawerOverlay(
                 tokens.maskColor.copy(alpha = tokens.maskColor.alpha * maskAlpha)
             }
             Box(
-                modifier = Modifier
+                modifier = nativeDrawerPartModifier(NativeDrawerPart.Mask, customization)
                     .matchParentSize()
                     .background(maskColor)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onMaskClick,
+                        onClick = {
+                            customization?.dispatcher?.performClick(NativeDrawerPart.Mask, onMaskClick)
+                                ?: onMaskClick()
+                        },
                     ),
             )
         }
@@ -512,13 +635,14 @@ private fun NativeDrawerPanel(
     val tokens = NativeThemeDefaults.semantic.drawer
     val shape = nativeDrawerShape(placement, tokens.borderRadius)
     val shadowInset = NativeDrawerPopupShadowInset
+    val customization = LocalNativeDrawerCustomization.current
     CompositionLocalProvider(LocalNativeDrawerClose provides onClose) {
         Box(
             modifier = modifier
                 .requiredSize(panelWidth + shadowInset * 2, panelHeight + shadowInset * 2)
         ) {
             Box(
-                modifier = Modifier
+                modifier = nativeDrawerPartModifier(NativeDrawerPart.Panel, customization)
                     .offset(x = shadowInset, y = shadowInset)
                     .requiredSize(panelWidth, panelHeight)
                     .nativeDrawerBoxShadow(radius = tokens.borderRadius, color = tokens.boxShadow)
@@ -562,6 +686,7 @@ private fun BoxScope.NativeDrawerResizeTrigger(
 ) {
     val density = LocalDensity.current
     val tokens = NativeThemeDefaults.semantic.drawer
+    val customization = LocalNativeDrawerCustomization.current
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var delayedHover by remember { mutableStateOf(false) }
@@ -570,6 +695,12 @@ private fun BoxScope.NativeDrawerResizeTrigger(
     var dragHeight by remember { mutableStateOf(currentHeight) }
     val latestWidth by rememberUpdatedState(currentWidth)
     val latestHeight by rememberUpdatedState(currentHeight)
+
+    DisposableEffect(customization) {
+        onDispose {
+            customization?.dragging?.value = false
+        }
+    }
 
     LaunchedEffect(currentWidth, currentHeight, dragging) {
         if (!dragging) {
@@ -605,11 +736,18 @@ private fun BoxScope.NativeDrawerResizeTrigger(
             detectDragGestures(
                 onDragStart = {
                     dragging = true
+                    customization?.dragging?.value = true
                     dragWidth = latestWidth
                     dragHeight = latestHeight
                 },
-                onDragEnd = { dragging = false },
-                onDragCancel = { dragging = false },
+                onDragEnd = {
+                    dragging = false
+                    customization?.dragging?.value = false
+                },
+                onDragCancel = {
+                    dragging = false
+                    customization?.dragging?.value = false
+                },
             ) { change, dragAmount ->
                 change.consume()
                 if (placement.isHorizontal) {
@@ -632,6 +770,7 @@ private fun BoxScope.NativeDrawerResizeTrigger(
             }
         }
         .background(background)
+        .then(nativeDrawerPartModifier(NativeDrawerPart.Resizer, customization))
 
     when (placement) {
         NativeDrawerPlacement.Right -> Box(
@@ -669,7 +808,36 @@ private fun BoxScope.NativeDrawerResizeTrigger(
 }
 
 @Composable
-private fun NativeDrawerCloseButton(onClick: () -> Unit) {
+private fun nativeDrawerPartModifier(
+    part: NativeDrawerPart,
+    customization: NativeDrawerCustomizationContext?,
+): Modifier {
+    if (customization == null) return Modifier
+    val state = nativeDrawerPartState(
+        part = part,
+        placement = customization.placement,
+        visible = customization.visible,
+        resizable = customization.resizable,
+        hovered = customization.hovered[part] == true,
+        pressed = customization.dispatcher.pressedPart == part,
+        dragging = customization.dragging.value,
+    )
+    return (customization.style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeDrawer",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = customization.dispatcher,
+        state = state.state,
+        hovered = customization.hovered[part] == true,
+        onHoverChange = { customization.hovered[part] = it },
+    )
+}
+
+@Composable
+private fun NativeDrawerCloseButton(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val tokens = NativeThemeDefaults.semantic.drawer
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -693,7 +861,7 @@ private fun NativeDrawerCloseButton(onClick: () -> Unit) {
         label = "nativeDrawerCloseIcon",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(tokens.closeSize)
             .clip(RoundedCornerShape(tokens.closeBorderRadius))
             .background(background, RoundedCornerShape(tokens.closeBorderRadius))

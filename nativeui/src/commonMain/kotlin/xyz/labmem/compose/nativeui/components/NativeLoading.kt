@@ -15,11 +15,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.PI
 
@@ -141,6 +145,92 @@ fun NativeSpin(
     contentModifier: Modifier = Modifier,
     content: (@Composable BoxScope.() -> Unit)? = null,
 ) {
+    NativeSpinImpl(
+        modifier = modifier,
+        spinning = spinning,
+        show = show,
+        description = description,
+        size = size,
+        color = color,
+        stroke = stroke,
+        delayMillis = delayMillis,
+        rotateIcon = rotateIcon,
+        strokeWidth = strokeWidth,
+        radius = radius,
+        scale = scale,
+        icon = icon,
+        descriptionContent = descriptionContent,
+        contentModifier = contentModifier,
+        content = content,
+        style = NativeSpinStyle(),
+        interactions = NativeSpinInteractions(),
+    )
+}
+
+@Composable
+fun NativeSpin(
+    modifier: Modifier = Modifier,
+    spinning: Boolean = true,
+    show: Boolean? = null,
+    description: String? = null,
+    size: Dp = NativeThemeDefaults.metrics.heightMedium,
+    color: Color = NativeThemeDefaults.palette.primary,
+    stroke: Color? = null,
+    delayMillis: Int = 0,
+    rotateIcon: Boolean = true,
+    strokeWidth: Float? = null,
+    radius: Float = 100f,
+    scale: Float = 1f,
+    style: NativeSpinStyle,
+    interactions: NativeSpinInteractions = NativeSpinInteractions(),
+    icon: (@Composable () -> Unit)? = null,
+    descriptionContent: (@Composable () -> Unit)? = null,
+    contentModifier: Modifier = Modifier,
+    content: (@Composable BoxScope.() -> Unit)? = null,
+) {
+    NativeSpinImpl(
+        modifier = modifier,
+        spinning = spinning,
+        show = show,
+        description = description,
+        size = size,
+        color = color,
+        stroke = stroke,
+        delayMillis = delayMillis,
+        rotateIcon = rotateIcon,
+        strokeWidth = strokeWidth,
+        radius = radius,
+        scale = scale,
+        icon = icon,
+        descriptionContent = descriptionContent,
+        contentModifier = contentModifier,
+        content = content,
+        style = style,
+        interactions = interactions,
+    )
+}
+
+@Composable
+private fun NativeSpinImpl(
+    modifier: Modifier,
+    spinning: Boolean,
+    show: Boolean?,
+    description: String?,
+    size: Dp,
+    color: Color,
+    stroke: Color?,
+    delayMillis: Int,
+    rotateIcon: Boolean,
+    strokeWidth: Float?,
+    radius: Float,
+    scale: Float,
+    icon: (@Composable () -> Unit)?,
+    descriptionContent: (@Composable () -> Unit)?,
+    contentModifier: Modifier,
+    content: (@Composable BoxScope.() -> Unit)?,
+    style: NativeSpinStyle,
+    interactions: NativeSpinInteractions,
+) {
     val motion = NativeThemeDefaults.motion
     val actualSpinning = show ?: spinning
     val actualColor = stroke ?: color
@@ -149,6 +239,15 @@ fun NativeSpin(
         nativeSpinStrokeWidthDp(size = size, strokeWidth = strokeWidth, radius = radius)
     }
     var visible by remember(hasContent) { mutableStateOf(!hasContent || (actualSpinning && delayMillis <= 0)) }
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeSpinPart.Root) }
+    val hovered = remember { mutableStateMapOf<NativeSpinPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeSpinStyle() || interactions != NativeSpinInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
 
     LaunchedEffect(hasContent, actualSpinning, delayMillis) {
         if (!hasContent) {
@@ -172,8 +271,44 @@ fun NativeSpin(
     }
 
     if (content == null) {
-        NativeSpinBody(
+        val rootState = nativeSpinPartState(
+            part = NativeSpinPart.Root,
+            loading = true,
+            hasContent = false,
+            delayed = false,
+            hovered = hovered[NativeSpinPart.Root] == true,
+            pressed = dispatcher.pressedPart == NativeSpinPart.Root,
+        )
+        NativeComponentInspection(
+            component = "NativeSpin",
             modifier = modifier,
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "hasContent" to nativeInspectionBoolean(false),
+                "spinning" to nativeInspectionBoolean(true),
+            ),
+        ) { inspectedModifier ->
+        NativeSpinBody(
+            modifier = inspectedModifier
+                .then(style.root?.resolve(rootState) ?: Modifier)
+                .then(
+                    if (hasCustomization) {
+                        Modifier
+                            .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                            .nativeFixedInteractionTarget(
+                                part = NativeSpinPart.Root,
+                                dispatcher = dispatcher,
+                                hovered = hovered[NativeSpinPart.Root] == true,
+                                onHoverChange = { hovered[NativeSpinPart.Root] = it },
+                            )
+                            .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                            .nativeOnPointerEvent(PointerEventType.Release) {
+                                dispatcher.performPointerClick(NativeSpinPart.Root) {}
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
             size = size,
             color = actualColor,
             strokeWidth = resolvedStrokeWidth,
@@ -182,7 +317,15 @@ fun NativeSpin(
             icon = icon,
             description = description,
             descriptionContent = descriptionContent,
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hovered,
+            loading = true,
+            hasContent = false,
+            delayed = false,
+            hasCustomization = hasCustomization,
         )
+        }
         return
     }
 
@@ -192,17 +335,93 @@ fun NativeSpin(
         label = "nativeSpinContentOpacity",
     )
 
-    Box(modifier = modifier) {
+    val rootState = nativeSpinPartState(
+        part = NativeSpinPart.Root,
+        loading = visible,
+        hasContent = true,
+        delayed = actualSpinning && !visible && delayMillis > 0,
+        hovered = hovered[NativeSpinPart.Root] == true,
+        pressed = dispatcher.pressedPart == NativeSpinPart.Root,
+    )
+    NativeComponentInspection(
+        component = "NativeSpin",
+        modifier = modifier,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "hasContent" to nativeInspectionBoolean(true),
+            "spinning" to nativeInspectionBoolean(visible),
+            "delayed" to nativeInspectionBoolean(actualSpinning && !visible && delayMillis > 0),
+        ),
+    ) { inspectedModifier ->
+    Box(
+        modifier = inspectedModifier
+            .then(style.root?.resolve(rootState) ?: Modifier)
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = NativeSpinPart.Root,
+                            dispatcher = dispatcher,
+                            hovered = hovered[NativeSpinPart.Root] == true,
+                            onHoverChange = { hovered[NativeSpinPart.Root] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClick(NativeSpinPart.Root) {}
+                        }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        val contentState = nativeSpinPartState(
+            part = NativeSpinPart.Content,
+            loading = visible,
+            hasContent = true,
+            delayed = actualSpinning && !visible && delayMillis > 0,
+            hovered = hovered[NativeSpinPart.Content] == true,
+            pressed = dispatcher.pressedPart == NativeSpinPart.Content,
+        )
         Box(
-            modifier = contentModifier.graphicsLayer {
-                alpha = contentAlpha
-            },
+            modifier = contentModifier
+                .graphicsLayer { alpha = contentAlpha }
+                .then(style.content?.resolve(contentState) ?: Modifier)
+                .nativeFixedPart(
+                    component = "NativeSpin",
+                    partName = "content",
+                    part = NativeSpinPart.Content,
+                    dispatcher = dispatcher,
+                    state = contentState.state,
+                    hovered = hovered[NativeSpinPart.Content] == true,
+                    onHoverChange = { hovered[NativeSpinPart.Content] = it },
+                    enabled = hasCustomization,
+                ),
             content = content,
         )
         if (visible) {
+            val overlayState = nativeSpinPartState(
+                part = NativeSpinPart.Overlay,
+                loading = true,
+                hasContent = true,
+                delayed = false,
+                hovered = hovered[NativeSpinPart.Overlay] == true,
+                pressed = dispatcher.pressedPart == NativeSpinPart.Overlay,
+            )
             Box(
                 modifier = Modifier
                     .matchParentSize()
+                    .then(style.overlay?.resolve(overlayState) ?: Modifier)
+                    .nativeFixedPart(
+                        component = "NativeSpin",
+                        partName = "overlay",
+                        part = NativeSpinPart.Overlay,
+                        dispatcher = dispatcher,
+                        state = overlayState.state,
+                        hovered = hovered[NativeSpinPart.Overlay] == true,
+                        onHoverChange = { hovered[NativeSpinPart.Overlay] = it },
+                        enabled = hasCustomization,
+                    )
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
@@ -232,9 +451,17 @@ fun NativeSpin(
                     icon = icon,
                     description = description,
                     descriptionContent = descriptionContent,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    loading = visible,
+                    hasContent = true,
+                    delayed = false,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
+    }
     }
 }
 
@@ -249,6 +476,13 @@ private fun NativeSpinBody(
     icon: (@Composable () -> Unit)?,
     description: String?,
     descriptionContent: (@Composable () -> Unit)?,
+    style: NativeSpinStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeSpinPart>,
+    hovered: MutableMap<NativeSpinPart, Boolean>,
+    loading: Boolean,
+    hasContent: Boolean,
+    delayed: Boolean,
+    hasCustomization: Boolean,
 ) {
     Column(
         modifier = modifier,
@@ -256,6 +490,16 @@ private fun NativeSpinBody(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         NativeSpinIndicator(
+            modifier = nativeSpinPartModifier(
+                part = NativeSpinPart.Indicator,
+                style = style,
+                dispatcher = dispatcher,
+                hovered = hovered,
+                loading = loading,
+                hasContent = hasContent,
+                delayed = delayed,
+                hasCustomization = hasCustomization,
+            ),
             size = size,
             color = color,
             strokeWidth = strokeWidth,
@@ -267,11 +511,30 @@ private fun NativeSpinBody(
         if (description != null || descriptionContent != null) {
             CompositionLocalProvider(LocalContentColor provides color) {
                 if (descriptionContent != null) {
-                    descriptionContent()
+                    Box(modifier = nativeSpinPartModifier(
+                        part = NativeSpinPart.Description,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        loading = loading,
+                        hasContent = hasContent,
+                        delayed = delayed,
+                        hasCustomization = hasCustomization,
+                    )) { descriptionContent() }
                 } else {
                     NativeSpinDescription(
                         description = description,
                         color = color,
+                        modifier = nativeSpinPartModifier(
+                            part = NativeSpinPart.Description,
+                            style = style,
+                            dispatcher = dispatcher,
+                            hovered = hovered,
+                            loading = loading,
+                            hasContent = hasContent,
+                            delayed = delayed,
+                            hasCustomization = hasCustomization,
+                        ),
                     )
                 }
             }
@@ -281,6 +544,7 @@ private fun NativeSpinBody(
 
 @Composable
 private fun NativeSpinIndicator(
+    modifier: Modifier = Modifier,
     size: Dp,
     color: Color,
     strokeWidth: Float,
@@ -291,6 +555,7 @@ private fun NativeSpinIndicator(
 ) {
     if (icon == null) {
         NativeLoadingSpinner(
+            modifier = modifier,
             size = size,
             color = color,
             strokeWidth = strokeWidth,
@@ -314,7 +579,7 @@ private fun NativeSpinIndicator(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
             .graphicsLayer {
                 rotationZ = if (rotateIcon) rotation else 0f
@@ -331,12 +596,45 @@ private fun NativeSpinIndicator(
 private fun NativeSpinDescription(
     description: String?,
     color: Color,
+    modifier: Modifier = Modifier,
 ) {
     if (description == null) return
     Text(
         text = description,
         color = color,
         fontSize = 14.sp,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun nativeSpinPartModifier(
+    part: NativeSpinPart,
+    style: NativeSpinStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeSpinPart>,
+    hovered: MutableMap<NativeSpinPart, Boolean>,
+    loading: Boolean,
+    hasContent: Boolean,
+    delayed: Boolean,
+    hasCustomization: Boolean,
+): Modifier {
+    val state = nativeSpinPartState(
+        part = part,
+        loading = loading,
+        hasContent = hasContent,
+        delayed = delayed,
+        hovered = hovered[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeSpin",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[part] == true,
+        onHoverChange = { hovered[part] = it },
+        enabled = hasCustomization,
     )
 }
 

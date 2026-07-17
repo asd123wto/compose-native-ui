@@ -927,6 +927,7 @@ fun <T> NativeDataTable(
     size: NativeSize = NativeSize.Medium,
     bordered: Boolean = true,
     bottomBordered: Boolean = !bordered,
+    lastRowBordered: Boolean = false,
     singleLine: Boolean = true,
     singleColumn: Boolean = false,
     striped: Boolean = false,
@@ -1636,6 +1637,7 @@ fun <T> NativeDataTable(
                             tokens = tokens,
                             bordered = bordered,
                             bottomBordered = bottomBordered,
+                            lastRowBordered = lastRowBordered,
                             singleLine = singleLine,
                             singleColumn = singleColumn,
                             striped = striped,
@@ -1756,6 +1758,7 @@ private fun <T> NativeDataTableSurface(
     tokens: NativeDataTableTokens,
     bordered: Boolean,
     bottomBordered: Boolean,
+    lastRowBordered: Boolean,
     singleLine: Boolean,
     singleColumn: Boolean,
     striped: Boolean,
@@ -1983,6 +1986,7 @@ private fun <T> NativeDataTableSurface(
                                 singleColumn = singleColumn,
                                 bordered = bordered,
                                 bottomBordered = bottomBordered,
+                                lastRowBordered = lastRowBordered,
                                 sortStates = sortStates,
                                 checkedKeys = checkedKeys,
                                 selectionMode = selectionMode,
@@ -2038,6 +2042,7 @@ private fun <T> NativeDataTableSurface(
                             singleColumn = singleColumn,
                             bordered = bordered,
                             bottomBordered = bottomBordered,
+                            lastRowBordered = lastRowBordered,
                             sortStates = sortStates,
                             checkedKeys = checkedKeys,
                             selectionMode = selectionMode,
@@ -2761,6 +2766,7 @@ private fun <T> NativeDataTableBodyBlock(
     singleColumn: Boolean,
     bordered: Boolean,
     bottomBordered: Boolean,
+    lastRowBordered: Boolean,
     sortStates: List<NativeDataTableSortState>,
     checkedKeys: Set<Any>,
     selectionMode: NativeDataTableSelectionMode,
@@ -2795,10 +2801,13 @@ private fun <T> NativeDataTableBodyBlock(
     val key = displayRow.key
     val rowDisabled = columns.firstOrNull { it.column.type == NativeDataTableColumnType.Selection }?.column?.disabled?.invoke(row) == true
     val isLastRow = rowOrdinal == rowCount - 1
-    val drawBottom = !singleColumn && when {
-        isLastRow -> !bordered && bottomBordered
-        else -> true
-    }
+    val drawBottom = nativeDataTableShouldDrawRowBottom(
+        isLastRow = isLastRow,
+        singleColumn = singleColumn,
+        bordered = bordered,
+        bottomBordered = bottomBordered,
+        lastRowBordered = lastRowBordered,
+    )
     NativeDataTableBodyRow(
         columns = columns,
         displayRow = displayRow,
@@ -4297,6 +4306,17 @@ internal fun nativeDataTableResolvedRowHeight(
     minimum: Dp,
 ): Dp {
     return requested?.coerceAtLeast(minimum) ?: minimum
+}
+
+internal fun nativeDataTableShouldDrawRowBottom(
+    isLastRow: Boolean,
+    singleColumn: Boolean,
+    bordered: Boolean,
+    bottomBordered: Boolean,
+    lastRowBordered: Boolean,
+): Boolean = !singleColumn && when {
+    isLastRow -> lastRowBordered || (!bordered && bottomBordered)
+    else -> true
 }
 
 internal fun <T> nativeDataTableFixedMetrics(

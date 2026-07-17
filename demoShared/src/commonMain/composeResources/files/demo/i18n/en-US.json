@@ -4863,7 +4863,23 @@
         "date-picker": { "summary": "Supports trigger/input/clear/icon, panel/header/navigation/calendar/cell/time/action/shortcut; cells use timestamp identity." },
         "time-picker": { "summary": "Supports trigger/input/clear/icon, panel/column/option/action; options use unit + value." },
         "tree-select": { "summary": "Supports trigger/value/tag/clear/arrow and menu/tree/header/action/empty; tags use selected keys." },
-        "mention": { "summary": "Supports input, menu, option, loading and empty; options use value and expose pending plus activePrefix." }
+        "mention": { "summary": "Supports input, menu, option, loading and empty; options use value and expose pending plus activePrefix." },
+        "dynamic-input": { "summary": "Supports root/createButton and row item/content/action/remove/add/moveUp/moveDown parts; repeated parts use rowKey." },
+        "dynamic-tags": { "summary": "Supports root/tag/input/trigger; tags use stable tagKey identity and expose active plus maxReached state." },
+        "form": { "summary": "Supports root/item/label/content/feedback; items prefer path identity and anonymous items use internal stable identity." },
+        "input-number": { "summary": "Supports root/input/prefix/suffix/clear/add/minus while preserving live interaction state from the input foundation." },
+        "input-otp": { "summary": "Supports root and keyed cells; cells use index identity and expose filled, masked, status and real focus." },
+        "rate": { "summary": "Supports root/item/icon; item and real icon register separately and repeated parts use index identity." },
+        "slider": { "summary": "Supports root/rail/fill/thumb/mark/markLabel/tooltip; repeated parts use index or value identity." },
+        "upload": { "summary": "Supports root/trigger/dragger/fileList/file/name/action/progress with fileId/action identity." },
+        "alert": { "summary": "Supports root/icon/header/content/close while close keeps its veto and leave lifecycle." },
+        "dialog": { "summary": "Supports mask/panel/icon/header/content/action/buttons/close with independent Popup inspection roots." },
+        "drawer": { "summary": "Supports mask/panel/header/content/footer/close/resizer and keeps nested Drawer ownership isolated." },
+        "message": { "summary": "Supports root/icon/header/content/timestamp/close; command items expose stable messageId." },
+        "modal": { "summary": "Supports mask/panel/header/content/footer/action/close/buttons across Card, Dialog and raw presets." },
+        "notification": { "summary": "Supports avatar/header/description/content/meta/action/close with stable notificationId." },
+        "loading-bar": { "summary": "Supports root/bar and registers only while the command-driven bar is visible." },
+        "spin": { "summary": "Supports root/content/overlay/indicator/description with real loading and delayed state." }
       },
       "button": {
         "card": { "title": "Button Customization", "description": "One component card covers tokens, root/label/icon, semantic events and a headless primitive." },
@@ -5038,6 +5054,70 @@
         "card": { "title": "Mention Customization", "description": "Options use value, state includes pending and activePrefix, and input/menu register separately." },
         "demo": { "title": "Mention Option Styles And Events", "description": "Text insertion runs before option and menu events; disabled options dispatch no operations." }
       },
+      "dynamic-input": {
+        "card": { "title": "DynamicInput Customization", "description": "Each row uses a stable rowKey while content and add/remove/sort actions register separately." },
+        "demo": { "title": "Dynamic Row Styles And Events", "description": "Add, remove and sort finish before the hit row part and component root are dispatched." }
+      },
+      "dynamic-tags": {
+        "card": { "title": "DynamicTags Customization", "description": "String and NativeDynamicTagsOption values provide stable tag identity while input and trigger register separately." },
+        "demo": { "title": "Tag And Input Part Styles", "description": "Create, remove or activate runs before tag/input/trigger and root dispatch." }
+      },
+      "form": {
+        "card": { "title": "Form Customization", "description": "root/item/label/content/feedback preserve validation behavior and path business identity." },
+        "demo": { "title": "Form Item Structure Styles", "description": "Item overrides merge with Form styles; path identifies named items and internal identity covers anonymous ones." }
+      },
+      "input-number": {
+        "card": { "title": "InputNumber Customization", "description": "The input root/input/prefix/suffix/clear and step buttons share live interaction state." },
+        "demo": { "title": "Number Input Part Styles", "description": "Clear and step update the value before the hit part and component root are dispatched." }
+      },
+      "input-otp": {
+        "card": { "title": "Input OTP Customization", "description": "Each cell uses index identity and exposes filled, masked, status and real focus." },
+        "demo": { "title": "OTP Cell Styles And Events", "description": "Input focus and selection run before cell and root dispatch; readonly cells remain focusable." }
+      },
+      "rate": {
+        "card": { "title": "Rate Customization", "description": "Item and real icon register separately, and hit events run after rating updates or clear." },
+        "demo": { "title": "Rating Item And Icon Styles", "description": "Rating updates or clear finish before keyed item/icon and root dispatch." }
+      },
+      "slider": {
+        "card": { "title": "Slider Customization", "description": "rail/fill/thumb/mark/markLabel/tooltip bind to real layout and repeated nodes expose index or value." },
+        "demo": { "title": "Rail, Thumb And Mark Styles", "description": "Click, drag or keyboard updates run before keyed part and root dispatch." }
+      },
+      "upload": {
+        "card": { "title": "Upload Customization", "description": "trigger/dragger, file list, file/name/action/progress use stable fileId and typed actions." },
+        "demo": { "title": "File List And Action Styles", "description": "Async remove, retry, download and open-folder work completes before file/action and root dispatch." }
+      },
+      "alert": {
+        "card": { "title": "Alert Customization", "description": "Styles and events cover root/icon/header/content/close while close veto and leave callbacks stay intact." },
+        "demo": { "title": "Alert Part Styles And Events", "description": "Close behavior runs first, followed by close and root interaction callbacks." }
+      },
+      "dialog": {
+        "card": { "title": "Dialog Customization", "description": "Mask, panel, content, action and buttons are public parts with Popup-safe inspection." },
+        "demo": { "title": "Dialog Panel And Action Events", "description": "Built-in close or action runs before the hit part and Dialog root." }
+      },
+      "drawer": {
+        "card": { "title": "Drawer Customization", "description": "Panel content, close, mask and resizer share one Drawer instance while nested drawers remain isolated." },
+        "demo": { "title": "Drawer Content And Resizer Parts", "description": "Window-mounted drawers use an independent inspection root and real resize state." }
+      },
+      "message": {
+        "card": { "title": "Message Customization", "description": "Message parts expose stable messageId without collecting message text as Inspector properties." },
+        "demo": { "title": "Keyed Message Parts", "description": "Close runs first, then the keyed close part and message root." }
+      },
+      "modal": {
+        "card": { "title": "Modal Customization", "description": "Card, Dialog and raw presets retain NativeModal ownership and command-created modalId." },
+        "demo": { "title": "Modal Preset Parts", "description": "Popup content uses an independent root; close and mask behavior precede part dispatch." }
+      },
+      "notification": {
+        "card": { "title": "Notification Customization", "description": "Notification parts resolve stable notificationId and keep title/content out of Inspector properties." },
+        "demo": { "title": "Keyed Notification Parts", "description": "Close veto and lifecycle behavior run before close and root interactions." }
+      },
+      "loading-bar": {
+        "card": { "title": "LoadingBar Customization", "description": "The command-driven root/bar anatomy registers while visible and unregisters after fade-out." },
+        "demo": { "title": "Loading Bar State Styles", "description": "Style resolvers receive live status/progress and bar events propagate to root." }
+      },
+      "spin": {
+        "card": { "title": "Spin Customization", "description": "Content, overlay, indicator and description expose actual loading and delayed state." },
+        "demo": { "title": "Spin Overlay And Indicator Parts", "description": "Wrapped content keeps real bounds while overlay events propagate to the Spin root." }
+      },
       "api": {
         "button": {
           "style": "Provides per-instance root, label and icon styles that read NativePartState.",
@@ -5168,6 +5248,74 @@
         "mention": {
           "style": "Provides styles for input and popup menu/option/loading/empty with pending and activePrefix state.",
           "interactions": "Options use value identity; built-in insertion runs first and disabled options dispatch no operations."
+        },
+        "dynamicInput": {
+          "style": "Provides per-instance state styles for root/createButton and row item/content/action/remove/add/moveUp/moveDown parts.",
+          "interactions": "Repeated parts read stable rowKey and index; add, remove or move finishes before the hit part and root dispatch."
+        },
+        "dynamicTags": {
+          "style": "Provides per-instance state styles for root/tag/input/trigger; tag state includes stable tagKey, index, active and maxReached.",
+          "interactions": "The tag resolver reads stable tagKey and index; create, remove or activate runs before the hit part and root dispatch."
+        },
+        "form": {
+          "style": "Provides per-instance root/item/label/content/feedback styles; FormItem inherits Form styles and can override individual parts.",
+          "interactions": "Items prefer path identity and anonymous items use internal stable identity; consume only stops propagation to the Form root."
+        },
+        "inputNumber": {
+          "style": "Provides per-instance root/input/prefix/suffix/clear/add/minus styles while retaining live hover/pressed/focused state from the input foundation.",
+          "interactions": "Clear and step update the value before hit-part/root dispatch; disabled, readonly or unavailable step buttons dispatch no operations."
+        },
+        "inputOtp": {
+          "style": "Provides per-instance root and cell styles; cell state includes index, filled, masked, status and real focus.",
+          "interactions": "Cells use index identity; input focus and selection run before cell/root dispatch, while readonly keeps focus interaction."
+        },
+        "rate": {
+          "style": "Provides per-instance root/item/icon styles; item and real icon register separately and expose index, active and preview state.",
+          "interactions": "Item/icon use index identity; rating updates or clear finish before the hit part and root dispatch."
+        },
+        "slider": {
+          "style": "Provides per-instance root/rail/fill/thumb/mark/markLabel/tooltip styles with active, dragging, selected and focus state.",
+          "interactions": "Thumb uses index/value and mark/label use value identity; click, drag or keyboard updates run before hit-part/root dispatch."
+        },
+        "upload": {
+          "style": "Provides per-instance root/trigger/dragger/fileList/file/name/action/progress styles; file parts use stable fileId.",
+          "interactions": "File and action resolvers read fileId/action; async remove, retry, download and open-folder completion precedes part/root dispatch."
+        },
+        "alert": {
+          "style": "Provides per-instance root/icon/header/content/close state styles.",
+          "interactions": "Binds semantic events to all five parts; close veto runs before close and root dispatch."
+        },
+        "dialog": {
+          "style": "Provides state styles for root/mask/panel/icon/header/content/action/positiveButton/negativeButton/close.",
+          "interactions": "Built-in close and button callbacks run before hit-part/root dispatch; Popup content uses an independent Inspector root."
+        },
+        "drawer": {
+          "style": "Provides per-instance root/mask/panel/header/content/footer/close/resizer state styles.",
+          "interactions": "Visibility and resize behavior runs before hit-part/root dispatch; Window Popup content uses an independent Inspector root."
+        },
+        "message": {
+          "style": "Provides root/icon/header/content/timestamp/close state styles; resolvers can read messageId.",
+          "interactions": "Repeated-part resolvers read stable messageId; close requests run before close/root dispatch.",
+          "direct": "The customization overload exposes six parts; inspectionKey supplies stable Inspector and event identity for a directly rendered instance.",
+          "inspector": "Host ids flow to visible messages; popupLayer allocates an independent root per placement, unregisters on unmount, and never publishes message text as Inspector properties."
+        },
+        "modal": {
+          "style": "Provides state styles for root/mask/panel/header/content/footer/action/close/positiveButton/negativeButton.",
+          "interactions": "Resolvers can read modalId; preset behavior runs before hit-part and Modal root dispatch.",
+          "command": "Imperative options retain style/interactions on the item and use stable modalId for repeated-instance style, event, and Inspector identity.",
+          "inspector": "Popup content uses an independent root; Card/Dialog presets do not duplicate inner NativeCard/NativeDialog registration, and closing unregisters the modal."
+        },
+        "notification": {
+          "style": "Provides per-instance root/avatar/header/description/content/meta/action/close state styles.",
+          "interactions": "Repeated-part resolvers read stable notificationId; close veto runs before close/root dispatch.",
+          "inspector": "Host ids identify visible instances until leave unmount; title, description, and content are never published as Inspector properties."
+        },
+        "loadingBar": {
+          "interactions": "Binds semantic events to root/bar; Inspector registration exists only while the command-driven bar is visible or leaving."
+        },
+        "spin": {
+          "style": "The customization overload provides root/content/overlay/indicator/description styles with loading, hasContent, and delayed state.",
+          "interactions": "Binds semantic events to five public parts; overlay, indicator, and description propagate to the Spin root."
         }
       }
     },
@@ -5448,7 +5596,7 @@
         },
         "events": {
           "onUpdateShow": "Visibility update callback, corresponding to on-update:show.",
-          "onClickOutside": "Called when clicking outside. Only Click closes; Hover, Focus, and Manual only notify."
+          "onClickOutside": "Called outside the visible panel, including its arrow; the transparent shadow safety inset is outside. Only Click closes; Hover, Focus, and Manual only notify."
         },
         "usage": {
           "triggerSlot": "Trigger content, corresponding to Naive UI trigger slot.",
@@ -6736,7 +6884,7 @@
           "onValueChangeWithOption": "Returns the option together with the single-value update; null on cancel.",
           "onValuesChangeWithOptions": "Returns the current options together with a multiple-value update.",
           "onUpdateShow": "Visibility change callback.",
-          "onClickOutside": "Called when clicking outside the panel. Only Click closes; Hover, Focus, and Manual only notify."
+          "onClickOutside": "Called outside the visible panel, including its arrow; the transparent shadow safety inset is outside. Only Click closes; Hover, Focus, and Manual only notify."
         },
         "usage": {
           "trigger": "Trigger content, corresponding to Naive's default slot.",
@@ -7675,8 +7823,8 @@
             "description": "Override header, border, hover and loading colors with NativeComponentThemeOverrides.dataTable."
           },
           "border": {
-            "title": "No Border, No Column Border and No Row Border",
-            "description": "Shows no outer border, visible column lines and hidden row separators as separate combinations."
+            "title": "Borders and Dividers",
+            "description": "Shows outer borders, column lines, row lines and the last-row border in a fixed-height body."
           },
           "size": {
             "title": "Size",
@@ -7767,6 +7915,7 @@
             "size": "Table size. Small/Medium/Large align with Naive UI; Tiny is kept for NativeUI size consistency.",
             "bordered": "Whether to show the outer border.",
             "bottomBordered": "Whether to keep the bottom divider when no outer border is shown.",
+            "lastRowBordered": "Whether to draw the last data row's bottom divider. Use it to mark the data boundary in a fixed-height body.",
             "singleLine": "Whether to hide vertical column lines.",
             "singleColumn": "Whether to hide horizontal row lines.",
             "striped": "Whether to show striped rows.",

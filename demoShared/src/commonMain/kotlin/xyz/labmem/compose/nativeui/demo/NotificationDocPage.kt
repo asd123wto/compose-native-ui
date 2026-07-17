@@ -8,13 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,16 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeButtonLevel
-import xyz.labmem.compose.nativeui.components.NativeButtonTone
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeNotificationHostState
-import xyz.labmem.compose.nativeui.components.NativeNotificationItem
-import xyz.labmem.compose.nativeui.components.NativeNotificationPlacement
-import xyz.labmem.compose.nativeui.components.NativeNotificationReactive
-import xyz.labmem.compose.nativeui.components.NativeNotificationType
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -353,6 +338,20 @@ private fun NotificationApiDocs() {
             DocApiRow("meta", "@Composable (() -> Unit)?", "null", "底部 meta 信息。"),
             DocApiRow("action", "@Composable RowScope.() -> Unit", "null", "底部操作区。"),
             DocApiRow("renderDescription / renderContent", "@Composable ColumnScope.() -> Unit", "null", "自定义描述或正文。"),
+            DocApiRow(
+                "style",
+                "NativeNotificationStyle",
+                "NativeNotificationStyle()",
+                "为 root/avatar/header/description/content/meta/action/close 提供实例级状态样式。",
+                descriptionKey = "demo.customization.api.notification.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeNotificationInteractions",
+                "NativeNotificationInteractions()",
+                "重复 part resolver 读取稳定 notificationId；关闭 veto 先执行，再派发 close 与 root。",
+                descriptionKey = "demo.customization.api.notification.interactions",
+            ),
         ),
         eventRows = listOf(
             DocApiRow("onBeforeClose", "(() -> Boolean)?", "null", "点击关闭前调用；返回 false 取消关闭，对应 Naive UI onClose 返回 false 的语义。"),
@@ -402,6 +401,13 @@ private fun NotificationApiDocs() {
             DocApiRow("edgePadding", "Dp", "12.dp", "与窗口边缘内边距。"),
             DocApiRow("maxHeight", "Dp", "Dp.Unspecified", "滚动模式下最大高度；未设置时使用窗口可用高度，对齐 Naive UI 100vh。"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰。"),
+            DocApiRow(
+                "Inspector identity",
+                "notificationId",
+                "-",
+                "Host 创建的 id 作为可见实例稳定身份；离场卸载后注销，title/description/content 不进入 Inspector 属性。",
+                descriptionKey = "demo.customization.api.notification.inspector",
+            ),
         ),
     )
 

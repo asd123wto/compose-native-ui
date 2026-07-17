@@ -1,20 +1,8 @@
 package xyz.labmem.compose.nativeui.demo
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,19 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeIcon
-import xyz.labmem.compose.nativeui.components.NativeIconWrapper
-import xyz.labmem.compose.nativeui.components.NativeInputNumber
-import xyz.labmem.compose.nativeui.components.NativeSlider
-import xyz.labmem.compose.nativeui.components.NativeSliderMark
-import xyz.labmem.compose.nativeui.components.NativeSliderMultiValue
-import xyz.labmem.compose.nativeui.components.NativeSliderRangeValue
-import xyz.labmem.compose.nativeui.components.NativeSliderSingleValue
-import xyz.labmem.compose.nativeui.components.NativeSliderStep
-import xyz.labmem.compose.nativeui.components.NativeSliderValue
-import xyz.labmem.compose.nativeui.components.NativeSpace
-import xyz.labmem.compose.nativeui.components.NativeSwitch
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeLocale
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -311,6 +287,20 @@ fun SliderPageAdvanced() {
             sliderApiRow(locale, "vertical", "Boolean", "false"),
             sliderApiRow(locale, "size", "NativeSize?", "null"),
             sliderApiRow(locale, "thumb", "@Composable (Boolean) -> Unit", "null"),
+            DocApiRow(
+                "style",
+                "NativeSliderStyle",
+                "NativeSliderStyle()",
+                "为 root/rail/fill/thumb/mark/markLabel/tooltip 提供实例级样式，状态包含 active、dragging、selected 与焦点。",
+                descriptionKey = "demo.customization.api.slider.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeSliderInteractions",
+                "NativeSliderInteractions()",
+                "thumb 使用 index/value，mark 与 label 使用 value identity；点击、拖拽或键盘更新先执行，再派发命中 part 与 root。",
+                descriptionKey = "demo.customization.api.slider.interactions",
+            ),
             sliderApiRow(locale, "modifier", "Modifier", "Modifier"),
         ),
         eventRows = listOf(

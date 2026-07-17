@@ -26,8 +26,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,11 +46,13 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.ranges.coerceAtLeast
 import kotlin.ranges.coerceAtMost
 
 private val DialogEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+internal val LocalNativeDialogInspectionEnabled = staticCompositionLocalOf { true }
 
 /**
  * @author ltty
@@ -141,6 +146,8 @@ fun NativeDialog(
     onConfirm: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
     onDismissRequest: (() -> Unit)? = null,
+    style: NativeDialogStyle = NativeDialogStyle(),
+    interactions: NativeDialogInteractions = NativeDialogInteractions(),
     header: (@Composable () -> Unit)? = null,
     icon: (@Composable () -> Unit)? = null,
     close: (@Composable () -> Unit)? = null,
@@ -250,6 +257,10 @@ fun NativeDialog(
             close = close,
             action = action,
             body = body,
+            style = style,
+            interactions = interactions,
+            mode = mode,
+            visible = entered,
         )
 
         NativeDialogMode.ComposeNative,
@@ -278,6 +289,10 @@ fun NativeDialog(
             close = close,
             action = action,
             body = body,
+            style = style,
+            interactions = interactions,
+            mode = mode,
+            visible = entered,
         )
     }
 }
@@ -310,6 +325,10 @@ private fun NativeDialogInWindow(
     close: (@Composable () -> Unit)?,
     action: (@Composable () -> Unit)?,
     body: (@Composable () -> Unit)?,
+    style: NativeDialogStyle,
+    interactions: NativeDialogInteractions,
+    mode: NativeDialogMode,
+    visible: Boolean,
 ) {
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
@@ -327,6 +346,7 @@ private fun NativeDialogInWindow(
             dismissOnClickOutside = false,
         ),
     ) {
+        NativeIndependentInspectionRoot(kind = "dialog") {
         NativeDialogOverlay(
             panelAlpha = panelAlpha,
             panelScale = panelScale,
@@ -356,7 +376,12 @@ private fun NativeDialogInWindow(
             close = close,
             action = action,
             body = body,
+            style = style,
+            interactions = interactions,
+            mode = mode,
+            visible = visible,
         )
+        }
     }
 }
 
@@ -386,6 +411,10 @@ private fun NativeDialogScreenCentered(
     close: (@Composable () -> Unit)?,
     action: (@Composable () -> Unit)?,
     body: (@Composable () -> Unit)?,
+    style: NativeDialogStyle,
+    interactions: NativeDialogInteractions,
+    mode: NativeDialogMode,
+    visible: Boolean,
 ) {
     Popup(
         popupPositionProvider = DialogCenteredPositionProvider,
@@ -398,6 +427,7 @@ private fun NativeDialogScreenCentered(
             dismissOnClickOutside = false,
         ),
     ) {
+        NativeIndependentInspectionRoot(kind = "dialog") {
         Box(
             modifier = Modifier
                 .padding(20.dp)
@@ -440,7 +470,12 @@ private fun NativeDialogScreenCentered(
                 close = close,
                 action = action,
                 body = body,
+                style = style,
+                interactions = interactions,
+                mode = mode,
+                visible = visible,
             )
+        }
         }
     }
 }
@@ -475,9 +510,30 @@ private fun NativeDialogOverlay(
     close: (@Composable () -> Unit)?,
     action: (@Composable () -> Unit)?,
     body: (@Composable () -> Unit)?,
+    style: NativeDialogStyle,
+    interactions: NativeDialogInteractions,
+    mode: NativeDialogMode,
+    visible: Boolean,
 ) {
     val dialogTokens = NativeThemeDefaults.semantic.dialog
-    val dismissInteraction = remember { MutableInteractionSource() }
+    val maskDispatcher = remember { NativePartInteractionDispatcher(NativeDialogPart.Root) }
+    val maskHovered = remember { mutableStateOf(false) }
+    val maskScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    SideEffect {
+        maskDispatcher.enabled = visible
+        maskDispatcher.resolveInteractions = interactions::resolve
+    }
+    val maskState = nativeDialogPartState(
+        part = NativeDialogPart.Mask,
+        type = type,
+        mode = mode,
+        loading = loading,
+        closable = maskClosable,
+        visible = visible,
+        hovered = maskHovered.value,
+        pressed = maskDispatcher.pressedPart == NativeDialogPart.Mask,
+    )
 
     BoxWithConstraints(
         modifier = containerModifier
@@ -489,15 +545,34 @@ private fun NativeDialogOverlay(
                 } else {
                     false
                 }
-            }
-            .clickable(
-                interactionSource = dismissInteraction,
-                indication = null,
-                enabled = maskClosable || showMask,
-                onClick = onMaskClick,
-            ),
+            },
         contentAlignment = Alignment.Center,
     ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(style.mask?.resolve(maskState) ?: Modifier)
+                .onGloballyPositioned { maskDispatcher.tracker.updateRootCoordinates(it) }
+                .nativeFixedPart(
+                    component = "NativeDialog",
+                    partName = "mask",
+                    part = NativeDialogPart.Mask,
+                    dispatcher = maskDispatcher,
+                    state = maskState.state,
+                    hovered = maskHovered.value,
+                    onHoverChange = { maskHovered.value = it },
+                )
+                .nativePartInteractionRoot(maskDispatcher, maskScope, touchSlop)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = maskClosable || showMask,
+                onClick = {
+                    maskDispatcher.performClick(NativeDialogPart.Mask, onMaskClick)
+                },
+            ),
+        )
+
         val maxPanelWidth = (maxWidth - 32.dp).coerceAtMost(446.dp).coerceAtLeast(0.dp)
         NativeDialogCard(
             modifier = Modifier
@@ -528,6 +603,10 @@ private fun NativeDialogOverlay(
             close = close,
             action = action,
             body = body,
+            style = style,
+            interactions = interactions,
+            mode = mode,
+            visible = visible,
         )
     }
 }
@@ -556,6 +635,10 @@ fun NativeDialogCard(
     onPositiveClick: (() -> Unit)? = null,
     onNegativeClick: (() -> Unit)? = null,
     onClose: (() -> Unit)? = null,
+    style: NativeDialogStyle = NativeDialogStyle(),
+    interactions: NativeDialogInteractions = NativeDialogInteractions(),
+    mode: NativeDialogMode = NativeDialogMode.InWindow,
+    visible: Boolean = true,
     header: (@Composable () -> Unit)? = null,
     icon: (@Composable () -> Unit)? = null,
     close: (@Composable () -> Unit)? = null,
@@ -564,40 +647,195 @@ fun NativeDialogCard(
 ) {
     val dialogTokens = NativeThemeDefaults.semantic.dialog
     val metrics = NativeThemeDefaults.metrics
-    val palette = NativeThemeDefaults.palette
     val panelShape = RoundedCornerShape(metrics.radiusMedium)
     val resolvedPositiveText = positiveText ?: confirmText
     val resolvedNegativeText = negativeText ?: cancelText
-    val hasAction = action != null || resolvedPositiveText != null || resolvedNegativeText != null
+    val inspectionEnabled = LocalNativeDialogInspectionEnabled.current
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeDialogPart.Root) }
+    val hovered = remember { mutableStateMapOf<NativeDialogPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    SideEffect {
+        dispatcher.enabled = visible
+        dispatcher.isPartEnabled = { part -> part != NativeDialogPart.PositiveButton || !loading }
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativeDialogPartState(
+        part = NativeDialogPart.Root,
+        type = type,
+        mode = mode,
+        loading = loading,
+        closable = closable,
+        visible = visible,
+        hovered = hovered[NativeDialogPart.Root] == true,
+        pressed = dispatcher.pressedPart == NativeDialogPart.Root,
+    )
+    val panelState = nativeDialogPartState(
+        part = NativeDialogPart.Panel,
+        type = type,
+        mode = mode,
+        loading = loading,
+        closable = closable,
+        visible = visible,
+        hovered = hovered[NativeDialogPart.Panel] == true,
+        pressed = dispatcher.pressedPart == NativeDialogPart.Panel,
+    )
 
-    Box(
-        modifier = modifier
-            .then(
-                if (elevated) {
-                    Modifier.shadow(
-                        elevation = 20.dp,
-                        shape = panelShape,
-                        ambientColor = dialogTokens.panelShadow,
-                        spotColor = dialogTokens.panelShadow,
+    val cardContent: @Composable (Modifier) -> Unit = { inspectedModifier ->
+        Box(
+            modifier = inspectedModifier
+                .then(style.root?.resolve(rootState) ?: Modifier)
+                .then(style.panel?.resolve(panelState) ?: Modifier)
+                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                .nativeFixedInteractionTarget(
+                    part = NativeDialogPart.Root,
+                    dispatcher = dispatcher,
+                    hovered = hovered[NativeDialogPart.Root] == true,
+                    onHoverChange = { hovered[NativeDialogPart.Root] = it },
+                )
+                .then(
+                    if (inspectionEnabled) {
+                        Modifier.nativeFixedPart(
+                            component = "NativeDialog",
+                            partName = "panel",
+                            part = NativeDialogPart.Panel,
+                            dispatcher = dispatcher,
+                            state = panelState.state,
+                            hovered = hovered[NativeDialogPart.Panel] == true,
+                            onHoverChange = { hovered[NativeDialogPart.Panel] = it },
+                        )
+                    } else {
+                        Modifier.nativeFixedInteractionTarget(
+                            part = NativeDialogPart.Panel,
+                            dispatcher = dispatcher,
+                            hovered = hovered[NativeDialogPart.Panel] == true,
+                            onHoverChange = { hovered[NativeDialogPart.Panel] = it },
+                        )
+                    },
+                )
+                .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                .nativeOnPointerEvent(PointerEventType.Release) {
+                    dispatcher.performPointerClickUnless(
+                        setOf(
+                            NativeDialogPart.Close,
+                            NativeDialogPart.PositiveButton,
+                            NativeDialogPart.NegativeButton,
+                        ),
                     )
-                } else {
-                    Modifier
-                },
+                }
+                .then(
+                    if (elevated) {
+                        Modifier.shadow(
+                            elevation = 20.dp,
+                            shape = panelShape,
+                            ambientColor = dialogTokens.panelShadow,
+                            spotColor = dialogTokens.panelShadow,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
+                .clip(panelShape)
+                .background(dialogTokens.panelBackground, panelShape)
+                .then(if (bordered) Modifier.border(1.dp, dialogTokens.panelBorder, panelShape) else Modifier)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
+        ) {
+            NativeDialogCardBody(
+                type = type,
+                resolvedPositiveText = resolvedPositiveText,
+                resolvedNegativeText = resolvedNegativeText,
+                title = title,
+                content = content,
+                closable = closable,
+                closeFocusable = closeFocusable,
+                loading = loading,
+                showIcon = showIcon,
+                iconPlacement = iconPlacement,
+                headerModifier = headerModifier,
+                onPositiveClick = onPositiveClick,
+                onNegativeClick = onNegativeClick,
+                onClose = onClose,
+                style = style,
+                dispatcher = dispatcher,
+                hovered = hovered,
+                mode = mode,
+                visible = visible,
+                inspectionEnabled = inspectionEnabled,
+                header = header,
+                icon = icon,
+                close = close,
+                action = action,
+                body = body,
             )
-            .clip(panelShape)
-            .background(dialogTokens.panelBackground, panelShape)
-            .then(if (bordered) Modifier.border(1.dp, dialogTokens.panelBorder, panelShape) else Modifier)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            ),
-    ) {
+        }
+    }
+    if (!inspectionEnabled) {
+        cardContent(modifier)
+        return
+    }
+    NativeComponentInspection(
+        component = "NativeDialog",
+        modifier = modifier,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "type" to nativeInspectionChoice(type),
+            "mode" to nativeInspectionChoice(mode),
+            "loading" to nativeInspectionBoolean(loading),
+            "closable" to nativeInspectionBoolean(closable),
+        ),
+    ) { inspectedModifier -> cardContent(inspectedModifier) }
+}
+
+@Composable
+private fun BoxScope.NativeDialogCardBody(
+    type: NativeDialogType,
+    resolvedPositiveText: String?,
+    resolvedNegativeText: String?,
+    title: String?,
+    content: String?,
+    closable: Boolean,
+    closeFocusable: Boolean,
+    loading: Boolean,
+    showIcon: Boolean,
+    iconPlacement: NativeDialogIconPlacement,
+    headerModifier: Modifier,
+    onPositiveClick: (() -> Unit)?,
+    onNegativeClick: (() -> Unit)?,
+    onClose: (() -> Unit)?,
+    style: NativeDialogStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDialogPart>,
+    hovered: MutableMap<NativeDialogPart, Boolean>,
+    mode: NativeDialogMode,
+    visible: Boolean,
+    inspectionEnabled: Boolean,
+    header: (@Composable () -> Unit)?,
+    icon: (@Composable () -> Unit)?,
+    close: (@Composable () -> Unit)?,
+    action: (@Composable () -> Unit)?,
+    body: (@Composable () -> Unit)?,
+) {
+    val palette = NativeThemeDefaults.palette
+    val hasAction = action != null || resolvedPositiveText != null || resolvedNegativeText != null
         if (closable) {
             val closeMarginTop = if (iconPlacement == NativeDialogIconPlacement.Top) 10.dp else 20.dp
             val closeMarginEnd = if (iconPlacement == NativeDialogIconPlacement.Top) 16.dp else 26.dp
             Box(
-                modifier = Modifier
+                modifier = nativeDialogCardPartModifier(
+                    part = NativeDialogPart.Close,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    type = type,
+                    mode = mode,
+                    loading = loading,
+                    closable = closable,
+                    visible = visible,
+                    inspectionEnabled = inspectionEnabled,
+                )
                     .align(Alignment.TopEnd)
                     .padding(top = closeMarginTop, end = closeMarginEnd),
             ) {
@@ -605,14 +843,18 @@ fun NativeDialogCard(
                     Box(
                         modifier = Modifier
                             .pointerHoverIcon(nativeClickablePointerIcon(true))
-                            .clickable(onClick = { onClose?.invoke() }),
+                            .clickable(onClick = {
+                                dispatcher.performClick(NativeDialogPart.Close) { onClose?.invoke() }
+                            }),
                     ) {
                         close()
                     }
                 } else {
                     NativeDialogCloseButton(
                         focusable = closeFocusable,
-                        onClick = { onClose?.invoke() },
+                        onClick = {
+                            dispatcher.performClick(NativeDialogPart.Close) { onClose?.invoke() }
+                        },
                     )
                 }
             }
@@ -626,7 +868,18 @@ fun NativeDialogCard(
         ) {
             if (showIcon && iconPlacement == NativeDialogIconPlacement.Top) {
                 Box(
-                    modifier = Modifier
+                    modifier = nativeDialogCardPartModifier(
+                        part = NativeDialogPart.Icon,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        type = type,
+                        mode = mode,
+                        loading = loading,
+                        closable = closable,
+                        visible = visible,
+                        inspectionEnabled = inspectionEnabled,
+                    )
                         .padding(top = 4.dp, bottom = 8.dp)
                         .size(28.dp),
                     contentAlignment = Alignment.Center,
@@ -642,7 +895,18 @@ fun NativeDialogCard(
             }
 
             Row(
-                modifier = Modifier
+                modifier = nativeDialogCardPartModifier(
+                    part = NativeDialogPart.Header,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    type = type,
+                    mode = mode,
+                    loading = loading,
+                    closable = closable,
+                    visible = visible,
+                    inspectionEnabled = inspectionEnabled,
+                )
                     .fillMaxWidth()
                     .then(headerModifier)
                     .then(
@@ -661,7 +925,18 @@ fun NativeDialogCard(
             ) {
                 if (showIcon && iconPlacement == NativeDialogIconPlacement.Left) {
                     Box(
-                        modifier = Modifier
+                        modifier = nativeDialogCardPartModifier(
+                            part = NativeDialogPart.Icon,
+                            style = style,
+                            dispatcher = dispatcher,
+                            hovered = hovered,
+                            type = type,
+                            mode = mode,
+                            loading = loading,
+                            closable = closable,
+                            visible = visible,
+                            inspectionEnabled = inspectionEnabled,
+                        )
                             .padding(end = 4.dp)
                             .size(28.dp),
                     contentAlignment = Alignment.Center,
@@ -674,7 +949,7 @@ fun NativeDialogCard(
                         }
                     }
                 }
-            }
+                }
                 if (header != null) {
                     header()
                 } else if (title != null) {
@@ -689,7 +964,18 @@ fun NativeDialogCard(
             }
 
             Box(
-                modifier = Modifier
+                modifier = nativeDialogCardPartModifier(
+                    part = NativeDialogPart.Content,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    type = type,
+                    mode = mode,
+                    loading = loading,
+                    closable = closable,
+                    visible = visible,
+                    inspectionEnabled = inspectionEnabled,
+                )
                     .fillMaxWidth()
                     .padding(top = 8.dp, bottom = if (hasAction) 16.dp else 0.dp),
                 contentAlignment = if (iconPlacement == NativeDialogIconPlacement.Top) Alignment.Center else Alignment.TopStart,
@@ -708,7 +994,18 @@ fun NativeDialogCard(
 
             if (action != null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = nativeDialogCardPartModifier(
+                        part = NativeDialogPart.Action,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        type = type,
+                        mode = mode,
+                        loading = loading,
+                        closable = closable,
+                        visible = visible,
+                        inspectionEnabled = inspectionEnabled,
+                    ).fillMaxWidth(),
                     horizontalArrangement = if (iconPlacement == NativeDialogIconPlacement.Top) {
                         Arrangement.Center
                     } else {
@@ -720,7 +1017,18 @@ fun NativeDialogCard(
                 }
             } else if (hasAction) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = nativeDialogCardPartModifier(
+                        part = NativeDialogPart.Action,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        type = type,
+                        mode = mode,
+                        loading = loading,
+                        closable = closable,
+                        visible = visible,
+                        inspectionEnabled = inspectionEnabled,
+                    ).fillMaxWidth(),
                     horizontalArrangement = if (iconPlacement == NativeDialogIconPlacement.Top) {
                         Arrangement.Center
                     } else {
@@ -734,7 +1042,23 @@ fun NativeDialogCard(
                             size = NativeSize.Small,
                             level = NativeButtonLevel.Ghost,
                             waveOverflowPadding = 0.dp,
-                            onClick = { onNegativeClick?.invoke() },
+                            modifier = nativeDialogCardPartModifier(
+                                part = NativeDialogPart.NegativeButton,
+                                style = style,
+                                dispatcher = dispatcher,
+                                hovered = hovered,
+                                type = type,
+                                mode = mode,
+                                loading = loading,
+                                closable = closable,
+                                visible = visible,
+                                inspectionEnabled = inspectionEnabled,
+                            ),
+                            onClick = {
+                                dispatcher.performClick(NativeDialogPart.NegativeButton) {
+                                    onNegativeClick?.invoke()
+                                }
+                            },
                         )
                     }
                     if (resolvedNegativeText != null && resolvedPositiveText != null) {
@@ -748,13 +1072,72 @@ fun NativeDialogCard(
                             loading = loading,
                             disabled = loading,
                             waveOverflowPadding = 0.dp,
-                            onClick = { onPositiveClick?.invoke() },
+                            modifier = nativeDialogCardPartModifier(
+                                part = NativeDialogPart.PositiveButton,
+                                style = style,
+                                dispatcher = dispatcher,
+                                hovered = hovered,
+                                type = type,
+                                mode = mode,
+                                loading = loading,
+                                closable = closable,
+                                visible = visible,
+                                inspectionEnabled = inspectionEnabled,
+                            ),
+                            onClick = {
+                                dispatcher.performClick(NativeDialogPart.PositiveButton) {
+                                    onPositiveClick?.invoke()
+                                }
+                            },
                         )
                     }
                 }
             }
         }
+}
+
+@Composable
+private fun nativeDialogCardPartModifier(
+    part: NativeDialogPart,
+    style: NativeDialogStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDialogPart>,
+    hovered: MutableMap<NativeDialogPart, Boolean>,
+    type: NativeDialogType,
+    mode: NativeDialogMode,
+    loading: Boolean,
+    closable: Boolean,
+    visible: Boolean,
+    inspectionEnabled: Boolean = true,
+): Modifier {
+    val state = nativeDialogPartState(
+        part = part,
+        type = type,
+        mode = mode,
+        loading = loading,
+        closable = closable,
+        visible = visible,
+        disabled = part == NativeDialogPart.PositiveButton && loading,
+        hovered = hovered[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    val modifier = style.resolve(part)?.resolve(state) ?: Modifier
+    if (!inspectionEnabled) {
+        return modifier.nativeFixedInteractionTarget(
+            part = part,
+            dispatcher = dispatcher,
+            hovered = hovered[part] == true,
+            onHoverChange = { hovered[part] = it },
+        )
     }
+    return modifier.nativeFixedPart(
+        component = "NativeDialog",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[part] == true,
+        onHoverChange = { hovered[part] = it },
+    )
 }
 
 @Composable

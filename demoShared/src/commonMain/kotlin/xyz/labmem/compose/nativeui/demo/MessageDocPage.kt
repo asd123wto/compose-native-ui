@@ -282,6 +282,20 @@ fun MessagePageAdvanced(
             DocApiRow("title / timestampText", "String?", "null", "Compose 扩展：在正文上方展示标题或时间。"),
             DocApiRow("multiline / maxLines", "Boolean / Int", "false / 2", "Compose 扩展：控制正文换行和行数。"),
             DocApiRow("placement", "NativeMessagePlacement?", "null", "Compose 扩展：覆盖单条消息的位置，用来模拟局部 MessageProvider placement。"),
+            DocApiRow(
+                "style",
+                "NativeMessageStyle",
+                "NativeMessageStyle()",
+                "为 root/icon/header/content/timestamp/close 提供实例级状态样式，resolver 可读取 messageId。",
+                descriptionKey = "demo.customization.api.message.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeMessageInteractions",
+                "NativeMessageInteractions()",
+                "重复 part resolver 读取稳定 messageId；关闭请求先执行，再派发 close 与 root。",
+                descriptionKey = "demo.customization.api.message.interactions",
+            ),
         ),
         eventRows = listOf(
             DocApiRow("onClose", "(() -> Unit)?", "null", "点击关闭图标时触发；自动消失不会触发。"),
@@ -320,6 +334,13 @@ fun MessagePageAdvanced(
             DocApiRow("renderContent", "@Composable ColumnScope.() -> Unit", "null", "Compose 扩展：只替换默认消息正文。"),
             DocApiRow("placement", "NativeMessagePlacement", "Top", "消息显示位置，用于决定动画展开方向。"),
             DocApiRow("animateVisibility", "Boolean", "true", "是否由 NativeMessage 自己执行入场/离场动画；在 Viewport 中会关闭以避免重复动画。"),
+            DocApiRow(
+                "style / interactions",
+                "NativeMessageStyle / NativeMessageInteractions",
+                "empty",
+                "定制化重载公开六个 part；inspectionKey 可为直接渲染实例提供稳定 Inspector/事件身份。",
+                descriptionKey = "demo.customization.api.message.direct",
+            ),
         ),
         eventRows = listOf(
             DocApiRow("onClose", "(() -> Unit)?", "null", "点击关闭图标时触发；自动消失不会触发。"),
@@ -388,6 +409,13 @@ fun MessagePageAdvanced(
             DocApiRow("defaultDurationMillis", "Long", "3000L", "未指定 durationMillis 时使用的默认持续时间。"),
             DocApiRow("popupLayer", "Boolean", "false", "是否使用独立 Popup 层渲染消息；Popup 会以当前 Viewport 的 modifier 边界为锚点，适合应用根层或局部页面 Provider。"),
             DocApiRow("modifier", "Modifier", "Modifier", "布局修饰。"),
+            DocApiRow(
+                "Inspector identity",
+                "messageId / placement root",
+                "-",
+                "Host 创建的 id 会传给可见消息；popupLayer 为每个 placement 分配独立 root，卸载后注销，正文不进入 Inspector 属性。",
+                descriptionKey = "demo.customization.api.message.inspector",
+            ),
         ),
     )
 

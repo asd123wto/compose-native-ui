@@ -78,6 +78,8 @@ fun NativeInputNumber(
     suffix: (@Composable () -> Unit)? = null,
     addIcon: (@Composable () -> Unit)? = null,
     minusIcon: (@Composable () -> Unit)? = null,
+    style: NativeInputNumberStyle = NativeInputNumberStyle(),
+    interactions: NativeInputNumberInteractions = NativeInputNumberInteractions(),
 ) {
     val inputDefaults = NativeThemeDefaults.componentDefaults.input
     val resolvedPlaceholder = placeholder ?: NativeThemeDefaults.locale.inputNumberPlaceholder
@@ -98,6 +100,7 @@ fun NativeInputNumber(
     var editedSinceFocus by remember { mutableStateOf(false) }
     val safeStep = remember(step) { parseInputNumberStep(step) }
     val displayedValueInvalid = isDisplayedInputNumberInvalid(displayedValue, parse, min, max, precision, validator)
+    val resolvedLoading = loading == true
 
     LaunchedEffect(value, precision, format) {
         if (!focused || !editedSinceFocus) {
@@ -218,23 +221,81 @@ fun NativeInputNumber(
     }
 
     val minusButton: @Composable () -> Unit = {
+        val stepEnabled = canStep(NativeInputNumberStepDirection.Minus)
+        val partState = nativeInputNumberPartState(
+            part = NativeInputNumberPart.Minus,
+            disabled = !stepEnabled,
+            loading = resolvedLoading,
+            readonly = readOnly,
+            invalid = displayedValueInvalid,
+            canStep = stepEnabled,
+        )
         NativeInputNumberStepButton(
             direction = NativeInputNumberStepDirection.Minus,
             size = resolvedSize,
-            disabled = !canStep(NativeInputNumberStepDirection.Minus),
+            disabled = !stepEnabled,
             icon = minusIcon,
+            modifier = (style.minus?.resolve(partState) ?: Modifier).nativePartInspection(
+                component = "NativeInputNumber",
+                part = "minus",
+                state = partState.state,
+                properties = nativeInspectionProperties("canStep" to nativeInspectionBoolean(stepEnabled)),
+            ),
+            interactions = nativeInputNumberPropagatingInteractions(
+                part = interactions.minus,
+                root = interactions.root,
+            ),
         ) { stepBy(NativeInputNumberStepDirection.Minus) }
     }
     val addButton: @Composable () -> Unit = {
+        val stepEnabled = canStep(NativeInputNumberStepDirection.Add)
+        val partState = nativeInputNumberPartState(
+            part = NativeInputNumberPart.Add,
+            disabled = !stepEnabled,
+            loading = resolvedLoading,
+            readonly = readOnly,
+            invalid = displayedValueInvalid,
+            canStep = stepEnabled,
+        )
         NativeInputNumberStepButton(
             direction = NativeInputNumberStepDirection.Add,
             size = resolvedSize,
-            disabled = !canStep(NativeInputNumberStepDirection.Add),
+            disabled = !stepEnabled,
             icon = addIcon,
+            modifier = (style.add?.resolve(partState) ?: Modifier).nativePartInspection(
+                component = "NativeInputNumber",
+                part = "add",
+                state = partState.state,
+                properties = nativeInspectionProperties("canStep" to nativeInspectionBoolean(stepEnabled)),
+            ),
+            interactions = nativeInputNumberPropagatingInteractions(
+                part = interactions.add,
+                root = interactions.root,
+            ),
         ) { stepBy(NativeInputNumberStepDirection.Add) }
     }
 
     NativeFormIsolatedContent {
+        val rootState = nativeInputNumberPartState(
+            part = NativeInputNumberPart.Root,
+            disabled = resolvedDisabled,
+            loading = resolvedLoading,
+            readonly = readOnly,
+            focused = focused,
+            invalid = displayedValueInvalid,
+        )
+        NativeComponentInspection(
+            component = "NativeInputNumber",
+            modifier = modifier,
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "value" to NativeInspectionRedacted,
+                "size" to nativeInspectionChoice(resolvedSize),
+                "status" to nativeInspectionChoice(resolvedStatus),
+                "placement" to nativeInspectionChoice(buttonPlacement),
+                "invalid" to nativeInspectionBoolean(displayedValueInvalid),
+            ),
+        ) { inspectedModifier ->
         NativeTextField(
             value = displayedValue,
         onValueChange = { next ->
@@ -249,7 +310,7 @@ fun NativeInputNumber(
                 )
             }
         },
-        modifier = modifier,
+        modifier = inspectedModifier,
             placeholder = resolvedPlaceholder,
         type = NativeInputType.Text,
         size = resolvedSize,
@@ -338,6 +399,58 @@ fun NativeInputNumber(
         ),
         showPasswordToggle = false,
             controller = inputController,
+            style = NativeInputStyle(
+                root = nativeInputNumberInputStyleAdapter(
+                    part = NativeInputNumberPart.Root,
+                    style = style.root,
+                    invalid = displayedValueInvalid,
+                ),
+                input = nativeInputNumberInputStyleAdapter(
+                    part = NativeInputNumberPart.Input,
+                    style = style.input,
+                    invalid = displayedValueInvalid,
+                ),
+                prefix = nativeInputNumberInputStyleAdapter(
+                    part = NativeInputNumberPart.Prefix,
+                    style = style.prefix,
+                    invalid = displayedValueInvalid,
+                ),
+                suffix = nativeInputNumberInputStyleAdapter(
+                    part = NativeInputNumberPart.Suffix,
+                    style = style.suffix,
+                    invalid = displayedValueInvalid,
+                ),
+                clear = nativeInputNumberInputStyleAdapter(
+                    part = NativeInputNumberPart.Clear,
+                    style = style.clear,
+                    invalid = displayedValueInvalid,
+                ),
+            ),
+            interactions = NativeInputInteractions(
+                root = interactions.root,
+                input = interactions.input,
+                prefix = interactions.prefix,
+                suffix = interactions.suffix,
+                clear = interactions.clear,
+            ),
+        )
+        }
+    }
+}
+
+private fun nativeInputNumberInputStyleAdapter(
+    part: NativeInputNumberPart,
+    style: NativeInputNumberPartStyle?,
+    invalid: Boolean,
+): NativePartStyle? {
+    if (style == null) return null
+    return NativePartStyle { state ->
+        style.resolve(
+            NativeInputNumberPartState(
+                part = part,
+                state = state,
+                invalid = invalid,
+            ),
         )
     }
 }
@@ -374,6 +487,8 @@ fun NativeInputNumber(
     suffix: (@Composable () -> Unit)? = null,
     addIcon: (@Composable () -> Unit)? = null,
     minusIcon: (@Composable () -> Unit)? = null,
+    style: NativeInputNumberStyle = NativeInputNumberStyle(),
+    interactions: NativeInputNumberInteractions = NativeInputNumberInteractions(),
 ) {
     NativeInputNumber(
         value = value?.toDouble(),
@@ -406,6 +521,8 @@ fun NativeInputNumber(
         suffix = suffix,
         addIcon = addIcon,
         minusIcon = minusIcon,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -415,6 +532,8 @@ private fun NativeInputNumberStepButton(
     size: NativeSize,
     disabled: Boolean,
     icon: (@Composable () -> Unit)?,
+    modifier: Modifier,
+    interactions: NativeInteractions?,
     onClick: () -> Unit,
 ) {
     val palette = NativeThemeDefaults.palette
@@ -425,6 +544,7 @@ private fun NativeInputNumberStepButton(
     CompositionLocalProvider(LocalNativeButtonDisabledContentOverride provides disabledOverride) {
         NativeButton(
             text = "",
+            modifier = modifier,
             level = NativeButtonLevel.Text,
             size = size,
             disabled = disabled,
@@ -447,8 +567,34 @@ private fun NativeInputNumberStepButton(
                 }
             },
             onClick = onClick,
+            interactions = NativeButtonInteractions(root = interactions),
         )
     }
+}
+
+private fun nativeInputNumberPropagatingInteractions(
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+): NativeInteractions? {
+    if (part == null && root == null) return null
+    return NativeInteractions(
+        onClick = if (part?.onClick != null || root?.onClick != null) {
+            { event -> dispatchNativeInteraction(part, root, NativeInteractionKind.Click, event) }
+        } else null,
+        onDoubleClick = if (part?.onDoubleClick != null || root?.onDoubleClick != null) {
+            { event -> dispatchNativeInteraction(part, root, NativeInteractionKind.DoubleClick, event) }
+        } else null,
+        onContextClick = if (part?.onContextClick != null || root?.onContextClick != null) {
+            { event -> dispatchNativeInteraction(part, root, NativeInteractionKind.ContextClick, event) }
+        } else null,
+        onLongPress = if (part?.onLongPress != null || root?.onLongPress != null) {
+            { event -> dispatchNativeInteraction(part, root, NativeInteractionKind.LongPress, event) }
+        } else null,
+        onHoverChange = part?.onHoverChange,
+        onFocusChange = part?.onFocusChange,
+        contextMenuBehavior = part?.contextMenuBehavior ?: root?.contextMenuBehavior
+            ?: NativeContextMenuBehavior.KeepDefault,
+    )
 }
 
 @Composable

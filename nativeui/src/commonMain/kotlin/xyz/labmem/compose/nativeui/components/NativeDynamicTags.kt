@@ -11,7 +11,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import xyz.labmem.compose.nativeui.core.NativeSize
@@ -136,7 +138,11 @@ fun NativeDynamicTags(
     input: (@Composable (NativeDynamicTagsInputScope) -> Unit)? = null,
     trigger: (@Composable (NativeDynamicTagsTriggerScope) -> Unit)? = null,
     controller: NativeDynamicTagsController? = null,
+    style: NativeDynamicTagsStyle = NativeDynamicTagsStyle(),
+    interactions: NativeDynamicTagsInteractions = NativeDynamicTagsInteractions(),
 ) {
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     var uncontrolledValue by remember { mutableStateOf(defaultValue) }
     val controlledMode = nativeDynamicTagsIsControlled(value, controlled)
     val mergedValue = if (controlledMode) value.orEmpty() else uncontrolledValue
@@ -157,6 +163,54 @@ fun NativeDynamicTags(
     val triggerSize = dynamicTagsInputSize(resolvedSize)
     val inputWidth = NativeDynamicTagsInputWidth
     val tagHeight = dynamicTagsTagHeight(resolvedSize)
+    val rootPart = remember { NativeDynamicTagsPartScope(NativeDynamicTagsPart.Root) }
+    val inputPart = remember { NativeDynamicTagsPartScope(NativeDynamicTagsPart.Input) }
+    val triggerPart = remember { NativeDynamicTagsPartScope(NativeDynamicTagsPart.Trigger) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val hasCustomization = style != NativeDynamicTagsStyle() || interactions != NativeDynamicTagsInteractions()
+    val hoveredParts = remember { mutableStateMapOf<NativeDynamicTagsPartScope, Boolean>() }
+    var rootHovered by remember { mutableStateOf(false) }
+    dispatcher.enabled = hasCustomization && !resolvedDisabled
+    dispatcher.resolveInteractions = interactions::resolve
+    dispatcher.isPartEnabled = { scope ->
+        when (scope.part) {
+            NativeDynamicTagsPart.Trigger -> !triggerDisabled
+            else -> !resolvedDisabled
+        }
+    }
+
+    @Composable
+    fun partModifier(scope: NativeDynamicTagsPartScope, disabledNow: Boolean): Modifier {
+        val hovered = hoveredParts[scope] == true
+        val state = nativeDynamicTagsPartState(
+            scope = scope,
+            disabled = disabledNow,
+            hovered = hovered,
+            pressed = dispatcher.pressedPart == scope,
+            focused = scope.part == NativeDynamicTagsPart.Input && showInput,
+            selected = scope.part == NativeDynamicTagsPart.Tag,
+            active = showInput,
+            maxReached = safeMax != null && mergedValue.size >= safeMax,
+        )
+        return nativeTrackedPartModifier(
+            modifier = (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativePartInspection(
+                component = "NativeDynamicTags",
+                part = nativeInspectionPartName(scope.part),
+                stableKey = scope.tagKey ?: scope.index,
+                state = state.state,
+                properties = nativeInspectionProperties(
+                    "index" to scope.index?.let(::nativeInspectionNumber),
+                    "active" to nativeInspectionBoolean(showInput),
+                    "maxReached" to nativeInspectionBoolean(state.maxReached),
+                ),
+            ),
+            dispatcher = dispatcher,
+            part = scope,
+            enabled = hasCustomization,
+            hovered = hovered,
+            onHoverChange = { hoveredParts[scope] = it },
+        )
+    }
 
     fun doChange(nextValue: List<Any>) {
         uncontrolledValue = nextValue
@@ -210,12 +264,47 @@ fun NativeDynamicTags(
         }
     }
 
+    val rootState = nativeDynamicTagsPartState(
+        scope = rootPart,
+        disabled = resolvedDisabled,
+        hovered = rootHovered,
+        pressed = dispatcher.pressedPart == rootPart,
+        active = showInput,
+        maxReached = safeMax != null && mergedValue.size >= safeMax,
+    )
+    NativeComponentInspection(
+        component = "NativeDynamicTags",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "controlled" to nativeInspectionBoolean(controlledMode),
+            "size" to nativeInspectionChoice(resolvedSize),
+            "itemCount" to nativeInspectionNumber(mergedValue.size),
+            "active" to nativeInspectionBoolean(showInput),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                rootHovered = true
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(true)
+            }
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                rootHovered = false
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                } else Modifier,
+            )
             .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) { event ->
                 if (showInput && event.changes.none { it.isConsumed }) {
                     focusManager.clearFocus(force = true)
                 }
+                if (hasCustomization) dispatcher.performPointerClick(rootPart) {}
             },
     ) {
         FlowRow(
@@ -223,26 +312,34 @@ fun NativeDynamicTags(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             mergedValue.forEachIndexed { index, tag ->
-                if (renderTag != null) {
-                    renderTag(tag, index)
-                } else {
-                    NativeTag(
-                        modifier = tagModifier,
-                        type = type,
-                        size = resolvedSize,
-                        color = color,
-                        round = round,
-                        closable = closable,
-                        disabled = resolvedDisabled,
-                        onClose = {
-                            if (!resolvedDisabled) {
-                                val nextTags = mergedValue.toMutableList()
-                                nextTags.removeAt(index)
-                                doChange(nextTags)
-                            }
-                        },
-                    ) {
-                        NativeTagText(dynamicTagLabel(tag))
+                val tagKey = when (tag) {
+                    is String -> tag
+                    is NativeDynamicTagsOption -> tag.value
+                    else -> null
+                }
+                val tagPart = NativeDynamicTagsPartScope(NativeDynamicTagsPart.Tag, index, tagKey)
+                Box(modifier = partModifier(tagPart, resolvedDisabled)) {
+                    if (renderTag != null) {
+                        renderTag(tag, index)
+                    } else {
+                        NativeTag(
+                            modifier = tagModifier,
+                            type = type,
+                            size = resolvedSize,
+                            color = color,
+                            round = round,
+                            closable = closable,
+                            disabled = resolvedDisabled,
+                            onClose = {
+                                if (!resolvedDisabled) {
+                                    val nextTags = mergedValue.toMutableList()
+                                    nextTags.removeAt(index)
+                                    doChange(nextTags)
+                                }
+                            },
+                        ) {
+                            NativeTagText(dynamicTagLabel(tag))
+                        }
                     }
                 }
             }
@@ -250,7 +347,7 @@ fun NativeDynamicTags(
             if (showInput) {
                 if (input != null) {
                     Box(
-                        modifier = Modifier
+                        modifier = partModifier(inputPart, resolvedDisabled)
                             .height(tagHeight)
                             .clipToBounds(),
                         contentAlignment = Alignment.CenterStart,
@@ -268,7 +365,7 @@ fun NativeDynamicTags(
                     }
                 } else {
                     Box(
-                        modifier = Modifier
+                        modifier = partModifier(inputPart, resolvedDisabled)
                             .height(tagHeight)
                             .clipToBounds(),
                         contentAlignment = Alignment.CenterStart,
@@ -291,7 +388,7 @@ fun NativeDynamicTags(
             } else {
                 if (trigger != null) {
                     Box(
-                        modifier = Modifier.height(tagHeight),
+                        modifier = partModifier(triggerPart, triggerDisabled).height(tagHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         trigger(
@@ -305,7 +402,7 @@ fun NativeDynamicTags(
                     }
                 } else {
                     Box(
-                        modifier = Modifier.height(tagHeight),
+                        modifier = partModifier(triggerPart, triggerDisabled).height(tagHeight),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         NativeButton(
@@ -324,6 +421,7 @@ fun NativeDynamicTags(
                 }
             }
         }
+    }
     }
 }
 

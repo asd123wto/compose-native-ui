@@ -267,7 +267,7 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
         dataTableCard("empty", "空表格", "空数据使用 Empty，loading 会在表格内容上方显示遮罩。", dataTableEmptyCode()) {
             DataTableEmptyDemo()
         },
-        dataTableCard("border", "无边框 & 无列分隔 & 无行分隔", "分别展示无外框、有列线和隐藏行分隔线的组合。", dataTableBorderCode()) {
+        dataTableCard("border", "边框与分隔线", "展示外框、列线、行线，以及固定高度表体的末行边框。", dataTableBorderCode()) {
             DataTableBorderDemo()
         },
         dataTableCard("size", "尺寸", "Small、Medium、Large 三种尺寸对齐 Naive UI。", dataTableSizeCode()) {
@@ -439,6 +439,7 @@ private fun DataTablePropsApiSection() {
             dataTableApiRow("props", "size", "size", "NativeSize", "Medium", "表格尺寸；Small/Medium/Large 对齐 Naive，Tiny 作为 NativeUI 统一尺寸兼容。"),
             dataTableApiRow("props", "bordered", "bordered", "Boolean", "true", "是否显示外边框。"),
             dataTableApiRow("props", "bottomBordered", "bottomBordered", "Boolean", "!bordered", "无外边框时是否保留底部分割线。"),
+            dataTableApiRow("props", "lastRowBordered", "lastRowBordered", "Boolean", "false", "是否绘制最后一条数据行的底部分割线；固定高度表体可用它标记数据区边界。"),
             dataTableApiRow("props", "singleLine", "singleLine", "Boolean", "true", "是否隐藏列之间的竖线。"),
             dataTableApiRow("props", "singleColumn", "singleColumn", "Boolean", "false", "是否隐藏行之间的横线。"),
             dataTableApiRow("props", "striped", "striped", "Boolean", "false", "是否显示斑马纹。"),
@@ -661,6 +662,15 @@ private fun DataTableBorderDemo() {
             singleLine = false,
             singleColumn = true,
             pagination = NativeDataTablePagination(defaultPageSize = 10),
+        )
+        NativeDataTable(
+            columns = mergeRowColumns(includeActions = true),
+            data = DataTableMergeRows.take(1),
+            rowKey = { it.key },
+            lastRowBordered = true,
+            singleLine = false,
+            minHeight = 140.dp,
+            maxHeight = 140.dp,
         )
     }
 }
@@ -2669,6 +2679,13 @@ private fun dataTableBorderCode(): String = """
     NativeDataTable(columns = columns, data = data, bordered = false, singleLine = false)
     NativeDataTable(columns = columns, data = data, bordered = false)
     NativeDataTable(columns = columns, data = data, bordered = false, singleLine = false, singleColumn = true)
+    NativeDataTable(
+        columns = columns,
+        data = data.take(1),
+        lastRowBordered = true,
+        minHeight = 140.dp,
+        maxHeight = 140.dp
+    )
 """.trimIndent()
 
 private fun dataTableSizeCode(): String = """

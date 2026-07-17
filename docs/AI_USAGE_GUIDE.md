@@ -1601,6 +1601,198 @@ NativeTreeSelect(
 )
 ```
 
+V4-R4 input/Form customization adds typed instance-level anatomy to eight more
+components. The standard order remains built-in behavior, hit part, then the
+component root. Calling `consume()` only stops the final part-to-root step.
+Input-like values are omitted from Inspector properties or explicitly
+redacted. Upload actions that call suspend business callbacks dispatch their
+semantic part/root events only after that asynchronous work finishes.
+
+- DynamicInput: `NativeDynamicInputPart`, `NativeDynamicInputPartScope`,
+  `NativeDynamicInputPartState`, `NativeDynamicInputPartStyle`,
+  `NativeDynamicInputPartInteractions`, `NativeDynamicInputStyle`, and
+  `NativeDynamicInputInteractions`. Anatomy is
+  `root/createButton/item/content/action/remove/add/moveUp/moveDown`. Repeated
+  row parts expose the internal stable `rowKey` plus the current index; keys
+  move with the row during sorting.
+- DynamicTags: `NativeDynamicTagsPart`, `NativeDynamicTagsPartScope`,
+  `NativeDynamicTagsPartState`, `NativeDynamicTagsPartStyle`,
+  `NativeDynamicTagsPartInteractions`, `NativeDynamicTagsStyle`, and
+  `NativeDynamicTagsInteractions`. Anatomy is `root/tag/input/trigger`.
+  String tags use the string and `NativeDynamicTagsOption` uses `value` as
+  `tagKey`; the scope also exposes index.
+- Form: `NativeFormPart`, `NativeFormPartScope`, `NativeFormPartState`,
+  `NativeFormPartStyle`, `NativeFormPartInteractions`, `NativeFormStyle`, and
+  `NativeFormInteractions`. `NativeFormItemIdentity` is the opaque identity
+  exposed for anonymous item scopes. Anatomy is
+  `root/item/label/content/feedback`. FormItem inherits the outer Form
+  style/interactions and merges local overrides by part. Named items expose
+  `path`; anonymous items use an internal identity that remains stable for that
+  composition lifetime.
+- InputNumber: `NativeInputNumberPart`, `NativeInputNumberPartState`,
+  `NativeInputNumberPartStyle`, `NativeInputNumberStyle`, and
+  `NativeInputNumberInteractions`. Anatomy is
+  `root/input/prefix/suffix/clear/add/minus`. The input parts retain live
+  hover, pressed, focused, readonly, loading, invalid and step-availability
+  state from the shared input foundation.
+- InputOtp: `NativeInputOtpPart`, `NativeInputOtpPartScope`,
+  `NativeInputOtpPartState`, `NativeInputOtpPartStyle`,
+  `NativeInputOtpPartInteractions`, `NativeInputOtpStyle`, and
+  `NativeInputOtpInteractions`. Anatomy is `root/cell`; cells use index
+  identity and expose filled, masked, status and real focus. Readonly cells
+  remain focusable and selectable while editing stays disabled.
+- Rate: `NativeRatePart`, `NativeRatePartScope`, `NativeRatePartState`,
+  `NativeRatePartStyle`, `NativeRatePartInteractions`, `NativeRateStyle`, and
+  `NativeRateInteractions`. Anatomy is `root/item/icon`; the item hit region
+  and actual icon layout register separately with the same index identity.
+- Slider: `NativeSliderPart`, `NativeSliderPartScope`,
+  `NativeSliderPartState`, `NativeSliderPartStyle`,
+  `NativeSliderPartInteractions`, `NativeSliderStyle`, and
+  `NativeSliderInteractions`. Anatomy is
+  `root/rail/fill/thumb/mark/markLabel/tooltip`. Thumbs expose index and value;
+  mark, label and tooltip identity use value.
+- Upload: `NativeUploadPart`, `NativeUploadAction`, `NativeUploadPartScope`,
+  `NativeUploadPartState`, `NativeUploadPartStyle`,
+  `NativeUploadPartInteractions`, `NativeUploadStyle`, and
+  `NativeUploadInteractions`. Anatomy is
+  `root/trigger/dragger/fileList/file/name/action/progress`. File parts expose
+  `fileId`; action parts also expose the typed Preview/Remove/Retry/Download/
+  OpenFolder/Cancel action.
+
+```kotlin
+NativeForm(
+    style = NativeFormStyle(
+        item = NativeFormPartStyle { state ->
+            Modifier.alpha(if (state.disabled) 0.5f else 1f)
+        },
+    ),
+    interactions = NativeFormInteractions(
+        label = NativeFormPartInteractions { scope ->
+            NativeInteractions(onContextClick = { openFieldMenu(scope.path) })
+        },
+    ),
+) {
+    NativeFormItem(label = "Email", path = "profile.email") { field ->
+        NativeTextField(
+            value = email,
+            onValueChange = { email = it },
+            status = field.inputStatus,
+        )
+    }
+}
+
+NativeUpload(
+    defaultFileList = files,
+    style = NativeUploadStyle(
+        progress = NativeUploadPartStyle { Modifier.padding(horizontal = 4.dp) },
+    ),
+    interactions = NativeUploadInteractions(
+        action = NativeUploadPartInteractions { scope ->
+            NativeInteractions(onClick = { log(scope.fileId, scope.action) })
+        },
+    ),
+)
+```
+
+The V4-R4 feedback/host batch adds typed anatomy to Alert, Dialog, Drawer,
+Message, Modal, Notification, LoadingBar, and Spin. Built-in behavior still
+runs first, followed by the hit part and the component root. Message, Modal,
+and Notification use resolver-based interactions because a host can render
+multiple command-created instances; their scopes expose stable `messageId`,
+`modalId`, or `notificationId`.
+
+- Alert anatomy is `root/icon/header/content/close` through
+  `NativeAlertStyle` and `NativeAlertInteractions`.
+- Dialog anatomy is
+  `root/mask/panel/icon/header/content/action/positiveButton/negativeButton/close`
+  through `NativeDialogStyle` and `NativeDialogInteractions`. Popup modes own
+  independent Inspector roots.
+- Drawer anatomy is
+  `root/mask/panel/header/content/footer/close/resizer` through
+  `NativeDrawerStyle` and `NativeDrawerInteractions`. The resizer state exposes
+  both `resizable` and live `dragging`; every Window-mounted Drawer owns a
+  separate Inspector root.
+- Message anatomy is `root/icon/header/content/timestamp/close` through
+  `NativeMessageStyle`, `NativeMessagePartInteractions`, and
+  `NativeMessageInteractions`. `NativeMessageOptions` and
+  `NativeMessageItem` carry the customization to host-created instances. A
+  direct message can opt into stable identity with `inspectionKey`; a host
+  supplies its allocated id automatically. Popup viewports allocate one
+  Inspector root per placement.
+- Modal anatomy is
+  `root/mask/panel/header/content/footer/action/close/positiveButton/negativeButton`
+  through `NativeModalStyle`, `NativeModalPartInteractions`, and
+  `NativeModalInteractions`. `NativeModalOptions` and `NativeModalItem` retain
+  customization and stable `modalId`. Card/Dialog presets retain NativeModal
+  ownership: their internal NativeCard or NativeDialog layout does not publish
+  a second component tree.
+- Notification anatomy is
+  `root/avatar/header/description/content/meta/action/close` through
+  `NativeNotificationStyle`, `NativeNotificationPartInteractions`, and
+  `NativeNotificationInteractions`. Host-created items retain stable
+  `notificationId` through updates and leave animation.
+- LoadingBar anatomy is `root/bar`. `NativeLoadingBarStyle` keeps its token
+  color/height fields and adds part styles; `NativeLoadingBarInteractions`
+  binds events. The host publishes Inspector nodes only while the bar is
+  visible or leaving.
+- Spin anatomy is `root/content/overlay/indicator/description` through
+  `NativeSpinStyle` and `NativeSpinInteractions`. Part state exposes real
+  `loading`, whether content exists, and whether display is still delayed.
+
+Use the component-specific part types instead of a generic enum or untyped
+string. Fixed anatomy uses `Part + PartState + PartStyle`; command-created
+instances add a `PartScope` carrying the host identity:
+
+| Component | Typed part API |
+| --- | --- |
+| Alert | `NativeAlertPart`, `NativeAlertPartState`, `NativeAlertPartStyle` |
+| Dialog | `NativeDialogPart`, `NativeDialogPartState`, `NativeDialogPartStyle` |
+| Drawer | `NativeDrawerPart`, `NativeDrawerPartState`, `NativeDrawerPartStyle` |
+| Message | `NativeMessagePart`, `NativeMessagePartScope`, `NativeMessagePartState`, `NativeMessagePartStyle` |
+| Modal | `NativeModalPart`, `NativeModalPartScope`, `NativeModalPartState`, `NativeModalPartStyle` |
+| Notification | `NativeNotificationPart`, `NativeNotificationPartScope`, `NativeNotificationPartState`, `NativeNotificationPartStyle` |
+| LoadingBar | `NativeLoadingBarPart`, `NativeLoadingBarPartState`, `NativeLoadingBarPartStyle` |
+| Spin | `NativeSpinPart`, `NativeSpinPartState`, `NativeSpinPartStyle` |
+
+Message and Notification Inspector properties deliberately omit title,
+description, content, and other user text. Popup registrations and visible host
+items unregister when their composition is removed.
+
+```kotlin
+val modal = rememberNativeModalState()
+
+modal.create(
+    NativeModalOptions(
+        preset = NativeModalPreset.Card,
+        title = "Review release",
+        style = NativeModalStyle(
+            panel = NativeModalPartStyle { state ->
+                Modifier.alpha(if (state.expanded) 1f else 0.6f)
+            },
+        ),
+        interactions = NativeModalInteractions(
+            close = NativeModalPartInteractions { scope ->
+                NativeInteractions(onClick = { logModalClosed(scope.modalId) })
+            },
+        ),
+    ),
+)
+
+NativeSpin(
+    show = loading,
+    style = NativeSpinStyle(
+        indicator = NativeSpinPartStyle { state ->
+            Modifier.alpha(if (state.loading) 1f else 0.4f)
+        },
+    ),
+    interactions = NativeSpinInteractions(
+        overlay = NativeInteractions(onContextClick = { openLoadingDetails() }),
+    ),
+) {
+    AccountPanel()
+}
+```
+
 #### Button
 
 - `NativeButton(text, modifier, type, tone, level, secondary, tertiary, quaternary, ghost, textMode, color, textColor, size, bordered, strong, dashed, block, round, circle, disabled, enabled, focusable, keyboard, loading, attrType, tagName, iconPlacement, icon, spinProps, pressRepeat, waveOverflowPadding, tag, tagOnHover, previewState, style, interactions, leading, trailing, content, onClick)`
@@ -8201,9 +8393,10 @@ custom label renderer may require additional content measurement.
 - `rememberNativeModalState()`
 - `NativeModalProvider(modifier, state, content)`
 - `NativeModalHost(state)`
-- `NativeModal(show, modifier, preset, displayDirective, showMask, maskClosable, closeOnEsc, transformOrigin, width, position, autoFocus, trapFocus, blockScroll, zIndex, closable, draggable, dragBounds, title, text, positiveText, negativeText, dialogType, showIcon, cardSize, bordered, segmented, contentScrollable, contentHeight, onUpdateShow, onAfterEnter, onBeforeLeave, onAfterLeave, onClose, onPositiveClick, onNegativeClick, onMaskClick, onEsc, header, headerExtra, footer, action, body)`
+- `NativeModal(show, modifier, modalId, preset, displayDirective, showMask, maskClosable, closeOnEsc, transformOrigin, width, position, autoFocus, trapFocus, blockScroll, zIndex, closable, draggable, dragBounds, title, text, positiveText, negativeText, dialogType, showIcon, cardSize, bordered, segmented, contentScrollable, contentHeight, onUpdateShow, onAfterEnter, onBeforeLeave, onAfterLeave, onClose, onPositiveClick, onNegativeClick, onMaskClick, onEsc, style, interactions, header, headerExtra, footer, action, body)`
 - Host models: `NativeModalOptions`, `NativeModalItem`,
-  `NativeModalReactive`, `NativeModalHostState`, `NativeModalPosition`.
+  `NativeModalReactive`, `NativeModalHostState`, `NativeModalPosition`,
+  `NativeModalStyle`, `NativeModalInteractions`.
 - Enums: `NativeModalPreset(None, Card, Dialog, Confirm)`,
   `NativeModalDisplayDirective(If, Show)`,
   `NativeModalTransformOrigin(Mouse, Center)`,
@@ -8213,23 +8406,28 @@ custom label renderer may require additional content measurement.
 - Draggable headers use a move cursor on Desktop/Web and the Android system
   all-scroll cursor when an external pointer is present. Touch drag is the same
   on all targets.
+- Popup content owns an independent Inspector root. A Card/Dialog preset is
+  still one `NativeModal` inspection component, not an additional Card/Dialog
+  component tree.
 
 #### Dialog
 
-- `NativeDialog(show, modifier, mode, type, title, content, positiveText, negativeText, confirmText, cancelText, closable, closeOnEsc, closeOnClickOutside, maskClosable, loading, bordered, showIcon, iconPlacement, onPositiveClick, onNegativeClick, onClose, onMaskClick, onEsc, onConfirm, onCancel, onDismissRequest, header, icon, close, action, body)`
-- `NativeDialogCard(modifier, type, title, content, positiveText, negativeText, confirmText, cancelText, closable, closeFocusable, loading, bordered, elevated, showIcon, iconPlacement, headerModifier, onPositiveClick, onNegativeClick, onClose, header, icon, close, action, body)`
+- `NativeDialog(show, modifier, mode, type, title, content, positiveText, negativeText, confirmText, cancelText, closable, closeOnEsc, closeOnClickOutside, maskClosable, loading, bordered, showIcon, iconPlacement, onPositiveClick, onNegativeClick, onClose, onMaskClick, onEsc, onConfirm, onCancel, onDismissRequest, style, interactions, header, icon, close, action, body)`
+- `NativeDialogCard(modifier, type, title, content, positiveText, negativeText, confirmText, cancelText, closable, closeFocusable, loading, bordered, elevated, showIcon, iconPlacement, headerModifier, onPositiveClick, onNegativeClick, onClose, style, interactions, mode, visible, header, icon, close, action, body)`
 - Enums: `NativeDialogType(Default, Info, Success, Warning, Error)`,
   `NativeDialogMode(InWindow, ComposeNative, ScreenCentered)`,
   `NativeDialogIconPlacement(Left, Top)`.
+- Models: `NativeDialogStyle`, `NativeDialogInteractions`.
 
 #### Drawer
 
-- `NativeDrawer(show, modifier, placement, width, height, defaultWidth, defaultHeight, minWidth, maxWidth, minHeight, maxHeight, resizable, maskClosable, showMask, displayDirective, nativeScrollbar, mount, closeOnEsc, autoFocus, trapFocus, blockScroll, zIndex, onUpdateShow, onUpdateWidth, onUpdateHeight, onMaskClick, onEsc, onAfterEnter, onAfterLeave, content)`
+- `NativeDrawer(show, modifier, placement, width, height, defaultWidth, defaultHeight, minWidth, maxWidth, minHeight, maxHeight, resizable, maskClosable, showMask, displayDirective, nativeScrollbar, mount, closeOnEsc, autoFocus, trapFocus, blockScroll, zIndex, style, interactions, onUpdateShow, onUpdateWidth, onUpdateHeight, onMaskClick, onEsc, onAfterEnter, onAfterLeave, content)`
 - `NativeDrawerContent(modifier, title, closable, nativeScrollbar, header, footer, content)`
 - Enums: `NativeDrawerPlacement(Top, Right, Bottom, Left)`,
   `NativeDrawerMask(Visible, Transparent, Hidden)`,
   `NativeDrawerDisplayDirective(If, Show)`,
   `NativeDrawerMount(Window, Parent)`.
+- Models: `NativeDrawerStyle`, `NativeDrawerInteractions`.
 - Drawer uses the `boxShadow3` platform mapping but stays edge-attached, so it
   does not add the Modal-style shadow inset.
 - A resizable Drawer uses horizontal or vertical resize cursors on Desktop,
@@ -8238,23 +8436,29 @@ custom label renderer may require additional content measurement.
 
 #### Message
 
-- `NativeMessage(content, modifier, title, type, closable, durationMillis, visible, showIcon, keepAliveOnHover, timestampText, multiline, maxLines, icon, spinProps, renderContent, renderMessage, placement, animateVisibility, onClose, onRequestClose, onLeave, onAfterLeave)`
+- `NativeMessage(content, modifier, title, type, closable, durationMillis, visible, showIcon, keepAliveOnHover, timestampText, multiline, maxLines, style, interactions, inspectionKey, icon, spinProps, renderContent, renderMessage, placement, animateVisibility, onClose, onRequestClose, onLeave, onAfterLeave)`
 - `NativeMessageViewport(messages, onDismiss, modifier, width, maxVisible, placement, edgePadding, defaultDurationMillis, popupLayer)`
 - Manual host state: `remember { NativeMessageHostState() }`.
 - Models: `NativeMessageOptions`, `NativeMessageItem`,
-  `NativeMessageSpinProps`, `NativeMessageRenderProps`.
+  `NativeMessageSpinProps`, `NativeMessageRenderProps`, `NativeMessageStyle`,
+  `NativeMessageInteractions`.
 - Enums: `NativeMessageType(Default, Info, Success, Warning, Error, Loading)`,
   `NativeMessagePlacement(Top, TopLeft, TopRight, Bottom, BottomLeft, BottomRight)`.
+- Host items use their allocated id as stable Inspector and interaction
+  identity. Message text is never added to Inspector properties.
 
 #### Notification
 
 - `rememberNativeNotificationHostState()`
-- `NativeNotification(item, modifier, visible, placement, animateVisibility, onClose, onAfterEnter, onAfterLeave)`
+- `NativeNotification(item, modifier, visible, placement, animateVisibility, onClose, onAfterEnter, onAfterLeave, style, interactions)`
 - `NativeNotificationViewport(items, onDismiss, modifier, width, max, scrollable, placement, edgePadding, maxHeight)`
 - Models: `NativeNotificationItem`, `NativeNotificationReactive`,
-  `NativeNotificationHostState`.
+  `NativeNotificationHostState`, `NativeNotificationStyle`,
+  `NativeNotificationInteractions`.
 - Enums: `NativeNotificationType(Default, Info, Success, Warning, Error, Loading)`,
   `NativeNotificationPlacement(Top, TopLeft, TopRight, Bottom, BottomLeft, BottomRight)`.
+- Host ids remain stable through updates and leave animation. Notification text
+  is never added to Inspector properties.
 
 #### System Notification
 
@@ -8316,18 +8520,20 @@ Install the Android bridge and external-URI provider with the complete
 #### Loading Bar
 
 - `rememberNativeLoadingBarState()`
-- `NativeLoadingBarProvider(modifier, state, containerModifier, loadingBarModifier, loadingBarStyle, content)`
+- `NativeLoadingBarProvider(modifier, state, containerModifier, loadingBarModifier, loadingBarStyle, interactions, content)`
 - State methods include `start`, `update`, `finish`, `error`.
-- Models: `NativeLoadingBarStyle`, `NativeLoadingBarState`.
+- Models: `NativeLoadingBarStyle`, `NativeLoadingBarInteractions`,
+  `NativeLoadingBarState`.
 - Enum: `NativeLoadingBarStatus(Idle, Starting, Finishing, Error)`.
 
 #### Loading, Spin, Skeleton, Progress
 
 - `NativeLoadingSpinner(modifier, size, color, strokeWidth, sweepAngle, durationMillis, scale, trackAlpha)`
-- `NativeSpin(modifier, spinning, show, description, size, color, stroke, delayMillis, rotateIcon, strokeWidth, radius, scale, icon, descriptionContent, contentModifier, content)`
+- `NativeSpin(modifier, spinning, show, description, size, color, stroke, delayMillis, rotateIcon, strokeWidth, radius, scale, style, interactions, icon, descriptionContent, contentModifier, content)`
 - `NativeSkeleton(modifier, text, round, circle, height, width, size, repeat, animated, sharp)`
 - `NativeProgress(percentage, percentages, modifier, type, status, processing, showIndicator, indicatorPlacement, indicatorTextColor, unit, color, colors, gradient, gradients, railColor, railColors, height, borderRadius, fillBorderRadius, borderShape, fillShape, strokeWidth, viewBoxWidth, offsetDegree, gapDegree, gapOffsetDegree, circleGap, indicator)`
-- Models: `NativeProgressGradient`.
+- Models: `NativeSpinStyle`, `NativeSpinInteractions`,
+  `NativeProgressGradient`.
 - Enums: `NativeProgressType(Line, Circle, MultipleCircle, Dashboard)`,
   `NativeProgressStatus(Default, Success, Error, Warning, Info)`,
   `NativeProgressIndicatorPlacement(Outside, Inside)`.

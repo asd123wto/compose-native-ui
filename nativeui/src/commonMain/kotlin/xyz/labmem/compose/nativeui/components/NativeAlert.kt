@@ -23,12 +23,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeAlertTokens
 import xyz.labmem.compose.nativeui.theme.NativeAlertToneTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -69,9 +73,41 @@ fun NativeAlert(
         onClose = onClose,
         onAfterLeave = onAfterLeave,
         icon = icon,
+        style = NativeAlertStyle(),
+        interactions = NativeAlertInteractions(),
     ) {
         Text(text)
     }
+}
+
+@Composable
+fun NativeAlert(
+    text: String,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    type: NativeAlertType = NativeAlertType.Default,
+    bordered: Boolean = true,
+    closable: Boolean = false,
+    showIcon: Boolean = true,
+    onClose: () -> Boolean = { true },
+    onAfterLeave: () -> Unit = {},
+    style: NativeAlertStyle,
+    interactions: NativeAlertInteractions = NativeAlertInteractions(),
+    icon: (@Composable () -> Unit)? = null,
+) {
+    NativeAlert(
+        modifier = modifier,
+        title = title,
+        type = type,
+        bordered = bordered,
+        closable = closable,
+        showIcon = showIcon,
+        onClose = onClose,
+        onAfterLeave = onAfterLeave,
+        style = style,
+        interactions = interactions,
+        icon = icon,
+    ) { Text(text) }
 }
 
 @Composable
@@ -88,10 +124,83 @@ fun NativeAlert(
     header: (@Composable () -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    NativeAlertImpl(
+        modifier = modifier,
+        title = title,
+        type = type,
+        bordered = bordered,
+        closable = closable,
+        showIcon = showIcon,
+        onClose = onClose,
+        onAfterLeave = onAfterLeave,
+        icon = icon,
+        header = header,
+        content = content,
+        style = NativeAlertStyle(),
+        interactions = NativeAlertInteractions(),
+    )
+}
+
+@Composable
+fun NativeAlert(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    type: NativeAlertType = NativeAlertType.Default,
+    bordered: Boolean = true,
+    closable: Boolean = false,
+    showIcon: Boolean = true,
+    onClose: () -> Boolean = { true },
+    onAfterLeave: () -> Unit = {},
+    style: NativeAlertStyle,
+    interactions: NativeAlertInteractions = NativeAlertInteractions(),
+    icon: (@Composable () -> Unit)? = null,
+    header: (@Composable () -> Unit)? = null,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    NativeAlertImpl(
+        modifier = modifier,
+        title = title,
+        type = type,
+        bordered = bordered,
+        closable = closable,
+        showIcon = showIcon,
+        onClose = onClose,
+        onAfterLeave = onAfterLeave,
+        icon = icon,
+        header = header,
+        content = content,
+        style = style,
+        interactions = interactions,
+    )
+}
+
+@Composable
+private fun NativeAlertImpl(
+    modifier: Modifier,
+    title: String?,
+    type: NativeAlertType,
+    bordered: Boolean,
+    closable: Boolean,
+    showIcon: Boolean,
+    onClose: () -> Boolean,
+    onAfterLeave: () -> Unit,
+    icon: (@Composable () -> Unit)?,
+    header: (@Composable () -> Unit)?,
+    content: (@Composable ColumnScope.() -> Unit)?,
+    style: NativeAlertStyle,
+    interactions: NativeAlertInteractions,
+) {
     val tokens = NativeThemeDefaults.semantic.alert
     val tone = nativeAlertTone(tokens, type)
     var visible by remember { mutableStateOf(true) }
     val duration = NativeThemeDefaults.motion.durationMid
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeAlertPart.Root) }
+    val hovered = remember { mutableStateMapOf<NativeAlertPart, Boolean>() }
+    val scope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    SideEffect {
+        dispatcher.resolveInteractions = interactions::resolve
+    }
 
     LaunchedEffect(visible, duration) {
         if (!visible) {
@@ -101,8 +210,38 @@ fun NativeAlert(
     }
 
     NativeCollapseTransition(show = visible, durationMillis = duration) {
-        NativeAlertSurface(
+        val rootState = nativeAlertPartState(
+            part = NativeAlertPart.Root,
+            type = type,
+            bordered = bordered,
+            closable = closable,
+            hovered = hovered[NativeAlertPart.Root] == true,
+            pressed = dispatcher.pressedPart == NativeAlertPart.Root,
+        )
+        NativeComponentInspection(
+            component = "NativeAlert",
             modifier = modifier,
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "type" to nativeInspectionChoice(type),
+                "bordered" to nativeInspectionBoolean(bordered),
+                "closable" to nativeInspectionBoolean(closable),
+            ),
+        ) { inspectedModifier ->
+        NativeAlertSurface(
+            modifier = inspectedModifier
+                .then(style.root?.resolve(rootState) ?: Modifier)
+                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                .nativeFixedInteractionTarget(
+                    part = NativeAlertPart.Root,
+                    dispatcher = dispatcher,
+                    hovered = hovered[NativeAlertPart.Root] == true,
+                    onHoverChange = { hovered[NativeAlertPart.Root] = it },
+                )
+                .nativePartInteractionRoot(dispatcher, scope, touchSlop)
+                .nativeOnPointerEvent(PointerEventType.Release) {
+                    dispatcher.performPointerClickUnless(setOf(NativeAlertPart.Close))
+                },
             tokens = tokens,
             tone = tone,
             type = type,
@@ -113,10 +252,16 @@ fun NativeAlert(
             icon = icon,
             header = header,
             content = content,
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hovered,
             onClose = {
-                if (onClose()) visible = false
+                dispatcher.performClick(NativeAlertPart.Close) {
+                    if (onClose()) visible = false
+                }
             },
         )
+        }
     }
 }
 
@@ -133,6 +278,9 @@ private fun NativeAlertSurface(
     icon: (@Composable () -> Unit)?,
     header: (@Composable () -> Unit)?,
     content: (@Composable ColumnScope.() -> Unit)?,
+    style: NativeAlertStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAlertPart>,
+    hovered: MutableMap<NativeAlertPart, Boolean>,
     onClose: () -> Unit,
 ) {
     val shape = RoundedCornerShape(tokens.borderRadius)
@@ -160,6 +308,15 @@ private fun NativeAlertSurface(
                 tone = tone,
                 type = type,
                 icon = icon,
+                modifier = nativeAlertPartModifier(
+                    part = NativeAlertPart.Icon,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    type = type,
+                    bordered = bordered,
+                    closable = closable,
+                ),
             )
         }
         if (closable) {
@@ -167,7 +324,15 @@ private fun NativeAlertSurface(
                 tokens = tokens,
                 tone = tone,
                 onClick = onClose,
-                modifier = Modifier
+                modifier = nativeAlertPartModifier(
+                    part = NativeAlertPart.Close,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    type = type,
+                    bordered = bordered,
+                    closable = closable,
+                )
                     .align(Alignment.TopEnd)
                     .padding(top = tokens.closeMarginTop, end = tokens.closeMarginEnd),
             )
@@ -183,7 +348,15 @@ private fun NativeAlertSurface(
             ),
         ) {
             if (hasHeader) {
-                Box(modifier = Modifier.padding(end = if (closable) tokens.closeSize + 4.dp else 0.dp)) {
+                Box(modifier = nativeAlertPartModifier(
+                    part = NativeAlertPart.Header,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    type = type,
+                    bordered = bordered,
+                    closable = closable,
+                ).padding(end = if (closable) tokens.closeSize + 4.dp else 0.dp)) {
                     CompositionLocalProvider(LocalContentColor provides tone.titleTextColor) {
                         ProvideTextStyle(
                             LocalTextStyle.current.merge(
@@ -201,7 +374,15 @@ private fun NativeAlertSurface(
                 }
             }
             if (content != null) {
-                Column(modifier = Modifier.padding(top = if (hasHeader) tokens.titleContentGap else 0.dp)) {
+                Column(modifier = nativeAlertPartModifier(
+                    part = NativeAlertPart.Content,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    type = type,
+                    bordered = bordered,
+                    closable = closable,
+                ).padding(top = if (hasHeader) tokens.titleContentGap else 0.dp)) {
                     CompositionLocalProvider(LocalContentColor provides tone.contentTextColor) {
                         ProvideTextStyle(
                             LocalTextStyle.current.merge(
@@ -227,9 +408,10 @@ private fun BoxScope.NativeAlertIconContainer(
     tone: NativeAlertToneTokens,
     type: NativeAlertType,
     icon: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .align(Alignment.TopStart)
             .padding(start = tokens.iconMarginStart, top = tokens.iconMarginTop)
             .size(tokens.iconSize),
@@ -243,6 +425,35 @@ private fun BoxScope.NativeAlertIconContainer(
             }
         }
     }
+}
+
+@Composable
+private fun nativeAlertPartModifier(
+    part: NativeAlertPart,
+    style: NativeAlertStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAlertPart>,
+    hovered: MutableMap<NativeAlertPart, Boolean>,
+    type: NativeAlertType,
+    bordered: Boolean,
+    closable: Boolean,
+): Modifier {
+    val state = nativeAlertPartState(
+        part = part,
+        type = type,
+        bordered = bordered,
+        closable = closable,
+        hovered = hovered[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeAlert",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[part] == true,
+        onHoverChange = { hovered[part] = it },
+    )
 }
 
 @Composable

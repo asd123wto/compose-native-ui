@@ -840,7 +840,23 @@
         "date-picker": { "summary": "支持 trigger/input/clear/icon、panel/header/navigation/calendar/cell/time/action/shortcut；单元使用时间戳身份。" },
         "time-picker": { "summary": "支持 trigger/input/clear/icon、panel/column/option/action；option 使用 unit + value。" },
         "tree-select": { "summary": "支持 trigger/value/tag/clear/arrow 与 menu/tree/header/action/empty；tag 使用选中 key。" },
-        "mention": { "summary": "支持 input、menu、option、loading、empty；option 使用 value，并暴露 pending 与 activePrefix。" }
+        "mention": { "summary": "支持 input、menu、option、loading、empty；option 使用 value，并暴露 pending 与 activePrefix。" },
+        "dynamic-input": { "summary": "支持 root/createButton 与每行 item/content/action/remove/add/moveUp/moveDown；重复部位使用 rowKey。" },
+        "dynamic-tags": { "summary": "支持 root/tag/input/trigger；标签使用稳定 tagKey，并保留 active 与 maxReached 状态。" },
+        "form": { "summary": "支持 root/item/label/content/feedback；表项优先使用 path，匿名项使用内部稳定 identity。" },
+        "input-number": { "summary": "支持 root/input/prefix/suffix/clear/add/minus；复用输入底座的实时交互状态。" },
+        "input-otp": { "summary": "支持 root 与 keyed cell；单元使用 index identity，并公开 filled、masked、status 与真实焦点。" },
+        "rate": { "summary": "支持 root/item/icon；item 与真实 icon 分开登记，重复部位使用 index identity。" },
+        "slider": { "summary": "支持 root/rail/fill/thumb/mark/markLabel/tooltip；重复部位使用 index 或 value identity。" },
+        "upload": { "summary": "支持 root/trigger/dragger/fileList/file/name/action/progress；文件和操作使用 fileId/action identity。" },
+        "alert": { "summary": "支持 root/icon/header/content/close，同时保留关闭 veto 与离场生命周期。" },
+        "dialog": { "summary": "支持 mask/panel/icon/header/content/action/按钮/close，并为 Popup 分配独立检查 root。" },
+        "drawer": { "summary": "支持 mask/panel/header/content/footer/close/resizer，嵌套 Drawer 保持独立所有权。" },
+        "message": { "summary": "支持 root/icon/header/content/timestamp/close；命令项暴露稳定 messageId。" },
+        "modal": { "summary": "Card、Dialog 与 raw 预设统一支持 mask/panel/header/content/footer/action/close/按钮。" },
+        "notification": { "summary": "支持 avatar/header/description/content/meta/action/close，并携带稳定 notificationId。" },
+        "loading-bar": { "summary": "支持 root/bar，仅在命令式加载条可见期间登记。" },
+        "spin": { "summary": "支持 root/content/overlay/indicator/description，并暴露真实 loading/delayed 状态。" }
       },
       "button": {
         "card": { "title": "Button 个性化", "description": "同一张组件卡覆盖 token、root/label/icon、语义事件和 headless primitive。" },
@@ -1015,6 +1031,70 @@
         "card": { "title": "Mention 个性化", "description": "option 使用 value，状态包含 pending 与 activePrefix，输入和菜单独立登记。" },
         "demo": { "title": "提及选项样式与事件", "description": "插入文本先执行，再派发 option 与 menu；禁用项不派发操作事件。" }
       },
+      "dynamic-input": {
+        "card": { "title": "DynamicInput 个性化", "description": "每行使用稳定 rowKey，内容区和新增、删除、排序操作分别登记。" },
+        "demo": { "title": "动态录入行样式与事件", "description": "新增、删除和排序先完成，再派发命中行 part 与组件 root。" }
+      },
+      "dynamic-tags": {
+        "card": { "title": "DynamicTags 个性化", "description": "String 和 NativeDynamicTagsOption 提供稳定 tag identity，输入与触发器独立登记。" },
+        "demo": { "title": "标签与输入部件样式", "description": "创建、删除或激活先执行，再派发 tag/input/trigger 与 root。" }
+      },
+      "form": {
+        "card": { "title": "Form 个性化", "description": "root/item/label/content/feedback 保留 Form 验证与 path 业务身份。" },
+        "demo": { "title": "表项结构样式与事件", "description": "外层样式可被表项覆盖；有 path 使用 path，匿名项使用内部 identity。" }
+      },
+      "input-number": {
+        "card": { "title": "InputNumber 个性化", "description": "输入底座的 root/input/prefix/suffix/clear 与增减按钮共享实时状态。" },
+        "demo": { "title": "数值输入部件样式", "description": "清除和步进先更新值，再派发命中 part 与组件 root。" }
+      },
+      "input-otp": {
+        "card": { "title": "Input OTP 个性化", "description": "每个 cell 使用 index identity，并公开 filled、masked、status 与真实焦点。" },
+        "demo": { "title": "验证码单元样式与事件", "description": "输入焦点和选择先处理，再派发 cell 与 root；只读单元仍可聚焦。" }
+      },
+      "rate": {
+        "card": { "title": "Rate 个性化", "description": "item 与真实 icon 分开登记，评分更新或清空后再派发命中事件。" },
+        "demo": { "title": "评分项与图标样式", "description": "评分更新或清空先完成，再派发 keyed item/icon 与 root。" }
+      },
+      "slider": {
+        "card": { "title": "Slider 个性化", "description": "rail/fill/thumb/mark/markLabel/tooltip 都绑定真实布局，重复节点携带 index 或 value。" },
+        "demo": { "title": "轨道、滑块与刻度样式", "description": "点击、拖拽或键盘更新先执行，再派发 keyed part 与 root。" }
+      },
+      "upload": {
+        "card": { "title": "Upload 个性化", "description": "trigger/dragger、文件列表、file/name/action/progress 使用稳定 fileId 与强类型 action。" },
+        "demo": { "title": "文件列表与操作样式", "description": "异步删除、重试、下载和打开目录完成后，再派发 file/action 与 root。" }
+      },
+      "alert": {
+        "card": { "title": "Alert 个性化", "description": "覆盖 root/icon/header/content/close，同时保留关闭 veto 与离场回调。" },
+        "demo": { "title": "Alert part 样式与事件", "description": "关闭行为先执行，再派发 close 与 root 交互回调。" }
+      },
+      "dialog": {
+        "card": { "title": "Dialog 个性化", "description": "mask、panel、content、action 与按钮均为公开 part，并支持 Popup 安全检查。" },
+        "demo": { "title": "Dialog 面板与 action 事件", "description": "内置关闭或 action 先执行，再派发命中 part 与 Dialog root。" }
+      },
+      "drawer": {
+        "card": { "title": "Drawer 个性化", "description": "面板内容、close、mask 与 resizer 共属一个 Drawer，嵌套实例仍独立。" },
+        "demo": { "title": "Drawer 内容与 resizer part", "description": "Window 挂载使用独立检查 root，并公开真实 resize 状态。" }
+      },
+      "message": {
+        "card": { "title": "Message 个性化", "description": "消息 part 暴露稳定 messageId，Inspector 属性不会收集消息正文。" },
+        "demo": { "title": "Keyed Message part", "description": "关闭先执行，再派发 keyed close part 与消息 root。" }
+      },
+      "modal": {
+        "card": { "title": "Modal 个性化", "description": "Card、Dialog、raw 预设保持 NativeModal 所有权与命令式 modalId。" },
+        "demo": { "title": "Modal 预设 part", "description": "Popup 使用独立 root；close 与 mask 内置行为先于 part 派发。" }
+      },
+      "notification": {
+        "card": { "title": "Notification 个性化", "description": "通知 part 解析稳定 notificationId，标题与正文不进入 Inspector 属性。" },
+        "demo": { "title": "Keyed Notification part", "description": "关闭 veto 与生命周期先执行，再派发 close 与 root 交互。" }
+      },
+      "loading-bar": {
+        "card": { "title": "LoadingBar 个性化", "description": "命令式 root/bar anatomy 在可见期登记，并在淡出后注销。" },
+        "demo": { "title": "LoadingBar 状态样式", "description": "样式解析器读取实时 status/progress，bar 事件向 root 传播。" }
+      },
+      "spin": {
+        "card": { "title": "Spin 个性化", "description": "content、overlay、indicator、description 暴露真实 loading 与 delayed 状态。" },
+        "demo": { "title": "Spin overlay 与 indicator part", "description": "包裹内容保持真实边界，overlay 事件向 Spin root 传播。" }
+      },
       "api": {
         "button": {
           "style": "为 root、label、icon 提供读取 NativePartState 的单实例样式。",
@@ -1145,6 +1225,74 @@
         "mention": {
           "style": "为 input 与 popup menu/option/loading/empty 提供实例级样式，状态包含 pending 与 activePrefix。",
           "interactions": "option 使用 value identity；内置插入先执行，禁用项不派发操作事件。"
+        },
+        "dynamicInput": {
+          "style": "为 root/createButton 与每行 item/content/action/remove/add/moveUp/moveDown 提供实例级状态样式。",
+          "interactions": "重复 part 读取稳定 rowKey 与 index；新增、删除或移动先完成，再派发命中 part 与 root。"
+        },
+        "dynamicTags": {
+          "style": "为 root/tag/input/trigger 提供实例级状态样式；tag 状态包含稳定 tagKey、index 与 active/maxReached。",
+          "interactions": "tag resolver 读取稳定 tagKey 与 index；创建、删除或激活先执行，再派发命中 part 与 root。"
+        },
+        "form": {
+          "style": "为 root/item/label/content/feedback 提供实例级样式；外层 Form 样式由 FormItem 继承并可局部覆盖。",
+          "interactions": "表项优先使用 path identity，匿名表项使用内部稳定 identity；consume 只阻止继续传播到 Form root。"
+        },
+        "inputNumber": {
+          "style": "为 root/input/prefix/suffix/clear/add/minus 提供实例级样式，并保留输入底座的实时 hover/pressed/focused 状态。",
+          "interactions": "清除和步进先更新值，再派发命中 part 与 root；disabled/readonly 或不可步进按钮不派发操作事件。"
+        },
+        "inputOtp": {
+          "style": "为 root 与每个 cell 提供实例级样式；cell 状态包含 index、filled、masked、status 与真实焦点。",
+          "interactions": "cell 使用 index identity；输入焦点和选择先处理，再派发 cell 与 root，readonly 仍保留焦点交互。"
+        },
+        "rate": {
+          "style": "为 root/item/icon 提供实例级样式；item 与实际 icon 分开登记并公开 index、active 与 preview 状态。",
+          "interactions": "item/icon 使用 index identity；评分更新或 clear 完成后，再派发命中 part 与 root。"
+        },
+        "slider": {
+          "style": "为 root/rail/fill/thumb/mark/markLabel/tooltip 提供实例级样式，状态包含 active、dragging、selected 与焦点。",
+          "interactions": "thumb 使用 index/value，mark 与 label 使用 value identity；点击、拖拽或键盘更新先执行，再派发命中 part 与 root。"
+        },
+        "upload": {
+          "style": "为 root/trigger/dragger/fileList/file/name/action/progress 提供实例级样式；文件 part 使用稳定 fileId。",
+          "interactions": "文件与操作 resolver 读取 fileId/action；异步删除、重试、下载和打开目录完成后，再派发 part 与 root。"
+        },
+        "alert": {
+          "style": "为 root/icon/header/content/close 提供实例级状态样式。",
+          "interactions": "为五个公开 part 绑定语义事件；关闭 veto 先执行，再派发 close 与 root。"
+        },
+        "dialog": {
+          "style": "为 root/mask/panel/icon/header/content/action/positiveButton/negativeButton/close 提供状态样式。",
+          "interactions": "内置关闭与按钮回调先执行，再派发命中 part 与 root；Popup 使用独立 Inspector root。"
+        },
+        "drawer": {
+          "style": "为 root/mask/panel/header/content/footer/close/resizer 提供实例级状态样式。",
+          "interactions": "显隐与 resize 先执行，再派发命中 part 与 root；Window Popup 使用独立 Inspector root。"
+        },
+        "message": {
+          "style": "为 root/icon/header/content/timestamp/close 提供状态样式，resolver 可读取 messageId。",
+          "interactions": "重复 part resolver 读取稳定 messageId；关闭请求先执行，再派发 close 与 root。",
+          "direct": "定制化重载公开六个 part；inspectionKey 可为直接渲染实例提供稳定 Inspector 与事件身份。",
+          "inspector": "Host id 会传给可见消息；popupLayer 为每个 placement 分配独立 root，卸载后注销，消息正文不进入 Inspector 属性。"
+        },
+        "modal": {
+          "style": "为 root/mask/panel/header/content/footer/action/close/positiveButton/negativeButton 提供状态样式。",
+          "interactions": "resolver 可读取 modalId；预设内置行为先执行，再派发命中 part 与 Modal root。",
+          "command": "命令式 options 随 item 保留 style/interactions，并用稳定 modalId 表达重复实例的样式、事件与 Inspector 身份。",
+          "inspector": "Popup 使用独立 root；Card/Dialog 预设不重复登记内部 NativeCard/NativeDialog，关闭后注销。"
+        },
+        "notification": {
+          "style": "为 root/avatar/header/description/content/meta/action/close 提供实例级状态样式。",
+          "interactions": "重复 part resolver 读取稳定 notificationId；关闭 veto 先执行，再派发 close 与 root。",
+          "inspector": "Host id 在可见与离场期间标识实例；title、description、content 不进入 Inspector 属性。"
+        },
+        "loadingBar": {
+          "interactions": "为 root/bar 绑定语义事件；Inspector 只在命令式加载条可见或离场期间登记。"
+        },
+        "spin": {
+          "style": "定制化重载为 root/content/overlay/indicator/description 提供 loading、hasContent、delayed 状态样式。",
+          "interactions": "为五个公开 part 绑定语义事件；overlay、indicator、description 向 Spin root 传播。"
         }
       }
     },
@@ -1425,7 +1573,7 @@
         },
         "events": {
           "onUpdateShow": "显示状态变化回调，对应 on-update:show。",
-          "onClickOutside": "点击外部时触发；只有 Click trigger 会关闭，Hover / Focus / Manual 仅回调。"
+          "onClickOutside": "点击实际面板（含箭头）之外时触发；透明阴影安全区也属于外部。只有 Click trigger 会关闭，Hover / Focus / Manual 仅回调。"
         },
         "usage": {
           "triggerSlot": "触发弹出信息的内容，对应 Naive trigger slot。",
@@ -3548,8 +3696,8 @@
             "description": "空数据使用 Empty，loading 会在表格内容上方显示遮罩。"
           },
           "border": {
-            "title": "无边框 & 无列分隔 & 无行分隔",
-            "description": "分别展示无外框、有列线和隐藏行分隔线的组合。"
+            "title": "边框与分隔线",
+            "description": "展示外框、列线、行线，以及固定高度表体的末行边框。"
           },
           "size": {
             "title": "尺寸",
@@ -3740,6 +3888,7 @@
             "size": "表格尺寸；Small/Medium/Large 对齐 Naive，Tiny 作为 NativeUI 统一尺寸兼容。",
             "bordered": "是否显示外边框。",
             "bottomBordered": "无外边框时是否保留底部分割线。",
+            "lastRowBordered": "是否绘制最后一条数据行的底部分割线；固定高度表体可用它标记数据区边界。",
             "singleLine": "是否隐藏列之间的竖线。",
             "singleColumn": "是否隐藏行之间的横线。",
             "striped": "是否显示斑马纹。",
@@ -9303,7 +9452,7 @@
           "onNegativeClick": "点击取消后的回调；只有返回 false 时保持弹层打开，其它返回值都会关闭。",
           "async": "对应 Naive Promise 语义；挂起结束后再决定是否关闭。",
           "onUpdateShow": "显示状态变化回调，对应 on-update:show。",
-          "onClickOutside": "点击外部时触发；只有 Click trigger 会关闭，Hover / Focus / Manual 仅回调。",
+          "onClickOutside": "点击实际面板（含箭头）之外时触发；透明阴影安全区也属于外部。只有 Click trigger 会关闭，Hover / Focus / Manual 仅回调。",
           "triggerSlot": "触发内容，对应 Naive trigger slot。",
           "defaultSlot": "弹出确认的主体内容，对应 default slot。",
           "iconSlot": "自定义图标，对应 icon slot。",

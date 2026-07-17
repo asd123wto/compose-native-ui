@@ -7,8 +7,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.NativeStatus
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 /**
@@ -336,6 +341,8 @@ fun NativeFormItem(
     contentModifier: Modifier = Modifier,
     feedbackModifier: Modifier = Modifier,
     controller: NativeFormItemController? = null,
+    style: NativeFormStyle = NativeFormStyle(),
+    interactions: NativeFormInteractions = NativeFormInteractions(),
     content: @Composable (NativeFormItemState) -> Unit,
 ) {
     NativeFormItem(
@@ -366,6 +373,8 @@ fun NativeFormItem(
         contentModifier = contentModifier,
         feedbackModifier = feedbackModifier,
         controller = controller,
+        style = style,
+        interactions = interactions,
         content = content,
     )
 }
@@ -412,6 +421,13 @@ private data class NativeFormContext(
     val reportLabelWidth: (Any, Int) -> Unit,
     val clearLabelWidths: () -> Unit,
     val resolvedAutoLabelWidth: Dp,
+    val style: NativeFormStyle,
+    val interactions: NativeFormInteractions,
+    val dispatcher: NativePartInteractionDispatcher<NativeFormPartScope>,
+    val hasCustomization: Boolean,
+    val itemInteractions: MutableMap<NativeFormItemIdentity, NativeFormInteractions>,
+    val itemDisabled: MutableMap<NativeFormItemIdentity, Boolean>,
+    val itemCustomization: MutableMap<NativeFormItemIdentity, Boolean>,
 )
 
 private val LocalNativeFormContext = staticCompositionLocalOf<NativeFormContext?> { null }
@@ -479,8 +495,12 @@ fun NativeForm(
     disabled: Boolean? = null,
     size: NativeSize? = null,
     controller: NativeFormController? = null,
+    style: NativeFormStyle = NativeFormStyle(),
+    interactions: NativeFormInteractions = NativeFormInteractions(),
     content: @Composable () -> Unit,
 ) {
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
     val formDefaults = NativeThemeDefaults.componentDefaults.form
     val resolvedInline = inline ?: formDefaults?.inline ?: false
     val resolvedSize = size ?: formDefaults?.size ?: NativeSize.Medium
@@ -488,6 +508,20 @@ fun NativeForm(
     val resolvedShowFeedback = showFeedback ?: formDefaults?.showFeedback ?: true
     val resolvedShowLabel = showLabel ?: formDefaults?.showLabel ?: true
     val resolvedShowRequireMark = showRequireMark ?: formDefaults?.showRequireMark
+    val rootPart = remember { NativeFormPartScope(NativeFormPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val itemInteractions = remember { mutableStateMapOf<NativeFormItemIdentity, NativeFormInteractions>() }
+    val itemDisabled = remember { mutableStateMapOf<NativeFormItemIdentity, Boolean>() }
+    val itemCustomization = remember { mutableStateMapOf<NativeFormItemIdentity, Boolean>() }
+    val hasCustomization = style != NativeFormStyle() || interactions != NativeFormInteractions()
+    var rootHovered by remember { mutableStateOf(false) }
+    dispatcher.enabled = !resolvedDisabled && (hasCustomization || itemCustomization.values.any { it })
+    dispatcher.resolveInteractions = { scope ->
+        scope.itemIdentity?.let(itemInteractions::get)?.resolve(scope) ?: interactions.resolve(scope)
+    }
+    dispatcher.isPartEnabled = { scope ->
+        !resolvedDisabled && scope.itemIdentity?.let { itemDisabled[it] != true } != false
+    }
     val registeredItems = remember { mutableStateListOf<NativeRegisteredFormItem>() }
     val labelWidths = remember { mutableStateMapOf<Any, Int>() }
     val density = LocalDensity.current
@@ -547,6 +581,8 @@ fun NativeForm(
         rules,
         validateMessages,
         resolvedAutoLabelWidth,
+        style,
+        interactions,
     ) {
         NativeFormContext(
             inline = resolvedInline,
@@ -575,24 +611,69 @@ fun NativeForm(
                 labelWidths.clear()
             },
             resolvedAutoLabelWidth = resolvedAutoLabelWidth,
+            style = style,
+            interactions = interactions,
+            dispatcher = dispatcher,
+            hasCustomization = hasCustomization,
+            itemInteractions = itemInteractions,
+            itemDisabled = itemDisabled,
+            itemCustomization = itemCustomization,
         )
     }
 
-    CompositionLocalProvider(LocalNativeFormContext provides context) {
-        if (resolvedInline) {
-            FlowRow(
-                modifier = modifier,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                content()
+    val rootState = nativeFormPartState(
+        scope = rootPart,
+        disabled = resolvedDisabled,
+        hovered = rootHovered,
+        pressed = dispatcher.pressedPart == rootPart,
+        size = resolvedSize,
+    )
+    NativeComponentInspection(
+        component = "NativeForm",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "inline" to nativeInspectionBoolean(resolvedInline),
+            "size" to nativeInspectionChoice(resolvedSize),
+            "disabled" to nativeInspectionBoolean(resolvedDisabled),
+            "itemCount" to nativeInspectionNumber(registeredItems.size),
+        ),
+    ) { inspectedModifier ->
+        val rootModifier = inspectedModifier
+            .nativeOnPointerEvent(PointerEventType.Enter) {
+                rootHovered = true
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(true)
             }
-        } else {
-            Column(
-                modifier = modifier,
-                verticalArrangement = Arrangement.Top,
-            ) {
-                content()
+            .nativeOnPointerEvent(PointerEventType.Exit) {
+                rootHovered = false
+                if (hasCustomization) interactions.root?.onHoverChange?.invoke(false)
+            }
+            .then(
+                if (dispatcher.enabled) {
+                    Modifier
+                        .onGloballyPositioned(dispatcher.tracker::updateRootCoordinates)
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) {
+                            dispatcher.performPointerClick(rootPart) {}
+                        }
+                } else Modifier,
+            )
+        CompositionLocalProvider(LocalNativeFormContext provides context) {
+            if (resolvedInline) {
+                FlowRow(
+                    modifier = rootModifier,
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    content()
+                }
+            } else {
+                Column(
+                    modifier = rootModifier,
+                    verticalArrangement = Arrangement.Top,
+                ) {
+                    content()
+                }
             }
         }
     }
@@ -627,6 +708,8 @@ fun NativeFormItem(
     contentModifier: Modifier = Modifier,
     feedbackModifier: Modifier = Modifier,
     controller: NativeFormItemController? = null,
+    style: NativeFormStyle = NativeFormStyle(),
+    interactions: NativeFormInteractions = NativeFormInteractions(),
     content: @Composable (NativeFormItemState) -> Unit,
 ) {
     val formContext = LocalNativeFormContext.current
@@ -646,6 +729,45 @@ fun NativeFormItem(
     val labelText = label
     // Naive UI keeps path as the only model/registration path; rulePath only reads rules.
     val itemPath = path
+    val itemIdentity = remember { NativeFormItemIdentity() }
+    val itemScope = remember(itemPath, itemIdentity) {
+        NativeFormPartScope(NativeFormPart.Item, itemPath, itemIdentity)
+    }
+    val labelScope = remember(itemPath, itemIdentity) {
+        NativeFormPartScope(NativeFormPart.Label, itemPath, itemIdentity)
+    }
+    val contentScope = remember(itemPath, itemIdentity) {
+        NativeFormPartScope(NativeFormPart.Content, itemPath, itemIdentity)
+    }
+    val feedbackScope = remember(itemPath, itemIdentity) {
+        NativeFormPartScope(NativeFormPart.Feedback, itemPath, itemIdentity)
+    }
+    val effectiveStyle = formContext?.style?.merge(style) ?: style
+    val effectiveInteractions = formContext?.interactions?.merge(interactions) ?: interactions
+    val standaloneDispatcher = remember(itemIdentity) { NativePartInteractionDispatcher(itemScope) }
+    val itemDispatcher = formContext?.dispatcher ?: standaloneDispatcher
+    val standaloneCustomization = style != NativeFormStyle() || interactions != NativeFormInteractions()
+    val itemHasCustomization = formContext?.let { it.hasCustomization || standaloneCustomization }
+        ?: standaloneCustomization
+    val itemTouchSlop = LocalViewConfiguration.current.touchSlop
+    val hoveredParts = remember { mutableStateMapOf<NativeFormPartScope, Boolean>() }
+    if (formContext == null) {
+        standaloneDispatcher.enabled = itemHasCustomization && !itemDisabled
+        standaloneDispatcher.resolveInteractions = effectiveInteractions::resolve
+        standaloneDispatcher.isPartEnabled = { !itemDisabled }
+    }
+    SideEffect {
+        formContext?.itemInteractions?.set(itemIdentity, effectiveInteractions)
+        formContext?.itemDisabled?.set(itemIdentity, itemDisabled)
+        formContext?.itemCustomization?.set(itemIdentity, itemHasCustomization)
+    }
+    DisposableEffect(formContext, itemIdentity) {
+        onDispose {
+            formContext?.itemInteractions?.remove(itemIdentity)
+            formContext?.itemDisabled?.remove(itemIdentity)
+            formContext?.itemCustomization?.remove(itemIdentity)
+        }
+    }
     val validateMessages = formContext?.validateMessages ?: NativeFormValidateMessages()
     val resolvedValue = if (value != null || itemPath == null) value else resolvePathValue(formContext?.model, itemPath)
     val formRules = remember(formContext?.rules, path, rulePath) {
@@ -825,9 +947,54 @@ fun NativeFormItem(
         clearValidation = ::clearValidation,
         size = itemSize,
     )
+    @Composable
+    fun partModifier(partScope: NativeFormPartScope): Modifier {
+        val hovered = hoveredParts[partScope] == true
+        val partState = nativeFormPartState(
+            scope = partScope,
+            disabled = itemDisabled,
+            hovered = hovered,
+            pressed = itemDispatcher.pressedPart == partScope,
+            validationStatus = mergedValidationStatus,
+            required = requireMarkVisible,
+            size = itemSize,
+        )
+        return nativeTrackedPartModifier(
+            modifier = (effectiveStyle.resolve(partScope.part)?.resolve(partState) ?: Modifier)
+                .nativePartInspection(
+                    component = "NativeForm",
+                    part = nativeInspectionPartName(partScope.part),
+                    stableKey = itemPath ?: itemIdentity,
+                    state = partState.state,
+                    properties = nativeInspectionProperties(
+                        "path" to itemPath?.let(::nativeInspectionChoice),
+                        "required" to nativeInspectionBoolean(requireMarkVisible),
+                        "size" to nativeInspectionChoice(itemSize),
+                        "validationStatus" to mergedValidationStatus?.let(::nativeInspectionChoice),
+                    ),
+                ),
+            dispatcher = itemDispatcher,
+            part = partScope,
+            enabled = itemHasCustomization,
+            hovered = hovered,
+            onHoverChange = { hoveredParts[partScope] = it },
+        )
+    }
 
     val isInlineItem = formContext?.inline == true
-    val itemModifier = if (isInlineItem) modifier.widthIn(min = 0.dp) else modifier.fillMaxWidth()
+    val itemModifier = modifier
+        .then(partModifier(itemScope))
+        .then(if (isInlineItem) Modifier.widthIn(min = 0.dp) else Modifier.fillMaxWidth())
+        .then(
+            if (formContext == null && itemHasCustomization) {
+                Modifier
+                    .onGloballyPositioned(itemDispatcher.tracker::updateRootCoordinates)
+                    .nativePartInteractionRoot(itemDispatcher, scope, itemTouchSlop)
+                    .nativeOnPointerEvent(PointerEventType.Release, pass = PointerEventPass.Final) {
+                        itemDispatcher.performPointerClick(itemScope) {}
+                    }
+            } else Modifier,
+        )
 
     Column(
         modifier = itemModifier,
@@ -853,7 +1020,7 @@ fun NativeFormItem(
                         required = requireMarkVisible,
                         requireMarkPlacement = itemRequireMarkPlacement,
                         fillWidth = false,
-                        modifier = labelModifier.onSizeChanged { sizePx ->
+                        modifier = labelModifier.then(partModifier(labelScope)).onSizeChanged { sizePx ->
                             measuredLabelWidthPx = sizePx.width
                             reportMeasuredLabelWidth(sizePx.width)
                         },
@@ -865,6 +1032,7 @@ fun NativeFormItem(
                 ) {
                     Box(
                         modifier = contentModifier
+                            .then(partModifier(contentScope))
                             .then(if (isInlineItem) Modifier else Modifier.fillMaxWidth())
                             .heightIn(min = metrics.blankHeight),
                         contentAlignment = Alignment.CenterStart,
@@ -879,7 +1047,7 @@ fun NativeFormItem(
                             status = mergedValidationStatus,
                             metrics = metrics,
                             textAlign = feedbackTextAlign,
-                            modifier = feedbackModifier,
+                            modifier = feedbackModifier.then(partModifier(feedbackScope)),
                             fillWidth = !isInlineItem,
                             renderFeedback = renderFeedback,
                         )
@@ -889,7 +1057,7 @@ fun NativeFormItem(
         } else {
             if (itemShowLabel) {
                 if (labelContent == null && labelText.isNullOrBlank()) {
-                    Box(modifier = Modifier.heightIn(min = metrics.labelHeight))
+                    Box(modifier = partModifier(labelScope).heightIn(min = metrics.labelHeight))
                 } else {
                     FormItemLabel(
                         text = labelText,
@@ -905,6 +1073,7 @@ fun NativeFormItem(
                         requireMarkPlacement = itemRequireMarkPlacement,
                         fillWidth = !isInlineItem,
                         modifier = labelModifier
+                            .then(partModifier(labelScope))
                             .then(if (isInlineItem) Modifier else Modifier.fillMaxWidth())
                             .onSizeChanged { sizePx ->
                                 measuredLabelWidthPx = sizePx.width
@@ -915,6 +1084,7 @@ fun NativeFormItem(
             }
             Box(
                 modifier = contentModifier
+                    .then(partModifier(contentScope))
                     .then(if (isInlineItem) Modifier else Modifier.fillMaxWidth())
                     .heightIn(min = metrics.blankHeight),
                 contentAlignment = Alignment.CenterStart,
@@ -929,7 +1099,7 @@ fun NativeFormItem(
                     status = mergedValidationStatus,
                     metrics = metrics,
                     textAlign = feedbackTextAlign,
-                    modifier = feedbackModifier,
+                    modifier = feedbackModifier.then(partModifier(feedbackScope)),
                     fillWidth = !isInlineItem,
                     renderFeedback = renderFeedback,
                 )
@@ -975,6 +1145,8 @@ fun NativeFormItemGi(
     contentModifier: Modifier = Modifier,
     feedbackModifier: Modifier = Modifier,
     controller: NativeFormItemController? = null,
+    style: NativeFormStyle = NativeFormStyle(),
+    interactions: NativeFormInteractions = NativeFormInteractions(),
     content: @Composable (NativeFormItemState) -> Unit,
 ) {
     NativeFormItemGi(
@@ -1010,6 +1182,8 @@ fun NativeFormItemGi(
         contentModifier = contentModifier,
         feedbackModifier = feedbackModifier,
         controller = controller,
+        style = style,
+        interactions = interactions,
         content = content,
     )
 }
@@ -1048,6 +1222,8 @@ fun NativeFormItemGi(
     contentModifier: Modifier = Modifier,
     feedbackModifier: Modifier = Modifier,
     controller: NativeFormItemController? = null,
+    style: NativeFormStyle = NativeFormStyle(),
+    interactions: NativeFormInteractions = NativeFormInteractions(),
     content: @Composable (NativeFormItemState) -> Unit,
 ) {
     NativeGridItem(
@@ -1085,6 +1261,8 @@ fun NativeFormItemGi(
             contentModifier = contentModifier,
             feedbackModifier = feedbackModifier,
             controller = controller,
+            style = style,
+            interactions = interactions,
             content = content,
         )
     }

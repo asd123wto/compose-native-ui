@@ -110,6 +110,9 @@ private enum class NativeCardPartTarget {
     Action,
 }
 
+internal val LocalNativeCardCloseModifier = staticCompositionLocalOf<Modifier> { Modifier }
+internal val LocalNativeCardInspectionEnabled = staticCompositionLocalOf { true }
+
 @Composable
 fun NativeCard(
     modifier: Modifier = Modifier,
@@ -135,6 +138,7 @@ fun NativeCard(
     interactions: NativeCardInteractions = NativeCardInteractions(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val inspectionEnabled = LocalNativeCardInspectionEnabled.current
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
     val motion = NativeThemeDefaults.motion
@@ -319,23 +323,27 @@ fun NativeCard(
         part: NativeCardPartTarget,
         onHoverChange: (Boolean) -> Unit,
     ): Modifier {
-        val inspected = nativePartInspection(
-            component = "NativeCard",
-            part = when (part) {
-                NativeCardPartTarget.Root -> "root"
-                NativeCardPartTarget.Header -> "header"
-                NativeCardPartTarget.Content -> "content"
-                NativeCardPartTarget.Footer -> "footer"
-                NativeCardPartTarget.Action -> "action"
-            },
-            state = when (part) {
-                NativeCardPartTarget.Root -> rootPartState
-                NativeCardPartTarget.Header -> headerPartState
-                NativeCardPartTarget.Content -> contentPartState
-                NativeCardPartTarget.Footer -> footerPartState
-                NativeCardPartTarget.Action -> actionPartState
-            },
-        )
+        val inspected = if (inspectionEnabled) {
+            nativePartInspection(
+                component = "NativeCard",
+                part = when (part) {
+                    NativeCardPartTarget.Root -> "root"
+                    NativeCardPartTarget.Header -> "header"
+                    NativeCardPartTarget.Content -> "content"
+                    NativeCardPartTarget.Footer -> "footer"
+                    NativeCardPartTarget.Action -> "action"
+                },
+                state = when (part) {
+                    NativeCardPartTarget.Root -> rootPartState
+                    NativeCardPartTarget.Header -> headerPartState
+                    NativeCardPartTarget.Content -> contentPartState
+                    NativeCardPartTarget.Footer -> footerPartState
+                    NativeCardPartTarget.Action -> actionPartState
+                },
+            )
+        } else {
+            Modifier
+        }
         if (part !in activePartTargets) return inspected
         return Modifier
             .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
@@ -494,17 +502,7 @@ fun NativeCard(
         Modifier
     }
 
-    NativeComponentInspection(
-        component = "NativeCard",
-        modifier = modifier,
-        state = rootPartState,
-        properties = nativeInspectionProperties(
-            "size" to nativeInspectionChoice(resolvedSize),
-            "bordered" to nativeInspectionBoolean(resolvedBordered),
-            "hoverable" to nativeInspectionBoolean(hoverable),
-            "closable" to nativeInspectionBoolean(closable),
-        ),
-    ) { inspectedModifier ->
+    val cardContent: @Composable (Modifier) -> Unit = { inspectedModifier ->
     Column(
         modifier = inspectedModifier
             .fillMaxWidth()
@@ -624,6 +622,21 @@ fun NativeCard(
         }
     }
     }
+    if (!inspectionEnabled) {
+        cardContent(modifier)
+        return
+    }
+    NativeComponentInspection(
+        component = "NativeCard",
+        modifier = modifier,
+        state = rootPartState,
+        properties = nativeInspectionProperties(
+            "size" to nativeInspectionChoice(resolvedSize),
+            "bordered" to nativeInspectionBoolean(resolvedBordered),
+            "hoverable" to nativeInspectionBoolean(hoverable),
+            "closable" to nativeInspectionBoolean(closable),
+        ),
+    ) { inspectedModifier -> cardContent(inspectedModifier) }
 }
 
 @Composable
@@ -753,6 +766,7 @@ private fun NativeCardClose(
     hoverColor: Color,
     pressedColor: Color,
 ) {
+    val externalModifier = LocalNativeCardCloseModifier.current
     val motion = NativeThemeDefaults.motion
     val metrics = NativeThemeDefaults.metrics
     val interactionSource = remember { MutableInteractionSource() }
@@ -777,7 +791,7 @@ private fun NativeCardClose(
         label = "nativeCardCloseIcon",
     )
     Box(
-        modifier = Modifier
+        modifier = externalModifier
             .size(22.dp)
             .background(background, RoundedCornerShape(metrics.radiusSmall))
             .hoverable(interactionSource)

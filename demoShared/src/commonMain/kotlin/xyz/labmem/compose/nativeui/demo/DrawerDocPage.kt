@@ -366,6 +366,20 @@ private fun drawerPropsRows(): List<DocApiRow> = listOf(
     drawerApiRow("props", "blockScroll", "blockScroll", "Boolean", "true", "保留 Naive body 滚动锁命名；Compose Desktop 没有浏览器 body。"),
     drawerApiRow("props", "zIndex", "zIndex", "Float?", "null", "Parent mount 下参与 Compose zIndex；Window Popup 的层级由组合顺序决定。"),
     drawerApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 修饰符入口，对应 Naive class/style 类能力。"),
+    DocApiRow(
+        "style",
+        "NativeDrawerStyle",
+        "NativeDrawerStyle()",
+        "为 root/mask/panel/header/content/footer/close/resizer 提供实例级状态样式。",
+        descriptionKey = "demo.customization.api.drawer.style",
+    ),
+    DocApiRow(
+        "interactions",
+        "NativeDrawerInteractions",
+        "NativeDrawerInteractions()",
+        "内置显隐与 resize 先执行，再派发命中 part 与 root；Window Popup 使用独立 Inspector root。",
+        descriptionKey = "demo.customization.api.drawer.interactions",
+    ),
 )
 
 private fun drawerEventRows(): List<DocApiRow> = listOf(

@@ -2,18 +2,10 @@ package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -160,6 +152,20 @@ fun SpinPageAdvanced() {
             DocApiRow("contentModifier", "Modifier", "Modifier", "内容包裹层修饰符，对应 content-class/content-style 的 Compose 映射。"),
             DocApiRow("content", "(@Composable BoxScope.() -> Unit)?", "null", "默认内容插槽；传入后 Spin 会包裹内容。"),
             DocApiRow("modifier", "Modifier", "Modifier", "外层修饰符。"),
+            DocApiRow(
+                "style",
+                "NativeSpinStyle",
+                "NativeSpinStyle()",
+                "定制化重载为 root/content/overlay/indicator/description 提供读取 loading/hasContent/delayed 的状态样式。",
+                descriptionKey = "demo.customization.api.spin.style",
+            ),
+            DocApiRow(
+                "interactions",
+                "NativeSpinInteractions",
+                "NativeSpinInteractions()",
+                "为五个公开 part 绑定语义事件；overlay/indicator/description 向 Spin root 传播。",
+                descriptionKey = "demo.customization.api.spin.interactions",
+            ),
         ),
     )
 

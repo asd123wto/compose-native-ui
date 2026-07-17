@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -87,6 +89,8 @@ data class NativeNotificationItem(
     val onLeave: (() -> Unit)? = null,
     val onAfterEnter: (() -> Unit)? = null,
     val onAfterLeave: (() -> Unit)? = null,
+    val style: NativeNotificationStyle = NativeNotificationStyle(),
+    val interactions: NativeNotificationInteractions = NativeNotificationInteractions(),
 )
 
 /**
@@ -415,6 +419,8 @@ fun NativeNotification(
     visible: Boolean = true,
     placement: NativeNotificationPlacement = NativeNotificationPlacement.TopRight,
     animateVisibility: Boolean = true,
+    style: NativeNotificationStyle = item.style,
+    interactions: NativeNotificationInteractions = item.interactions,
     onClose: (() -> Unit)? = null,
     onAfterEnter: (() -> Unit)? = null,
     onAfterLeave: (() -> Unit)? = null,
@@ -432,6 +438,18 @@ fun NativeNotification(
     var enterStarted by remember { mutableStateOf(false) }
     var leaveStarted by remember { mutableStateOf(false) }
     val pauseTimer = resolvedKeepAlive && hovered
+    val notificationId = item.id.takeIf { it > 0L }
+    val rootScope = remember(notificationId) {
+        NativeNotificationPartScope(NativeNotificationPart.Root, notificationId)
+    }
+    val dispatcher = remember(rootScope) { NativePartInteractionDispatcher(rootScope) }
+    val partHovered = remember(notificationId) { mutableStateMapOf<NativeNotificationPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    SideEffect {
+        dispatcher.enabled = visible
+        dispatcher.resolveInteractions = interactions::resolve
+    }
 
     fun requestDismiss() {
         onClose?.invoke()
@@ -516,11 +534,58 @@ fun NativeNotification(
             modifier = Modifier
                 .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
                 .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false },
+            style = style,
+            dispatcher = dispatcher,
+            partHovered = partHovered,
+            notificationId = notificationId,
+            placement = placement,
+            visible = visible,
         )
     }
 
+    val inspectedNotificationContent: @Composable () -> Unit = {
+        val rootState = nativeNotificationPartState(
+            scope = rootScope,
+            type = item.type,
+            placement = placement,
+            closable = resolvedClosable,
+            visible = visible,
+            hovered = partHovered[NativeNotificationPart.Root] == true,
+            pressed = dispatcher.pressedPart == rootScope,
+        )
+        NativeComponentInspection(
+            component = "NativeNotification",
+            modifier = modifier,
+            stableKey = notificationId,
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "type" to nativeInspectionChoice(item.type),
+                "placement" to nativeInspectionChoice(placement),
+                "closable" to nativeInspectionBoolean(resolvedClosable),
+            ),
+        ) { inspectedModifier ->
+            Box(
+                modifier = inspectedModifier
+                    .then(style.root?.resolve(rootState) ?: Modifier)
+                    .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                    .nativeFixedInteractionTarget(
+                        part = rootScope,
+                        dispatcher = dispatcher,
+                        hovered = partHovered[NativeNotificationPart.Root] == true,
+                        onHoverChange = { partHovered[NativeNotificationPart.Root] = it },
+                    )
+                    .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                    .nativeOnPointerEvent(PointerEventType.Release) {
+                        dispatcher.performPointerClickUnless(
+                            setOf(NativeNotificationPartScope(NativeNotificationPart.Close, notificationId)),
+                        )
+                    },
+            ) { notificationContent() }
+        }
+    }
+
     if (!animateVisibility) {
-        if (visible) notificationContent()
+        if (visible) inspectedNotificationContent()
         return
     }
 
@@ -528,9 +593,9 @@ fun NativeNotification(
         visibleState = transitionState,
         enter = nativeNotificationEnterTransition(placement),
         exit = nativeNotificationExitTransition(placement),
-        modifier = modifier,
+        modifier = Modifier,
     ) {
-        notificationContent()
+        inspectedNotificationContent()
     }
 }
 
@@ -543,6 +608,12 @@ private fun NativeNotificationSurface(
     resolvedClosable: Boolean,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    style: NativeNotificationStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeNotificationPartScope>,
+    partHovered: MutableMap<NativeNotificationPart, Boolean>,
+    notificationId: Long?,
+    placement: NativeNotificationPlacement,
+    visible: Boolean,
 ) {
     val palette = NativeThemeDefaults.palette
     val metrics = NativeThemeDefaults.metrics
@@ -575,7 +646,17 @@ private fun NativeNotificationSurface(
             ) {
                 if (hasAvatar) {
                     Box(
-                        modifier = Modifier.size(28.dp),
+                        modifier = nativeNotificationPartModifier(
+                            part = NativeNotificationPart.Avatar,
+                            style = style,
+                            dispatcher = dispatcher,
+                            partHovered = partHovered,
+                            notificationId = notificationId,
+                            type = item.type,
+                            placement = placement,
+                            closable = resolvedClosable,
+                            visible = visible,
+                        ).size(28.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (item.avatar != null) {
@@ -611,6 +692,12 @@ private fun NativeNotificationSurface(
                     item = item,
                     closable = resolvedClosable,
                     modifier = Modifier.weight(1f),
+                    style = style,
+                    dispatcher = dispatcher,
+                    partHovered = partHovered,
+                    notificationId = notificationId,
+                    placement = placement,
+                    visible = visible,
                 )
             }
 
@@ -618,8 +705,23 @@ private fun NativeNotificationSurface(
                 NativeNotificationCloseButton(
                     baseColor = closeIconColor,
                     hoverColor = closeIconHoverColor,
-                    onClick = onClose,
-                    modifier = Modifier
+                    onClick = {
+                        dispatcher.performClick(
+                            NativeNotificationPartScope(NativeNotificationPart.Close, notificationId),
+                            onClose,
+                        )
+                    },
+                    modifier = nativeNotificationPartModifier(
+                        part = NativeNotificationPart.Close,
+                        style = style,
+                        dispatcher = dispatcher,
+                        partHovered = partHovered,
+                        notificationId = notificationId,
+                        type = item.type,
+                        placement = placement,
+                        closable = resolvedClosable,
+                        visible = visible,
+                    )
                         .align(Alignment.TopEnd)
                         .padding(top = 16.dp, end = 12.dp),
                 )
@@ -639,6 +741,12 @@ private fun NativeNotificationMain(
     item: NativeNotificationItem,
     closable: Boolean,
     modifier: Modifier = Modifier,
+    style: NativeNotificationStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeNotificationPartScope>,
+    partHovered: MutableMap<NativeNotificationPart, Boolean>,
+    notificationId: Long?,
+    placement: NativeNotificationPlacement,
+    visible: Boolean,
 ) {
     val palette = NativeThemeDefaults.palette
     Column(
@@ -653,13 +761,33 @@ private fun NativeNotificationMain(
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = if (closable) Modifier.padding(end = 20.dp) else Modifier,
+                modifier = nativeNotificationPartModifier(
+                    part = NativeNotificationPart.Header,
+                    style = style,
+                    dispatcher = dispatcher,
+                    partHovered = partHovered,
+                    notificationId = notificationId,
+                    type = item.type,
+                    placement = placement,
+                    closable = closable,
+                    visible = visible,
+                ).then(if (closable) Modifier.padding(end = 20.dp) else Modifier),
             )
         }
 
         if (item.renderDescription != null) {
             Column(
-                modifier = Modifier.padding(top = if (item.title.isNullOrBlank()) 0.dp else 8.dp),
+                modifier = nativeNotificationPartModifier(
+                    part = NativeNotificationPart.Description,
+                    style = style,
+                    dispatcher = dispatcher,
+                    partHovered = partHovered,
+                    notificationId = notificationId,
+                    type = item.type,
+                    placement = placement,
+                    closable = closable,
+                    visible = visible,
+                ).padding(top = if (item.title.isNullOrBlank()) 0.dp else 8.dp),
             ) {
                 item.renderDescription.invoke(this)
             }
@@ -669,13 +797,33 @@ private fun NativeNotificationMain(
                 color = palette.textMuted,
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
-                modifier = Modifier.padding(top = if (item.title.isNullOrBlank()) 0.dp else 8.dp),
+                modifier = nativeNotificationPartModifier(
+                    part = NativeNotificationPart.Description,
+                    style = style,
+                    dispatcher = dispatcher,
+                    partHovered = partHovered,
+                    notificationId = notificationId,
+                    type = item.type,
+                    placement = placement,
+                    closable = closable,
+                    visible = visible,
+                ).padding(top = if (item.title.isNullOrBlank()) 0.dp else 8.dp),
             )
         }
 
         if (item.renderContent != null) {
             Column(
-                modifier = Modifier.padding(top = if (item.title.isNullOrBlank() && item.description.isNullOrBlank()) 0.dp else 12.dp),
+                modifier = nativeNotificationPartModifier(
+                    part = NativeNotificationPart.Content,
+                    style = style,
+                    dispatcher = dispatcher,
+                    partHovered = partHovered,
+                    notificationId = notificationId,
+                    type = item.type,
+                    placement = placement,
+                    closable = closable,
+                    visible = visible,
+                ).padding(top = if (item.title.isNullOrBlank() && item.description.isNullOrBlank()) 0.dp else 12.dp),
                 content = item.renderContent,
             )
         } else if (!item.content.isNullOrBlank()) {
@@ -684,7 +832,17 @@ private fun NativeNotificationMain(
                 color = palette.text,
                 fontSize = 14.sp,
                 lineHeight = 22.sp,
-                modifier = Modifier.padding(top = if (item.title.isNullOrBlank() && item.description.isNullOrBlank()) 0.dp else 12.dp),
+                modifier = nativeNotificationPartModifier(
+                    part = NativeNotificationPart.Content,
+                    style = style,
+                    dispatcher = dispatcher,
+                    partHovered = partHovered,
+                    notificationId = notificationId,
+                    type = item.type,
+                    placement = placement,
+                    closable = closable,
+                    visible = visible,
+                ).padding(top = if (item.title.isNullOrBlank() && item.description.isNullOrBlank()) 0.dp else 12.dp),
             )
         }
 
@@ -697,7 +855,20 @@ private fun NativeNotificationMain(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (item.meta != null) {
-                    Box(contentAlignment = Alignment.CenterStart) {
+                    Box(
+                        modifier = nativeNotificationPartModifier(
+                            part = NativeNotificationPart.Meta,
+                            style = style,
+                            dispatcher = dispatcher,
+                            partHovered = partHovered,
+                            notificationId = notificationId,
+                            type = item.type,
+                            placement = placement,
+                            closable = closable,
+                            visible = visible,
+                        ),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
                         item.meta.invoke()
                     }
                 } else {
@@ -705,6 +876,17 @@ private fun NativeNotificationMain(
                 }
                 if (item.action != null) {
                     Row(
+                        modifier = nativeNotificationPartModifier(
+                            part = NativeNotificationPart.Action,
+                            style = style,
+                            dispatcher = dispatcher,
+                            partHovered = partHovered,
+                            notificationId = notificationId,
+                            type = item.type,
+                            placement = placement,
+                            closable = closable,
+                            visible = visible,
+                        ),
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                         content = item.action,
@@ -772,6 +954,40 @@ private fun NativeNotificationCloseButton(
             )
         }
     }
+}
+
+@Composable
+private fun nativeNotificationPartModifier(
+    part: NativeNotificationPart,
+    style: NativeNotificationStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeNotificationPartScope>,
+    partHovered: MutableMap<NativeNotificationPart, Boolean>,
+    notificationId: Long?,
+    type: NativeNotificationType,
+    placement: NativeNotificationPlacement,
+    closable: Boolean,
+    visible: Boolean,
+): Modifier {
+    val scope = NativeNotificationPartScope(part, notificationId)
+    val state = nativeNotificationPartState(
+        scope = scope,
+        type = type,
+        placement = placement,
+        closable = closable,
+        visible = visible,
+        hovered = partHovered[part] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeNotification",
+        partName = nativeInspectionPartName(part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = partHovered[part] == true,
+        onHoverChange = { partHovered[part] = it },
+        stableKey = notificationId,
+    )
 }
 
 private fun Modifier.nativeNotificationShadow(
