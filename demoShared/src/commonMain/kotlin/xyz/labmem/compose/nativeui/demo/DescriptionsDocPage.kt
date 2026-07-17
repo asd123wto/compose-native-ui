@@ -120,6 +120,8 @@ fun DescriptionsPageAdvanced() {
             descriptionsApiRow("props", "separator", "separator", "String", "\":\"", "分隔符；仅在 labelPlacement = Left 且 bordered = false 时显示。"),
             descriptionsApiRow("props", "size", "size", "NativeSize?", "null", "尺寸优先级为显式 size、NativeConfigProvider 默认值、Medium；Tiny 会按 Small 处理。"),
             descriptionsApiRow("props", "title", "title", "String?", "null", "标题文本；非空 title 优先于 header slot，空字符串会使用 header。"),
+            descriptionsApiRow("props", "style", "style", "NativeDescriptionsStyle", "NativeDescriptionsStyle()", "按 root、header、title、table、row、label、content 公开 part 和布局状态解析局部 Modifier。"),
+            descriptionsApiRow("props", "interactions", "interactions", "NativeDescriptionsInteractions", "NativeDescriptionsInteractions()", "按 rowIndex/itemIndex 为描述项标签和内容解析语义交互。"),
             descriptionsApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
             descriptionsApiRow("props", "labelModifier", "labelModifier", "Modifier", "Modifier", "所有 label 的修饰符，对应 label-style / label-class 的 Compose 表达。"),
             descriptionsApiRow("props", "contentModifier", "contentModifier", "Modifier", "Modifier", "所有内容单元格的修饰符，对应 content-style / content-class 的 Compose 表达。"),

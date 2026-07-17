@@ -7,24 +7,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.labmem.compose.nativeui.components.NativeInputNumber
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeSplit
-import xyz.labmem.compose.nativeui.components.NativeSplitDirection
-import xyz.labmem.compose.nativeui.components.NativeSplitValue
-import xyz.labmem.compose.nativeui.components.NativeSplitWatchProp
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 @Composable
@@ -427,6 +417,8 @@ fun SplitPageAdvanced(
             DocApiRow("pane2Modifier", "Modifier", "Modifier", "第二面板样式；Compose 对应 pane2-class / pane2-style"),
             DocApiRow("resizeTrigger", "@Composable (hovered, dragging) -> Unit", "null", "分隔条插槽；Compose 额外提供 hovered / dragging 状态"),
             DocApiRow("first / second", "@Composable () -> Unit", "-", "两个面板内容（对应 #1 / #2）"),
+            DocApiRow("style", "NativeSplitStyle", "NativeSplitStyle()", "按 root、pane1、pane2、trigger 公开 part 和 dragging/size 状态解析局部 Modifier", descriptionKey = "demo.pages.split.api.style"),
+            DocApiRow("interactions", "NativeSplitInteractions", "NativeSplitInteractions()", "为两个面板和分隔条绑定语义交互；拖拽、键盘调整与双击重置先执行", descriptionKey = "demo.pages.split.api.interactions"),
             DocApiRow("modifier", "Modifier", "Modifier", "组件外层修饰"),
             DocApiRow("keyboardStep", "Dp", "8.dp", "方向键调整步进（Compose 增强）"),
             DocApiRow("doubleClickToReset", "Boolean", "false", "双击分隔条恢复 defaultSize（Compose 增强）"),

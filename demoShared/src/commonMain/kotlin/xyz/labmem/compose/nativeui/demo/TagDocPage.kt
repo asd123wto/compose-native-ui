@@ -2,29 +2,15 @@ package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import xyz.labmem.compose.nativeui.generated.resources.Res as NativeUiRes
-import xyz.labmem.compose.nativeui.components.NativeImage
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeAvatar
-import xyz.labmem.compose.nativeui.components.NativeSpace
-import xyz.labmem.compose.nativeui.components.NativeSpaceAlign
-import xyz.labmem.compose.nativeui.components.NativeSwitch
-import xyz.labmem.compose.nativeui.components.NativeTag
-import xyz.labmem.compose.nativeui.components.NativeTagColor
-import xyz.labmem.compose.nativeui.components.NativeTagText
-import xyz.labmem.compose.nativeui.components.NativeTagType
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativexicons.NativeXIcon
+import xyz.labmem.compose.nativeui.generated.resources.Res as NativeUiRes
 
 private fun tagDemoTitleKey(id: String): String = "demo.tag.demos.$id.title"
 
@@ -149,6 +135,8 @@ fun TagPageAdvanced(
             tagApiRow("props", "strong", "strong", "Boolean", "false", "文字是否加粗。"),
             tagApiRow("props", "triggerClickOnClose", "triggerClickOnClose", "Boolean", "false", "关闭时是否同时触发标签点击事件，对应 Naive trigger-click-on-close。"),
             tagApiRow("props", "type", "type", "NativeTagType", "Default", "Default / Primary / Info / Success / Warning / Error。"),
+            tagApiRow("props", "style", "style", "NativeTagStyle", "NativeTagStyle()", "按 root、leading、content、close 公开 part 和 checked/disabled 状态解析局部 Modifier。"),
+            tagApiRow("props", "interactions", "interactions", "NativeTagInteractions", "NativeTagInteractions()", "为标签各公开 part 绑定语义交互；选中和关闭内置行为先执行。"),
             tagApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
         ),
         eventRows = listOf(

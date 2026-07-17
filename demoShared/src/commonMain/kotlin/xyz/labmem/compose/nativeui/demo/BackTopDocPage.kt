@@ -90,6 +90,8 @@ fun BackTopPageAdvanced() {
             backTopApiRow("props", "position", "position", "NativeBackTopPosition", "Fixed", "Relative 按自然位置渲染，Fixed 在当前有界父容器内按 right / bottom 放置。"),
             backTopApiRow("props", "accessibilityLabel", "accessibilityLabel", "String", "NativeLocale.backTopLabelText", "语义化标签，默认读取 nativeui i18n。"),
             backTopApiRow("props", "content", "content", "@Composable BoxScope.() -> Unit", "默认箭头图标", "默认内容 slot；可以替换为文字或自定义图标。"),
+            backTopApiRow("props", "style", "style", "NativeBackTopStyle", "NativeBackTopStyle()", "按 root、button、content 公开 part 和显示/滚动状态解析局部 Modifier。"),
+            backTopApiRow("props", "interactions", "interactions", "NativeBackTopInteractions", "NativeBackTopInteractions()", "为返回顶部按钮各公开 part 绑定语义交互；onClick 与滚动回顶先执行。"),
             backTopApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
         ),
         eventRows = listOf(

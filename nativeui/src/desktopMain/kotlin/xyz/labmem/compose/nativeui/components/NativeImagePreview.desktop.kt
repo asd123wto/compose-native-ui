@@ -63,6 +63,8 @@ actual fun NativeImagePreview(
     onUpdateShow: ((Boolean) -> Unit)?,
     onClose: (() -> Unit)?,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)?,
+    style: NativeImageStyle,
+    interactions: NativeImageInteractions,
 ) {
     NativeImagePreview(
         srcList = listOfNotNull(src),
@@ -77,6 +79,8 @@ actual fun NativeImagePreview(
         onUpdateShow = onUpdateShow,
         onClose = onClose,
         renderToolbar = renderToolbar,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -97,6 +101,8 @@ actual fun NativeImagePreview(
     onPreviewPrev: (() -> Unit)?,
     onPreviewNext: (() -> Unit)?,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)?,
+    style: NativeImageStyle,
+    interactions: NativeImageInteractions,
 ) {
     var innerShow by remember { mutableStateOf(defaultShow) }
     val mergedShow = show ?: innerShow
@@ -133,6 +139,8 @@ actual fun NativeImagePreview(
         onPreviewPrev = onPreviewPrev,
         onPreviewNext = onPreviewNext,
         renderToolbar = renderToolbar,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -152,6 +160,8 @@ private fun NativeImagePreviewOverlay(
     onPreviewPrev: (() -> Unit)?,
     onPreviewNext: (() -> Unit)?,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)?,
+    style: NativeImageStyle,
+    interactions: NativeImageInteractions,
 ) {
     val density = LocalDensity.current
     val containerSize = LocalWindowInfo.current.containerSize
@@ -276,8 +286,15 @@ private fun NativeImagePreviewOverlay(
                 runCatching { previewFocusRequester.requestFocus() }
             }
         }
+        NativeImagePopupInspection(
+            loaded = result.bitmap != null,
+            failed = result.failed,
+            visible = targetVisible,
+            style = style,
+            interactions = interactions,
+        ) { inspectionModifier, dispatcher, hoveredParts, hasCustomization ->
         Box(
-            modifier = Modifier
+            modifier = inspectionModifier
                 .requiredSize(containerWidth, containerHeight)
                 .focusRequester(previewFocusRequester)
                 .focusable()
@@ -445,8 +462,15 @@ private fun NativeImagePreviewOverlay(
                     modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp),
                     onAction = ::action,
                     renderToolbar = renderToolbar,
+                    loaded = result.bitmap != null,
+                    failed = result.failed,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
+        }
         }
     }
 }
@@ -460,6 +484,12 @@ private fun NativeImagePreviewToolbar(
     modifier: Modifier,
     onAction: (NativeImageToolbarAction) -> Unit,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)?,
+    loaded: Boolean,
+    failed: Boolean,
+    style: NativeImageStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeImagePartScope>,
+    hoveredParts: MutableMap<NativeImagePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val toolbarColor = toolbarStyle.color ?: Color.Black.copy(alpha = 0.35f)
     val toolbarIconColor = toolbarStyle.iconColor ?: Color.White.copy(alpha = 0.90f)
@@ -474,7 +504,16 @@ private fun NativeImagePreviewToolbar(
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier
+            modifier = nativeImagePopupPartModifier(
+                remember { NativeImagePartScope(NativeImagePart.Toolbar) },
+                loaded,
+                failed,
+                visible,
+                style,
+                dispatcher,
+                hoveredParts,
+                hasCustomization,
+            )
                 .height(48.dp)
                 .shadow(
                     elevation = toolbarShadowElevation,
@@ -494,7 +533,20 @@ private fun NativeImagePreviewToolbar(
                         action = action,
                         showTooltip = showToolbarTooltip,
                         iconColor = toolbarIconColor,
-                        onClick = { onAction(action) },
+                        onClick = {
+                            if (hasCustomization) {
+                                dispatcher.performClick(
+                                    NativeImagePartScope(NativeImagePart.Action, action),
+                                ) { onAction(action) }
+                            } else onAction(action)
+                        },
+                        loaded = loaded,
+                        failed = failed,
+                        visible = visible,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
                     )
                 },
             )
@@ -523,10 +575,20 @@ private fun NativeImageToolbarButton(
     showTooltip: Boolean,
     iconColor: Color,
     onClick: () -> Unit,
+    loaded: Boolean,
+    failed: Boolean,
+    visible: Boolean,
+    style: NativeImageStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeImagePartScope>,
+    hoveredParts: MutableMap<NativeImagePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
+    val actionScope = remember(action) { NativeImagePartScope(NativeImagePart.Action, action) }
     val button: @Composable () -> Unit = {
         Box(
-            modifier = Modifier
+            modifier = nativeImagePopupPartModifier(
+                actionScope, loaded, failed, visible, style, dispatcher, hoveredParts, hasCustomization,
+            )
                 .padding(horizontal = 8.dp)
                 .requiredSize(28.dp)
                 .pointerHoverIcon(nativeClickablePointerIcon(true))

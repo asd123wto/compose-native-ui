@@ -8,19 +8,22 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeDescriptionsTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.ceil
@@ -99,6 +102,8 @@ fun NativeDescriptions(
     labelModifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
     header: (@Composable BoxScope.() -> Unit)? = null,
+    style: NativeDescriptionsStyle = NativeDescriptionsStyle(),
+    interactions: NativeDescriptionsInteractions = NativeDescriptionsInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.descriptions
     val resolvedColumns = (column ?: columns).coerceAtLeast(1)
@@ -110,23 +115,77 @@ fun NativeDescriptions(
         labelPlacement = labelPlacement,
         bordered = bordered,
     )
+    val rootScope = remember { NativeDescriptionsPartScope(NativeDescriptionsPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeDescriptionsPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeDescriptionsStyle() || interactions != NativeDescriptionsInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativeDescriptionsPartState(rootScope, labelPlacement, bordered)
     NativeDescriptionsTextProvider(tokens = tokens, size = resolvedSize) {
-        Column(modifier = modifier.fillMaxWidth()) {
-            if (nativeDescriptionsTitleUsesText(title) || header != null) {
-                NativeDescriptionsHeader(tokens = tokens, header = header, title = title)
+        NativeComponentInspection(
+            component = "NativeDescriptions",
+            modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "columns" to nativeInspectionNumber(resolvedColumns),
+                "bordered" to nativeInspectionBoolean(bordered),
+                "labelPlacement" to nativeInspectionChoice(labelPlacement),
+            ),
+        ) { inspectedModifier ->
+            Column(
+                modifier = inspectedModifier
+                    .fillMaxWidth()
+                    .then(
+                        if (hasCustomization) Modifier
+                            .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                            .nativeFixedInteractionTarget(
+                                part = rootScope,
+                                dispatcher = dispatcher,
+                                hovered = hoveredParts[rootScope] == true,
+                                onHoverChange = { hoveredParts[rootScope] = it },
+                            )
+                            .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                            .nativeOnPointerEvent(PointerEventType.Release) {
+                                dispatcher.performPointerClickUnless(emptySet())
+                            }
+                        else Modifier,
+                    ),
+            ) {
+                if (nativeDescriptionsTitleUsesText(title) || header != null) {
+                    NativeDescriptionsHeader(
+                        tokens = tokens,
+                        header = header,
+                        title = title,
+                        labelPlacement = labelPlacement,
+                        bordered = bordered,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
+                    )
+                }
+                NativeDescriptionsTable(
+                    rows = rows,
+                    totalUnits = resolvedColumns * 2,
+                    tokens = tokens,
+                    size = resolvedSize,
+                    bordered = bordered,
+                    labelPlacement = labelPlacement,
+                    labelAlign = labelAlign,
+                    separator = separator,
+                    labelModifier = labelModifier,
+                    contentModifier = contentModifier,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
+                )
             }
-            NativeDescriptionsTable(
-                rows = rows,
-                totalUnits = resolvedColumns * 2,
-                tokens = tokens,
-                size = resolvedSize,
-                bordered = bordered,
-                labelPlacement = labelPlacement,
-                labelAlign = labelAlign,
-                separator = separator,
-                labelModifier = labelModifier,
-                contentModifier = contentModifier,
-            )
         }
     }
 }
@@ -145,6 +204,8 @@ fun NativeDescriptions(
     labelModifier: Modifier = Modifier,
     contentModifier: Modifier = Modifier,
     header: (@Composable BoxScope.() -> Unit)? = null,
+    style: NativeDescriptionsStyle = NativeDescriptionsStyle(),
+    interactions: NativeDescriptionsInteractions = NativeDescriptionsInteractions(),
     content: NativeDescriptionsScope.() -> Unit,
 ) {
     val scope = NativeDescriptionsScope().apply(content)
@@ -162,6 +223,8 @@ fun NativeDescriptions(
         labelModifier = labelModifier,
         contentModifier = contentModifier,
         header = header,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -170,7 +233,15 @@ private fun NativeDescriptionsHeader(
     tokens: NativeDescriptionsTokens,
     header: (@Composable BoxScope.() -> Unit)?,
     title: String?,
+    labelPlacement: NativeDescriptionsLabelPlacement,
+    bordered: Boolean,
+    style: NativeDescriptionsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDescriptionsPartScope>,
+    hoveredParts: MutableMap<NativeDescriptionsPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
+    val headerScope = remember { NativeDescriptionsPartScope(NativeDescriptionsPart.Header) }
+    val titleScope = remember { NativeDescriptionsPartScope(NativeDescriptionsPart.Title) }
     CompositionLocalProvider(LocalContentColor provides tokens.titleTextColor) {
         ProvideTextStyle(
             LocalTextStyle.current.merge(
@@ -183,14 +254,32 @@ private fun NativeDescriptionsHeader(
             ),
         ) {
             Box(
-                modifier = Modifier
+                modifier = nativeDescriptionsPartModifier(
+                    headerScope,
+                    labelPlacement,
+                    bordered,
+                    null,
+                    style,
+                    dispatcher,
+                    hoveredParts,
+                    hasCustomization,
+                )
                     .fillMaxWidth()
                     .padding(bottom = tokens.headerMarginBottom),
             ) {
-                if (nativeDescriptionsTitleUsesText(title)) {
-                    Text(title.orEmpty())
-                } else {
-                    header?.invoke(this)
+                Box(
+                    modifier = nativeDescriptionsPartModifier(
+                        titleScope,
+                        labelPlacement,
+                        bordered,
+                        null,
+                        style,
+                        dispatcher,
+                        hoveredParts,
+                        hasCustomization,
+                    ),
+                ) {
+                    if (nativeDescriptionsTitleUsesText(title)) Text(title.orEmpty()) else header?.invoke(this)
                 }
             }
         }
@@ -229,10 +318,17 @@ private fun NativeDescriptionsTable(
     separator: String,
     labelModifier: Modifier,
     contentModifier: Modifier,
+    style: NativeDescriptionsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDescriptionsPartScope>,
+    hoveredParts: MutableMap<NativeDescriptionsPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val shape = RoundedCornerShape(tokens.borderRadius)
+    val tableScope = remember { NativeDescriptionsPartScope(NativeDescriptionsPart.Table) }
     Column(
-        modifier = Modifier
+        modifier = nativeDescriptionsPartModifier(
+            tableScope, labelPlacement, bordered, null, style, dispatcher, hoveredParts, hasCustomization,
+        )
             .fillMaxWidth()
             .then(if (bordered) Modifier.background(tokens.tdColor, shape) else Modifier)
             .then(if (bordered) Modifier.border(tokens.borderWidth, tokens.borderColor, shape) else Modifier)
@@ -249,6 +345,12 @@ private fun NativeDescriptionsTable(
                 separator = separator,
                 labelModifier = labelModifier,
                 contentModifier = contentModifier,
+                rowIndex = rowIndex,
+                labelPlacement = labelPlacement,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
                 isLastRow = rowIndex == rows.lastIndex,
             )
         }
@@ -267,9 +369,18 @@ private fun NativeDescriptionsRowLayout(
     labelModifier: Modifier,
     contentModifier: Modifier,
     isLastRow: Boolean,
+    rowIndex: Int,
+    labelPlacement: NativeDescriptionsLabelPlacement,
+    style: NativeDescriptionsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDescriptionsPartScope>,
+    hoveredParts: MutableMap<NativeDescriptionsPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
+    val rowScope = remember(rowIndex) { NativeDescriptionsPartScope(NativeDescriptionsPart.Row, rowIndex = rowIndex) }
     Layout(
-        modifier = Modifier
+        modifier = nativeDescriptionsPartModifier(
+            rowScope, labelPlacement, bordered, null, style, dispatcher, hoveredParts, hasCustomization,
+        )
             .fillMaxWidth()
             .nativeDescriptionsRowChrome(
                 row = row,
@@ -290,6 +401,12 @@ private fun NativeDescriptionsRowLayout(
                     labelModifier = labelModifier,
                     contentModifier = contentModifier,
                     isLastRow = isLastRow,
+                    rowIndex = rowIndex,
+                    labelPlacement = labelPlacement,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         },
@@ -352,10 +469,30 @@ private fun NativeDescriptionsCell(
     labelModifier: Modifier,
     contentModifier: Modifier,
     isLastRow: Boolean,
+    rowIndex: Int,
+    labelPlacement: NativeDescriptionsLabelPlacement,
+    style: NativeDescriptionsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDescriptionsPartScope>,
+    hoveredParts: MutableMap<NativeDescriptionsPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val padding = tokens.cellPadding(size = size, bordered = bordered, kind = cell.kind, lastRow = isLastRow)
+    val part = when (cell.kind) {
+        NativeDescriptionsCellKind.Header -> NativeDescriptionsPart.Label
+        NativeDescriptionsCellKind.Content -> NativeDescriptionsPart.Content
+        NativeDescriptionsCellKind.Inline -> null
+    }
+    val scope = part?.let {
+        remember(it, rowIndex, cell.itemIndex) {
+            NativeDescriptionsPartScope(it, rowIndex = rowIndex, itemIndex = cell.itemIndex)
+        }
+    }
     Box(
-        modifier = Modifier
+        modifier = (scope?.let {
+            nativeDescriptionsPartModifier(
+                it, labelPlacement, bordered, cell.span, style, dispatcher, hoveredParts, hasCustomization,
+            )
+        } ?: Modifier)
             .fillMaxWidth()
             .padding(padding),
         contentAlignment = cell.contentAlignment(labelAlign),
@@ -380,6 +517,14 @@ private fun NativeDescriptionsCell(
                 separator = separator,
                 labelModifier = labelModifier.then(cell.item.labelModifier),
                 contentModifier = contentModifier.then(cell.item.contentModifier),
+                rowIndex = rowIndex,
+                itemIndex = cell.itemIndex,
+                span = cell.span,
+                labelPlacement = labelPlacement,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
             )
         }
     }
@@ -440,9 +585,27 @@ private fun NativeDescriptionsInlineContent(
     separator: String,
     labelModifier: Modifier,
     contentModifier: Modifier,
+    rowIndex: Int,
+    itemIndex: Int,
+    span: Int,
+    labelPlacement: NativeDescriptionsLabelPlacement,
+    style: NativeDescriptionsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDescriptionsPartScope>,
+    hoveredParts: MutableMap<NativeDescriptionsPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
+    val labelScope = remember(rowIndex, itemIndex) {
+        NativeDescriptionsPartScope(NativeDescriptionsPart.Label, rowIndex = rowIndex, itemIndex = itemIndex)
+    }
+    val contentScope = remember(rowIndex, itemIndex) {
+        NativeDescriptionsPartScope(NativeDescriptionsPart.Content, rowIndex = rowIndex, itemIndex = itemIndex)
+    }
     Row(verticalAlignment = Alignment.Top) {
-        Row(modifier = Modifier.padding(end = tokens.inlineLabelMarginEnd)) {
+        Row(
+            modifier = nativeDescriptionsPartModifier(
+                labelScope, labelPlacement, bordered = false, span, style, dispatcher, hoveredParts, hasCustomization,
+            ).padding(end = tokens.inlineLabelMarginEnd),
+        ) {
             NativeDescriptionsLabel(item = item, tokens = tokens, bordered = false, modifier = labelModifier)
             if (separator.isNotEmpty()) {
                 Text(
@@ -453,7 +616,13 @@ private fun NativeDescriptionsInlineContent(
                 )
             }
         }
-        NativeDescriptionsContent(item = item, tokens = tokens, modifier = contentModifier)
+        NativeDescriptionsContent(
+            item = item,
+            tokens = tokens,
+            modifier = nativeDescriptionsPartModifier(
+                contentScope, labelPlacement, bordered = false, span, style, dispatcher, hoveredParts, hasCustomization,
+            ).then(contentModifier),
+        )
     }
 }
 
@@ -463,6 +632,7 @@ private data class NativeDescriptionsRow(
 
 private data class NativeDescriptionsCell(
     val item: NativeDescriptionItem,
+    val itemIndex: Int,
     val kind: NativeDescriptionsCellKind,
     val span: Int,
 )
@@ -509,15 +679,15 @@ private fun nativeDescriptionsRows(
                 } else {
                     span * 2 - 1
                 }
-                row += NativeDescriptionsCell(item = item, kind = NativeDescriptionsCellKind.Header, span = 1)
-                row += NativeDescriptionsCell(item = item, kind = NativeDescriptionsCellKind.Content, span = contentSpan)
+                row += NativeDescriptionsCell(item = item, itemIndex = index, kind = NativeDescriptionsCellKind.Header, span = 1)
+                row += NativeDescriptionsCell(item = item, itemIndex = index, kind = NativeDescriptionsCellKind.Content, span = contentSpan)
             } else {
                 val cellSpan = if (isLast) {
                     (columns - memorized).coerceAtLeast(1) * 2
                 } else {
                     span * 2
                 }
-                row += NativeDescriptionsCell(item = item, kind = NativeDescriptionsCellKind.Inline, span = cellSpan)
+                row += NativeDescriptionsCell(item = item, itemIndex = index, kind = NativeDescriptionsCellKind.Inline, span = cellSpan)
             }
         } else {
             val cellSpan = if (isLast) {
@@ -525,14 +695,53 @@ private fun nativeDescriptionsRows(
             } else {
                 span * 2
             }
-            row += NativeDescriptionsCell(item = item, kind = NativeDescriptionsCellKind.Header, span = cellSpan)
-            secondRow += NativeDescriptionsCell(item = item, kind = NativeDescriptionsCellKind.Content, span = cellSpan)
+            row += NativeDescriptionsCell(item = item, itemIndex = index, kind = NativeDescriptionsCellKind.Header, span = cellSpan)
+            secondRow += NativeDescriptionsCell(item = item, itemIndex = index, kind = NativeDescriptionsCellKind.Content, span = cellSpan)
         }
         if (occupied >= columns || isLast) {
             flushRow()
         }
     }
     return rows
+}
+
+@Composable
+private fun nativeDescriptionsPartModifier(
+    scope: NativeDescriptionsPartScope,
+    labelPlacement: NativeDescriptionsLabelPlacement,
+    bordered: Boolean,
+    span: Int?,
+    style: NativeDescriptionsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeDescriptionsPartScope>,
+    hoveredParts: MutableMap<NativeDescriptionsPartScope, Boolean>,
+    hasCustomization: Boolean,
+): Modifier {
+    val state = nativeDescriptionsPartState(
+        scope = scope,
+        labelPlacement = labelPlacement,
+        bordered = bordered,
+        span = span,
+        hovered = hoveredParts[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeDescriptions",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hoveredParts[scope] == true,
+        onHoverChange = { hoveredParts[scope] = it },
+        enabled = hasCustomization,
+        stableKey = nativeInspectionCompositeKey(scope.rowIndex, scope.itemIndex),
+        properties = nativeInspectionProperties(
+            "rowIndex" to scope.rowIndex?.let(::nativeInspectionNumber),
+            "itemIndex" to scope.itemIndex?.let(::nativeInspectionNumber),
+            "span" to span?.let(::nativeInspectionNumber),
+            "labelPlacement" to nativeInspectionChoice(labelPlacement),
+            "bordered" to nativeInspectionBoolean(bordered),
+        ),
+    )
 }
 
 private fun NativeDescriptionsCell.contentAlignment(labelAlign: NativeDescriptionsLabelAlign): Alignment {

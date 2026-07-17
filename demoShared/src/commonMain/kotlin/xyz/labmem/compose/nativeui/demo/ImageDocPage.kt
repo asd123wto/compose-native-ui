@@ -408,6 +408,8 @@ private fun imageApiRows(): List<DocApiRow> = listOf(
     DocApiRow("controller", "NativeImageController?", "null", "命令式控制器，支持 click / showPreview。"),
     DocApiRow("placeholder / error", "Composable slot", "null", "加载中和加载失败插槽。"),
     DocApiRow("renderToolbar", "NativeImageToolbarScope.() -> Unit", "null", "自定义预览工具栏；scope.renderAction 可复用上一张、下一张、旋转、原始尺寸、缩放、下载、关闭等内置动作。"),
+    DocApiRow("style", "NativeImageStyle", "NativeImageStyle()", "按 root、image、placeholder、error、preview、toolbar、action 公开 part 和加载/预览状态解析局部 Modifier。", descriptionKey = "demo.pages.image.api.style"),
+    DocApiRow("interactions", "NativeImageInteractions", "NativeImageInteractions()", "按工具栏 action 为图片和独立预览 Popup 的公开 part 解析语义交互；预览和工具栏内置行为先执行。", descriptionKey = "demo.pages.image.api.interactions"),
 )
 
 private fun imageEventRows(): List<DocApiRow> = listOf(

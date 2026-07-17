@@ -16,6 +16,8 @@ actual fun NativeImagePreview(
     onUpdateShow: ((Boolean) -> Unit)?,
     onClose: (() -> Unit)?,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)?,
+    style: NativeImageStyle,
+    interactions: NativeImageInteractions,
 ) {
     NativeImagePreview(
         srcList = listOfNotNull(src),
@@ -30,6 +32,8 @@ actual fun NativeImagePreview(
         onUpdateShow = onUpdateShow,
         onClose = onClose,
         renderToolbar = renderToolbar,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -50,6 +54,8 @@ actual fun NativeImagePreview(
     onPreviewPrev: (() -> Unit)?,
     onPreviewNext: (() -> Unit)?,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)?,
+    style: NativeImageStyle,
+    interactions: NativeImageInteractions,
 ) {
     NativeImagePreviewBasic(
         srcList = srcList,
@@ -67,5 +73,7 @@ actual fun NativeImagePreview(
         onPreviewPrev = onPreviewPrev,
         onPreviewNext = onPreviewNext,
         renderToolbar = renderToolbar,
+        style = style,
+        interactions = interactions,
     )
 }

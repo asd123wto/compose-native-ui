@@ -103,6 +103,8 @@ fun PaginationPageAdvanced() {
             paginationApiRow("props", "responsive", "responsive", "NativeResponsiveMode", "Auto", "自适应模式；Auto 下中窄宽会隐藏 size picker / quick jumper，compact 宽度进入 simple。"),
             paginationApiRow("props", "displayOrder", "displayOrder", "List<NativePaginationDisplaySection>", "[Pages, SizePicker, QuickJumper]", "不同部分的展示顺序。"),
             paginationApiRow("props", "showQuickJumpDropdown", "showQuickJumpDropdown", "Boolean", "true", "是否在页码省略项 hover 时显示可跳转页下拉菜单。"),
+            paginationApiRow("props", "style", "style", "NativePaginationStyle", "NativePaginationStyle()", "按 root、prefix、item、sizePicker、quickJumper、suffix 公开 part 和页码状态解析局部 Modifier。"),
+            paginationApiRow("props", "interactions", "interactions", "NativePaginationInteractions", "NativePaginationInteractions()", "按分页 item type/page 解析语义交互；页码与 pageSize 更新先执行。"),
         ),
         eventRows = listOf(
             paginationApiRow("props", "onUpdatePage", "onUpdatePage", "(Int) -> Unit", "null", "当前页变化时触发。"),

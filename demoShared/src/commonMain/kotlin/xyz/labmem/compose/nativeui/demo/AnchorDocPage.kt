@@ -158,6 +158,8 @@ fun AnchorPageAdvanced(pageScrollState: ScrollState? = null) {
                         anchorApiRow("props", "position", "position", "NativeAffixPosition", "Fixed", "Affix 定位方式：Fixed / Absolute。"),
                         anchorApiRow("props", "controller", "controller", "NativeAnchorController?", "null", "命令式控制器，提供 scrollTo(href)。"),
                         anchorApiRow("props", "links", "links", "List<NativeAnchorLinkSpec>", "-", "列表式链接数据入口；也可以使用 NativeAnchor { link(...) } DSL。"),
+                        anchorApiRow("props", "style", "style", "NativeAnchorStyle", "NativeAnchorStyle()", "按 root、rail、indicator、background、link 公开 part 和 active 状态解析局部 Modifier。"),
+                        anchorApiRow("props", "interactions", "interactions", "NativeAnchorInteractions", "NativeAnchorInteractions()", "按规范化 href 为 link 解析语义交互；滚动和 targetedHref 更新先执行。"),
                         anchorApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
                     ),
                 )

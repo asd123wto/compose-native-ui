@@ -14,18 +14,18 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import xyz.labmem.compose.nativeui.core.NativeResponsiveMode
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeStepsStatusTokens
 import xyz.labmem.compose.nativeui.theme.NativeStepsTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -117,12 +118,64 @@ fun NativeSteps(
     onUpdateCurrent: ((Int) -> Unit)? = null,
     finishIcon: (@Composable () -> Unit)? = null,
     errorIcon: (@Composable () -> Unit)? = null,
+    style: NativeStepsStyle = NativeStepsStyle(),
+    interactions: NativeStepsInteractions = NativeStepsInteractions(),
     steps: List<NativeStepSpec>,
 ) {
     val tokens = NativeThemeDefaults.semantic.steps
     val spec = nativeStepsSizeSpec(size, tokens)
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    val rootScope = remember { NativeStepsPartScope(NativeStepsPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeStepsPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeStepsStyle() || interactions != NativeStepsInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+        dispatcher.isPartEnabled = { scope ->
+            scope.part == NativeStepsPart.Root || scope.index?.let { steps.getOrNull(it - 1)?.disabled != true } != false
+        }
+    }
+    val rootState = nativeStepsPartState(
+        scope = rootScope,
+        status = status,
+        vertical = vertical,
+        disabled = false,
+        selected = current != null,
+    )
+    NativeComponentInspection(
+        component = "NativeSteps",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "status" to nativeInspectionChoice(status),
+            "current" to current?.let(::nativeInspectionNumber),
+        ),
+    ) { inspectedModifier ->
+    BoxWithConstraints(
+        modifier = inspectedModifier
+            .fillMaxWidth()
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = rootScope,
+                            dispatcher = dispatcher,
+                            hovered = hoveredParts[rootScope] == true,
+                            onHoverChange = { hoveredParts[rootScope] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClickUnless(emptySet())
+                        }
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
         val resolvedVertical = nativeStepsResolveVertical(
             explicitVertical = vertical,
             responsive = responsive,
@@ -146,6 +199,10 @@ fun NativeSteps(
                         onUpdateCurrent = onUpdateCurrent,
                         finishIcon = finishIcon,
                         errorIcon = errorIcon,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
                     )
                 }
             }
@@ -169,10 +226,15 @@ fun NativeSteps(
                         finishIcon = finishIcon,
                         errorIcon = errorIcon,
                         modifier = Modifier.weight(1f),
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
                     )
                 }
             }
         }
+    }
     }
 }
 
@@ -188,6 +250,8 @@ fun NativeSteps(
     onUpdateCurrent: ((Int) -> Unit)? = null,
     finishIcon: (@Composable () -> Unit)? = null,
     errorIcon: (@Composable () -> Unit)? = null,
+    style: NativeStepsStyle = NativeStepsStyle(),
+    interactions: NativeStepsInteractions = NativeStepsInteractions(),
     content: NativeStepsScope.() -> Unit,
 ) {
     val scope = NativeStepsScope().apply(content)
@@ -202,6 +266,8 @@ fun NativeSteps(
         onUpdateCurrent = onUpdateCurrent,
         finishIcon = finishIcon,
         errorIcon = errorIcon,
+        style = style,
+        interactions = interactions,
         steps = scope.steps,
     )
 }
@@ -229,6 +295,10 @@ private fun NativeStepItem(
     finishIcon: (@Composable () -> Unit)?,
     errorIcon: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    style: NativeStepsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeStepsPartScope>,
+    hoveredParts: MutableMap<NativeStepsPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val status = nativeStepsResolveStatus(
         stepStatus = step.status,
@@ -250,7 +320,18 @@ private fun NativeStepItem(
         clickable -> PointerIcon.Hand
         else -> null
     }
-    val baseModifier = modifier
+    val itemScope = remember(index) { NativeStepsPartScope(NativeStepsPart.Item, index) }
+    val baseModifier = modifier.then(nativeStepsPartModifier(
+        scope = itemScope,
+        style = style,
+        dispatcher = dispatcher,
+        hovered = hoveredParts,
+        status = status,
+        vertical = vertical,
+        disabled = step.disabled,
+        selected = index == current,
+        enabled = hasCustomization,
+    ))
         .then(if (vertical) Modifier.fillMaxWidth() else Modifier)
         .then(if (pointerIcon != null) Modifier.pointerHoverIcon(pointerIcon) else Modifier)
         .then(
@@ -259,7 +340,7 @@ private fun NativeStepItem(
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = { onUpdateCurrent(index) },
+                        onClick = { dispatcher.performClick(itemScope) { onUpdateCurrent(index) } },
                     )
                     .semantics { role = Role.Button }
             } else {
@@ -300,6 +381,17 @@ private fun NativeStepItem(
                     tokens = tokens,
                     finishIcon = finishIcon,
                     errorIcon = errorIcon,
+                    modifier = nativeStepsPartModifier(
+                        scope = NativeStepsPartScope(NativeStepsPart.Indicator, index),
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts,
+                        status = status,
+                        vertical = vertical,
+                        disabled = step.disabled,
+                        selected = index == current,
+                        enabled = hasCustomization,
+                    ),
                 )
                 NativeStepContent(
                     step = step,
@@ -311,6 +403,13 @@ private fun NativeStepItem(
                     isLast = isLast,
                     splitorColor = splitorColor,
                     modifier = Modifier.weight(1f),
+                    index = index,
+                    current = current,
+                    status = status,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -330,6 +429,17 @@ private fun NativeStepItem(
                         tokens = tokens,
                         finishIcon = finishIcon,
                         errorIcon = errorIcon,
+                        modifier = nativeStepsPartModifier(
+                            scope = NativeStepsPartScope(NativeStepsPart.Indicator, index),
+                            style = style,
+                            dispatcher = dispatcher,
+                            hovered = hoveredParts,
+                            status = status,
+                            vertical = vertical,
+                            disabled = step.disabled,
+                            selected = index == current,
+                            enabled = hasCustomization,
+                        ),
                     )
                     if (!isLast) {
                         NativeStepSplitor(
@@ -337,6 +447,17 @@ private fun NativeStepItem(
                             tokens = tokens,
                             modifier = Modifier.weight(1f),
                             verticalOffset = 0.dp,
+                            partModifier = nativeStepsPartModifier(
+                                scope = NativeStepsPartScope(NativeStepsPart.Separator, index),
+                                style = style,
+                                dispatcher = dispatcher,
+                                hovered = hoveredParts,
+                                status = status,
+                                vertical = vertical,
+                                disabled = step.disabled,
+                                selected = index == current,
+                                enabled = hasCustomization,
+                            ),
                         )
                     }
                 }
@@ -350,6 +471,13 @@ private fun NativeStepItem(
                     isLast = isLast,
                     splitorColor = splitorColor,
                     modifier = Modifier.fillMaxWidth(),
+                    index = index,
+                    current = current,
+                    status = status,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -368,6 +496,17 @@ private fun NativeStepItem(
                     tokens = tokens,
                     finishIcon = finishIcon,
                     errorIcon = errorIcon,
+                    modifier = nativeStepsPartModifier(
+                        scope = NativeStepsPartScope(NativeStepsPart.Indicator, index),
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts,
+                        status = status,
+                        vertical = vertical,
+                        disabled = step.disabled,
+                        selected = index == current,
+                        enabled = hasCustomization,
+                    ),
                 )
                 NativeStepContent(
                     step = step,
@@ -379,6 +518,13 @@ private fun NativeStepItem(
                     isLast = isLast,
                     splitorColor = splitorColor,
                     modifier = Modifier.weight(1f),
+                    index = index,
+                    current = current,
+                    status = status,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -395,6 +541,7 @@ private fun NativeStepIndicator(
     tokens: NativeStepsTokens,
     finishIcon: (@Composable () -> Unit)?,
     errorIcon: (@Composable () -> Unit)?,
+    modifier: Modifier,
 ) {
     val motion = NativeThemeDefaults.motion
     val indicatorColor by animateColorAsState(
@@ -419,7 +566,7 @@ private fun NativeStepIndicator(
     )
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(spec.indicatorSize)
             .background(indicatorColor, CircleShape)
             .border(tokens.indicatorBorderWidth, borderColor, CircleShape),
@@ -509,6 +656,13 @@ private fun NativeStepContent(
     isLast: Boolean,
     splitorColor: Color,
     modifier: Modifier = Modifier,
+    index: Int,
+    current: Int?,
+    status: NativeStepStatus,
+    style: NativeStepsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeStepsPartScope>,
+    hoveredParts: MutableMap<NativeStepsPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val headerOffset = with(density) {
@@ -530,7 +684,17 @@ private fun NativeStepContent(
         modifier = modifier.padding(start = startPadding),
     ) {
         Row(
-            modifier = Modifier
+            modifier = nativeStepsPartModifier(
+                scope = NativeStepsPartScope(NativeStepsPart.Title, index),
+                style = style,
+                dispatcher = dispatcher,
+                hovered = hoveredParts,
+                status = status,
+                vertical = vertical,
+                disabled = step.disabled,
+                selected = index == current,
+                enabled = hasCustomization,
+            )
                 .fillMaxWidth()
                 .padding(top = headerOffset),
             verticalAlignment = Alignment.Top,
@@ -567,13 +731,34 @@ private fun NativeStepContent(
                     tokens = tokens,
                     modifier = Modifier.weight(1f),
                     verticalOffset = spec.headerFontSize.toDpOrZero() / 2f,
+                    partModifier = nativeStepsPartModifier(
+                        scope = NativeStepsPartScope(NativeStepsPart.Separator, index),
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts,
+                        status = status,
+                        vertical = vertical,
+                        disabled = step.disabled,
+                        selected = index == current,
+                        enabled = hasCustomization,
+                    ),
                 )
             }
         }
 
         if (step.content != null || !step.description.isNullOrBlank()) {
             Column(
-                modifier = Modifier
+                modifier = nativeStepsPartModifier(
+                    scope = NativeStepsPartScope(NativeStepsPart.Description, index),
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts,
+                    status = status,
+                    vertical = vertical,
+                    disabled = step.disabled,
+                    selected = index == current,
+                    enabled = hasCustomization,
+                )
                     .fillMaxWidth()
                     .padding(top = descriptionTop),
             ) {
@@ -610,12 +795,52 @@ private fun NativeStepSplitor(
     tokens: NativeStepsTokens,
     modifier: Modifier = Modifier,
     verticalOffset: Dp,
+    partModifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
+        modifier = modifier.then(partModifier)
             .padding(start = tokens.splitorMarginHorizontal, end = tokens.splitorMarginHorizontal, top = verticalOffset)
             .height(tokens.splitorWidth)
             .background(color),
+    )
+}
+
+@Composable
+private fun nativeStepsPartModifier(
+    scope: NativeStepsPartScope,
+    style: NativeStepsStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeStepsPartScope>,
+    hovered: MutableMap<NativeStepsPartScope, Boolean>,
+    status: NativeStepStatus,
+    vertical: Boolean,
+    disabled: Boolean,
+    selected: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeStepsPartState(
+        scope = scope,
+        status = status,
+        vertical = vertical,
+        disabled = disabled,
+        selected = selected,
+        hovered = hovered[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeSteps",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[scope] == true,
+        onHoverChange = { hovered[scope] = it },
+        enabled = enabled,
+        stableKey = scope.index,
+        properties = nativeInspectionProperties(
+            "index" to scope.index?.let(::nativeInspectionNumber),
+            "status" to nativeInspectionChoice(status),
+            "vertical" to nativeInspectionBoolean(vertical),
+        ),
     )
 }
 

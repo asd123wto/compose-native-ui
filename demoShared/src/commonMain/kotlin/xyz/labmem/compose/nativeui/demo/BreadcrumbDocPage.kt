@@ -84,6 +84,8 @@ fun BreadcrumbPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null)
         rows = listOf(
             breadcrumbApiRow("breadcrumbProps", "items", "items", "List<NativeBreadcrumbItemSpec>", "-", "列表式数据入口；也可以使用 NativeBreadcrumb { item(...) } DSL。"),
             breadcrumbApiRow("breadcrumbProps", "separator", "separator", "String", "\"/\"", "全局分隔符，对应 Naive Breadcrumb 的 separator。"),
+            breadcrumbApiRow("breadcrumbProps", "style", "style", "NativeBreadcrumbStyle", "NativeBreadcrumbStyle()", "按 root、item、link、separator 公开 part 和 active 状态解析局部 Modifier。"),
+            breadcrumbApiRow("breadcrumbProps", "interactions", "interactions", "NativeBreadcrumbInteractions", "NativeBreadcrumbInteractions()", "按 item index 为链接和分隔符解析语义交互；路由或外链行为先执行。"),
             breadcrumbApiRow("breadcrumbProps", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
             breadcrumbApiRow("breadcrumbProps", "content", "content", "NativeBreadcrumbScope.() -> Unit", "-", "DSL 默认内容，用 item(...) 添加面包屑项。"),
         ),

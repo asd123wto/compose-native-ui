@@ -18,13 +18,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeTableTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.max
@@ -162,6 +166,8 @@ fun NativeSimpleTable(
     singleLine: Boolean = true,
     singleColumn: Boolean = false,
     striped: Boolean = false,
+    style: NativeTableStyle = NativeTableStyle(),
+    interactions: NativeTableInteractions = NativeTableInteractions(),
 ) {
     NativeTable(
         headerRows = if (header.isEmpty()) emptyList() else listOf(NativeTableRow(header)),
@@ -173,6 +179,8 @@ fun NativeSimpleTable(
         singleLine = singleLine,
         singleColumn = singleColumn,
         striped = striped,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -185,6 +193,8 @@ fun NativeTable(
     singleLine: Boolean = true,
     singleColumn: Boolean = false,
     striped: Boolean = false,
+    style: NativeTableStyle = NativeTableStyle(),
+    interactions: NativeTableInteractions = NativeTableInteractions(),
     content: NativeTableScope.() -> Unit,
 ) {
     val scope = NativeTableScope().apply(content)
@@ -198,6 +208,8 @@ fun NativeTable(
         singleLine = singleLine,
         singleColumn = singleColumn,
         striped = striped,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -212,6 +224,8 @@ fun NativeTable(
     singleLine: Boolean = true,
     singleColumn: Boolean = false,
     striped: Boolean = false,
+    style: NativeTableStyle = NativeTableStyle(),
+    interactions: NativeTableInteractions = NativeTableInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.table
     val shape = RoundedCornerShape(tokens.borderRadius)
@@ -221,27 +235,69 @@ fun NativeTable(
     }
     val normalizedHeaderRows = remember(headerRows, columnCount) { nativeTableNormalizeRows(headerRows, columnCount) }
     val normalizedBodyRows = remember(bodyRows, columnCount) { nativeTableNormalizeRows(bodyRows, columnCount) }
+    val rootScope = remember { NativeTablePartScope(NativeTablePart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeTablePartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeTableStyle() || interactions != NativeTableInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativeTablePartState(rootScope, size, bordered, striped)
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(tokens.tdColor, shape)
-            .then(if (bordered) Modifier.border(1.dp, tokens.borderColor, shape) else Modifier)
-            .clip(shape),
-    ) {
-        SelectionContainer {
-            NativeTableLayout(
-                headerRows = normalizedHeaderRows,
-                bodyRows = normalizedBodyRows,
-                columnWidths = columnWidths,
-                size = size,
-                tokens = tokens,
-                bordered = bordered,
-                bottomBordered = bottomBordered,
-                singleLine = singleLine,
-                singleColumn = singleColumn,
-                striped = striped,
-            )
+    NativeComponentInspection(
+        component = "NativeTable",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "size" to nativeInspectionChoice(size),
+            "bordered" to nativeInspectionBoolean(bordered),
+            "striped" to nativeInspectionBoolean(striped),
+            "columnCount" to nativeInspectionNumber(columnCount),
+        ),
+    ) { inspectedModifier ->
+        Box(
+            modifier = inspectedModifier
+                .fillMaxWidth()
+                .background(tokens.tdColor, shape)
+                .then(if (bordered) Modifier.border(1.dp, tokens.borderColor, shape) else Modifier)
+                .clip(shape)
+                .then(
+                    if (hasCustomization) Modifier
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = rootScope,
+                            dispatcher = dispatcher,
+                            hovered = hoveredParts[rootScope] == true,
+                            onHoverChange = { hoveredParts[rootScope] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClickUnless(emptySet())
+                        }
+                    else Modifier,
+                ),
+        ) {
+            SelectionContainer {
+                NativeTableLayout(
+                    headerRows = normalizedHeaderRows,
+                    bodyRows = normalizedBodyRows,
+                    columnWidths = columnWidths,
+                    size = size,
+                    tokens = tokens,
+                    bordered = bordered,
+                    bottomBordered = bottomBordered,
+                    singleLine = singleLine,
+                    singleColumn = singleColumn,
+                    striped = striped,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
+                )
+            }
         }
     }
 }
@@ -259,6 +315,13 @@ private data class NativeTableCellPosition(
     val columnIndex: Int,
 )
 
+private data class NativeTableOverlay(
+    val scope: NativeTablePartScope,
+    val firstRow: Int,
+    val rowCount: Int,
+    val striped: Boolean = false,
+)
+
 @Composable
 private fun NativeTableLayout(
     headerRows: List<NativeTableRow>,
@@ -271,6 +334,10 @@ private fun NativeTableLayout(
     singleLine: Boolean,
     singleColumn: Boolean,
     striped: Boolean,
+    style: NativeTableStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTablePartScope>,
+    hoveredParts: MutableMap<NativeTablePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val rows = remember(headerRows, bodyRows, striped) {
         headerRows.mapIndexed { index, row ->
@@ -291,10 +358,48 @@ private fun NativeTableLayout(
             )
         }
     }
+    val overlays = remember(rows, headerRows.size, bodyRows.size) {
+        buildList {
+            if (headerRows.isNotEmpty()) {
+                add(NativeTableOverlay(NativeTablePartScope(NativeTablePart.Head, header = true), 0, headerRows.size))
+            }
+            if (bodyRows.isNotEmpty()) {
+                add(NativeTableOverlay(NativeTablePartScope(NativeTablePart.Body), headerRows.size, bodyRows.size))
+            }
+            rows.forEachIndexed { absoluteIndex, row ->
+                add(
+                    NativeTableOverlay(
+                        scope = NativeTablePartScope(
+                            part = NativeTablePart.Row,
+                            header = row.header,
+                            rowIndex = row.rowIndex,
+                        ),
+                        firstRow = absoluteIndex,
+                        rowCount = 1,
+                        striped = row.striped,
+                    ),
+                )
+            }
+        }
+    }
 
     Layout(
         modifier = Modifier.fillMaxWidth(),
         content = {
+            overlays.forEach { overlay ->
+                Box(
+                    modifier = nativeTablePartModifier(
+                        scope = overlay.scope,
+                        size = size,
+                        bordered = bordered,
+                        striped = overlay.striped,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
+                    ),
+                )
+            }
             rows.forEach { layoutRow ->
                 layoutRow.row.cells.forEachIndexed { columnIndex, cell ->
                     val isLastColumn = columnIndex == layoutRow.row.cells.lastIndex
@@ -316,12 +421,25 @@ private fun NativeTableLayout(
                         striped = layoutRow.striped,
                         drawBottom = drawBottom,
                         drawRight = drawRight,
+                        scope = NativeTablePartScope(
+                            part = if (layoutRow.header) NativeTablePart.HeaderCell else NativeTablePart.DataCell,
+                            header = layoutRow.header,
+                            rowIndex = layoutRow.rowIndex,
+                            columnIndex = columnIndex,
+                        ),
+                        bordered = bordered,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
                     )
                 }
             }
         },
     ) { measurables, constraints ->
         val columnCount = columnWidths.size
+        val overlayCount = overlays.size
+        val cellMeasurables = measurables.drop(overlayCount)
         val cellPositions = rows.flatMapIndexed { rowIndex, layoutRow ->
             layoutRow.row.cells.indices.map { columnIndex ->
                 NativeTableCellPosition(rowIndex = rowIndex, columnIndex = columnIndex)
@@ -337,7 +455,7 @@ private fun NativeTableLayout(
 
         val explicitWidths = columnWidths.map { it?.roundToPx() }
         val intrinsicWidths = MutableList(columnCount) { 0 }
-        measurables.forEachIndexed { index, measurable ->
+        cellMeasurables.forEachIndexed { index, measurable ->
             val columnIndex = cellPositions[index].columnIndex
             if (explicitWidths.getOrNull(columnIndex) == null) {
                 intrinsicWidths[columnIndex] = max(
@@ -358,7 +476,7 @@ private fun NativeTableLayout(
             availableWidthPx = availableWidth,
         )
         val rowHeights = MutableList(rows.size) { 0 }
-        measurables.forEachIndexed { index, measurable ->
+        cellMeasurables.forEachIndexed { index, measurable ->
             val position = cellPositions[index]
             val columnWidth = resolvedColumnWidths.getOrElse(position.columnIndex) { 0 }
             rowHeights[position.rowIndex] = max(
@@ -367,7 +485,7 @@ private fun NativeTableLayout(
             )
         }
 
-        val placeables = measurables.mapIndexed { index, measurable ->
+        val cellPlaceables = cellMeasurables.mapIndexed { index, measurable ->
             val position = cellPositions[index]
             measurable.measure(
                 Constraints.fixed(
@@ -378,6 +496,14 @@ private fun NativeTableLayout(
         }
         val contentWidth = resolvedColumnWidths.sum()
         val contentHeight = rowHeights.sum()
+        val overlayPlaceables = measurables.take(overlayCount).mapIndexed { index, measurable ->
+            val overlay = overlays[index]
+            val height = rowHeights
+                .drop(overlay.firstRow)
+                .take(overlay.rowCount)
+                .sum()
+            measurable.measure(Constraints.fixed(contentWidth, height))
+        }
 
         layout(
             width = contentWidth.coerceIn(constraints.minWidth, constraints.maxWidth),
@@ -385,7 +511,11 @@ private fun NativeTableLayout(
         ) {
             val columnOffsets = resolvedColumnWidths.runningFold(0, Int::plus)
             val rowOffsets = rowHeights.runningFold(0, Int::plus)
-            placeables.forEachIndexed { index, placeable ->
+            overlayPlaceables.forEachIndexed { index, placeable ->
+                val overlay = overlays[index]
+                placeable.placeRelative(x = 0, y = rowOffsets[overlay.firstRow])
+            }
+            cellPlaceables.forEachIndexed { index, placeable ->
                 val position = cellPositions[index]
                 placeable.placeRelative(
                     x = columnOffsets[position.columnIndex],
@@ -405,6 +535,12 @@ private fun NativeTableCellView(
     striped: Boolean,
     drawBottom: Boolean,
     drawRight: Boolean,
+    scope: NativeTablePartScope,
+    bordered: Boolean,
+    style: NativeTableStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTablePartScope>,
+    hoveredParts: MutableMap<NativeTablePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val background by animateColorAsState(
         targetValue = when {
@@ -426,7 +562,16 @@ private fun NativeTableCellView(
         fontFeatureSettings = "tnum",
     )
     Box(
-        modifier = Modifier
+        modifier = nativeTablePartModifier(
+            scope = scope,
+            size = size,
+            bordered = bordered,
+            striped = striped,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+        )
             .background(background)
             .heightIn(min = 0.dp)
             .drawNativeTableCellBorder(
@@ -450,6 +595,45 @@ private fun NativeTableCellView(
             }
         }
     }
+}
+
+@Composable
+private fun nativeTablePartModifier(
+    scope: NativeTablePartScope,
+    size: NativeSize,
+    bordered: Boolean,
+    striped: Boolean,
+    style: NativeTableStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTablePartScope>,
+    hoveredParts: MutableMap<NativeTablePartScope, Boolean>,
+    hasCustomization: Boolean,
+): Modifier {
+    val state = nativeTablePartState(
+        scope = scope,
+        size = size,
+        bordered = bordered,
+        striped = striped,
+        hovered = hoveredParts[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeTable",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hoveredParts[scope] == true,
+        onHoverChange = { hoveredParts[scope] = it },
+        enabled = hasCustomization,
+        stableKey = nativeInspectionCompositeKey(scope.header, scope.rowIndex, scope.columnIndex),
+        properties = nativeInspectionProperties(
+            "header" to nativeInspectionBoolean(scope.header),
+            "rowIndex" to scope.rowIndex?.let(::nativeInspectionNumber),
+            "columnIndex" to scope.columnIndex?.let(::nativeInspectionNumber),
+            "size" to nativeInspectionChoice(size),
+            "striped" to nativeInspectionBoolean(striped),
+        ),
+    )
 }
 
 internal fun nativeTableColumnCount(

@@ -111,6 +111,8 @@ fun CarouselPageAdvanced() {
             carouselApiRow("props", "prevSlideScale", "prevSlideScale", "Float", "0.82f", "card 效果中上一张 slide 的缩放。"),
             carouselApiRow("props", "nextSlideScale", "nextSlideScale", "Float", "0.82f", "card 效果中下一张 slide 的缩放。"),
             carouselApiRow("props", "controller", "controller", "NativeCarouselController", "rememberNativeCarouselController()", "命令式控制器。"),
+            carouselApiRow("props", "style", "style", "NativeCarouselStyle", "NativeCarouselStyle()", "按 root、slides、slide、dots、dot、arrows、previous、next 公开 part 解析局部 Modifier。"),
+            carouselApiRow("props", "interactions", "interactions", "NativeCarouselInteractions", "NativeCarouselInteractions()", "按 slide key/index 为轮播页、指示点和箭头解析语义交互；内置切换先执行。"),
             carouselApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层容器修饰符；通常需要设置高度。"),
         ),
         eventRows = listOf(

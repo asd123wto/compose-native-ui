@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.*
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
@@ -280,6 +281,8 @@ fun NativeAnchor(
     triggerBottom: Dp? = null,
     position: NativeAffixPosition = NativeAffixPosition.Fixed,
     controller: NativeAnchorController? = null,
+    style: NativeAnchorStyle = NativeAnchorStyle(),
+    interactions: NativeAnchorInteractions = NativeAnchorInteractions(),
     links: List<NativeAnchorLinkSpec>,
 ) {
     NativeAnchorControllerBinding(controller = controller, state = state)
@@ -313,6 +316,8 @@ fun NativeAnchor(
                         internalScrollable = internalScrollable,
                         maxHeight = maxHeight,
                         links = links,
+                        style = style,
+                        interactions = interactions,
                     )
                 }
             }
@@ -328,6 +333,8 @@ fun NativeAnchor(
                 maxHeight = maxHeight,
                 links = links,
                 modifier = modifier,
+                style = style,
+                interactions = interactions,
             )
         }
     }
@@ -352,6 +359,8 @@ fun NativeAnchor(
     triggerBottom: Dp? = null,
     position: NativeAffixPosition = NativeAffixPosition.Fixed,
     controller: NativeAnchorController? = null,
+    style: NativeAnchorStyle = NativeAnchorStyle(),
+    interactions: NativeAnchorInteractions = NativeAnchorInteractions(),
     content: NativeAnchorScope.() -> Unit,
 ) {
     val scope = NativeAnchorScope().apply(content)
@@ -372,6 +381,8 @@ fun NativeAnchor(
         triggerBottom = triggerBottom,
         position = position,
         controller = controller,
+        style = style,
+        interactions = interactions,
         links = scope.links,
     )
 }
@@ -406,6 +417,8 @@ private fun NativeAnchorBody(
     maxHeight: Dp?,
     links: List<NativeAnchorLinkSpec>,
     modifier: Modifier = Modifier,
+    style: NativeAnchorStyle,
+    interactions: NativeAnchorInteractions,
 ) {
     val density = LocalDensity.current
     val tokens = NativeThemeDefaults.semantic.anchor
@@ -499,11 +512,29 @@ private fun NativeAnchorBody(
         label = "nativeAnchorRailBarColor",
     )
     val railWidthState = rememberUpdatedState(tokens.railWidth)
+    val rootScope = remember { NativeAnchorPartScope(NativeAnchorPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeAnchorPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeAnchorStyle() || interactions != NativeAnchorInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
 
     val body: @Composable BoxScope.() -> Unit = {
         if (showActualRail && showBackground && titleMetrics != null) {
             Box(
-                modifier = Modifier
+                modifier = nativeAnchorPartModifier(
+                    scope = NativeAnchorPartScope(NativeAnchorPart.Background),
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts,
+                    type = type,
+                    active = state.activeHref != null,
+                    enabled = hasCustomization,
+                )
                     .offset {
                         IntOffset(
                             x = tokens.railWidth.roundToPx() / 2,
@@ -522,14 +553,30 @@ private fun NativeAnchorBody(
         }
         if (showActualRail) {
             Box(
-                modifier = Modifier
+                modifier = nativeAnchorPartModifier(
+                    scope = NativeAnchorPartScope(NativeAnchorPart.Rail),
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts,
+                    type = type,
+                    active = state.activeHref != null,
+                    enabled = hasCustomization,
+                )
                     .width(tokens.railWidth)
                     .height(linkColumnHeight)
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(tokens.railWidth / 2))
                     .background(tokens.railColor),
             ) {
                 Box(
-                    modifier = Modifier
+                    modifier = nativeAnchorPartModifier(
+                        scope = NativeAnchorPartScope(NativeAnchorPart.Indicator),
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts,
+                        type = type,
+                        active = state.activeHref != null,
+                        enabled = hasCustomization,
+                    )
                         .offset { IntOffset(0, railBarTop.value.roundToPx()) }
                         .nativeAnchorAnimatedSize(
                             width = railWidthState,
@@ -549,6 +596,10 @@ private fun NativeAnchorBody(
                     showRail = showActualRail,
                     level = 0,
                     onTitleCoordinates = onTitleCoordinates,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -556,10 +607,33 @@ private fun NativeAnchorBody(
 
     val rootModifier = modifier
         .then(if (maxHeight != null) Modifier.heightIn(max = maxHeight) else Modifier)
+    val rootState = nativeAnchorPartState(
+        scope = rootScope,
+        type = type,
+        active = state.activeHref != null,
+        hovered = hoveredParts[rootScope] == true,
+        pressed = dispatcher.pressedPart == rootScope,
+    )
 
+    NativeComponentInspection(
+        component = "NativeAnchor",
+        modifier = rootModifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "type" to nativeInspectionChoice(type),
+            "active" to nativeInspectionBoolean(state.activeHref != null),
+        ),
+    ) { inspectedModifier ->
     NativeAnchorTextProvider(tokens = tokens) {
         if (internalScrollable) {
-            NativeScrollbar(modifier = rootModifier) {
+            NativeScrollbar(modifier = inspectedModifier.nativeAnchorRootInteractionModifier(
+                dispatcher = dispatcher,
+                rootScope = rootScope,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+                customizationScope = customizationScope,
+                touchSlop = touchSlop,
+            )) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -569,10 +643,20 @@ private fun NativeAnchorBody(
             }
         } else {
             Box(
-                modifier = rootModifier.onGloballyPositioned { rootCoordinates = it },
+                modifier = inspectedModifier
+                    .onGloballyPositioned { rootCoordinates = it }
+                    .nativeAnchorRootInteractionModifier(
+                        dispatcher = dispatcher,
+                        rootScope = rootScope,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
+                        customizationScope = customizationScope,
+                        touchSlop = touchSlop,
+                    ),
                 content = body,
             )
         }
+    }
     }
 }
 
@@ -585,6 +669,10 @@ private fun NativeAnchorLinkColumn(
     showRail: Boolean,
     level: Int,
     onTitleCoordinates: (String, LayoutCoordinates) -> Unit,
+    style: NativeAnchorStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAnchorPartScope>,
+    hoveredParts: MutableMap<NativeAnchorPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val normalizedHrefs = links.map { link -> link.href?.let(::nativeAnchorNormalizeHref) }
     val hrefCounts = normalizedHrefs.filterNotNull().groupingBy { it }.eachCount()
@@ -617,6 +705,11 @@ private fun NativeAnchorLinkColumn(
                     level = level,
                     active = normalizedHref != null && normalizedHref == state.activeHref,
                     onTitleCoordinates = onTitleCoordinates,
+                    identityKey = link.key ?: normalizedHref ?: nativeInspectionCompositeKey(level, index),
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -633,6 +726,11 @@ private fun NativeAnchorLink(
     level: Int,
     active: Boolean,
     onTitleCoordinates: (String, LayoutCoordinates) -> Unit,
+    identityKey: Any?,
+    style: NativeAnchorStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAnchorPartScope>,
+    hoveredParts: MutableMap<NativeAnchorPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val scope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
@@ -667,6 +765,14 @@ private fun NativeAnchorLink(
         level = level,
         tokens = tokens,
     )
+    val partScope = remember(identityKey, normalizedHref, level) {
+        NativeAnchorPartScope(
+            part = NativeAnchorPart.Link,
+            key = identityKey,
+            href = normalizedHref,
+            level = level,
+        )
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -695,7 +801,15 @@ private fun NativeAnchorLink(
                 },
             ) {
                 Box(
-                    modifier = Modifier
+                    modifier = nativeAnchorPartModifier(
+                        scope = partScope,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts,
+                        type = type,
+                        active = active,
+                        enabled = hasCustomization,
+                    )
                         .padding(end = tokens.titlePaddingEnd)
                         .then(if (supportsMouseHover) Modifier.hoverable(interactionSource) else Modifier)
                         .then(if (clickable) Modifier.pointerHoverIcon(nativeClickablePointerIcon(true)) else Modifier)
@@ -705,7 +819,9 @@ private fun NativeAnchorLink(
                                     interactionSource = interactionSource,
                                     indication = null,
                                 ) {
-                                    state.scrollToAnchorHref(scope = scope, href = normalizedHref, updateTargetedHref = true)
+                                    dispatcher.performClick(partScope) {
+                                        state.scrollToAnchorHref(scope = scope, href = normalizedHref, updateTargetedHref = true)
+                                    }
                                 }
                             } else {
                                 Modifier
@@ -736,10 +852,70 @@ private fun NativeAnchorLink(
                     showRail = showRail,
                     level = level + 1,
                     onTitleCoordinates = onTitleCoordinates,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
     }
+}
+
+private fun Modifier.nativeAnchorRootInteractionModifier(
+    dispatcher: NativePartInteractionDispatcher<NativeAnchorPartScope>,
+    rootScope: NativeAnchorPartScope,
+    hoveredParts: MutableMap<NativeAnchorPartScope, Boolean>,
+    hasCustomization: Boolean,
+    customizationScope: kotlinx.coroutines.CoroutineScope,
+    touchSlop: Float,
+): Modifier = then(
+    if (hasCustomization) {
+        Modifier
+            .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+            .nativePartInteractionTarget(
+                dispatcher = dispatcher,
+                part = rootScope,
+                onHoverChange = { hoveredParts[rootScope] = it },
+            )
+            .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+    } else {
+        Modifier
+    },
+)
+
+@Composable
+private fun nativeAnchorPartModifier(
+    scope: NativeAnchorPartScope,
+    style: NativeAnchorStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAnchorPartScope>,
+    hovered: MutableMap<NativeAnchorPartScope, Boolean>,
+    type: NativeAnchorType,
+    active: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeAnchorPartState(
+        scope = scope,
+        type = type,
+        active = active,
+        hovered = hovered[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeAnchor",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[scope] == true,
+        onHoverChange = { hovered[scope] = it },
+        enabled = enabled,
+        stableKey = nativeInspectionCompositeKey(scope.level, scope.key ?: scope.href),
+        properties = nativeInspectionProperties(
+            "level" to scope.level?.let(::nativeInspectionNumber),
+            "active" to nativeInspectionBoolean(active),
+        ),
+    )
 }
 
 @Composable

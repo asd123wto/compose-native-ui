@@ -6,20 +6,22 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeHeatmapTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.ceil
@@ -126,6 +128,8 @@ fun NativeHeatmap(
     indicatorLeadingText: (@Composable () -> Unit)? = null,
     indicatorTrailingText: (@Composable () -> Unit)? = null,
     tooltipContent: (@Composable (NativeHeatmapTooltipScope) -> Unit)? = null,
+    style: NativeHeatmapStyle = NativeHeatmapStyle(),
+    interactions: NativeHeatmapInteractions = NativeHeatmapInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.heatmap
     val localeTag = NativeThemeDefaults.locale.localeTag
@@ -179,16 +183,62 @@ fun NativeHeatmap(
             fontWeight = FontWeight(tokens.fontWeight),
         ),
     )
+    val rootScope = remember { NativeHeatmapPartScope(NativeHeatmapPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeHeatmapPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeHeatmapStyle() || interactions != NativeHeatmapInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativeHeatmapPartState(rootScope, size, loading, hasValue = matrix.flatten().any { it?.value != null })
 
-    Column(
-        modifier = modifier.width(IntrinsicSize.Min),
-        horizontalAlignment = Alignment.Start,
-    ) {
-        Column {
+    NativeComponentInspection(
+        component = "NativeHeatmap",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "size" to nativeInspectionChoice(size),
+            "loading" to nativeInspectionBoolean(loading),
+            "showWeekLabels" to nativeInspectionBoolean(showWeekLabels),
+            "showMonthLabels" to nativeInspectionBoolean(showMonthLabels),
+        ),
+    ) { inspectedModifier ->
+        Column(
+            modifier = inspectedModifier
+                .width(IntrinsicSize.Min)
+                .then(
+                    if (hasCustomization) Modifier
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = rootScope,
+                            dispatcher = dispatcher,
+                            hovered = hoveredParts[rootScope] == true,
+                            onHoverChange = { hoveredParts[rootScope] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClickUnless(emptySet())
+                        }
+                    else Modifier,
+                ),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            val contentScope = remember { NativeHeatmapPartScope(NativeHeatmapPart.Content) }
+            Column(
+                modifier = nativeHeatmapPartModifier(
+                    contentScope, size, loading, matrix.isNotEmpty(), style, dispatcher, hoveredParts, hasCustomization,
+                ),
+            ) {
             if (showMonthLabels) {
+                val labelsScope = remember { NativeHeatmapPartScope(NativeHeatmapPart.Labels, rowIndex = -1) }
                 Row(
                     verticalAlignment = Alignment.Bottom,
-                    modifier = Modifier.height(tokens.monthLabelHeight + tokens.monthLabelPaddingBottom),
+                    modifier = nativeHeatmapPartModifier(
+                        labelsScope, size, loading, monthLabels.isNotEmpty(), style, dispatcher, hoveredParts, hasCustomization,
+                    ).height(tokens.monthLabelHeight + tokens.monthLabelPaddingBottom),
                 ) {
                     if (showWeekLabels) {
                         Spacer(Modifier.width(tokens.weekLabelWidth))
@@ -205,7 +255,13 @@ fun NativeHeatmap(
                     }
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(spec.yGap)) {
+            val tableScope = remember { NativeHeatmapPartScope(NativeHeatmapPart.Table) }
+            Column(
+                modifier = nativeHeatmapPartModifier(
+                    tableScope, size, loading, matrix.isNotEmpty(), style, dispatcher, hoveredParts, hasCustomization,
+                ),
+                verticalArrangement = Arrangement.spacedBy(spec.yGap),
+            ) {
                 for (rowIndex in 0 until 7) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(spec.xGap),
@@ -213,9 +269,14 @@ fun NativeHeatmap(
                     ) {
                         if (showWeekLabels) {
                             val weekLabel = weekLabels[rowIndex]
+                            val labelsScope = remember(rowIndex) {
+                                NativeHeatmapPartScope(NativeHeatmapPart.Labels, rowIndex = rowIndex)
+                            }
                             Text(
                                 text = if (weekLabel.visible) weekLabel.label else "",
-                                modifier = Modifier
+                                modifier = nativeHeatmapPartModifier(
+                                    labelsScope, size, loading, weekLabel.visible, style, dispatcher, hoveredParts, hasCustomization,
+                                )
                                     .width(tokens.weekLabelWidth - spec.xGap)
                                     .padding(end = tokens.weekLabelPaddingEnd),
                                 style = labelStyle,
@@ -237,6 +298,11 @@ fun NativeHeatmap(
                                 zoneId = zoneId,
                                 localeTag = localeTag,
                                 tooltipContent = tooltipContent,
+                                size = size,
+                                style = style,
+                                dispatcher = dispatcher,
+                                hoveredParts = hoveredParts,
+                                hasCustomization = hasCustomization,
                             )
                         }
                     }
@@ -244,7 +310,16 @@ fun NativeHeatmap(
             }
         }
         Row(
-            modifier = Modifier
+            modifier = nativeHeatmapPartModifier(
+                remember { NativeHeatmapPartScope(NativeHeatmapPart.Footer) },
+                size,
+                loading,
+                footer != null,
+                style,
+                dispatcher,
+                hoveredParts,
+                hasCustomization,
+            )
                 .padding(start = tokens.footerMarginStart, top = tokens.footerMarginTop)
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -252,21 +327,35 @@ fun NativeHeatmap(
         ) {
             footer?.invoke()
             Box(modifier = Modifier.weight(1f, fill = true), contentAlignment = Alignment.CenterEnd) {
-                when {
-                    indicator != null -> indicator()
-                    showColorIndicator -> NativeHeatmapColorIndicator(
-                        colors = mergedColors,
-                        rectSize = spec.rectSize,
-                        borderRadius = spec.borderRadius,
-                        xGap = spec.xGap,
-                        gap = tokens.indicatorGap,
-                        textStyle = labelStyle,
-                        leadingText = indicatorLeadingText,
-                        trailingText = indicatorTrailingText,
-                    )
+                Box(
+                    modifier = nativeHeatmapPartModifier(
+                        remember { NativeHeatmapPartScope(NativeHeatmapPart.Indicator) },
+                        size,
+                        loading,
+                        indicator != null || showColorIndicator,
+                        style,
+                        dispatcher,
+                        hoveredParts,
+                        hasCustomization,
+                    ),
+                ) {
+                    when {
+                        indicator != null -> indicator()
+                        showColorIndicator -> NativeHeatmapColorIndicator(
+                            colors = mergedColors,
+                            rectSize = spec.rectSize,
+                            borderRadius = spec.borderRadius,
+                            xGap = spec.xGap,
+                            gap = tokens.indicatorGap,
+                            textStyle = labelStyle,
+                            leadingText = indicatorLeadingText,
+                            trailingText = indicatorTrailingText,
+                        )
+                    }
                 }
             }
         }
+    }
     }
 }
 
@@ -285,11 +374,33 @@ private fun NativeHeatmapCell(
     zoneId: NativeHeatmapZoneId,
     localeTag: String,
     tooltipContent: (@Composable (NativeHeatmapTooltipScope) -> Unit)?,
+    size: NativeHeatmapSize,
+    style: NativeHeatmapStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeHeatmapPartScope>,
+    hoveredParts: MutableMap<NativeHeatmapPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val visibleCell = day?.value != null
     val cell: @Composable () -> Unit = {
+        val scope = remember(day?.timestamp, day?.rowIndex, day?.colIndex) {
+            NativeHeatmapPartScope(
+                part = NativeHeatmapPart.Cell,
+                timestamp = day?.timestamp,
+                rowIndex = day?.rowIndex,
+                columnIndex = day?.colIndex,
+            )
+        }
         Box(
-            modifier = Modifier
+            modifier = nativeHeatmapPartModifier(
+                scope = scope,
+                size = size,
+                loading = loading,
+                hasValue = visibleCell,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+            )
                 .size(rectSize)
                 .drawWithCache {
                     val cornerRadius = CornerRadius(borderRadius.toPx())
@@ -332,6 +443,45 @@ private fun NativeHeatmapCell(
             }
         },
         content = cell,
+    )
+}
+
+@Composable
+private fun nativeHeatmapPartModifier(
+    scope: NativeHeatmapPartScope,
+    size: NativeHeatmapSize,
+    loading: Boolean,
+    hasValue: Boolean,
+    style: NativeHeatmapStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeHeatmapPartScope>,
+    hoveredParts: MutableMap<NativeHeatmapPartScope, Boolean>,
+    hasCustomization: Boolean,
+): Modifier {
+    val state = nativeHeatmapPartState(
+        scope = scope,
+        size = size,
+        loading = loading,
+        hasValue = hasValue,
+        hovered = hoveredParts[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeHeatmap",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hoveredParts[scope] == true,
+        onHoverChange = { hoveredParts[scope] = it },
+        enabled = hasCustomization,
+        stableKey = nativeInspectionCompositeKey(scope.timestamp, scope.rowIndex, scope.columnIndex),
+        properties = nativeInspectionProperties(
+            "timestamp" to scope.timestamp?.let(::nativeInspectionNumber),
+            "rowIndex" to scope.rowIndex?.let(::nativeInspectionNumber),
+            "columnIndex" to scope.columnIndex?.let(::nativeInspectionNumber),
+            "size" to nativeInspectionChoice(size),
+            "hasValue" to nativeInspectionBoolean(hasValue),
+        ),
     )
 }
 

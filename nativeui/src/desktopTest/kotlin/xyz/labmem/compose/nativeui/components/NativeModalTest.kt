@@ -29,6 +29,7 @@ class NativeModalTest {
         val reactive = state.create(
             NativeModalOptions(
                 preset = NativeModalPreset.Card,
+                mountTarget = NativeModalMountTarget.Parent,
                 title = "Initial",
                 content = "Before",
             ),
@@ -42,6 +43,7 @@ class NativeModalTest {
         assertEquals("Updated", item.title)
         assertEquals("After", item.content)
         assertEquals(NativeModalPreset.Dialog, item.preset)
+        assertEquals(NativeModalMountTarget.Parent, item.mountTarget)
     }
 
     @Test

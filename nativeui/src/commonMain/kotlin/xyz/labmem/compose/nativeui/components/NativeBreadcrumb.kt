@@ -20,7 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.LocalNativeExternalUriHandler
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeBreadcrumbTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -131,6 +135,8 @@ class NativeBreadcrumbScope internal constructor() {
 fun NativeBreadcrumb(
     modifier: Modifier = Modifier,
     separator: String = "/",
+    style: NativeBreadcrumbStyle = NativeBreadcrumbStyle(),
+    interactions: NativeBreadcrumbInteractions = NativeBreadcrumbInteractions(),
     content: NativeBreadcrumbScope.() -> Unit,
 ) {
     val scope = NativeBreadcrumbScope().apply(content)
@@ -138,6 +144,8 @@ fun NativeBreadcrumb(
         items = scope.items,
         modifier = modifier,
         separator = separator,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -149,8 +157,26 @@ fun NativeBreadcrumb(
     items: List<NativeBreadcrumbItemSpec>,
     modifier: Modifier = Modifier,
     separator: String = "/",
+    style: NativeBreadcrumbStyle = NativeBreadcrumbStyle(),
+    interactions: NativeBreadcrumbInteractions = NativeBreadcrumbInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.breadcrumb
+    val rootScope = remember { NativeBreadcrumbPartScope(NativeBreadcrumbPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeBreadcrumbPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeBreadcrumbStyle() || interactions != NativeBreadcrumbInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativeBreadcrumbPartState(rootScope, last = false, routeActive = false)
+    NativeComponentInspection(
+        component = "NativeBreadcrumb",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+    ) { inspectedModifier ->
     NativeBreadcrumbTextProvider(
         color = tokens.itemTextColor,
         style = TextStyle(
@@ -160,7 +186,24 @@ fun NativeBreadcrumb(
         ),
     ) {
         Row(
-            modifier = modifier,
+            modifier = inspectedModifier.then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = rootScope,
+                            dispatcher = dispatcher,
+                            hovered = hoveredParts[rootScope] == true,
+                            onHoverChange = { hoveredParts[rootScope] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClickUnless(emptySet())
+                        }
+                } else {
+                    Modifier
+                },
+            ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
@@ -170,9 +213,15 @@ fun NativeBreadcrumb(
                     isLast = index == items.lastIndex,
                     defaultSeparator = separator,
                     tokens = tokens,
+                    index = index,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
+    }
     }
 }
 
@@ -182,17 +231,46 @@ private fun NativeBreadcrumbItem(
     isLast: Boolean,
     defaultSeparator: String,
     tokens: NativeBreadcrumbTokens,
+    index: Int,
+    style: NativeBreadcrumbStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeBreadcrumbPartScope>,
+    hoveredParts: MutableMap<NativeBreadcrumbPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
+    val itemScope = remember(index) { NativeBreadcrumbPartScope(NativeBreadcrumbPart.Item, index) }
     Row(
+        modifier = nativeBreadcrumbPartModifier(
+            scope = itemScope,
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hoveredParts,
+            last = isLast,
+            routeActive = false,
+            enabled = hasCustomization,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NativeBreadcrumbLink(
             item = item,
             isLast = isLast,
             tokens = tokens,
+            index = index,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
         )
         if (item.showSeparator && !isLast) {
-            NativeBreadcrumbSeparator(item = item, defaultSeparator = defaultSeparator, tokens = tokens)
+            NativeBreadcrumbSeparator(
+                item = item,
+                defaultSeparator = defaultSeparator,
+                tokens = tokens,
+                index = index,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+            )
         }
     }
 }
@@ -202,6 +280,11 @@ private fun NativeBreadcrumbLink(
     item: NativeBreadcrumbItemSpec,
     isLast: Boolean,
     tokens: NativeBreadcrumbTokens,
+    index: Int,
+    style: NativeBreadcrumbStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeBreadcrumbPartScope>,
+    hoveredParts: MutableMap<NativeBreadcrumbPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val router = LocalNativeRouter.current
     val externalUriHandler = LocalNativeExternalUriHandler.current
@@ -234,6 +317,7 @@ private fun NativeBreadcrumbLink(
         label = "nativeBreadcrumbItemBackground",
     )
     val shape = RoundedCornerShape(tokens.itemBorderRadius)
+    val partScope = remember(index) { NativeBreadcrumbPartScope(NativeBreadcrumbPart.Link, index) }
 
     NativeBreadcrumbTextProvider(
         color = textColor,
@@ -243,7 +327,15 @@ private fun NativeBreadcrumbLink(
         ),
     ) {
         Row(
-            modifier = Modifier
+            modifier = nativeBreadcrumbPartModifier(
+                scope = partScope,
+                style = style,
+                dispatcher = dispatcher,
+                hovered = hoveredParts,
+                last = isLast,
+                routeActive = routeActive,
+                enabled = hasCustomization,
+            )
                 .clip(shape)
                 .background(backgroundColor, shape)
                 .hoverable(interactionSource)
@@ -254,19 +346,21 @@ private fun NativeBreadcrumbLink(
                             interactionSource = interactionSource,
                             indication = null,
                         ) {
-                            item.onClick?.invoke()
-                            val to = item.to
-                            val href = item.href
-                            when {
-                                // Compose Desktop 没有浏览器 location，应用内页面路径交给 NativeRouter。
-                                to != null && router != null -> {
-                                    if (item.replace) router.replace(to) else router.navigate(to)
-                                }
+                            dispatcher.performClick(partScope) {
+                                item.onClick?.invoke()
+                                val to = item.to
+                                val href = item.href
+                                when {
+                                    // Compose Desktop 没有浏览器 location，应用内页面路径交给 NativeRouter。
+                                    to != null && router != null -> {
+                                        if (item.replace) router.replace(to) else router.navigate(to)
+                                    }
 
-                                // href 只用于外部链接或显式需要交给平台 URI handler 的场景。
-                                href != null -> {
-                                    scope.launch {
-                                        externalUriHandler.open(href)
+                                    // href 只用于外部链接或显式需要交给平台 URI handler 的场景。
+                                    href != null -> {
+                                        scope.launch {
+                                            externalUriHandler.open(href)
+                                        }
                                     }
                                 }
                             }
@@ -300,9 +394,22 @@ private fun NativeBreadcrumbSeparator(
     item: NativeBreadcrumbItemSpec,
     defaultSeparator: String,
     tokens: NativeBreadcrumbTokens,
+    index: Int,
+    style: NativeBreadcrumbStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeBreadcrumbPartScope>,
+    hoveredParts: MutableMap<NativeBreadcrumbPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     Box(
-        modifier = Modifier.padding(horizontal = tokens.separatorMarginHorizontal),
+        modifier = nativeBreadcrumbPartModifier(
+            scope = NativeBreadcrumbPartScope(NativeBreadcrumbPart.Separator, index),
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hoveredParts,
+            last = false,
+            routeActive = false,
+            enabled = hasCustomization,
+        ).padding(horizontal = tokens.separatorMarginHorizontal),
         contentAlignment = Alignment.Center,
     ) {
         NativeBreadcrumbTextProvider(
@@ -316,6 +423,41 @@ private fun NativeBreadcrumbSeparator(
             }
         }
     }
+}
+
+@Composable
+private fun nativeBreadcrumbPartModifier(
+    scope: NativeBreadcrumbPartScope,
+    style: NativeBreadcrumbStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeBreadcrumbPartScope>,
+    hovered: MutableMap<NativeBreadcrumbPartScope, Boolean>,
+    last: Boolean,
+    routeActive: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeBreadcrumbPartState(
+        scope = scope,
+        last = last,
+        routeActive = routeActive,
+        hovered = hovered[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeBreadcrumb",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[scope] == true,
+        onHoverChange = { hovered[scope] = it },
+        enabled = enabled,
+        stableKey = scope.index,
+        properties = nativeInspectionProperties(
+            "index" to scope.index?.let(::nativeInspectionNumber),
+            "last" to nativeInspectionBoolean(last),
+            "routeActive" to nativeInspectionBoolean(routeActive),
+        ),
+    )
 }
 
 @Composable

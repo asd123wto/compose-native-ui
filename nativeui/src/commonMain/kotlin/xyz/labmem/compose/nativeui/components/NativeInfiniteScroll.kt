@@ -12,7 +12,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -74,6 +76,8 @@ fun NativeInfiniteScroll(
     hasMore: Boolean = true,
     xScrollable: Boolean = false,
     xPlacement: NativeScrollbarXPlacement = NativeScrollbarXPlacement.Bottom,
+    style: NativeInfiniteScrollStyle = NativeInfiniteScrollStyle(),
+    interactions: NativeInfiniteScrollInteractions = NativeInfiniteScrollInteractions(),
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
 ) {
     val currentOnLoad = rememberUpdatedState(onLoad)
@@ -81,6 +85,13 @@ fun NativeInfiniteScroll(
     val distancePx = with(LocalDensity.current) { distance.roundToPx() }.coerceAtLeast(0)
     val scope = rememberCoroutineScope()
     val loadGate = rememberNativeInfiniteScrollLoadGate()
+    val rootPart = NativeInfiniteScrollPart.Root
+    val contentPart = NativeInfiniteScrollPart.Content
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val hoveredParts = remember { mutableStateMapOf<NativeInfiniteScrollPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeInfiniteScrollStyle() || interactions != NativeInfiniteScrollInteractions()
     var scrollCallbackPrimed by remember(state) { mutableStateOf(false) }
     DisposableEffect(loadGate) {
         onDispose { loadGate.cancel() }
@@ -106,6 +117,10 @@ fun NativeInfiniteScroll(
         ) return
         loadGate.request(scope, load)
     }
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
     val currentRequestLoad by rememberUpdatedState(::requestLoad)
     val boundaryConnection = remember(state.verticalScrollState) {
         object : NestedScrollConnection {
@@ -125,8 +140,69 @@ fun NativeInfiniteScroll(
             }
         }
     }
+    val nearBottomNow = nearBottom()
+    val rootState = nativeInfiniteScrollPartState(
+        part = rootPart,
+        loading = loadGate.loading,
+        hasMore = hasMore,
+        nearBottom = nearBottomNow,
+        hovered = hoveredParts[rootPart] == true,
+        pressed = dispatcher.pressedPart == rootPart,
+    )
+    val contentState = nativeInfiniteScrollPartState(
+        part = contentPart,
+        loading = loadGate.loading,
+        hasMore = hasMore,
+        nearBottom = nearBottomNow,
+        hovered = hoveredParts[contentPart] == true,
+        pressed = dispatcher.pressedPart == contentPart,
+    )
+    val contentModifier = (style.content?.resolve(contentState) ?: Modifier).nativeFixedPart(
+        component = "NativeInfiniteScroll",
+        partName = "content",
+        part = contentPart,
+        dispatcher = dispatcher,
+        state = contentState.state,
+        hovered = hoveredParts[contentPart] == true,
+        onHoverChange = { hoveredParts[contentPart] = it },
+        enabled = hasCustomization,
+        properties = nativeInspectionProperties(
+            "loading" to nativeInspectionBoolean(loadGate.loading),
+            "hasMore" to nativeInspectionBoolean(hasMore),
+            "nearBottom" to nativeInspectionBoolean(nearBottomNow),
+        ),
+    )
+    NativeComponentInspection(
+        component = "NativeInfiniteScroll",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "loading" to nativeInspectionBoolean(loadGate.loading),
+            "hasMore" to nativeInspectionBoolean(hasMore),
+            "nearBottom" to nativeInspectionBoolean(nearBottomNow),
+        ),
+    ) { inspectedModifier ->
+    CompositionLocalProvider(
+        LocalNativeScrollbarInspectionEnabled provides false,
+        LocalNativeScrollbarContentModifier provides contentModifier,
+    ) {
     NativeScrollbar(
-        modifier = modifier
+        modifier = inspectedModifier
+            .then(
+                if (hasCustomization) Modifier
+                    .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                    .nativeFixedInteractionTarget(
+                        part = rootPart,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts[rootPart] == true,
+                        onHoverChange = { hoveredParts[rootPart] = it },
+                    )
+                    .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                    .nativeOnPointerEvent(PointerEventType.Release) {
+                        dispatcher.performPointerClickUnless(emptySet())
+                    }
+                else Modifier,
+            )
             .nestedScroll(boundaryConnection)
             .nativeOnPointerEvent(PointerEventType.Scroll, pass = PointerEventPass.Initial) { event ->
                 val deltaY = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
@@ -159,6 +235,8 @@ fun NativeInfiniteScroll(
         },
         content = content,
     )
+    }
+    }
 }
 
 @Composable

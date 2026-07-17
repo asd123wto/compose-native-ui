@@ -18,15 +18,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import androidx.compose.ui.geometry.Rect as ComposeRect
 
@@ -139,6 +142,8 @@ fun NativeImage(
     placeholder: (@Composable () -> Unit)? = null,
     error: (@Composable () -> Unit)? = null,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)? = null,
+    style: NativeImageStyle = NativeImageStyle(),
+    interactions: NativeImageInteractions = NativeImageInteractions(),
 ) {
     NativeImageImpl(
         src = src,
@@ -162,6 +167,9 @@ fun NativeImage(
         placeholder = placeholder,
         error = error,
         renderToolbar = renderToolbar,
+        style = style,
+        interactions = interactions,
+        ownsInspection = true,
     )
 }
 
@@ -191,6 +199,7 @@ internal fun NativeImageRasterized(
         onError = onError,
         placeholder = placeholder,
         error = error,
+        ownsInspection = false,
     )
 }
 
@@ -217,6 +226,9 @@ private fun NativeImageImpl(
     placeholder: (@Composable () -> Unit)? = null,
     error: (@Composable () -> Unit)? = null,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)? = null,
+    style: NativeImageStyle = NativeImageStyle(),
+    interactions: NativeImageInteractions = NativeImageInteractions(),
+    ownsInspection: Boolean = true,
 ) {
     val groupContext = LocalNativeImageGroupContext.current
     val windowSize = LocalWindowInfo.current.containerSize
@@ -245,6 +257,17 @@ private fun NativeImageImpl(
         rasterSize = rasterSize,
     )
     val clickable = !previewDisabled && !result.failed && !result.sourceFailed && !previewSource.isNullOrBlank()
+    val rootScope = remember { NativeImagePartScope(NativeImagePart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeImagePartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeImageStyle() || interactions != NativeImageInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+        dispatcher.isPartEnabled = { scope -> scope.part != NativeImagePart.Root || clickable }
+    }
     val usesGroupPreview = groupContext != null
     val intrinsicRatio = result.bitmap?.let { bitmap ->
         bitmap.width.toFloat() / bitmap.height.toFloat().coerceAtLeast(1f)
@@ -297,8 +320,14 @@ private fun NativeImageImpl(
         }
     }
 
+    val rootState = nativeImagePartState(
+        rootScope, objectFit, result.bitmap != null, result.failed, clickable, showPreview,
+        hovered = hoveredParts[rootScope] == true,
+        pressed = dispatcher.pressedPart == rootScope,
+    )
+    val imageBody: @Composable (Modifier) -> Unit = { rootModifier ->
     Box(
-        modifier = modifier
+        modifier = rootModifier
             .then(sizeModifier)
             .then(
                 if (lazy) {
@@ -320,26 +349,86 @@ private fun NativeImageImpl(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = {
-                    if (usesGroupPreview) {
-                        groupContext.open(imageId)
-                    } else {
-                        showPreview = true
+                    val open = {
+                        if (usesGroupPreview) groupContext.open(imageId) else showPreview = true
                     }
+                    if (hasCustomization) dispatcher.performClick(rootScope, open) else open()
                 },
+            )
+            .then(
+                if (hasCustomization) Modifier
+                    .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                    .nativeFixedInteractionTarget(
+                        part = rootScope,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts[rootScope] == true,
+                        onHoverChange = { hoveredParts[rootScope] = it },
+                    )
+                    .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                    .nativeOnPointerEvent(PointerEventType.Release) {
+                        dispatcher.performPointerClickUnless(emptySet())
+                    }
+                else Modifier,
             ),
         contentAlignment = Alignment.Center,
     ) {
         when {
-            result.bitmap != null -> Image(
-                bitmap = result.bitmap,
-                contentDescription = alt,
-                contentScale = objectFit.toContentScale(),
-                modifier = Modifier.fillMaxSize(),
-            )
-            result.failed && error != null -> error()
-            result.failed -> NativeImageErrorPlaceholder()
-            placeholder != null -> placeholder()
+            result.bitmap != null -> {
+                val scope = remember { NativeImagePartScope(NativeImagePart.Image) }
+                Box(
+                    modifier = nativeImagePartModifier(
+                        scope, objectFit, true, false, clickable, showPreview,
+                        style, dispatcher, hoveredParts, hasCustomization, ownsInspection,
+                    ).fillMaxSize(),
+                ) {
+                    Image(
+                        bitmap = result.bitmap,
+                        contentDescription = alt,
+                        contentScale = objectFit.toContentScale(),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            result.failed -> {
+                val scope = remember { NativeImagePartScope(NativeImagePart.Error) }
+                Box(
+                    modifier = nativeImagePartModifier(
+                        scope, objectFit, false, true, false, showPreview,
+                        style, dispatcher, hoveredParts, hasCustomization, ownsInspection,
+                    ).fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (error != null) error() else NativeImageErrorPlaceholder()
+                }
+            }
+            placeholder != null -> {
+                val scope = remember { NativeImagePartScope(NativeImagePart.Placeholder) }
+                Box(
+                    modifier = nativeImagePartModifier(
+                        scope, objectFit, false, false, false, showPreview,
+                        style, dispatcher, hoveredParts, hasCustomization, ownsInspection,
+                    ).fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) { placeholder() }
+            }
         }
+    }
+    }
+    if (ownsInspection) {
+        NativeComponentInspection(
+            component = "NativeImage",
+            modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "objectFit" to nativeInspectionChoice(objectFit),
+                "loaded" to nativeInspectionBoolean(result.bitmap != null),
+                "failed" to nativeInspectionBoolean(result.failed),
+                "previewable" to nativeInspectionBoolean(clickable),
+            ),
+            content = imageBody,
+        )
+    } else {
+        imageBody(modifier.then(style.root?.resolve(rootState) ?: Modifier))
     }
 
     if (!usesGroupPreview) {
@@ -353,6 +442,8 @@ private fun NativeImageImpl(
                 previewModifier = previewModifier,
                 toolbarStyle = toolbarStyle,
                 renderToolbar = renderToolbar,
+                style = style,
+                interactions = interactions,
             )
         }
     }
@@ -465,6 +556,8 @@ fun NativeImageGroup(
             previewModifier = Modifier,
             toolbarStyle = toolbarStyle,
             renderToolbar = renderToolbar,
+            style = NativeImageStyle(),
+            interactions = NativeImageInteractions(),
         )
     }
 }
@@ -482,6 +575,8 @@ expect fun NativeImagePreview(
     onUpdateShow: ((Boolean) -> Unit)? = null,
     onClose: (() -> Unit)? = null,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)? = null,
+    style: NativeImageStyle = NativeImageStyle(),
+    interactions: NativeImageInteractions = NativeImageInteractions(),
 )
 
 @Composable
@@ -501,7 +596,48 @@ expect fun NativeImagePreview(
     onPreviewPrev: (() -> Unit)? = null,
     onPreviewNext: (() -> Unit)? = null,
     renderToolbar: (@Composable NativeImageToolbarScope.() -> Unit)? = null,
+    style: NativeImageStyle = NativeImageStyle(),
+    interactions: NativeImageInteractions = NativeImageInteractions(),
 )
+
+@Composable
+private fun nativeImagePartModifier(
+    scope: NativeImagePartScope,
+    objectFit: NativeImageObjectFit,
+    loaded: Boolean,
+    failed: Boolean,
+    previewable: Boolean,
+    previewVisible: Boolean,
+    style: NativeImageStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeImagePartScope>,
+    hoveredParts: MutableMap<NativeImagePartScope, Boolean>,
+    hasCustomization: Boolean,
+    ownsInspection: Boolean,
+): Modifier {
+    val state = nativeImagePartState(
+        scope, objectFit, loaded, failed, previewable, previewVisible,
+        hovered = hoveredParts[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    val modifier = style.resolve(scope.part)?.resolve(state) ?: Modifier
+    if (!ownsInspection) return modifier
+    return modifier.nativeFixedPart(
+        component = "NativeImage",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hoveredParts[scope] == true,
+        onHoverChange = { hoveredParts[scope] = it },
+        enabled = hasCustomization,
+        properties = nativeInspectionProperties(
+            "objectFit" to nativeInspectionChoice(objectFit),
+            "loaded" to nativeInspectionBoolean(loaded),
+            "failed" to nativeInspectionBoolean(failed),
+            "previewable" to nativeInspectionBoolean(previewable),
+        ),
+    )
+}
 
 private fun nativeImageBoundsIntersect(bounds: ComposeRect, viewport: ComposeRect): Boolean {
     if (bounds.width <= 0f || bounds.height <= 0f || viewport.width <= 0f || viewport.height <= 0f) return false

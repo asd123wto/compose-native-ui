@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -45,6 +47,17 @@ private val NativePaginationQuickJumpMenuWidth = 60.dp
 private const val NativePaginationQuickJumpHideDelayMillis = 100L
 private val NativePaginationCompactMaxWidth = 560.dp
 private val NativePaginationCondensedMaxWidth = 760.dp
+
+private data class NativePaginationCustomizationContext(
+    val style: NativePaginationStyle,
+    val dispatcher: NativePartInteractionDispatcher<NativePaginationPartScope>,
+    val hovered: MutableMap<NativePaginationPartScope, Boolean>,
+    val simple: Boolean,
+    val disabled: Boolean,
+    val enabled: Boolean,
+)
+
+private val LocalNativePaginationCustomization = staticCompositionLocalOf<NativePaginationCustomizationContext?> { null }
 
 /**
  * @author ltty
@@ -164,6 +177,8 @@ fun NativePagination(
     next: (@Composable (NativePaginationInfo) -> Unit)? = null,
     goto: (@Composable () -> Unit)? = null,
     label: (@Composable (NativePaginationLabelInfo) -> Unit)? = null,
+    style: NativePaginationStyle = NativePaginationStyle(),
+    interactions: NativePaginationInteractions = NativePaginationInteractions(),
 ) {
     val safePageSizes = remember(pageSizes) {
         pageSizes
@@ -239,8 +254,53 @@ fun NativePagination(
         jumperValue.trim().toIntOrNull()?.let(::updatePage)
         jumperValue = currentPage.toString()
     }
+    val rootScope = remember { NativePaginationPartScope(NativePaginationPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativePaginationPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativePaginationStyle() || interactions != NativePaginationInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization && !disabled
+        dispatcher.resolveInteractions = interactions::resolve
+        dispatcher.isPartEnabled = { !disabled }
+    }
+    val rootState = nativePaginationPartState(
+        scope = rootScope,
+        simple = simple,
+        disabled = disabled,
+        selected = true,
+        hovered = hoveredParts[rootScope] == true,
+        pressed = dispatcher.pressedPart == rootScope,
+    )
 
-    BoxWithConstraints(modifier = modifier) {
+    NativeComponentInspection(
+        component = "NativePagination",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "simple" to nativeInspectionBoolean(simple),
+            "page" to nativeInspectionNumber(currentPage),
+            "pageCount" to nativeInspectionNumber(resolvedPageCount),
+        ),
+    ) { inspectedModifier ->
+    BoxWithConstraints(
+        modifier = inspectedModifier.then(
+            if (hasCustomization) {
+                Modifier
+                    .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                    .nativeFixedInteractionTarget(
+                        part = rootScope,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts[rootScope] == true,
+                        onHoverChange = { hoveredParts[rootScope] = it },
+                    )
+                    .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+            } else {
+                Modifier
+            },
+        ),
+    ) {
         val responsiveState = nativePaginationResolveResponsive(
             simple = simple,
             showSizePicker = showSizePicker,
@@ -250,6 +310,17 @@ fun NativePagination(
             width = maxWidth,
         )
         val rowScrollState = rememberScrollState()
+        val customization = remember(style, dispatcher, responsiveState.simple, disabled, hasCustomization) {
+            NativePaginationCustomizationContext(
+                style = style,
+                dispatcher = dispatcher,
+                hovered = hoveredParts,
+                simple = responsiveState.simple,
+                disabled = disabled,
+                enabled = hasCustomization,
+            )
+        }
+        CompositionLocalProvider(LocalNativePaginationCustomization provides customization) {
         Row(
             modifier = if (responsiveState.scrollable) {
                 Modifier.fillMaxWidth().horizontalScroll(rowScrollState)
@@ -260,7 +331,13 @@ fun NativePagination(
             horizontalArrangement = Arrangement.spacedBy(NativeThemeDefaults.semantic.pagination.itemMargin),
         ) {
             if (prefix != null) {
-                Box(contentAlignment = Alignment.CenterStart) {
+                Box(
+                    modifier = nativePaginationPartModifier(
+                        NativePaginationPartScope(NativePaginationPart.Prefix),
+                        selected = false,
+                    ),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
                     prefix(info)
                 }
             }
@@ -313,11 +390,19 @@ fun NativePagination(
                 }
             }
             if (suffix != null) {
-                Box(contentAlignment = Alignment.CenterStart) {
+                Box(
+                    modifier = nativePaginationPartModifier(
+                        NativePaginationPartScope(NativePaginationPart.Suffix),
+                        selected = false,
+                    ),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
                     suffix(info)
                 }
             }
         }
+        }
+    }
     }
 }
 
@@ -481,7 +566,10 @@ private fun NativePaginationSizePicker(
         },
         value = value,
         onValueChange = { next -> next?.let(onUpdate) },
-        modifier = Modifier.width(NativeThemeDefaults.semantic.pagination.selectWidth),
+        modifier = nativePaginationPartModifier(
+            NativePaginationPartScope(NativePaginationPart.SizePicker),
+            selected = true,
+        ).width(NativeThemeDefaults.semantic.pagination.selectWidth),
         disabled = disabled,
         size = size,
         bordered = true,
@@ -506,6 +594,10 @@ private fun NativePaginationQuickJumper(
     onCommit: () -> Unit,
 ) {
     Row(
+        modifier = nativePaginationPartModifier(
+            NativePaginationPartScope(NativePaginationPart.QuickJumper),
+            selected = true,
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NativeThemeDefaults.semantic.pagination.itemMargin),
     ) {
@@ -617,8 +709,12 @@ private fun NativePaginationItem(
         animationSpec = tween(NativeThemeDefaults.motion.durationMid, easing = NativePaginationEasing),
         label = "nativePaginationBackground",
     )
+    val partScope = remember(type, page) {
+        NativePaginationPartScope(NativePaginationPart.Item, itemType = type, page = page)
+    }
+    val customization = LocalNativePaginationCustomization.current
     Box(
-        modifier = Modifier
+        modifier = nativePaginationPartModifier(partScope, selected = active, disabledOverride = disabled)
             .defaultMinSize(minWidth = itemSize, minHeight = itemSize)
             .clip(shape)
             .background(backgroundColor, shape)
@@ -628,7 +724,13 @@ private fun NativePaginationItem(
                 enabled = interactive,
                 indication = null,
                 interactionSource = interactionSource,
-                onClick = onClick,
+                onClick = {
+                    if (customization != null) {
+                        customization.dispatcher.performClick(partScope, onClick)
+                    } else {
+                        onClick()
+                    }
+                },
             )
             .padding(horizontal = tokens.itemPaddingHorizontal),
         contentAlignment = Alignment.Center,
@@ -652,6 +754,41 @@ private fun NativePaginationItem(
             }
         }
     }
+}
+
+@Composable
+private fun nativePaginationPartModifier(
+    scope: NativePaginationPartScope,
+    selected: Boolean,
+    disabledOverride: Boolean? = null,
+): Modifier {
+    val customization = LocalNativePaginationCustomization.current ?: return Modifier
+    val disabled = disabledOverride ?: customization.disabled
+    val hovered = customization.hovered[scope] == true
+    val state = nativePaginationPartState(
+        scope = scope,
+        simple = customization.simple,
+        disabled = disabled,
+        selected = selected,
+        hovered = hovered,
+        pressed = customization.dispatcher.pressedPart == scope,
+    )
+    return (customization.style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativePagination",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = customization.dispatcher,
+        state = state.state,
+        hovered = hovered,
+        onHoverChange = { customization.hovered[scope] = it },
+        enabled = customization.enabled,
+        stableKey = nativeInspectionCompositeKey(scope.itemType, scope.page),
+        properties = nativeInspectionProperties(
+            "itemType" to scope.itemType?.let(::nativeInspectionChoice),
+            "page" to scope.page?.let(::nativeInspectionNumber),
+            "simple" to nativeInspectionBoolean(customization.simple),
+        ),
+    )
 }
 
 @Composable

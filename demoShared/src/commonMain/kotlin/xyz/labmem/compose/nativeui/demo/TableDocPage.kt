@@ -73,6 +73,8 @@ fun TablePageAdvanced() {
             tableApiRow("props", "singleLine", "singleLine", "Boolean", "true", "是否隐藏列之间的竖线。"),
             tableApiRow("props", "size", "size", "NativeSize", "Medium", "表格尺寸；Small/Medium/Large 对齐 Naive，Tiny 作为 NativeUI 尺寸兼容。"),
             tableApiRow("props", "striped", "striped", "Boolean", "false", "是否显示斑马纹。"),
+            tableApiRow("props", "style", "style", "NativeTableStyle", "NativeTableStyle()", "按 root、head、body、row、headerCell、dataCell 公开 part 和表格状态解析局部 Modifier。"),
+            tableApiRow("props", "interactions", "interactions", "NativeTableInteractions", "NativeTableInteractions()", "按 rowIndex/columnIndex 为行和单元格解析语义交互。"),
             tableApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
         ),
     )

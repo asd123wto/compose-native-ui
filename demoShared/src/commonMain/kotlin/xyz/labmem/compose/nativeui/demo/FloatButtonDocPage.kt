@@ -79,6 +79,8 @@ fun FloatButtonPageAdvanced() {
             floatButtonApiRow("props", "descriptionContent", "descriptionContent", "(@Composable () -> Unit)?", "null", "自定义描述 slot；优先级高于 description。"),
             floatButtonApiRow("props", "menu", "menu", "(@Composable ColumnScope.() -> Unit)?", "null", "菜单内容 slot；设置 menuTrigger 后可折叠多个 NativeFloatButton。"),
             floatButtonApiRow("props", "content", "content", "@Composable BoxScope.() -> Unit", "{}", "默认内容 slot，通常放 NativeIcon。"),
+            floatButtonApiRow("props", "style", "style", "NativeFloatButtonStyle", "NativeFloatButtonStyle()", "按 root、body、icon、description、close、menu 公开 part 和菜单状态解析局部 Modifier。"),
+            floatButtonApiRow("props", "interactions", "interactions", "NativeFloatButtonInteractions", "NativeFloatButtonInteractions()", "为按钮、关闭图标和菜单等公开 part 绑定语义交互；内置点击/菜单切换先执行。"),
             floatButtonApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
         ),
     )

@@ -5118,6 +5118,102 @@
         "card": { "title": "Spin Customization", "description": "Content, overlay, indicator and description expose actual loading and delayed state." },
         "demo": { "title": "Spin Overlay And Indicator Parts", "description": "Wrapped content keeps real bounds while overlay events propagate to the Spin root." }
       },
+      "avatar": {
+        "card": { "title": "Avatar Customization", "description": "root, image and content reflect fallback, round and bordered state." },
+        "demo": { "title": "Avatar Image And Content Parts", "description": "Image and text use real nodes while the image URL stays out of Inspector." }
+      },
+      "carousel": {
+        "card": { "title": "Carousel Customization", "description": "slide and dot use a stable slide key and index." },
+        "demo": { "title": "Carousel Repeated-Part Customization", "description": "Navigation runs before slide, dot, arrow and root events are dispatched." }
+      },
+      "collapse": {
+        "card": { "title": "Collapse Customization", "description": "item, header, arrow, extra and content share the stable business name." },
+        "demo": { "title": "Collapse Expanded-Node Customization", "description": "Expansion updates before the hit part fires; collapsed content follows its display directive." }
+      },
+      "page-header": {
+        "card": { "title": "PageHeader Customization", "description": "header, main, back, avatar, titles and content regions are independently customizable." },
+        "demo": { "title": "PageHeader Region Customization", "description": "The back behavior runs before back and PageHeader root events." }
+      },
+      "tag": {
+        "card": { "title": "Tag Customization", "description": "leading, content and close read checked, closable and disabled state." },
+        "demo": { "title": "Tag Check And Close Parts", "description": "Checking or closing runs before the hit part and root are dispatched." }
+      },
+      "float-button": {
+        "card": { "title": "FloatButton Customization", "description": "body, icon, description, close and menu map to real visible nodes." },
+        "demo": { "title": "FloatButton Menu Customization", "description": "The menu Popup preserves FloatButton ownership and built-in open behavior." }
+      },
+      "affix": {
+        "card": { "title": "Affix Customization", "description": "The single root part exposes position, edge and affixed state." },
+        "demo": { "title": "Affix Root Customization", "description": "The style resolver reads the real affixed state while scrolling." }
+      },
+      "anchor": {
+        "card": { "title": "Anchor Customization", "description": "rail, indicator, background and link expose the real anchor hierarchy." },
+        "demo": { "title": "Anchor Stable-Link Customization", "description": "Repeated links expose explicit key, href and level in their public scope." }
+      },
+      "back-top": {
+        "card": { "title": "BackTop Customization", "description": "root, button and content read visibility state and position mode." },
+        "demo": { "title": "BackTop Click Propagation", "description": "Scrolling to the top runs before content, button and root events." }
+      },
+      "breadcrumb": {
+        "card": { "title": "Breadcrumb Customization", "description": "item, link and separator are distinguished by positional index." },
+        "demo": { "title": "Breadcrumb Node Customization", "description": "The final item and active route expose selected state." }
+      },
+      "pagination": {
+        "card": { "title": "Pagination Customization", "description": "prefix, item, sizePicker, quickJumper and suffix are customizable." },
+        "demo": { "title": "Pagination Item Customization", "description": "Item scope exposes itemType and page; pagination updates first." }
+      },
+      "steps": {
+        "card": { "title": "Steps Customization", "description": "item, indicator, title, description and separator use a 1-based index." },
+        "demo": { "title": "Steps State-Node Customization", "description": "The current step updates before the hit part and Steps root fire." }
+      },
+      "calendar": {
+        "card": { "title": "Calendar Customization", "description": "header, grid, dateHeader and cell expose real calendar state." },
+        "demo": { "title": "Calendar Date-Cell Customization", "description": "Each cell uses its timestamp and exposes selected, disabled and cross-month state." }
+      },
+      "image": {
+        "card": { "title": "Image Customization", "description": "image, placeholder, error, preview, toolbar and actions have public parts." },
+        "demo": { "title": "Image Preview And Toolbar", "description": "Preview uses an independent Inspector root; actions expose enums, not image URLs." }
+      },
+      "list": {
+        "card": { "title": "List Customization", "description": "item, prefix, main and suffix share a stable item key and index." },
+        "demo": { "title": "List Repeated-Item Customization", "description": "Business clicks run before the hit child part, item and List root." }
+      },
+      "table": {
+        "card": { "title": "Table Customization", "description": "head, body, row, headerCell and dataCell map to real table nodes." },
+        "demo": { "title": "Table Row And Column Customization", "description": "Cell scope exposes header, rowIndex and columnIndex." }
+      },
+      "descriptions": {
+        "card": { "title": "Descriptions Customization", "description": "header, title, table, row, label and content are independently customizable." },
+        "demo": { "title": "Descriptions Labels And Content", "description": "Both inline and bordered modes register label/content on real nodes." }
+      },
+      "timeline": {
+        "card": { "title": "Timeline Customization", "description": "item, axis, line, marker, title, content and meta share a stable key." },
+        "demo": { "title": "Timeline Real-Line Customization", "description": "line is a real drawing node, and repeated items use business key and index." }
+      },
+      "infinite-scroll": {
+        "card": { "title": "InfiniteScroll Customization", "description": "Only real root and content parts are public; trigger/loading/finished are not fabricated." },
+        "demo": { "title": "InfiniteScroll Single Ownership", "description": "The internal Scrollbar does not register a duplicate Inspector component tree." }
+      },
+      "heatmap": {
+        "card": { "title": "Heatmap Customization", "description": "content, table, labels, cell, footer and indicator are customizable." },
+        "demo": { "title": "Heatmap Matrix-Cell Customization", "description": "Cell scope uses timestamp, rowIndex and columnIndex." }
+      },
+      "scrollbar": {
+        "card": { "title": "Scrollbar Customization", "description": "viewport, content and horizontal/vertical tracks and thumbs map to real nodes." },
+        "demo": { "title": "Scrollbar Tracks And Thumbs", "description": "Tracks and thumbs unregister from Inspector after the hide animation." }
+      },
+      "virtual-list": {
+        "card": { "title": "VirtualList Customization", "description": "The real viewport is registered; items exist only in the current composition range." },
+        "demo": { "title": "VirtualList Composed-Item Customization", "description": "Each composed item uses business key and index; the internal scrollbar has no duplicate ownership." }
+      },
+      "split": {
+        "card": { "title": "Split Customization", "description": "pane1, pane2 and trigger map to real layout and drag state." },
+        "demo": { "title": "Split Panes And Trigger", "description": "Drag and keyboard resize keep built-in behavior while trigger exposes dragging state." }
+      },
+      "watermark": {
+        "card": { "title": "Watermark Customization", "description": "root, content and overlay use a stable fullscreen layer identity." },
+        "demo": { "title": "Watermark Layer Customization", "description": "Inspector exposes boolean configuration only, never watermark text or image URLs." }
+      },
       "api": {
         "button": {
           "style": "Provides per-instance root, label and icon styles that read NativePartState.",
@@ -5706,6 +5802,8 @@
           "arrowPlacement": "Arrow placement: Left or Right.",
           "displayDirective": "If unmounts collapsed content; Show keeps content instances mounted.",
           "triggerAreas": "Areas allowed to trigger expansion.",
+          "style": "Resolve a local Modifier for root, item, header, arrow, headerExtra and content public parts.",
+          "interactions": "Resolve semantic interactions for each item part by item name; expansion updates run first.",
           "modifier": "Compose layout modifier."
         },
         "events": {
@@ -5820,6 +5918,8 @@
           "textColor": "Text or slot foreground color; Compose-side replacement for DOM style.",
           "onLoad": "Callback fired after image load succeeds.",
           "onError": "Callback fired after image load fails.",
+          "style": "Resolve a local Modifier for the root, image and content public parts from their state.",
+          "interactions": "Bind semantic interactions to root, image and content; the hit part propagates to root afterward.",
           "modifier": "Compose layout modifier."
         },
         "group": {
@@ -5828,7 +5928,9 @@
           "size": "Avatar size for children.",
           "customSize": "Custom avatar size for children.",
           "vertical": "Whether avatars are arranged vertically.",
-          "expandOnHover": "Expand the overlap gap to 0 when hovering the group."
+          "expandOnHover": "Expand the overlap gap to 0 when hovering the group.",
+          "style": "Resolve a local Modifier for root, avatar and rest from group expansion state.",
+          "interactions": "Resolve semantic interactions for avatar, rest and root by option key/index."
         },
         "usage": {
           "defaultSlot": "Avatar content slot, commonly used for text, icons or custom image content.",
@@ -5985,6 +6087,8 @@
           "strong": "Whether the text is bold.",
           "triggerClickOnClose": "Whether closing also triggers tag click, matching Naive trigger-click-on-close.",
           "type": "Default / Primary / Info / Success / Warning / Error.",
+          "style": "Resolve a local Modifier for root, leading, content and close from checked/disabled state.",
+          "interactions": "Bind semantic interactions to each public Tag part; built-in checking and closing run first.",
           "modifier": "Compose layout modifier."
         },
         "events": {
@@ -6129,6 +6233,8 @@
           "showDivider": "Whether to show dividers between list items.",
           "header": "List header slot.",
           "footer": "List footer slot.",
+          "style": "Resolve a local Modifier for root, header, item, prefix, main, suffix and footer from list state.",
+          "interactions": "Resolve semantic interactions for item parts by item key/index; compatibility item clicks run first.",
           "modifier": "Compose layout modifier."
         },
         "usage": {
@@ -6263,6 +6369,8 @@
           "triggerTop": "Distance between Affix and the top of the scroll viewport when top affixing is triggered.",
           "triggerBottom": "Distance between Affix and the bottom of the scroll viewport when bottom affixing is triggered.",
           "position": "Positioning semantic: Fixed uses a window-level Popup to approximate CSS fixed. Absolute offsets inside the nearest NativeScrollbar viewport.",
+          "style": "Resolve a local Modifier for the root public part from affixed, position and edge state.",
+          "interactions": "Bind semantic interactions to the Affix root without changing scroll listening or positioning.",
           "modifier": "Outer layout modifier. Fixed affixing removes content from its original place; absolute affixing offsets it in the original layer.",
           "content": "Default content slot, corresponding to Naive Affix default slot."
         },
@@ -6331,6 +6439,8 @@
           "position": "Affix positioning mode: Fixed / Absolute.",
           "controller": "Imperative controller that provides scrollTo(href).",
           "links": "List data entry. You can also use the NativeAnchor { link(...) } DSL.",
+          "style": "Resolve a local Modifier for root, rail, indicator, background and link from active state.",
+          "interactions": "Resolve semantic interactions for links by normalized href; scrolling and targetedHref updates run first.",
           "modifier": "Outer layout modifier."
         },
         "linkTarget": {
@@ -6435,6 +6545,8 @@
           "finishIcon": "Steps-level finish status icon slot, corresponding to Naive's finish-icon slot.",
           "errorIcon": "Steps-level error status icon slot, corresponding to Naive's error-icon slot.",
           "steps": "List data entry. You can also use the NativeSteps { step(...) } DSL.",
+          "style": "Resolve a local Modifier for root, item, indicator, title, description and separator from step state.",
+          "interactions": "Resolve semantic interactions for public parts by step index; clickable steps update current first.",
           "modifier": "Outer layout modifier."
         },
         "stepsSlots": {
@@ -6508,6 +6620,8 @@
         "breadcrumbProps": {
           "items": "List data entry; you can also use the NativeBreadcrumb { item(...) } DSL.",
           "separator": "Global separator, corresponding to Naive Breadcrumb's separator.",
+          "style": "Resolve a local Modifier for root, item, link and separator from active state.",
+          "interactions": "Resolve semantic interactions for links and separators by item index; routing or external navigation runs first.",
           "modifier": "Outer layout modifier.",
           "content": "DSL default content. Add breadcrumb items with item(...)."
         },
@@ -6616,6 +6730,8 @@
           "imageWidth": "Rendered watermark image width. If only width is set, height is inferred from the image ratio.",
           "imageHeight": "Rendered watermark image height. If only height is set, width is inferred from the image ratio.",
           "imageOpacity": "Watermark image opacity, clamped between 0 and 1.",
+          "style": "Resolve a local Modifier for root, content and overlay from fullscreen/image state.",
+          "interactions": "Bind semantic interactions to root, content and overlay; empty customization keeps the watermark pointer-transparent.",
           "modifier": "Outer layout modifier."
         },
         "usage": {
@@ -6726,6 +6842,8 @@
           "descriptionContent": "Custom description slot. It takes priority over description.",
           "menu": "Menu content slot. Set menuTrigger to collapse multiple NativeFloatButtons.",
           "content": "Default content slot, usually containing NativeIcon.",
+          "style": "Resolve a local Modifier for root, body, icon, description, close and menu from menu state.",
+          "interactions": "Bind semantic interactions to button, close and menu parts; built-in click/menu updates run first.",
           "modifier": "Outer layout modifier."
         },
         "groupProps": {
@@ -6800,6 +6918,8 @@
           "position": "Relative renders in natural position. Fixed places the button by right / bottom inside the current bounded parent.",
           "accessibilityLabel": "Semantic label. Defaults to nativeui i18n.",
           "content": "Default content slot. Replace it with text or a custom icon.",
+          "style": "Resolve a local Modifier for root, button and content from visibility/scroll state.",
+          "interactions": "Bind semantic interactions to BackTop public parts; onClick and scrolling to top run first.",
           "modifier": "Outer layout modifier."
         },
         "events": {
@@ -7050,6 +7170,8 @@
           "interaction": "Interaction / Platform Differences"
         },
         "api": {
+          "style": "Resolve a local Modifier for root, pane1, pane2 and trigger from dragging/size state.",
+          "interactions": "Bind semantic interactions to panes and trigger; drag, keyboard adjustment and double-click reset run first.",
           "interaction": {
             "pointerCursor": "Desktop/Web use ew-resize / ns-resize. Android uses system bidirectional resize cursors with an external mouse. Touch-only devices have no hover cursor, but drag behavior is unchanged.",
             "inputModes": "Mouse and touch can drag. After the divider is focused, arrow keys adjust by keyboardStep. Place the component in a container with bounded width and height."
@@ -7532,7 +7654,17 @@
       },
       "dialog": {
         "title": "Dialog",
-        "subtitle": "Before taking action, please confirm."
+        "subtitle": "Before taking action, please confirm.",
+        "parentMount": {
+          "title": "Parent Container Mount",
+          "description": "Use mountTarget=Parent to constrain the mask and dialog to a bounded parent container.",
+          "open": "Open In-Page Dialog",
+          "dialogTitle": "In-Page Confirmation",
+          "dialogContent": "The mask only covers the current parent container."
+        },
+        "api": {
+          "mountTarget": "Mount boundary. Window uses an independent Popup over the window; Parent renders inside a bounded parent Box."
+        }
       },
       "skeleton": {
         "title": "Skeleton",
@@ -7562,7 +7694,11 @@
       },
       "image": {
         "title": "Image",
-        "subtitle": "Preview it."
+        "subtitle": "Preview it.",
+        "api": {
+          "style": "Resolve a local Modifier for root, image, placeholder, error, preview, toolbar and action from loading/preview state.",
+          "interactions": "Resolve interactions by toolbar action for image and independent preview Popup parts; built-in preview actions run first."
+        }
       },
       "config-provider": {
         "title": "Config Provider",
@@ -7600,7 +7736,9 @@
           }
         },
         "api": {
-          "trigger": "None is always visible. Hover appears on pointer hover, during active scrolling, or while the thumb is dragged, so touch platforms do not require hover."
+          "trigger": "None is always visible. Hover appears on pointer hover, during active scrolling, or while the thumb is dragged, so touch platforms do not require hover.",
+          "style": "The main NativeScrollbar resolves a local Modifier for root, viewport, content and horizontal/vertical track/thumb from scrolling/dragging state.",
+          "interactions": "The main NativeScrollbar binds semantic interactions to viewport, content, track and thumb; scrolling and dragging run first."
         }
       },
       "virtual-list": {
@@ -7613,6 +7751,8 @@
           "contentType": "Marks compatible Compose content types in heterogeneous lists. Items with the same structure should return the same value.",
           "scrollbarTrigger": "Hover shows the scrollbar on pointer platforms. Android and touch Web also show it while content is scrolling, and thumb dragging keeps it visible.",
           "onScroll": "Called when the first visible item or its offset actually changes; identical positions are not dispatched twice.",
+          "style": "Resolve a local Modifier for root, viewport and item from the currently composed item state.",
+          "interactions": "Resolve semantic interactions for currently composed items by item key/index; the internal scrollbar keeps single ownership.",
           "itemContent": "Required item slot. Its wrapper fills the list width and applies either a fixed height or a minimum height.",
           "scrollTo": "Scrolls to an absolute vertical distance, index, key, or top/bottom position. left only preserves Naive's call shape; unresolved item targets return false.",
           "animateMethods": "animateScrollTo, animateScrollToIndex, animateScrollToKey, and animateScrollToBottom are the animated counterparts."
@@ -7681,6 +7821,8 @@
             "onUpdateValue": "Called when a date is selected. info.month starts from 1.",
             "content": "Default slot for each date cell.",
             "header": "Calendar title slot.",
+            "style": "Resolve a local Modifier for root, header, grid, dateHeader and cell from date state.",
+            "interactions": "Resolve cell interactions by date timestamp/index; selection and panel updates run first.",
             "modifier": "Compose layout modifier."
           },
           "usage": {
@@ -8116,6 +8258,8 @@
             "singleLine": "Whether to hide vertical column lines.",
             "size": "Table size. Small/Medium/Large align with Naive UI; Tiny is kept for NativeUI size consistency.",
             "striped": "Whether to show striped rows.",
+            "style": "Resolve a local Modifier for root, head, body, row, headerCell and dataCell from table state.",
+            "interactions": "Resolve semantic interactions for rows and cells by rowIndex/columnIndex.",
             "modifier": "Compose layout modifier."
           },
           "usage": {
@@ -8204,6 +8348,8 @@
             "responsive": "Responsive mode. Auto hides the size picker / quick jumper on medium-narrow widths and uses simple mode on compact widths.",
             "displayOrder": "Display order of sections.",
             "showQuickJumpDropdown": "Whether ellipsis items show a jump-page dropdown on hover.",
+            "style": "Resolve a local Modifier for root, prefix, item, sizePicker, quickJumper and suffix from pagination state.",
+            "interactions": "Resolve semantic interactions by pagination item type/page; page and pageSize updates run first.",
             "onUpdatePage": "Called when current page changes.",
             "onUpdatePageSize": "Called when page size changes."
           },
@@ -8336,6 +8482,8 @@
           "separator": "Separator. It is shown only when labelPlacement = Left and bordered = false.",
           "size": "Resolution order: explicit size, NativeConfigProvider default, then Medium. Tiny is treated as Small.",
           "title": "Title text. A nonempty title takes precedence over the header slot; an empty title uses the header.",
+          "style": "Resolve a local Modifier for root, header, title, table, row, label and content from layout state.",
+          "interactions": "Resolve semantic interactions for description labels and content by rowIndex/itemIndex.",
           "modifier": "Compose layout modifier.",
           "labelModifier": "Modifier applied to all labels; Compose replacement for label-style / label-class.",
           "contentModifier": "Modifier applied to all content cells; Compose replacement for content-style / content-class.",
@@ -8572,6 +8720,8 @@
         "itemPlacement": "Physical axis placement for vertical timelines: Left or Right. RTL does not reverse it, and it has no effect in horizontal mode.",
         "size": "Timeline size. It aligns with Naive UI medium / large; Tiny and Small use Medium visuals, and marker alignment follows the system font scale.",
           "items": "Data-driven entry, suitable for rendering a timeline from a list.",
+          "style": "Resolve a local Modifier for root, item, axis, line, marker, title, content and meta from state.",
+          "interactions": "Resolve semantic interactions for public parts by timeline item key/index.",
           "modifier": "Compose layout modifier."
         },
         "item": {
@@ -9309,6 +9459,8 @@
           "yGap": "Vertical cell gap. When null, the size token is used.",
           "textStyle": "Base text style for month labels, week labels and default indicator text.",
           "zoneId": "Cross-platform IANA zone used for timestamp-to-date and day-boundary conversion; common code on all three targets can create it with nativeHeatmapZoneId(id).",
+          "style": "Resolve a local Modifier for root, content, table, labels, cell, footer and indicator from data state.",
+          "interactions": "Resolve semantic interactions for heatmap cells, labels and indicator by cell timestamp/index.",
           "modifier": "Outer layout modifier."
         },
         "slots": {
@@ -9432,6 +9584,8 @@
           "contentPadding": "Padding passed to the internal NativeScrollbar content area.",
           "inverted": "Inverted scrollbar for dark layouts or image backgrounds.",
         "hasMore": "Whether more data is available. When false, leftover mouse, trackpad, or touch nested-scroll input at the bottom is passed to the outer container.",
+          "style": "Resolve a local Modifier for root and content from loading/scrollable state.",
+          "interactions": "Bind semantic interactions to root and content while keeping scroll threshold and load callback ownership unchanged.",
           "content": "Default content slot, corresponding to Naive's default slot."
         },
         "events": {
@@ -9494,6 +9648,8 @@
           "subtitle": "Subtitle text. When non-empty, it takes priority over subtitleContent.",
           "extra": "Right-side extra text. When non-empty, it takes priority over extraContent.",
           "onBack": "Called when the back area is clicked. The back area is rendered only when this is set.",
+          "style": "Resolve a local Modifier for root, header, main, back, avatar, title, subtitle, extra, content and footer.",
+          "interactions": "Bind semantic interactions to public parts; the back area still calls onBack first.",
           "modifier": "Outer layout modifier."
         },
         "usage": {
@@ -9667,6 +9823,8 @@
           "prevSlideScale": "Scale for the previous slide in card effect.",
           "nextSlideScale": "Scale for the next slide in card effect.",
           "controller": "Imperative controller.",
+          "style": "Resolve a local Modifier for root, slides, slide, dots, dot, arrows, previous and next.",
+          "interactions": "Resolve semantic interactions for slides, dots and arrows by slide key/index; built-in switching runs first.",
           "modifier": "Outer container modifier; usually set an explicit height."
         },
         "events": {
@@ -10037,6 +10195,10 @@
           "title": "Custom Position",
           "description": "Use position to place the modal at a fixed point in the window."
         },
+        "parentMount": {
+          "title": "Parent Mount",
+          "description": "Use mountTarget=Parent to constrain the mask, positioning and drag bounds to a bounded parent container."
+        },
         "presetCard": {
           "title": "Card Preset",
           "description": "The Card preset reuses NativeCard header, footer, segmented and scrolling behavior."
@@ -10077,6 +10239,7 @@
         "props": {
           "show": "Whether to show the Modal.",
           "preset": "Preset content: None / Card / Dialog / Confirm.",
+          "mountTarget": "Mount boundary. Window uses an independent Popup over the window; Parent renders inside a bounded parent Box.",
           "showMask": "Whether to show the mask. When false, Modal behaves like a floating window and does not block the page underneath.",
           "maskClosable": "Whether clicking the mask requests closing.",
           "closeOnEsc": "Whether pressing Esc requests closing.",
@@ -10133,6 +10296,7 @@
           "dialogPreset": "Reuses NativeDialogCard buttons, status icon and action slot.",
           "provider": "Corresponds to Naive ModalProvider and useModal.",
           "pointerTracker": "Record the most recent click position at the app root so direct NativeModal calls support transformOrigin=Mouse. NativeModalProvider includes it.",
+          "parentMount": "Expresses the local-mount intent of Naive's to prop. Page content and Modal must be children of the same bounded Box.",
           "create": "Imperatively creates a Modal and returns a reactive object that can update title/content/preset or destroy it.",
           "theme": "Overrides mask, raw text color and shadow. Card/Dialog presets also read their own component tokens.",
           "shadowPlatform": "Desktop/Web use cached three-layer Skia blur aligned with Naive boxShadow3. Android approximates it with platform elevation and themed ambient/spot colors. The Popup reserves a 56.dp shadow inset.",
@@ -10147,6 +10311,9 @@
       "samples": {
         "comeOn": "Come on",
         "open": "Open",
+        "parentViewport": "This area is the Modal's parent viewport.",
+        "parentModalTitle": "Parent-mounted Modal",
+        "parentModalContent": "The mask and panel stay inside this container.",
         "modalTitle": "Modal",
         "oh": "Oh!",
         "ohShort": "Oh!",

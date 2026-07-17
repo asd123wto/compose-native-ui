@@ -6,16 +6,19 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import kotlin.math.roundToInt
 
 /**
@@ -89,6 +92,8 @@ fun NativeAffix(
     triggerTop: Dp? = null,
     triggerBottom: Dp? = null,
     position: NativeAffixPosition = NativeAffixPosition.Fixed,
+    style: NativeAffixStyle = NativeAffixStyle(),
+    interactions: NativeAffixInteractions = NativeAffixInteractions(),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -99,6 +104,15 @@ fun NativeAffix(
     var topTriggerScroll by remember { mutableStateOf<Float?>(null) }
     var bottomTriggerScroll by remember { mutableStateOf<Float?>(null) }
     var affixedEdge by remember { mutableStateOf(NativeAffixEdge.None) }
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeAffixPart.Root) }
+    var rootHovered by remember { mutableStateOf(false) }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeAffixStyle() || interactions != NativeAffixInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = { interactions.root }
+    }
     val renderedContent = remember(content) {
         movableContentOf<Modifier> { contentModifier ->
             Box(
@@ -153,6 +167,55 @@ fun NativeAffix(
 
     val fixedAffixed = position == NativeAffixPosition.Fixed && resolvedState.edge != NativeAffixEdge.None
     val affixed = resolvedState.edge != NativeAffixEdge.None
+    val edgeName = when (resolvedState.edge) {
+        NativeAffixEdge.None -> null
+        NativeAffixEdge.Top -> "top"
+        NativeAffixEdge.Bottom -> "bottom"
+    }
+    val rootState = nativeAffixPartState(
+        position = position,
+        edge = edgeName,
+        affixed = affixed,
+        hovered = rootHovered,
+        pressed = dispatcher.pressedPart == NativeAffixPart.Root,
+    )
+
+    @Composable
+    fun inspectedContent(contentModifier: Modifier) {
+        NativeComponentInspection(
+            component = "NativeAffix",
+            modifier = style.root?.resolve(rootState) ?: Modifier,
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "position" to nativeInspectionChoice(position),
+                "edge" to edgeName?.let(::nativeInspectionChoice),
+                "affixed" to nativeInspectionBoolean(affixed),
+            ),
+        ) { inspectedModifier ->
+            renderedContent(
+                inspectedModifier
+                    .then(contentModifier)
+                    .then(
+                        if (hasCustomization) {
+                            Modifier
+                                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                                .nativeFixedInteractionTarget(
+                                    part = NativeAffixPart.Root,
+                                    dispatcher = dispatcher,
+                                    hovered = rootHovered,
+                                    onHoverChange = { rootHovered = it },
+                                )
+                                .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                                .nativeOnPointerEvent(PointerEventType.Release) {
+                                    dispatcher.performPointerClickUnless(emptySet())
+                                }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            )
+        }
+    }
 
     // 固钉期间沿用进入固钉时的自然坐标，和 Naive 只用触发 scrollTop 判断释放固钉一致。
     LaunchedEffect(viewportBounds, scrollSignal, scrollState.value, affixed) {
@@ -210,7 +273,7 @@ fun NativeAffix(
             fixedAffixed -> Unit
 
             position == NativeAffixPosition.Absolute -> {
-                renderedContent(
+                inspectedContent(
                     Modifier
                         .layoutByAffix(resolvedState.offsetY, collapse = affixed)
                         .zIndex(if (affixed) 1f else 0f),
@@ -218,7 +281,7 @@ fun NativeAffix(
             }
 
             else -> {
-                renderedContent(Modifier)
+                inspectedContent(Modifier)
             }
         }
     }
@@ -241,8 +304,10 @@ fun NativeAffix(
                     clippingEnabled = false,
                 ),
             ) {
-                // Popup 中没有原布局约束，保留固钉前宽度，避免 fillMaxWidth 内容撑成整窗透明命中层。
-                renderedContent(Modifier.width(popupContentWidth))
+                NativeIndependentInspectionRoot(kind = "NativeAffix") {
+                    // Popup 中没有原布局约束，保留固钉前宽度，避免 fillMaxWidth 内容撑成整窗透明命中层。
+                    inspectedContent(Modifier.width(popupContentWidth))
+                }
             }
         }
     }

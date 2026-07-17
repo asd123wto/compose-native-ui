@@ -81,6 +81,9 @@ fun ModalPageAdvanced() {
                     modalCard("customPosition", "调整位置", "通过 position 设置 Modal 在窗口中的固定位置。", modalCustomPositionCode()) {
                         ModalCustomPositionDemo()
                     },
+                    modalCard("parentMount", "父级容器挂载", "使用 mountTarget=Parent 将遮罩、定位和拖拽边界限制在父级有界容器内。", modalParentMountCode()) {
+                        ModalParentMountDemo()
+                    },
                     modalCard("presetCard", "使用 Card 预设", "Card 预设复用 NativeCard 的 header、footer、segmented 与滚动能力。", modalPresetCardCode()) {
                         ModalPresetCardDemo()
                     },
@@ -313,6 +316,38 @@ private fun ModalCustomPositionDemo() {
 }
 
 @Composable
+private fun ModalParentMountDemo() {
+    var show by remember { mutableStateOf(false) }
+    val palette = NativeThemeDefaults.palette
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(280.dp)
+            .background(palette.cardAlt, RoundedCornerShape(4.dp))
+            .border(1.dp, palette.border, RoundedCornerShape(4.dp)),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(modalText("samples.parentViewport", "这个区域是 Modal 的父级视口。"))
+            NativeButton(text = modalText("samples.open", "打开"), onClick = { show = true })
+        }
+        NativeModal(
+            show = show,
+            preset = NativeModalPreset.Card,
+            mountTarget = NativeModalMountTarget.Parent,
+            title = modalText("samples.parentModalTitle", "父级容器 Modal"),
+            width = 360.dp,
+            transformOrigin = NativeModalTransformOrigin.Center,
+            onUpdateShow = { show = it },
+        ) {
+            Text(modalText("samples.parentModalContent", "遮罩和面板不会超出这个容器。"))
+        }
+    }
+}
+
+@Composable
 private fun ModalPresetCardDemo() {
     var show by remember { mutableStateOf(false) }
     NativeButton(text = modalText("samples.comeOn", "来吧"), onClick = { show = true })
@@ -530,6 +565,7 @@ private fun ModalApiSections() {
         rows = listOf(
             modalApiRow("props", "show", "show", "Boolean", "false", "是否展示 Modal。"),
             modalApiRow("props", "preset", "preset", "NativeModalPreset", "None", "预设内容：None / Card / Dialog / Confirm。"),
+            modalApiRow("props", "mountTarget", "mountTarget", "NativeModalMountTarget", "Window", "挂载边界：Window 使用独立 Popup 覆盖窗口；Parent 在父级有界 Box 内渲染。"),
             modalApiRow("props", "showMask", "showMask", "Boolean", "true", "是否显示遮罩层。设为 false 时 Modal 作为悬浮窗，不拦截底层页面。"),
             modalApiRow("props", "maskClosable", "maskClosable", "Boolean", "true", "点击遮罩时是否请求关闭。"),
             modalApiRow("props", "closeOnEsc", "closeOnEsc", "Boolean", "true", "按下 Esc 时是否请求关闭。"),
@@ -626,6 +662,7 @@ private fun ModalApiSections() {
             modalApiRow("usage", "shadowPlatform", "platform shadow", "boxShadow3 mapping", "-", "Desktop/Web 使用缓存的三层 Skia blur 对齐 Naive boxShadow3；Android 使用带主题 ambient/spot color 的平台 elevation 近似。Popup 预留 56.dp 阴影安全区。"),
             modalApiRow("usage", "dragCursor", "draggable pointer", "Platform mapping", "-", "draggable=true 时 Desktop/Web 使用 move 光标；Android 外接鼠标使用系统 all-scroll 指针，纯触控拖拽行为不受影响。"),
             modalApiRow("usage", "pointerTracker", "NativeModalPointerTracker", "@Composable BoxScope.() -> Unit", "-", "在应用根部记录最近点击点，让直接使用的 NativeModal 支持 transformOrigin=Mouse；NativeModalProvider 已内置。"),
+            modalApiRow("usage", "parentMount", "NativeModalMountTarget.Parent", "Compose extension", "-", "对应 Naive to 的局部挂载意图；调用方必须让页面内容和 Modal 成为同一个有界 Box 的子项。"),
             modalApiRow("usage", "showMaskFalse", "showMask=false", "-", "-", "无遮罩时只创建内容大小 Popup，底层页面仍可交互；Esc/focus trap 不保证生效。"),
             modalApiRow("usage", "animation", "animation", "-", "-", "主体 250ms fade + scale(0.5 -> 1)，阴影位于同一动画层并预留安全区，避免动画结束才出现。"),
             modalApiRow("usage", "dom", "to / class / style / zIndex", "-", "-", "Naive 的 DOM Teleport、class/style 和 z-index 不直接搬运；Compose 使用 Provider 放置位置、Modifier、position 和 Popup 层表达。"),
@@ -791,6 +828,25 @@ NativeModal(
 ) {
     NativeCard(title = "模态框", bordered = false, size = NativeCardSize.Huge) {
         Text("内容")
+    }
+}
+""".trimIndent()
+
+private fun modalParentMountCode(): String = """
+var show by remember { mutableStateOf(false) }
+
+Box(Modifier.fillMaxWidth().height(280.dp)) {
+    NativeButton(text = "打开") { show = true }
+    NativeModal(
+        show = show,
+        preset = NativeModalPreset.Card,
+        mountTarget = NativeModalMountTarget.Parent,
+        title = "父级容器 Modal",
+        width = 360.dp,
+        transformOrigin = NativeModalTransformOrigin.Center,
+        onUpdateShow = { show = it }
+    ) {
+        Text("遮罩和面板不会超出这个容器。")
     }
 }
 """.trimIndent()

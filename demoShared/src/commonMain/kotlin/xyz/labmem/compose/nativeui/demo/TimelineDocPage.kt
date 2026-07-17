@@ -78,6 +78,8 @@ fun TimelinePageAdvanced() {
             timelineApiRow("props", "itemPlacement", "itemPlacement", "NativeTimelineItemPlacement", "Left", "垂直时间线的物理节点方向：Left 或 Right；RTL 不反转，水平模式下不生效。"),
             timelineApiRow("props", "size", "size", "NativeSize", "Medium", "时间线尺寸；对齐 Naive 的 medium / large，Tiny 和 Small 按 Medium 视觉处理，标题轴点对齐会跟随系统 fontScale。"),
             timelineApiRow("props", "items", "items", "List<NativeTimelineItemSpec>", "-", "数据驱动入口，适合从列表渲染时间线。"),
+            timelineApiRow("props", "style", "style", "NativeTimelineStyle", "NativeTimelineStyle()", "按 root、item、axis、line、marker、title、content、meta 公开 part 和状态解析局部 Modifier。"),
+            timelineApiRow("props", "interactions", "interactions", "NativeTimelineInteractions", "NativeTimelineInteractions()", "按 timeline item key/index 为各公开 part 解析语义交互。"),
             timelineApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
         ),
     )

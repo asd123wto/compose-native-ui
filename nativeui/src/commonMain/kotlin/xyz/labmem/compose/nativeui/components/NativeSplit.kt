@@ -20,11 +20,15 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.*
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.abs
 
@@ -113,12 +117,24 @@ fun NativeSplit(
     onDragStart: ((NativeSplitValue) -> Unit)? = null,
     onDragMove: ((NativeSplitValue) -> Unit)? = null,
     onDragEnd: ((NativeSplitValue) -> Unit)? = null,
+    style: NativeSplitStyle = NativeSplitStyle(),
+    interactions: NativeSplitInteractions = NativeSplitInteractions(),
     first: @Composable () -> Unit,
     second: @Composable () -> Unit,
 ) {
     val density = LocalDensity.current
     val splitTokens = NativeThemeDefaults.semantic.split
     val triggerFocusRequester = remember { FocusRequester() }
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeSplitPart.Root) }
+    val hoveredParts = remember { mutableStateMapOf<NativeSplitPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeSplitStyle() || interactions != NativeSplitInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+        dispatcher.isPartEnabled = { part -> !disabled || part != NativeSplitPart.Trigger }
+    }
 
     var uncontrolledSize by remember { mutableStateOf(defaultSize) }
     LaunchedEffect(defaultSize, watchProps) {
@@ -130,7 +146,33 @@ fun NativeSplit(
     val mergedSize = size ?: uncontrolledSize
     val mergedKind = mergedSize.kind()
 
-    BoxWithConstraints(modifier = modifier) {
+    val rootState = nativeSplitPartState(NativeSplitPart.Root, direction, disabled, dragging = false)
+    NativeComponentInspection(
+        component = "NativeSplit",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "direction" to nativeInspectionChoice(direction),
+            "disabled" to nativeInspectionBoolean(disabled),
+        ),
+    ) { inspectedModifier ->
+    BoxWithConstraints(
+        modifier = inspectedModifier.then(
+            if (hasCustomization) Modifier
+                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                .nativeFixedInteractionTarget(
+                    part = NativeSplitPart.Root,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts[NativeSplitPart.Root] == true,
+                    onHoverChange = { hoveredParts[NativeSplitPart.Root] = it },
+                )
+                .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                .nativeOnPointerEvent(PointerEventType.Release) {
+                    dispatcher.performPointerClickUnless(emptySet())
+                }
+            else Modifier,
+        ),
+    ) {
         val triggerPx = with(density) { resizeTriggerSize.toPx() }
         val containerMainPx = if (direction == NativeSplitDirection.Horizontal) {
             with(density) { maxWidth.toPx() }
@@ -264,7 +306,9 @@ fun NativeSplit(
         if (direction == NativeSplitDirection.Horizontal) {
             Row(modifier = Modifier.fillMaxSize()) {
                 Box(
-                    modifier = pane1Modifier
+                    modifier = nativeSplitPartModifier(
+                        NativeSplitPart.Pane1, direction, disabled, dragging, style, dispatcher, hoveredParts, hasCustomization,
+                    ).then(pane1Modifier)
                         .width(pane1MainDp)
                         .fillMaxHeight()
                         .clipToBounds(),
@@ -272,7 +316,9 @@ fun NativeSplit(
                 )
                 if (!disabled) {
                     Box(
-                        modifier = Modifier
+                        modifier = nativeSplitPartModifier(
+                            NativeSplitPart.Trigger, direction, disabled, dragging, style, dispatcher, hoveredParts, hasCustomization,
+                        )
                             .width(resizeTriggerSize)
                             .fillMaxHeight()
                             .pointerHoverIcon(triggerCursor)
@@ -339,7 +385,9 @@ fun NativeSplit(
                     }
                 }
                 Box(
-                    modifier = pane2Modifier
+                    modifier = nativeSplitPartModifier(
+                        NativeSplitPart.Pane2, direction, disabled, dragging, style, dispatcher, hoveredParts, hasCustomization,
+                    ).then(pane2Modifier)
                         .fillMaxHeight()
                         .weight(1f)
                         .clipToBounds(),
@@ -349,7 +397,9 @@ fun NativeSplit(
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(
-                    modifier = pane1Modifier
+                    modifier = nativeSplitPartModifier(
+                        NativeSplitPart.Pane1, direction, disabled, dragging, style, dispatcher, hoveredParts, hasCustomization,
+                    ).then(pane1Modifier)
                         .height(pane1MainDp)
                         .fillMaxWidth()
                         .clipToBounds(),
@@ -357,7 +407,9 @@ fun NativeSplit(
                 )
                 if (!disabled) {
                     Box(
-                        modifier = Modifier
+                        modifier = nativeSplitPartModifier(
+                            NativeSplitPart.Trigger, direction, disabled, dragging, style, dispatcher, hoveredParts, hasCustomization,
+                        )
                             .height(resizeTriggerSize)
                             .fillMaxWidth()
                             .pointerHoverIcon(triggerCursor)
@@ -424,7 +476,9 @@ fun NativeSplit(
                     }
                 }
                 Box(
-                    modifier = pane2Modifier
+                    modifier = nativeSplitPartModifier(
+                        NativeSplitPart.Pane2, direction, disabled, dragging, style, dispatcher, hoveredParts, hasCustomization,
+                    ).then(pane2Modifier)
                         .fillMaxWidth()
                         .weight(1f)
                         .clipToBounds(),
@@ -433,4 +487,40 @@ fun NativeSplit(
             }
         }
     }
+    }
+}
+
+@Composable
+private fun nativeSplitPartModifier(
+    part: NativeSplitPart,
+    direction: NativeSplitDirection,
+    disabled: Boolean,
+    dragging: Boolean,
+    style: NativeSplitStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeSplitPart>,
+    hoveredParts: MutableMap<NativeSplitPart, Boolean>,
+    hasCustomization: Boolean,
+): Modifier {
+    val state = nativeSplitPartState(
+        part = part,
+        direction = direction,
+        disabled = disabled && part == NativeSplitPart.Trigger,
+        dragging = dragging,
+        hovered = hoveredParts[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeSplit",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hoveredParts[part] == true,
+        onHoverChange = { hoveredParts[part] = it },
+        enabled = hasCustomization,
+        properties = nativeInspectionProperties(
+            "direction" to nativeInspectionChoice(direction),
+            "dragging" to nativeInspectionBoolean(dragging),
+        ),
+    )
 }

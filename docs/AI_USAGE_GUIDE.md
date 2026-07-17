@@ -1793,6 +1793,86 @@ NativeSpin(
 }
 ```
 
+The V4-R5 navigation/display batch extends the same instance-level contract to
+24 components. `Style` resolves a `Modifier` from the component-specific
+`PartState`; `Interactions` binds semantic events. Repeated nodes use a typed
+`PartScope` and a component-specific `PartInteractions` resolver. Built-in
+selection, navigation, scrolling, drag, preview, or close behavior runs before
+the hit part and root event. `consume()` only stops part-to-root propagation.
+
+| Component | Typed customization API | Public anatomy |
+| --- | --- | --- |
+| Avatar | `NativeAvatarPart`, `NativeAvatarPartState`, `NativeAvatarPartStyle`, `NativeAvatarStyle`, `NativeAvatarInteractions` | root/image/content |
+| AvatarGroup | `NativeAvatarGroupPart`, `NativeAvatarGroupPartScope`, `NativeAvatarGroupPartState`, `NativeAvatarGroupPartStyle`, `NativeAvatarGroupPartInteractions`, `NativeAvatarGroupStyle`, `NativeAvatarGroupInteractions` | root/avatar/rest; option key + index |
+| Carousel | `NativeCarouselPart`, `NativeCarouselPartScope`, `NativeCarouselPartState`, `NativeCarouselPartStyle`, `NativeCarouselPartInteractions`, `NativeCarouselStyle`, `NativeCarouselInteractions` | root/slides/slide/dots/dot/arrows/previous/next; slide key + index |
+| Collapse | `NativeCollapsePart`, `NativeCollapsePartScope`, `NativeCollapsePartState`, `NativeCollapsePartStyle`, `NativeCollapsePartInteractions`, `NativeCollapseStyle`, `NativeCollapseInteractions` | root/item/header/arrow/headerExtra/content; item name |
+| PageHeader | `NativePageHeaderPart`, `NativePageHeaderPartState`, `NativePageHeaderPartStyle`, `NativePageHeaderStyle`, `NativePageHeaderInteractions` | root/header/main/back/avatar/title/subtitle/extra/content/footer |
+| Tag | `NativeTagPart`, `NativeTagPartState`, `NativeTagPartStyle`, `NativeTagStyle`, `NativeTagInteractions` | root/leading/content/close |
+| FloatButton | `NativeFloatButtonPart`, `NativeFloatButtonPartState`, `NativeFloatButtonPartStyle`, `NativeFloatButtonStyle`, `NativeFloatButtonInteractions` | root/body/icon/description/close/menu |
+| Affix | `NativeAffixPart`, `NativeAffixPartState`, `NativeAffixPartStyle`, `NativeAffixStyle`, `NativeAffixInteractions` | root |
+| Anchor | `NativeAnchorPart`, `NativeAnchorPartScope`, `NativeAnchorPartState`, `NativeAnchorPartStyle`, `NativeAnchorPartInteractions`, `NativeAnchorStyle`, `NativeAnchorInteractions` | root/rail/indicator/background/link; normalized href |
+| BackTop | `NativeBackTopPart`, `NativeBackTopPartState`, `NativeBackTopPartStyle`, `NativeBackTopStyle`, `NativeBackTopInteractions` | root/button/content |
+| Breadcrumb | `NativeBreadcrumbPart`, `NativeBreadcrumbPartScope`, `NativeBreadcrumbPartState`, `NativeBreadcrumbPartStyle`, `NativeBreadcrumbPartInteractions`, `NativeBreadcrumbStyle`, `NativeBreadcrumbInteractions` | root/item/link/separator; item index |
+| Pagination | `NativePaginationPart`, `NativePaginationPartScope`, `NativePaginationPartState`, `NativePaginationPartStyle`, `NativePaginationPartInteractions`, `NativePaginationStyle`, `NativePaginationInteractions` | root/prefix/item/sizePicker/quickJumper/suffix; item type + page |
+| Steps | `NativeStepsPart`, `NativeStepsPartScope`, `NativeStepsPartState`, `NativeStepsPartStyle`, `NativeStepsPartInteractions`, `NativeStepsStyle`, `NativeStepsInteractions` | root/item/indicator/title/description/separator; step index |
+
+| Component | Typed customization API | Public anatomy |
+| --- | --- | --- |
+| Calendar | `NativeCalendarPart`, `NativeCalendarPartScope`, `NativeCalendarPartState`, `NativeCalendarPartStyle`, `NativeCalendarPartInteractions`, `NativeCalendarStyle`, `NativeCalendarInteractions` | root/header/grid/dateHeader/cell; timestamp + index |
+| Image | `NativeImagePart`, `NativeImagePartScope`, `NativeImagePartState`, `NativeImagePartStyle`, `NativeImagePartInteractions`, `NativeImageStyle`, `NativeImageInteractions` | root/image/placeholder/error/preview/toolbar/action; toolbar action |
+| List | `NativeListPart`, `NativeListPartScope`, `NativeListPartState`, `NativeListPartStyle`, `NativeListPartInteractions`, `NativeListStyle`, `NativeListInteractions` | root/header/item/prefix/main/suffix/footer; item key + index |
+| Table | `NativeTablePart`, `NativeTablePartScope`, `NativeTablePartState`, `NativeTablePartStyle`, `NativeTablePartInteractions`, `NativeTableStyle`, `NativeTableInteractions` | root/head/body/row/headerCell/dataCell; row/column index |
+| Descriptions | `NativeDescriptionsPart`, `NativeDescriptionsPartScope`, `NativeDescriptionsPartState`, `NativeDescriptionsPartStyle`, `NativeDescriptionsPartInteractions`, `NativeDescriptionsStyle`, `NativeDescriptionsInteractions` | root/header/title/table/row/label/content; row/item index |
+| Timeline | `NativeTimelinePart`, `NativeTimelinePartScope`, `NativeTimelinePartState`, `NativeTimelinePartStyle`, `NativeTimelinePartInteractions`, `NativeTimelineStyle`, `NativeTimelineInteractions` | root/item/axis/line/marker/title/content/meta; item key + index |
+| InfiniteScroll | `NativeInfiniteScrollPart`, `NativeInfiniteScrollPartState`, `NativeInfiniteScrollPartStyle`, `NativeInfiniteScrollStyle`, `NativeInfiniteScrollInteractions` | root/content |
+| Heatmap | `NativeHeatmapPart`, `NativeHeatmapPartScope`, `NativeHeatmapPartState`, `NativeHeatmapPartStyle`, `NativeHeatmapPartInteractions`, `NativeHeatmapStyle`, `NativeHeatmapInteractions` | root/content/table/labels/cell/footer/indicator; timestamp + index |
+| Scrollbar | `NativeScrollbarPart`, `NativeScrollbarPartState`, `NativeScrollbarPartStyle`, `NativeScrollbarStyle`, `NativeScrollbarInteractions` | root/viewport/content/verticalTrack/verticalThumb/horizontalTrack/horizontalThumb |
+| VirtualList | `NativeVirtualListPart`, `NativeVirtualListPartScope`, `NativeVirtualListPartState`, `NativeVirtualListPartStyle`, `NativeVirtualListPartInteractions`, `NativeVirtualListStyle`, `NativeVirtualListInteractions` | root/viewport/item; composed item key + index |
+| Split | `NativeSplitPart`, `NativeSplitPartState`, `NativeSplitPartStyle`, `NativeSplitStyle`, `NativeSplitInteractions` | root/pane1/pane2/trigger |
+| Watermark | `NativeWatermarkPart`, `NativeWatermarkPartState`, `NativeWatermarkPartStyle`, `NativeWatermarkStyle`, `NativeWatermarkInteractions` | root/content/overlay |
+
+Image preview uses an independent Inspector root. VirtualList only publishes
+currently composed items. InfiniteScroll and VirtualList keep single ownership
+of their internal scrollbar instead of publishing a second Scrollbar tree.
+Watermark inspection properties expose only configuration metadata; watermark
+text and arbitrary business content are not converted to stable keys. Empty
+`style` and `interactions` install no extra pointer modifier, so overlays and
+inactive surfaces retain their default pointer behavior.
+
+```kotlin
+NativeBreadcrumb(
+    items = routes,
+    style = NativeBreadcrumbStyle(
+        link = NativeBreadcrumbPartStyle { state ->
+            Modifier.alpha(if (state.routeActive) 1f else 0.7f)
+        },
+    ),
+    interactions = NativeBreadcrumbInteractions(
+        link = NativeBreadcrumbPartInteractions { scope ->
+            NativeInteractions(onContextClick = { openRouteMenu(scope.index) })
+        },
+    ),
+)
+
+NativeVirtualList(
+    items = records,
+    key = { it.id },
+    itemSize = 44.dp,
+    style = NativeVirtualListStyle(
+        item = NativeVirtualListPartStyle { state ->
+            Modifier.alpha(if (state.scrolling) 0.92f else 1f)
+        },
+    ),
+    interactions = NativeVirtualListInteractions(
+        item = NativeVirtualListPartInteractions { scope ->
+            NativeInteractions(onClick = { selectRecord(scope.key) })
+        },
+    ),
+) { record, _ ->
+    Text(record.title)
+}
+```
+
 #### Button
 
 - `NativeButton(text, modifier, type, tone, level, secondary, tertiary, quaternary, ghost, textMode, color, textColor, size, bordered, strong, dashed, block, round, circle, disabled, enabled, focusable, keyboard, loading, attrType, tagName, iconPlacement, icon, spinProps, pressRepeat, waveOverflowPadding, tag, tagOnHover, previewState, style, interactions, leading, trailing, content, onClick)`
@@ -8393,11 +8473,12 @@ custom label renderer may require additional content measurement.
 - `rememberNativeModalState()`
 - `NativeModalProvider(modifier, state, content)`
 - `NativeModalHost(state)`
-- `NativeModal(show, modifier, modalId, preset, displayDirective, showMask, maskClosable, closeOnEsc, transformOrigin, width, position, autoFocus, trapFocus, blockScroll, zIndex, closable, draggable, dragBounds, title, text, positiveText, negativeText, dialogType, showIcon, cardSize, bordered, segmented, contentScrollable, contentHeight, onUpdateShow, onAfterEnter, onBeforeLeave, onAfterLeave, onClose, onPositiveClick, onNegativeClick, onMaskClick, onEsc, style, interactions, header, headerExtra, footer, action, body)`
+- `NativeModal(show, modifier, modalId, preset, mountTarget, displayDirective, showMask, maskClosable, closeOnEsc, transformOrigin, width, position, autoFocus, trapFocus, blockScroll, zIndex, closable, draggable, dragBounds, title, text, positiveText, negativeText, dialogType, showIcon, cardSize, bordered, segmented, contentScrollable, contentHeight, onUpdateShow, onAfterEnter, onBeforeLeave, onAfterLeave, onClose, onPositiveClick, onNegativeClick, onMaskClick, onEsc, style, interactions, header, headerExtra, footer, action, body)`
 - Host models: `NativeModalOptions`, `NativeModalItem`,
   `NativeModalReactive`, `NativeModalHostState`, `NativeModalPosition`,
   `NativeModalStyle`, `NativeModalInteractions`.
 - Enums: `NativeModalPreset(None, Card, Dialog, Confirm)`,
+  `NativeModalMountTarget(Window, Parent)`,
   `NativeModalDisplayDirective(If, Show)`,
   `NativeModalTransformOrigin(Mouse, Center)`,
   `NativeModalDragBounds(Window, None)`.
@@ -8412,10 +8493,11 @@ custom label renderer may require additional content measurement.
 
 #### Dialog
 
-- `NativeDialog(show, modifier, mode, type, title, content, positiveText, negativeText, confirmText, cancelText, closable, closeOnEsc, closeOnClickOutside, maskClosable, loading, bordered, showIcon, iconPlacement, onPositiveClick, onNegativeClick, onClose, onMaskClick, onEsc, onConfirm, onCancel, onDismissRequest, style, interactions, header, icon, close, action, body)`
+- `NativeDialog(show, modifier, mode, mountTarget, type, title, content, positiveText, negativeText, confirmText, cancelText, closable, closeOnEsc, closeOnClickOutside, maskClosable, loading, bordered, showIcon, iconPlacement, onPositiveClick, onNegativeClick, onClose, onMaskClick, onEsc, onConfirm, onCancel, onDismissRequest, style, interactions, header, icon, close, action, body)`
 - `NativeDialogCard(modifier, type, title, content, positiveText, negativeText, confirmText, cancelText, closable, closeFocusable, loading, bordered, elevated, showIcon, iconPlacement, headerModifier, onPositiveClick, onNegativeClick, onClose, style, interactions, mode, visible, header, icon, close, action, body)`
 - Enums: `NativeDialogType(Default, Info, Success, Warning, Error)`,
   `NativeDialogMode(InWindow, ComposeNative, ScreenCentered)`,
+  `NativeDialogMountTarget(Window, Parent)`,
   `NativeDialogIconPlacement(Left, Top)`.
 - Models: `NativeDialogStyle`, `NativeDialogInteractions`.
 
@@ -9405,6 +9487,10 @@ Use `NativeDialog` for one controlled modal prompt and `NativeDialogCard` for
 an inline card-shaped dialog surface. `onPositiveClick`, `onNegativeClick`, and
 `onClose` may return `false` to veto closing; the simple `onConfirm` /
 `onCancel` callbacks are notification hooks after the close decision.
+`mountTarget = Window` creates an independent Popup over the Compose window.
+Use `mountTarget = Parent` as the last child of the same bounded `Box` as the
+page content when the mask must stay inside that page; this path remains in the
+current inspection root instead of creating a Popup root.
 
 ```kotlin
 NativeDialog(
@@ -9412,9 +9498,23 @@ NativeDialog(
     type = NativeDialogType.Warning,
     title = "Delete project?",
     content = "This cannot be undone.",
-    onUpdateShow = { confirmDelete = it },
-    onPositiveClick = { deleteProject(); true },
+    positiveText = "Delete",
+    negativeText = "Cancel",
+    onConfirm = { deleteProject(); confirmDelete = false },
+    onCancel = { confirmDelete = false },
+    onDismissRequest = { confirmDelete = false },
 )
+
+Box(Modifier.fillMaxSize()) {
+    PageContent()
+    NativeDialog(
+        show = pageConfirmOpen,
+        mountTarget = NativeDialogMountTarget.Parent,
+        title = "Confirm change",
+        content = "The mask only covers this page.",
+        onDismissRequest = { pageConfirmOpen = false },
+    )
+}
 
 NativeDialogCard(
     title = "Inline confirmation",
@@ -9531,7 +9631,8 @@ modal hosts for code that cannot conveniently read a CompositionLocal.
 `NativeDiscreteApiType` selects the included host families;
 `NativeDiscreteApp.unmount()` and `NativeDiscreteApi.unmount()` clear all
 currently mounted feedback. `NativeDialogHostState` owns
-`NativeDiscreteDialogItem` records specifically for the discrete dialog path.
+`NativeDiscreteDialogItem` records specifically for the discrete dialog path;
+both the item and `open(...)` accept `NativeDialogMountTarget`.
 
 ```kotlin
 val discrete: NativeDiscreteApi = rememberNativeDiscreteApi(

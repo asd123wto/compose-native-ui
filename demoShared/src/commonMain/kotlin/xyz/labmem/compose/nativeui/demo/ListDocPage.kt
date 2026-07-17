@@ -68,6 +68,8 @@ fun ListPageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             listApiRow("props", "showDivider", "showDivider", "Boolean", "true", "是否显示列表项之间的分割线。"),
             listApiRow("props", "header", "header", "@Composable BoxScope.() -> Unit", "null", "列表头部 slot。"),
             listApiRow("props", "footer", "footer", "@Composable BoxScope.() -> Unit", "null", "列表底部 slot。"),
+            listApiRow("props", "style", "style", "NativeListStyle", "NativeListStyle()", "按 root、header、item、prefix、main、suffix、footer 公开 part 和列表状态解析局部 Modifier。"),
+            listApiRow("props", "interactions", "interactions", "NativeListInteractions", "NativeListInteractions()", "按 item key/index 为列表项各公开 part 解析语义交互；兼容 item 点击先执行。"),
             listApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
         ),
     )

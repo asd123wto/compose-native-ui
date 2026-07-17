@@ -81,6 +81,8 @@ fun PageHeaderPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null)
             pageHeaderApiRow("props", "subtitle", "subtitle", "String?", "null", "副标题文本；非空时优先于 subtitleContent slot。"),
             pageHeaderApiRow("props", "extra", "extra", "String?", "null", "右侧额外文本；非空时优先于 extraContent slot。"),
             pageHeaderApiRow("props", "onBack", "onBack", "(() -> Unit)?", "null", "点击返回区域时触发；只有设置后才渲染返回区域。"),
+            pageHeaderApiRow("props", "style", "style", "NativePageHeaderStyle", "NativePageHeaderStyle()", "按 root、header、main、back、avatar、title、subtitle、extra、content、footer 公开 part 解析局部 Modifier。"),
+            pageHeaderApiRow("props", "interactions", "interactions", "NativePageHeaderInteractions", "NativePageHeaderInteractions()", "为各公开 part 绑定语义交互；返回按钮仍先执行 onBack。"),
             pageHeaderApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
         ),
     )

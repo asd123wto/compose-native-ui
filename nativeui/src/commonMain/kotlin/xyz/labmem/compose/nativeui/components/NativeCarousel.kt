@@ -30,8 +30,10 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -194,6 +196,8 @@ fun NativeCarousel(
     controller: NativeCarouselController = rememberNativeCarouselController(),
     arrow: (@Composable BoxScope.(NativeCarouselState) -> Unit)? = null,
     dots: (@Composable BoxScope.(NativeCarouselState) -> Unit)? = null,
+    style: NativeCarouselStyle = NativeCarouselStyle(),
+    interactions: NativeCarouselInteractions = NativeCarouselInteractions(),
     content: List<NativeCarouselSlide>,
 ) {
     val safeSlides = content
@@ -234,6 +238,16 @@ fun NativeCarousel(
     }
     var visualIndexDirection by remember(displayTotal, canLoop) {
         mutableFloatStateOf(0f)
+    }
+    val rootScope = remember { NativeCarouselPartScope(NativeCarouselPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeCarouselPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeCarouselStyle() || interactions != NativeCarouselInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
     }
 
     LaunchedEffect(displayTotal, currentIndex) {
@@ -348,8 +362,28 @@ fun NativeCarousel(
         ),
         label = "native-carousel-drag-offset",
     )
+    val rootState = nativeCarouselPartState(
+        scope = rootScope,
+        direction = direction,
+        effect = effect,
+        dragging = dragging,
+        selected = total > 0,
+        hovered = hoveredParts[rootScope] == true,
+        pressed = dispatcher.pressedPart == rootScope,
+    )
+    NativeComponentInspection(
+        component = "NativeCarousel",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "direction" to nativeInspectionChoice(direction),
+            "effect" to nativeInspectionChoice(effect),
+            "dragging" to nativeInspectionBoolean(dragging),
+            "currentIndex" to nativeInspectionNumber(mergedIndex),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
             .clipToBounds()
             .then(
                 if (supportsMouseHover) {
@@ -462,6 +496,24 @@ fun NativeCarousel(
                 } else {
                     Modifier
                 },
+            )
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = rootScope,
+                            dispatcher = dispatcher,
+                            hovered = hoveredParts[rootScope] == true,
+                            onHoverChange = { hoveredParts[rootScope] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClickUnless(emptySet())
+                        }
+                } else {
+                    Modifier
+                },
             ),
     ) {
         NativeCarouselSlides(
@@ -491,7 +543,22 @@ fun NativeCarousel(
                 updateIndex(slideIndex)
             },
             onViewportMainSize = { viewportMainPx = it },
-            modifier = Modifier.fillMaxSize(),
+            modifier = nativeCarouselPartModifier(
+                scope = NativeCarouselPartScope(NativeCarouselPart.Slides),
+                style = style,
+                dispatcher = dispatcher,
+                hovered = hoveredParts,
+                direction = direction,
+                effect = effect,
+                dragging = dragging,
+                selected = true,
+                enabled = hasCustomization,
+            ).fillMaxSize(),
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            dragging = dragging,
+            hasCustomization = hasCustomization,
         )
 
         if (showDots && displayTotal > 1) {
@@ -506,6 +573,12 @@ fun NativeCarousel(
                     keyboard = keyboard,
                     direction = direction,
                     showArrow = showArrow,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    effect = effect,
+                    dragging = dragging,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -518,9 +591,16 @@ fun NativeCarousel(
                     state = state,
                     placement = dotPlacement,
                     direction = direction,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    effect = effect,
+                    dragging = dragging,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
+    }
     }
 }
 
@@ -553,6 +633,8 @@ fun NativeCarousel(
     controller: NativeCarouselController = rememberNativeCarouselController(),
     arrow: (@Composable BoxScope.(NativeCarouselState) -> Unit)? = null,
     dots: (@Composable BoxScope.(NativeCarouselState) -> Unit)? = null,
+    style: NativeCarouselStyle = NativeCarouselStyle(),
+    interactions: NativeCarouselInteractions = NativeCarouselInteractions(),
     content: @Composable NativeCarouselDslScope.() -> Unit,
 ) {
     val scope = NativeCarouselDslScope()
@@ -585,6 +667,8 @@ fun NativeCarousel(
         controller = controller,
         arrow = arrow,
         dots = dots,
+        style = style,
+        interactions = interactions,
         content = scope.items.toList(),
     )
 }
@@ -778,6 +862,11 @@ private fun NativeCarouselSlides(
     onSlideClick: (Int) -> Unit,
     onViewportMainSize: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    style: NativeCarouselStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCarouselPartScope>,
+    hoveredParts: MutableMap<NativeCarouselPartScope, Boolean>,
+    dragging: Boolean,
+    hasCustomization: Boolean,
 ) {
     Layout(
         modifier = modifier,
@@ -836,8 +925,25 @@ private fun NativeCarouselSlides(
                         label = "native-carousel-slide-scale",
                     )
                     val clickInteraction = remember { MutableInteractionSource() }
+                    val partScope = remember(slide.key, slideIndex) {
+                        NativeCarouselPartScope(
+                            part = NativeCarouselPart.Slide,
+                            slideKey = slide.key,
+                            index = slideIndex,
+                        )
+                    }
                     Box(
-                        modifier = Modifier
+                        modifier = nativeCarouselPartModifier(
+                            scope = partScope,
+                            style = style,
+                            dispatcher = dispatcher,
+                            hovered = hoveredParts,
+                            direction = direction,
+                            effect = effect,
+                            dragging = dragging,
+                            selected = slideIndex == index,
+                            enabled = hasCustomization,
+                        )
                             .fillMaxSize()
                             .graphicsLayer {
                                 this.alpha = alpha.value
@@ -1219,6 +1325,12 @@ private fun BoxScope.NativeCarouselDots(
     keyboard: Boolean,
     direction: NativeCarouselDirection,
     showArrow: Boolean,
+    style: NativeCarouselStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCarouselPartScope>,
+    hoveredParts: MutableMap<NativeCarouselPartScope, Boolean>,
+    effect: NativeCarouselEffect,
+    dragging: Boolean,
+    hasCustomization: Boolean,
 ) {
     val tokens = NativeThemeDefaults.semantic.carousel
     val locale = NativeThemeDefaults.locale
@@ -1227,7 +1339,17 @@ private fun BoxScope.NativeCarouselDots(
     val focusRequesters = remember(state.total) { List(state.total) { FocusRequester() } }
     val verticalPlacement = placement == NativeCarouselDotPlacement.Left || placement == NativeCarouselDotPlacement.Right
     val arrangement = Arrangement.spacedBy(8.dp)
-    val modifier = Modifier
+    val modifier = nativeCarouselPartModifier(
+        scope = NativeCarouselPartScope(NativeCarouselPart.Dots),
+        style = style,
+        dispatcher = dispatcher,
+        hovered = hoveredParts,
+        direction = direction,
+        effect = effect,
+        dragging = dragging,
+        selected = true,
+        enabled = hasCustomization,
+    )
         .align(placement.dotAlignment(showArrow))
         .padding(placement.dotPadding(showArrow))
         .semantics {
@@ -1270,6 +1392,13 @@ private fun BoxScope.NativeCarouselDots(
                             focusRequesters[target].requestFocus()
                         }
                     },
+                    index = dotIndex,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    effect = effect,
+                    dragging = dragging,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -1310,6 +1439,13 @@ private fun BoxScope.NativeCarouselDots(
                             focusRequesters[target].requestFocus()
                         }
                     },
+                    index = dotIndex,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    effect = effect,
+                    dragging = dragging,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
@@ -1332,6 +1468,13 @@ private fun NativeCarouselDot(
     onSelect: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
+    index: Int,
+    style: NativeCarouselStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCarouselPartScope>,
+    hoveredParts: MutableMap<NativeCarouselPartScope, Boolean>,
+    effect: NativeCarouselEffect,
+    dragging: Boolean,
+    hasCustomization: Boolean,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered = if (supportsMouseHover) interaction.collectIsHoveredAsState().value else false
@@ -1349,8 +1492,20 @@ private fun NativeCarouselDot(
     )
     val width = if (type == NativeCarouselDotType.Line && !vertical) length else if (type == NativeCarouselDotType.Line) 4.dp else tokens.dotSize
     val height = if (type == NativeCarouselDotType.Line && vertical) length else if (type == NativeCarouselDotType.Line) 4.dp else tokens.dotSize
+    val partScope = remember(index) { NativeCarouselPartScope(NativeCarouselPart.Dot, index = index) }
     Box(
-        modifier = Modifier
+        modifier = nativeCarouselPartModifier(
+            scope = partScope,
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hoveredParts,
+            direction = direction,
+            effect = effect,
+            dragging = dragging,
+            selected = active,
+            focused = focused,
+            enabled = hasCustomization,
+        )
             .width(width)
             .height(height)
             .background(targetColor, RoundedCornerShape(999.dp))
@@ -1368,7 +1523,9 @@ private fun NativeCarouselDot(
                 indication = null,
                 role = Role.Button,
                 onClick = {
-                    if (trigger == NativeCarouselTrigger.Click) onSelect()
+                    if (trigger == NativeCarouselTrigger.Click) {
+                        dispatcher.performClick(partScope, onSelect)
+                    }
                 },
             )
             .focusRequester(focusRequester)
@@ -1419,10 +1576,26 @@ private fun BoxScope.NativeCarouselArrowGroup(
     state: NativeCarouselState,
     placement: NativeCarouselDotPlacement,
     direction: NativeCarouselDirection,
+    style: NativeCarouselStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCarouselPartScope>,
+    hoveredParts: MutableMap<NativeCarouselPartScope, Boolean>,
+    effect: NativeCarouselEffect,
+    dragging: Boolean,
+    hasCustomization: Boolean,
 ) {
     val verticalGroup = placement == NativeCarouselDotPlacement.Left || placement == NativeCarouselDotPlacement.Right
     val locale = NativeThemeDefaults.locale
-    val modifier = Modifier
+    val modifier = nativeCarouselPartModifier(
+        scope = NativeCarouselPartScope(NativeCarouselPart.Arrows),
+        style = style,
+        dispatcher = dispatcher,
+        hovered = hoveredParts,
+        direction = direction,
+        effect = effect,
+        dragging = dragging,
+        selected = true,
+        enabled = hasCustomization,
+    )
         .align(placement.arrowAlignment())
         .padding(placement.arrowPadding())
     if (verticalGroup) {
@@ -1433,6 +1606,12 @@ private fun BoxScope.NativeCarouselArrowGroup(
                 enabled = state.canPrev,
                 contentDescription = locale.t("carousel.previous", fallback = "Previous carousel page"),
                 onClick = state::prev,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                effect = effect,
+                dragging = dragging,
+                hasCustomization = hasCustomization,
             )
             NativeCarouselArrowButton(
                 forward = true,
@@ -1440,6 +1619,12 @@ private fun BoxScope.NativeCarouselArrowGroup(
                 enabled = state.canNext,
                 contentDescription = locale.t("carousel.next", fallback = "Next carousel page"),
                 onClick = state::next,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                effect = effect,
+                dragging = dragging,
+                hasCustomization = hasCustomization,
             )
         }
     } else {
@@ -1450,6 +1635,12 @@ private fun BoxScope.NativeCarouselArrowGroup(
                 enabled = state.canPrev,
                 contentDescription = locale.t("carousel.previous", fallback = "Previous carousel page"),
                 onClick = state::prev,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                effect = effect,
+                dragging = dragging,
+                hasCustomization = hasCustomization,
             )
             NativeCarouselArrowButton(
                 forward = true,
@@ -1457,6 +1648,12 @@ private fun BoxScope.NativeCarouselArrowGroup(
                 enabled = state.canNext,
                 contentDescription = locale.t("carousel.next", fallback = "Next carousel page"),
                 onClick = state::next,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                effect = effect,
+                dragging = dragging,
+                hasCustomization = hasCustomization,
             )
         }
     }
@@ -1469,6 +1666,12 @@ private fun NativeCarouselArrowButton(
     enabled: Boolean,
     contentDescription: String,
     onClick: () -> Unit,
+    style: NativeCarouselStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCarouselPartScope>,
+    hoveredParts: MutableMap<NativeCarouselPartScope, Boolean>,
+    effect: NativeCarouselEffect,
+    dragging: Boolean,
+    hasCustomization: Boolean,
 ) {
     val tokens = NativeThemeDefaults.semantic.carousel
     val interaction = remember { MutableInteractionSource() }
@@ -1476,8 +1679,22 @@ private fun NativeCarouselArrowButton(
     val layoutDirection = LocalLayoutDirection.current
     val hovered = if (supportsMouseHover) interaction.collectIsHoveredAsState().value else false
     val background = if (hovered && enabled) tokens.arrowBackgroundHover else tokens.arrowBackground
+    val partScope = remember(forward) {
+        NativeCarouselPartScope(if (forward) NativeCarouselPart.Next else NativeCarouselPart.Previous)
+    }
     Box(
-        modifier = Modifier
+        modifier = nativeCarouselPartModifier(
+            scope = partScope,
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hoveredParts,
+            direction = direction,
+            effect = effect,
+            dragging = dragging,
+            disabled = !enabled,
+            selected = false,
+            enabled = hasCustomization,
+        )
             .size(tokens.arrowSize)
             .background(background, RoundedCornerShape(tokens.arrowBorderRadius))
             .alpha(if (enabled) 1f else 0.45f)
@@ -1487,7 +1704,7 @@ private fun NativeCarouselArrowButton(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = { dispatcher.performClick(partScope, onClick) },
             )
             .semantics {
                 role = Role.Button
@@ -1525,6 +1742,50 @@ private fun NativeCarouselArrowButton(
                 },
         )
     }
+}
+
+@Composable
+private fun nativeCarouselPartModifier(
+    scope: NativeCarouselPartScope,
+    style: NativeCarouselStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCarouselPartScope>,
+    hovered: MutableMap<NativeCarouselPartScope, Boolean>,
+    direction: NativeCarouselDirection,
+    effect: NativeCarouselEffect,
+    dragging: Boolean,
+    disabled: Boolean = false,
+    selected: Boolean = false,
+    focused: Boolean = false,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeCarouselPartState(
+        scope = scope,
+        direction = direction,
+        effect = effect,
+        dragging = dragging,
+        disabled = disabled,
+        selected = selected,
+        focused = focused,
+        hovered = hovered[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeCarousel",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[scope] == true,
+        onHoverChange = { hovered[scope] = it },
+        enabled = enabled,
+        stableKey = scope.slideKey ?: scope.index,
+        properties = nativeInspectionProperties(
+            "index" to scope.index?.let(::nativeInspectionNumber),
+            "direction" to nativeInspectionChoice(direction),
+            "effect" to nativeInspectionChoice(effect),
+            "dragging" to nativeInspectionBoolean(dragging),
+        ),
+    )
 }
 
 private fun NativeCarouselDotPlacement.dotAlignment(showArrow: Boolean): Alignment {

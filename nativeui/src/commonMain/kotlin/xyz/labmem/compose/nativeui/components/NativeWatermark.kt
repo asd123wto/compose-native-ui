@@ -15,7 +15,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -26,6 +29,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import kotlin.math.ceil
 import kotlin.math.max
@@ -85,6 +89,9 @@ internal data class NativeWatermarkOverlaySpec(
     val imageWidth: Dp?,
     val imageHeight: Dp?,
     val imageOpacity: Float,
+    val selectable: Boolean,
+    val style: NativeWatermarkStyle,
+    val interactions: NativeWatermarkInteractions,
 )
 
 /**
@@ -131,7 +138,9 @@ fun NativeWatermarkOverlayHost(
             state.layers.values
                 .sortedWith(compareBy<NativeWatermarkOverlaySpec> { it.zIndex }.thenBy { it.id })
                 .forEach { spec ->
-                    NativeWatermarkLayer(
+                    NativeWatermarkFrame(
+                        modifier = Modifier.matchParentSize().zIndex(spec.zIndex),
+                        stableKey = spec.id,
                         content = spec.content,
                         image = spec.image,
                         debug = spec.debug,
@@ -154,7 +163,11 @@ fun NativeWatermarkOverlayHost(
                         imageWidth = spec.imageWidth,
                         imageHeight = spec.imageHeight,
                         imageOpacity = spec.imageOpacity,
-                        modifier = Modifier.matchParentSize().zIndex(spec.zIndex),
+                        fullscreen = true,
+                        selectable = spec.selectable,
+                        style = spec.style,
+                        interactions = spec.interactions,
+                        contentSlot = null,
                     )
                 }
         }
@@ -196,43 +209,10 @@ fun NativeWatermark(
     imageWidth: Dp? = null,
     imageHeight: Dp? = null,
     imageOpacity: Float = 1f,
+    style: NativeWatermarkStyle = NativeWatermarkStyle(),
+    interactions: NativeWatermarkInteractions = NativeWatermarkInteractions(),
     contentSlot: (@Composable BoxScope.() -> Unit)? = null,
 ) {
-    val body: @Composable BoxScope.() -> Unit = {
-        if (contentSlot != null) {
-            if (selectable) {
-                contentSlot()
-            } else {
-                DisableSelection { contentSlot() }
-            }
-        }
-        NativeWatermarkLayer(
-            content = content,
-            image = image,
-            debug = debug,
-            cross = cross,
-            width = width,
-            height = height,
-            xGap = xGap,
-            yGap = yGap,
-            xOffset = xOffset,
-            yOffset = yOffset,
-            rotate = rotate,
-            globalRotate = globalRotate,
-            textAlign = textAlign,
-            fontSize = fontSize,
-            fontFamily = fontFamily,
-            fontStyle = fontStyle,
-            fontWeight = fontWeight,
-            fontColor = fontColor,
-            lineHeight = lineHeight,
-            imageWidth = imageWidth,
-            imageHeight = imageHeight,
-            imageOpacity = imageOpacity,
-            modifier = Modifier.matchParentSize(),
-        )
-    }
-
     if (fullscreen && contentSlot == null) {
         val hostState = LocalNativeWatermarkOverlayHostState.current
         if (hostState != null) {
@@ -262,6 +242,9 @@ fun NativeWatermark(
                 imageWidth = imageWidth,
                 imageHeight = imageHeight,
                 imageOpacity = imageOpacity,
+                selectable = selectable,
+                style = style,
+                interactions = interactions,
             )
             SideEffect {
                 hostState.upsert(spec)
@@ -273,20 +256,214 @@ fun NativeWatermark(
             }
             return
         }
-        Box(
+        NativeWatermarkFrame(
             modifier = modifier
                 .fillMaxSize()
                 .zIndex(zIndex),
-        ) {
-            body()
-        }
+            content = content,
+            image = image,
+            cross = cross,
+            debug = debug,
+            width = width,
+            height = height,
+            xGap = xGap,
+            yGap = yGap,
+            xOffset = xOffset,
+            yOffset = yOffset,
+            rotate = rotate,
+            globalRotate = globalRotate,
+            textAlign = textAlign,
+            selectable = selectable,
+            fontSize = fontSize,
+            fontFamily = fontFamily,
+            fontStyle = fontStyle,
+            fontWeight = fontWeight,
+            fontColor = fontColor,
+            lineHeight = lineHeight,
+            imageWidth = imageWidth,
+            imageHeight = imageHeight,
+            imageOpacity = imageOpacity,
+            fullscreen = true,
+            style = style,
+            interactions = interactions,
+            contentSlot = null,
+        )
     } else {
-        Box(
+        NativeWatermarkFrame(
             modifier = modifier
                 .then(if (fullscreen) Modifier.fillMaxSize() else Modifier)
                 .zIndex(zIndex),
+            content = content,
+            image = image,
+            cross = cross,
+            debug = debug,
+            width = width,
+            height = height,
+            xGap = xGap,
+            yGap = yGap,
+            xOffset = xOffset,
+            yOffset = yOffset,
+            rotate = rotate,
+            globalRotate = globalRotate,
+            textAlign = textAlign,
+            selectable = selectable,
+            fontSize = fontSize,
+            fontFamily = fontFamily,
+            fontStyle = fontStyle,
+            fontWeight = fontWeight,
+            fontColor = fontColor,
+            lineHeight = lineHeight,
+            imageWidth = imageWidth,
+            imageHeight = imageHeight,
+            imageOpacity = imageOpacity,
+            fullscreen = fullscreen,
+            style = style,
+            interactions = interactions,
+            contentSlot = contentSlot,
+        )
+    }
+}
+
+@Composable
+private fun NativeWatermarkFrame(
+    modifier: Modifier,
+    stableKey: Long? = null,
+    content: String?,
+    image: String?,
+    cross: Boolean,
+    debug: Boolean,
+    width: Dp,
+    height: Dp,
+    xGap: Dp,
+    yGap: Dp,
+    xOffset: Dp,
+    yOffset: Dp,
+    rotate: Float,
+    globalRotate: Float,
+    textAlign: NativeWatermarkTextAlign,
+    selectable: Boolean,
+    fontSize: Dp,
+    fontFamily: FontFamily?,
+    fontStyle: NativeWatermarkFontStyle,
+    fontWeight: Int,
+    fontColor: Color?,
+    lineHeight: Dp,
+    imageWidth: Dp?,
+    imageHeight: Dp?,
+    imageOpacity: Float,
+    fullscreen: Boolean,
+    style: NativeWatermarkStyle,
+    interactions: NativeWatermarkInteractions,
+    contentSlot: (@Composable BoxScope.() -> Unit)?,
+) {
+    val rootPart = NativeWatermarkPart.Root
+    val dispatcher = remember(stableKey) { NativePartInteractionDispatcher(rootPart) }
+    val hoveredParts = remember(stableKey) { mutableStateMapOf<NativeWatermarkPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeWatermarkStyle() || interactions != NativeWatermarkInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    fun stateFor(part: NativeWatermarkPart): NativeWatermarkPartState = nativeWatermarkPartState(
+        part = part,
+        fullscreen = fullscreen,
+        image = !image.isNullOrBlank(),
+        selectable = selectable,
+        hovered = hoveredParts[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    val rootState = stateFor(rootPart)
+    NativeComponentInspection(
+        component = "NativeWatermark",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        stableKey = stableKey,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "fullscreen" to nativeInspectionBoolean(fullscreen),
+            "image" to nativeInspectionBoolean(!image.isNullOrBlank()),
+            "selectable" to nativeInspectionBoolean(selectable),
+            "cross" to nativeInspectionBoolean(cross),
+        ),
+    ) { inspectedModifier ->
+        Box(
+            modifier = inspectedModifier.then(
+                if (hasCustomization) Modifier
+                    .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                    .nativeFixedInteractionTarget(
+                        part = rootPart,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts[rootPart] == true,
+                        onHoverChange = { hoveredParts[rootPart] = it },
+                    )
+                    .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                    .nativeOnPointerEvent(PointerEventType.Release) {
+                        dispatcher.performPointerClickUnless(emptySet())
+                    }
+                else Modifier,
+            ),
         ) {
-            body()
+            if (contentSlot != null) {
+                val contentPart = NativeWatermarkPart.Content
+                val contentState = stateFor(contentPart)
+                Box(
+                    modifier = (style.content?.resolve(contentState) ?: Modifier).nativeFixedPart(
+                        component = "NativeWatermark",
+                        partName = "content",
+                        part = contentPart,
+                        dispatcher = dispatcher,
+                        state = contentState.state,
+                        hovered = hoveredParts[contentPart] == true,
+                        onHoverChange = { hoveredParts[contentPart] = it },
+                        enabled = hasCustomization,
+                        stableKey = stableKey,
+                    ),
+                ) {
+                    if (selectable) contentSlot() else DisableSelection { contentSlot() }
+                }
+            }
+            val overlayPart = NativeWatermarkPart.Overlay
+            val overlayState = stateFor(overlayPart)
+            NativeWatermarkLayer(
+                content = content,
+                image = image,
+                debug = debug,
+                cross = cross,
+                width = width,
+                height = height,
+                xGap = xGap,
+                yGap = yGap,
+                xOffset = xOffset,
+                yOffset = yOffset,
+                rotate = rotate,
+                globalRotate = globalRotate,
+                textAlign = textAlign,
+                fontSize = fontSize,
+                fontFamily = fontFamily,
+                fontStyle = fontStyle,
+                fontWeight = fontWeight,
+                fontColor = fontColor,
+                lineHeight = lineHeight,
+                imageWidth = imageWidth,
+                imageHeight = imageHeight,
+                imageOpacity = imageOpacity,
+                modifier = (style.overlay?.resolve(overlayState) ?: Modifier).nativeFixedPart(
+                    component = "NativeWatermark",
+                    partName = "overlay",
+                    part = overlayPart,
+                    dispatcher = dispatcher,
+                    state = overlayState.state,
+                    hovered = hoveredParts[overlayPart] == true,
+                    onHoverChange = { hoveredParts[overlayPart] = it },
+                    enabled = hasCustomization,
+                    stableKey = stableKey,
+                    properties = nativeInspectionProperties(
+                        "fullscreen" to nativeInspectionBoolean(fullscreen),
+                        "image" to nativeInspectionBoolean(!image.isNullOrBlank()),
+                    ),
+                ).matchParentSize(),
+            )
         }
     }
 }

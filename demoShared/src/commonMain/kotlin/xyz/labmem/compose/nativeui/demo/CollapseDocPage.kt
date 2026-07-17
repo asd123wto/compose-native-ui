@@ -88,6 +88,8 @@ fun CollapsePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             collapseApiRow("props", "arrowPlacement", "arrowPlacement", "NativeCollapseArrowPlacement", "Left", "箭头位置，Left / Right。"),
             collapseApiRow("props", "displayDirective", "displayDirective", "NativeCollapseDisplayDirective", "If", "If 折叠后卸载内容；Show 保留内容实例。"),
             collapseApiRow("props", "triggerAreas", "triggerAreas", "Set<NativeCollapseTriggerArea>", "Main, Extra, Arrow", "允许触发展开的区域。"),
+            collapseApiRow("props", "style", "style", "NativeCollapseStyle", "NativeCollapseStyle()", "按 root、item、header、arrow、headerExtra、content 公开 part 解析局部 Modifier。"),
+            collapseApiRow("props", "interactions", "interactions", "NativeCollapseInteractions", "NativeCollapseInteractions()", "按 item name 为折叠项各 part 解析语义交互；展开更新先执行。"),
             collapseApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
         ),
         eventRows = listOf(

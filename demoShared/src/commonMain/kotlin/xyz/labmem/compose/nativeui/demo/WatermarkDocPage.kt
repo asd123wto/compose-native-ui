@@ -106,6 +106,8 @@ fun WatermarkPageAdvanced() {
             watermarkApiRow("props", "imageWidth", "imageWidth", "Dp?", "null", "水印图片绘制宽度；只设宽度时按图片比例推导高度。"),
             watermarkApiRow("props", "imageHeight", "imageHeight", "Dp?", "null", "水印图片绘制高度；只设高度时按图片比例推导宽度。"),
             watermarkApiRow("props", "imageOpacity", "imageOpacity", "Float", "1f", "水印图片不透明度，范围会限制在 0 到 1。"),
+            watermarkApiRow("props", "style", "style", "NativeWatermarkStyle", "NativeWatermarkStyle()", "按 root、content、overlay 公开 part 和 fullscreen/image 状态解析局部 Modifier。"),
+            watermarkApiRow("props", "interactions", "interactions", "NativeWatermarkInteractions", "NativeWatermarkInteractions()", "为 root、content、overlay 绑定语义交互；默认空定制保持水印层指针穿透。"),
             watermarkApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
         ),
     )

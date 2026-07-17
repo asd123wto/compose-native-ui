@@ -27,9 +27,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,6 +40,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import xyz.labmem.compose.nativeui.core.LocalNativePlatformInfo
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeCalendarTokens
 import xyz.labmem.compose.nativeui.theme.NativeDateLocale
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -108,6 +112,8 @@ fun NativeCalendar(
     onUpdateValue: ((Long, NativeCalendarDateInfo) -> Unit)? = null,
     header: (@Composable NativeCalendarHeaderScope.() -> Unit)? = null,
     content: (@Composable NativeCalendarCellScope.() -> Unit)? = null,
+    style: NativeCalendarStyle = NativeCalendarStyle(),
+    interactions: NativeCalendarInteractions = NativeCalendarInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.calendar
     val dateLocale = NativeThemeDefaults.locale.date
@@ -120,6 +126,12 @@ fun NativeCalendar(
     }
     val today = remember(now, timeZone) { now.toCalendarDate(timeZone) }
     val normalizedValue = mergedValue?.toCalendarDate(timeZone)
+    val rootScope = remember { NativeCalendarPartScope(NativeCalendarPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeCalendarPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeCalendarStyle() || interactions != NativeCalendarInteractions()
     val dateItems = remember(displayMonth, today, dateLocale.firstDayOfWeek, timeZone) {
         nativeCalendarDateItems(
             displayMonth = displayMonth,
@@ -127,6 +139,15 @@ fun NativeCalendar(
             firstDayOfWeek = dateLocale.firstDayOfWeek,
             timeZone = timeZone,
         )
+    }
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+        dispatcher.isPartEnabled = { scope ->
+            scope.part != NativeCalendarPart.Cell || dateItems.none {
+                it.timestamp == scope.timestamp && isDateDisabled?.invoke(it.timestamp) == true
+            }
+        }
     }
 
     fun updatePanel(next: NativeCalendarMonth) {
@@ -150,37 +171,80 @@ fun NativeCalendar(
         )
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(tokens.height),
-    ) {
-        NativeCalendarHeader(
-            displayMonth = displayMonth,
-            dateLocale = dateLocale,
-            tokens = tokens,
-            header = header,
-            onPrev = { updatePanel(displayMonth.minusMonths(1)) },
-            onToday = { updatePanel(NativeCalendarMonth.from(nativeCalendarToday(timeZone))) },
-            onNext = { updatePanel(displayMonth.plusMonths(1)) },
-        )
-        NativeCalendarGrid(
-            items = dateItems,
-            selectedDate = normalizedValue,
-            tokens = tokens,
-        ) { item, index ->
-            val disabled = isDateDisabled?.invoke(item.timestamp) == true
-            val selected = normalizedValue == item.date
-            NativeCalendarCell(
-                item = item,
-                index = index,
-                disabled = disabled,
-                selected = selected,
-                tokens = tokens,
+    val rootState = nativeCalendarPartState(rootScope, displayMonth.year, displayMonth.monthValue)
+    NativeComponentInspection(
+        component = "NativeCalendar",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "panelYear" to nativeInspectionNumber(displayMonth.year),
+            "panelMonth" to nativeInspectionNumber(displayMonth.monthValue),
+        ),
+    ) { inspectedModifier ->
+        Column(
+            modifier = inspectedModifier
+                .fillMaxWidth()
+                .height(tokens.height)
+                .then(
+                    if (hasCustomization) {
+                        Modifier
+                            .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                            .nativeFixedInteractionTarget(
+                                part = rootScope,
+                                dispatcher = dispatcher,
+                                hovered = hoveredParts[rootScope] == true,
+                                onHoverChange = { hoveredParts[rootScope] = it },
+                            )
+                            .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                            .nativeOnPointerEvent(PointerEventType.Release) {
+                                dispatcher.performPointerClickUnless(emptySet())
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            NativeCalendarHeader(
+                displayMonth = displayMonth,
                 dateLocale = dateLocale,
-                onClick = { selectDate(item.date, disabled, item.inCurrentMonth) },
-                content = content,
+                tokens = tokens,
+                header = header,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+                onPrev = { updatePanel(displayMonth.minusMonths(1)) },
+                onToday = { updatePanel(NativeCalendarMonth.from(nativeCalendarToday(timeZone))) },
+                onNext = { updatePanel(displayMonth.plusMonths(1)) },
             )
+            NativeCalendarGrid(
+                items = dateItems,
+                selectedDate = normalizedValue,
+                tokens = tokens,
+                displayMonth = displayMonth,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+            ) { item, index ->
+                val disabled = isDateDisabled?.invoke(item.timestamp) == true
+                val selected = normalizedValue == item.date
+                NativeCalendarCell(
+                    item = item,
+                    index = index,
+                    disabled = disabled,
+                    selected = selected,
+                    tokens = tokens,
+                    dateLocale = dateLocale,
+                    displayMonth = displayMonth,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
+                    onClick = { selectDate(item.date, disabled, item.inCurrentMonth) },
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -191,12 +255,25 @@ private fun NativeCalendarHeader(
     dateLocale: NativeDateLocale,
     tokens: NativeCalendarTokens,
     header: (@Composable NativeCalendarHeaderScope.() -> Unit)?,
+    style: NativeCalendarStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCalendarPartScope>,
+    hoveredParts: MutableMap<NativeCalendarPartScope, Boolean>,
+    hasCustomization: Boolean,
     onPrev: () -> Unit,
     onToday: () -> Unit,
     onNext: () -> Unit,
 ) {
+    val scope = remember { NativeCalendarPartScope(NativeCalendarPart.Header) }
+    val state = nativeCalendarPartState(scope, displayMonth.year, displayMonth.monthValue)
     Row(
-        modifier = Modifier
+        modifier = nativeCalendarPartModifier(
+            scope = scope,
+            state = state,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+        )
             .fillMaxWidth()
             .padding(bottom = tokens.headerPaddingBottom),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -265,14 +342,28 @@ private fun ColumnScope.NativeCalendarGrid(
     items: List<NativeCalendarDateItem>,
     selectedDate: NativeCalendarDate?,
     tokens: NativeCalendarTokens,
+    displayMonth: NativeCalendarMonth,
+    style: NativeCalendarStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCalendarPartScope>,
+    hoveredParts: MutableMap<NativeCalendarPartScope, Boolean>,
+    hasCustomization: Boolean,
     cell: @Composable (NativeCalendarDateItem, Int) -> Unit,
 ) {
     val shape = RoundedCornerShape(tokens.borderRadius)
     val columns = 7
     val rows = max(1, ceil(items.size / columns.toFloat()).toInt())
     val selectedIndex = items.indexOfFirst { it.date == selectedDate }
+    val scope = remember { NativeCalendarPartScope(NativeCalendarPart.Grid) }
+    val state = nativeCalendarPartState(scope, displayMonth.year, displayMonth.monthValue)
     Box(
-        modifier = Modifier
+        modifier = nativeCalendarPartModifier(
+            scope = scope,
+            state = state,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+        )
             .fillMaxWidth()
             .weight(1f)
             .clip(shape)
@@ -379,6 +470,11 @@ private fun NativeCalendarCell(
     selected: Boolean,
     tokens: NativeCalendarTokens,
     dateLocale: NativeDateLocale,
+    displayMonth: NativeCalendarMonth,
+    style: NativeCalendarStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCalendarPartScope>,
+    hoveredParts: MutableMap<NativeCalendarPartScope, Boolean>,
+    hasCustomization: Boolean,
     onClick: () -> Unit,
     content: (@Composable NativeCalendarCellScope.() -> Unit)?,
 ) {
@@ -399,8 +495,29 @@ private fun NativeCalendarCell(
         disabled || !item.inCurrentMonth -> tokens.dayTextColor
         else -> tokens.textColor
     }
+    val scope = remember(item.timestamp, index) {
+        NativeCalendarPartScope(NativeCalendarPart.Cell, timestamp = item.timestamp, index = index)
+    }
+    val state = nativeCalendarPartState(
+        scope = scope,
+        panelYear = displayMonth.year,
+        panelMonth = displayMonth.monthValue,
+        disabled = disabled,
+        hovered = hoveredParts[scope] == true || hovered,
+        pressed = dispatcher.pressedPart == scope || pressed,
+        selected = selected,
+        inCurrentMonth = item.inCurrentMonth,
+        current = item.current,
+    )
     Box(
-        modifier = Modifier
+        modifier = nativeCalendarPartModifier(
+            scope = scope,
+            state = state,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+        )
             .fillMaxSize()
             .background(background)
             .pointerHoverIcon(nativeClickablePointerIcon(!disabled))
@@ -408,7 +525,9 @@ private fun NativeCalendarCell(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = !disabled,
-                onClick = onClick,
+                onClick = {
+                    if (hasCustomization) dispatcher.performClick(scope, onClick) else onClick()
+                },
             )
             .padding(tokens.cellPadding),
     ) {
@@ -419,6 +538,13 @@ private fun NativeCalendarCell(
                 tokens = tokens,
                 dateColor = dateColor,
                 dateLocale = dateLocale,
+                displayMonth = displayMonth,
+                disabled = disabled,
+                selected = selected,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
             )
             if (content != null) {
                 ProvideTextStyle(
@@ -453,11 +579,39 @@ private fun NativeCalendarDateHeader(
     tokens: NativeCalendarTokens,
     dateColor: Color,
     dateLocale: NativeDateLocale,
+    displayMonth: NativeCalendarMonth,
+    disabled: Boolean,
+    selected: Boolean,
+    style: NativeCalendarStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCalendarPartScope>,
+    hoveredParts: MutableMap<NativeCalendarPartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val density = LocalDensity.current
     val fontDp = with(density) { tokens.fontSize.toDp() }
+    val scope = remember(item.timestamp, index) {
+        NativeCalendarPartScope(NativeCalendarPart.DateHeader, timestamp = item.timestamp, index = index)
+    }
+    val state = nativeCalendarPartState(
+        scope = scope,
+        panelYear = displayMonth.year,
+        panelMonth = displayMonth.monthValue,
+        disabled = disabled,
+        selected = selected,
+        inCurrentMonth = item.inCurrentMonth,
+        current = item.current,
+        hovered = hoveredParts[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
     Box(
-        modifier = Modifier
+        modifier = nativeCalendarPartModifier(
+            scope = scope,
+            state = state,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+        )
             .fillMaxWidth()
             .height(fontDp * 1.75f),
     ) {
@@ -489,6 +643,32 @@ private fun NativeCalendarDateHeader(
         }
     }
 }
+
+@Composable
+private fun nativeCalendarPartModifier(
+    scope: NativeCalendarPartScope,
+    state: NativeCalendarPartState,
+    style: NativeCalendarStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCalendarPartScope>,
+    hoveredParts: MutableMap<NativeCalendarPartScope, Boolean>,
+    hasCustomization: Boolean,
+): Modifier = (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+    component = "NativeCalendar",
+    partName = nativeInspectionPartName(scope.part),
+    part = scope,
+    dispatcher = dispatcher,
+    state = state.state,
+    hovered = hoveredParts[scope] == true,
+    onHoverChange = { hoveredParts[scope] = it },
+    enabled = hasCustomization,
+    stableKey = scope.timestamp ?: scope.index,
+    properties = nativeInspectionProperties(
+        "panelYear" to nativeInspectionNumber(state.panelYear),
+        "panelMonth" to nativeInspectionNumber(state.panelMonth),
+        "inCurrentMonth" to nativeInspectionBoolean(state.inCurrentMonth),
+        "current" to nativeInspectionBoolean(state.current),
+    ),
+)
 
 internal fun nativeCalendarIsControlled(value: Long?, controlled: Boolean): Boolean {
     return controlled || value != null

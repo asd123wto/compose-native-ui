@@ -84,6 +84,8 @@ fun StepsPageAdvanced() {
             stepsApiRow("props", "finishIcon", "finishIcon", "@Composable () -> Unit", "null", "Steps 级 finish 状态图标 slot，对应 Naive finish-icon slot。"),
             stepsApiRow("props", "errorIcon", "errorIcon", "@Composable () -> Unit", "null", "Steps 级 error 状态图标 slot，对应 Naive error-icon slot。"),
             stepsApiRow("props", "steps", "steps", "List<NativeStepSpec>", "-", "列表式步骤数据入口；也可以使用 NativeSteps { step(...) } DSL。"),
+            stepsApiRow("props", "style", "style", "NativeStepsStyle", "NativeStepsStyle()", "按 root、item、indicator、title、description、separator 公开 part 和步骤状态解析局部 Modifier。"),
+            stepsApiRow("props", "interactions", "interactions", "NativeStepsInteractions", "NativeStepsInteractions()", "按 step index 为各公开 part 解析语义交互；可点击步骤先更新 current。"),
             stepsApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
         ),
     )

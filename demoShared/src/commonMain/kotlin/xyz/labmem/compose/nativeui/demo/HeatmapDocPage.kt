@@ -525,6 +525,8 @@ private fun HeatmapApiSections() {
             heatmapApiRow("props", "yGap", "yGap", "Dp?", "null", "单元格纵向间距；为空时使用尺寸 token。"),
             heatmapApiRow("props", "textStyle", "textStyle", "TextStyle", "LocalTextStyle.current", "月份、星期和默认指示器文案的基础文本样式。"),
             heatmapApiRow("props", "zoneId", "zoneId", "NativeHeatmapZoneId", "nativeHeatmapSystemZoneId()", "时间戳转换日期与日边界时使用的跨平台 IANA 时区；三端 common 代码可用 nativeHeatmapZoneId(id) 创建。"),
+            heatmapApiRow("props", "style", "style", "NativeHeatmapStyle", "NativeHeatmapStyle()", "按 root、content、table、labels、cell、footer、indicator 公开 part 和数据状态解析局部 Modifier。"),
+            heatmapApiRow("props", "interactions", "interactions", "NativeHeatmapInteractions", "NativeHeatmapInteractions()", "按 cell timestamp/index 为热力格、标签和指示器解析语义交互。"),
             heatmapApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
         ),
     )

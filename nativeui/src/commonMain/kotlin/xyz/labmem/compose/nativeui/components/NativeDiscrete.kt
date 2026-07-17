@@ -39,6 +39,7 @@ data class NativeDiscreteDialogItem(
     val closeOnClickOutside: Boolean? = null,
     val onConfirm: (() -> Unit)? = null,
     val onCancel: (() -> Unit)? = null,
+    val mountTarget: NativeDialogMountTarget = NativeDialogMountTarget.Window,
 )
 
 /**
@@ -252,12 +253,14 @@ class NativeDialogHostState {
         cancelText: String? = null,
         onConfirm: (() -> Unit)? = null,
         onCancel: (() -> Unit)? = null,
+        mountTarget: NativeDialogMountTarget = NativeDialogMountTarget.Window,
     ): Long {
         return create(
             NativeDiscreteDialogItem(
                 id = 0L,
                 title = title,
                 content = content,
+                mountTarget = mountTarget,
                 confirmText = confirmText,
                 cancelText = cancelText,
                 onConfirm = onConfirm,
@@ -370,6 +373,7 @@ fun NativeDiscreteHost(
                 api.dialog.items.forEach { item ->
                     NativeDialog(
                         show = true,
+                        mountTarget = item.mountTarget,
                         title = item.title,
                         content = item.content,
                         confirmText = item.confirmText,

@@ -58,7 +58,7 @@ internal val LocalNativeDialogInspectionEnabled = staticCompositionLocalOf { tru
  * @author ltty
  */
 enum class NativeDialogMode {
-    /** Render inside the current Compose window with a full-window popup mask. */
+    /** Render with a mask inside the selected [NativeDialogMountTarget]. */
     InWindow,
 
     /** Compatibility mode. In common targets it renders as a centered popup instead of a platform-native window. */
@@ -66,6 +66,19 @@ enum class NativeDialogMode {
 
     /** Legacy alias of [ComposeNative]. */
     ScreenCentered,
+}
+
+/**
+ * Dialog 的挂载边界。
+ *
+ * [Window] 使用独立 Popup 覆盖当前 Compose Window；[Parent] 直接在父级有界容器内渲染，
+ * 调用方应将页面内容和 Dialog 放在同一个 Box 中。
+ *
+ * @author ltty
+ */
+enum class NativeDialogMountTarget {
+    Window,
+    Parent,
 }
 
 /**
@@ -123,6 +136,7 @@ fun NativeDialog(
     show: Boolean,
     modifier: Modifier = Modifier,
     mode: NativeDialogMode = NativeDialogMode.InWindow,
+    mountTarget: NativeDialogMountTarget = NativeDialogMountTarget.Window,
     type: NativeDialogType = NativeDialogType.Default,
     title: String? = null,
     content: String? = null,
@@ -229,12 +243,13 @@ fun NativeDialog(
         }
     }
 
-    when (mode) {
-        NativeDialogMode.InWindow -> NativeDialogInWindow(
+    if (mountTarget == NativeDialogMountTarget.Parent || mode == NativeDialogMode.InWindow) {
+        NativeDialogInWindow(
             panelAlpha = panelAlpha,
             panelScale = panelScale,
             panelOffsetY = panelOffsetY,
             panelModifier = modifier,
+            mountTarget = mountTarget,
             type = type,
             title = title,
             content = content,
@@ -262,9 +277,8 @@ fun NativeDialog(
             mode = mode,
             visible = entered,
         )
-
-        NativeDialogMode.ComposeNative,
-        NativeDialogMode.ScreenCentered -> NativeDialogScreenCentered(
+    } else {
+        NativeDialogScreenCentered(
             panelAlpha = panelAlpha,
             panelScale = panelScale,
             panelOffsetY = panelOffsetY,
@@ -303,6 +317,7 @@ private fun NativeDialogInWindow(
     panelScale: Float,
     panelOffsetY: Dp,
     panelModifier: Modifier,
+    mountTarget: NativeDialogMountTarget,
     type: NativeDialogType,
     title: String?,
     content: String?,
@@ -330,28 +345,12 @@ private fun NativeDialogInWindow(
     mode: NativeDialogMode,
     visible: Boolean,
 ) {
-    val density = LocalDensity.current
-    val containerSize = LocalWindowInfo.current.containerSize
-    val containerWidth = with(density) { containerSize.width.toDp() }
-    val containerHeight = with(density) { containerSize.height.toDp() }
-
-    Popup(
-        popupPositionProvider = WindowOriginPositionProvider,
-        onDismissRequest = {
-            if (closeOnEsc) onEsc()
-        },
-        properties = PopupProperties(
-            focusable = true,
-            dismissOnBackPress = closeOnEsc,
-            dismissOnClickOutside = false,
-        ),
-    ) {
-        NativeIndependentInspectionRoot(kind = "dialog") {
+    val overlay: @Composable (Modifier) -> Unit = { containerModifier ->
         NativeDialogOverlay(
             panelAlpha = panelAlpha,
             panelScale = panelScale,
             panelOffsetY = panelOffsetY,
-            containerModifier = Modifier.requiredSize(containerWidth, containerHeight),
+            containerModifier = containerModifier,
             panelModifier = panelModifier,
             showMask = true,
             type = type,
@@ -381,6 +380,30 @@ private fun NativeDialogInWindow(
             mode = mode,
             visible = visible,
         )
+    }
+
+    if (mountTarget == NativeDialogMountTarget.Parent) {
+        overlay(Modifier.fillMaxSize())
+    } else {
+        val density = LocalDensity.current
+        val containerSize = LocalWindowInfo.current.containerSize
+        val containerWidth = with(density) { containerSize.width.toDp() }
+        val containerHeight = with(density) { containerSize.height.toDp() }
+
+        Popup(
+            popupPositionProvider = WindowOriginPositionProvider,
+            onDismissRequest = {
+                if (closeOnEsc) onEsc()
+            },
+            properties = PopupProperties(
+                focusable = true,
+                dismissOnBackPress = closeOnEsc,
+                dismissOnClickOutside = false,
+            ),
+        ) {
+            NativeIndependentInspectionRoot(kind = "dialog") {
+                overlay(Modifier.requiredSize(containerWidth, containerHeight))
+            }
         }
     }
 }

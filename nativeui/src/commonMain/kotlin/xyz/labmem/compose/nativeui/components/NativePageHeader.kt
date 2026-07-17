@@ -15,22 +15,23 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativePageHeaderTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -56,6 +57,8 @@ fun NativePageHeader(
     extraContent: (@Composable BoxScope.() -> Unit)? = null,
     back: (@Composable BoxScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    style: NativePageHeaderStyle = NativePageHeaderStyle(),
+    interactions: NativePageHeaderInteractions = NativePageHeaderInteractions(),
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val tokens = NativeThemeDefaults.semantic.pageHeader
@@ -71,19 +74,72 @@ fun NativePageHeader(
     val hasMain = hasBack || hasAvatar || hasTitle || hasSubtitle || hasExtra
     val hasContent = content != null
     val hasFooter = footer != null
+    val dispatcher = remember { NativePartInteractionDispatcher(NativePageHeaderPart.Root) }
+    val hovered = remember { mutableStateMapOf<NativePageHeaderPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativePageHeaderStyle() || interactions != NativePageHeaderInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativePageHeaderPartState(
+        part = NativePageHeaderPart.Root,
+        hasBack = hasBack,
+        hasAvatar = hasAvatar,
+        hovered = hovered[NativePageHeaderPart.Root] == true,
+        pressed = dispatcher.pressedPart == NativePageHeaderPart.Root,
+    )
 
-    NativePageHeaderTextProvider(
-        color = tokens.textColor,
-        style = TextStyle(
-            color = tokens.textColor,
-            fontSize = tokens.fontSize,
-            lineHeight = tokens.fontSize.nativePageHeaderLineHeight(tokens.lineHeightRatio),
+    NativeComponentInspection(
+        component = "NativePageHeader",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "hasBack" to nativeInspectionBoolean(hasBack),
+            "hasAvatar" to nativeInspectionBoolean(hasAvatar),
         ),
-    ) {
-        Column(modifier = modifier) {
+    ) { inspectedModifier ->
+        NativePageHeaderTextProvider(
+            color = tokens.textColor,
+            style = TextStyle(
+                color = tokens.textColor,
+                fontSize = tokens.fontSize,
+                lineHeight = tokens.fontSize.nativePageHeaderLineHeight(tokens.lineHeightRatio),
+            ),
+        ) {
+        Column(
+            modifier = inspectedModifier
+                .then(
+                    if (hasCustomization) {
+                        Modifier
+                            .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                            .nativeFixedInteractionTarget(
+                                part = NativePageHeaderPart.Root,
+                                dispatcher = dispatcher,
+                                hovered = hovered[NativePageHeaderPart.Root] == true,
+                                onHoverChange = { hovered[NativePageHeaderPart.Root] = it },
+                            )
+                            .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                            .nativeOnPointerEvent(PointerEventType.Release) {
+                                dispatcher.performPointerClickUnless(setOf(NativePageHeaderPart.Back))
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
             if (hasHeader) {
                 Box(
-                    modifier = Modifier
+                    modifier = nativePageHeaderPartModifier(
+                        part = NativePageHeaderPart.Header,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        hasBack = hasBack,
+                        hasAvatar = hasAvatar,
+                        enabled = hasCustomization,
+                    )
                         .fillMaxWidth()
                         .then(
                             if (hasMain || hasContent || hasFooter) {
@@ -108,33 +164,54 @@ fun NativePageHeader(
                     subtitleContent = subtitleContent,
                     extraContent = extraContent,
                     back = back,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hovered,
+                    hasCustomization = hasCustomization,
                 )
             }
             if (content != null) {
                 Column(
-                    modifier = if (hasHeader || hasMain) {
+                    modifier = nativePageHeaderPartModifier(
+                        part = NativePageHeaderPart.Content,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        hasBack = hasBack,
+                        hasAvatar = hasAvatar,
+                        enabled = hasCustomization,
+                    ).then(if (hasHeader || hasMain) {
                         Modifier
                             .fillMaxWidth()
                             .padding(top = tokens.sectionMarginTop)
                     } else {
                         Modifier.fillMaxWidth()
-                    },
+                    }),
                     content = content,
                 )
             }
             if (footer != null) {
                 Column(
-                    modifier = if (hasHeader || hasMain || hasContent) {
+                    modifier = nativePageHeaderPartModifier(
+                        part = NativePageHeaderPart.Footer,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        hasBack = hasBack,
+                        hasAvatar = hasAvatar,
+                        enabled = hasCustomization,
+                    ).then(if (hasHeader || hasMain || hasContent) {
                         Modifier
                             .fillMaxWidth()
                             .padding(top = tokens.sectionMarginTop)
                     } else {
                         Modifier.fillMaxWidth()
-                    },
+                    }),
                     content = footer,
                 )
             }
         }
+    }
     }
 }
 
@@ -150,31 +227,102 @@ private fun NativePageHeaderMain(
     subtitleContent: (@Composable BoxScope.() -> Unit)?,
     extraContent: (@Composable BoxScope.() -> Unit)?,
     back: (@Composable BoxScope.() -> Unit)?,
+    style: NativePageHeaderStyle,
+    dispatcher: NativePartInteractionDispatcher<NativePageHeaderPart>,
+    hovered: MutableMap<NativePageHeaderPart, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val hasExtraText = !extra.isNullOrEmpty()
     val hasExtra = hasExtraText || extraContent != null
     Layout(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = nativePageHeaderPartModifier(
+            part = NativePageHeaderPart.Main,
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hovered,
+            hasBack = onBack != null,
+            hasAvatar = avatar != null,
+            enabled = hasCustomization,
+        ).fillMaxWidth(),
         content = {
             Row(
                 modifier = Modifier.layoutId("main"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onBack != null) {
-                    NativePageHeaderBack(tokens = tokens, onBack = onBack, back = back)
+                    NativePageHeaderBack(
+                        tokens = tokens,
+                        onBack = onBack,
+                        back = back,
+                        modifier = nativePageHeaderPartModifier(
+                            part = NativePageHeaderPart.Back,
+                            style = style,
+                            dispatcher = dispatcher,
+                            hovered = hovered,
+                            hasBack = true,
+                            hasAvatar = avatar != null,
+                            enabled = hasCustomization,
+                        ),
+                        dispatcher = dispatcher,
+                    )
                 }
                 if (avatar != null) {
                     Box(
-                        modifier = Modifier.padding(end = tokens.avatarMarginEnd),
+                        modifier = nativePageHeaderPartModifier(
+                            part = NativePageHeaderPart.Avatar,
+                            style = style,
+                            dispatcher = dispatcher,
+                            hovered = hovered,
+                            hasBack = onBack != null,
+                            hasAvatar = true,
+                            enabled = hasCustomization,
+                        ).padding(end = tokens.avatarMarginEnd),
                     ) {
                         avatar.invoke(this)
                     }
                 }
-                NativePageHeaderTitle(tokens = tokens, title = title, titleContent = titleContent)
-                NativePageHeaderSubtitle(tokens = tokens, subtitle = subtitle, subtitleContent = subtitleContent)
+                NativePageHeaderTitle(
+                    tokens = tokens,
+                    title = title,
+                    titleContent = titleContent,
+                    modifier = nativePageHeaderPartModifier(
+                        part = NativePageHeaderPart.Title,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        hasBack = onBack != null,
+                        hasAvatar = avatar != null,
+                        enabled = hasCustomization,
+                    ),
+                )
+                NativePageHeaderSubtitle(
+                    tokens = tokens,
+                    subtitle = subtitle,
+                    subtitleContent = subtitleContent,
+                    modifier = nativePageHeaderPartModifier(
+                        part = NativePageHeaderPart.Subtitle,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        hasBack = onBack != null,
+                        hasAvatar = avatar != null,
+                        enabled = hasCustomization,
+                    ),
+                )
             }
             if (hasExtra) {
-                Box(modifier = Modifier.layoutId("extra"), contentAlignment = Alignment.CenterEnd) {
+                Box(
+                    modifier = nativePageHeaderPartModifier(
+                        part = NativePageHeaderPart.Extra,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        hasBack = onBack != null,
+                        hasAvatar = avatar != null,
+                        enabled = hasCustomization,
+                    ).layoutId("extra"),
+                    contentAlignment = Alignment.CenterEnd,
+                ) {
                     if (hasExtraText) {
                         SelectionContainer {
                             Text(extra.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -227,6 +375,8 @@ private fun RowScope.NativePageHeaderBack(
     tokens: NativePageHeaderTokens,
     onBack: () -> Unit,
     back: (@Composable BoxScope.() -> Unit)?,
+    modifier: Modifier,
+    dispatcher: NativePartInteractionDispatcher<NativePageHeaderPart>,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
@@ -241,7 +391,7 @@ private fun RowScope.NativePageHeaderBack(
         label = "nativePageHeaderBackColor",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .padding(end = tokens.backMarginEnd)
             .defaultMinSize(minWidth = tokens.backSize, minHeight = tokens.backSize)
             .hoverable(interactionSource)
@@ -249,7 +399,7 @@ private fun RowScope.NativePageHeaderBack(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onBack,
+                onClick = { dispatcher.performClick(NativePageHeaderPart.Back, onBack) },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -275,10 +425,11 @@ private fun RowScope.NativePageHeaderTitle(
     tokens: NativePageHeaderTokens,
     title: String?,
     titleContent: (@Composable BoxScope.() -> Unit)?,
+    modifier: Modifier,
 ) {
     val hasTitleText = !title.isNullOrEmpty()
     if (!hasTitleText && titleContent == null) return
-    Box(modifier = Modifier.padding(end = tokens.titleMarginEnd)) {
+    Box(modifier = modifier.padding(end = tokens.titleMarginEnd)) {
         NativePageHeaderTextProvider(
             color = tokens.titleTextColor,
             style = TextStyle(
@@ -304,10 +455,11 @@ private fun NativePageHeaderSubtitle(
     tokens: NativePageHeaderTokens,
     subtitle: String?,
     subtitleContent: (@Composable BoxScope.() -> Unit)?,
+    modifier: Modifier,
 ) {
     val hasSubtitleText = !subtitle.isNullOrEmpty()
     if (!hasSubtitleText && subtitleContent == null) return
-    Box {
+    Box(modifier = modifier) {
         NativePageHeaderTextProvider(
             color = tokens.subtitleTextColor,
             style = TextStyle(
@@ -325,6 +477,35 @@ private fun NativePageHeaderSubtitle(
             }
         }
     }
+}
+
+@Composable
+private fun nativePageHeaderPartModifier(
+    part: NativePageHeaderPart,
+    style: NativePageHeaderStyle,
+    dispatcher: NativePartInteractionDispatcher<NativePageHeaderPart>,
+    hovered: MutableMap<NativePageHeaderPart, Boolean>,
+    hasBack: Boolean,
+    hasAvatar: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativePageHeaderPartState(
+        part = part,
+        hasBack = hasBack,
+        hasAvatar = hasAvatar,
+        hovered = hovered[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativePageHeader",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[part] == true,
+        onHoverChange = { hovered[part] = it },
+        enabled = enabled,
+    )
 }
 
 @Composable

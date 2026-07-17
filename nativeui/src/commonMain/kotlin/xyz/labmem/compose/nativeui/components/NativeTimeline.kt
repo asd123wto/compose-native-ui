@@ -7,9 +7,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
+import androidx.compose.runtime.*
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,8 +17,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativeui.theme.NativeTimelineTokens
 import xyz.labmem.compose.nativeui.theme.NativeTimelineToneTokens
@@ -107,6 +109,8 @@ fun NativeTimeline(
     size: NativeSize = NativeSize.Medium,
     iconSize: Dp? = null,
     items: List<NativeTimelineItemSpec>,
+    style: NativeTimelineStyle = NativeTimelineStyle(),
+    interactions: NativeTimelineInteractions = NativeTimelineInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.timeline
     val resolvedIconSize = iconSize ?: when (size) {
@@ -122,30 +126,76 @@ fun NativeTimeline(
         else -> tokens.titleMarginTopMedium
     }
     val titleLineHeight = with(LocalDensity.current) { titleFontSize.toDp() * 1.25f }
-    if (horizontal) {
-        Row(
-            modifier = modifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
+    val rootScope = remember { NativeTimelinePartScope(NativeTimelinePart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeTimelinePartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeTimelineStyle() || interactions != NativeTimelineInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativeTimelinePartState(
+        scope = rootScope,
+        type = NativeTimelineItemType.Default,
+        horizontal = horizontal,
+        placement = itemPlacement,
+        last = items.isEmpty(),
+    )
+    NativeComponentInspection(
+        component = "NativeTimeline",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "horizontal" to nativeInspectionBoolean(horizontal),
+            "itemCount" to nativeInspectionNumber(items.size),
+        ),
+    ) { inspectedModifier ->
+        val rootModifier = inspectedModifier.then(
+            if (hasCustomization) {
+                Modifier
+                    .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                    .nativeFixedInteractionTarget(
+                        part = rootScope,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts[rootScope] == true,
+                        onHoverChange = { hoveredParts[rootScope] = it },
+                    )
+                    .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                    .nativeOnPointerEvent(PointerEventType.Release) {
+                        dispatcher.performPointerClickUnless(emptySet())
+                    }
+            } else Modifier,
+        )
+        if (horizontal) Row(
+            modifier = rootModifier.wrapContentWidth(align = Alignment.Start, unbounded = true),
             verticalAlignment = Alignment.Top,
         ) {
             items.forEachIndexed { index, item ->
                 key(nativeTimelineCompositionKey(item.key, index)) {
                     NativeTimelineItemHorizontal(
                         item = item,
+                        index = index,
                         isLast = index == items.lastIndex,
+                        placement = itemPlacement,
                         tokens = tokens,
                         iconSize = resolvedIconSize,
                         titleFontSize = titleFontSize,
                         titleMarginTop = titleMarginTop,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
                     )
                 }
             }
-        }
-    } else {
-        Column(modifier = modifier) {
+        } else Column(modifier = rootModifier) {
             items.forEachIndexed { index, item ->
                 key(nativeTimelineCompositionKey(item.key, index)) {
                     NativeTimelineItemVertical(
                         item = item,
+                        index = index,
                         isLast = index == items.lastIndex,
                         placement = itemPlacement,
                         tokens = tokens,
@@ -153,6 +203,10 @@ fun NativeTimeline(
                         titleFontSize = titleFontSize,
                         titleMarginTop = titleMarginTop,
                         titleLineHeight = titleLineHeight,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
                     )
                 }
             }
@@ -167,6 +221,8 @@ fun NativeTimeline(
     itemPlacement: NativeTimelineItemPlacement = NativeTimelineItemPlacement.Left,
     size: NativeSize = NativeSize.Medium,
     iconSize: Dp? = null,
+    style: NativeTimelineStyle = NativeTimelineStyle(),
+    interactions: NativeTimelineInteractions = NativeTimelineInteractions(),
     content: NativeTimelineScope.() -> Unit,
 ) {
     val scope = NativeTimelineScope().apply(content)
@@ -177,6 +233,8 @@ fun NativeTimeline(
         size = size,
         iconSize = iconSize,
         items = scope.items,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -213,6 +271,7 @@ private fun nativeTimelineCompositionKey(key: Any?, index: Int): NativeTimelineC
 @Composable
 private fun NativeTimelineItemVertical(
     item: NativeTimelineItemSpec,
+    index: Int,
     isLast: Boolean,
     placement: NativeTimelineItemPlacement,
     tokens: NativeTimelineTokens,
@@ -220,7 +279,12 @@ private fun NativeTimelineItemVertical(
     titleFontSize: TextUnit,
     titleMarginTop: Dp,
     titleLineHeight: Dp,
+    style: NativeTimelineStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTimelinePartScope>,
+    hoveredParts: MutableMap<NativeTimelinePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
+    val itemScope = remember(item.key, index) { NativeTimelinePartScope(NativeTimelinePart.Item, item.key, index) }
     val axisWidth = iconSize + tokens.timelineGap
     val timelineAxisWidth = when (placement) {
         NativeTimelineItemPlacement.Left -> axisWidth
@@ -232,27 +296,50 @@ private fun NativeTimelineItemVertical(
     }
     val iconTop = nativeTimelineIconTop(titleMarginTop, titleLineHeight, iconSize)
     Box(
-        modifier = Modifier
+        modifier = nativeTimelinePartModifier(
+            scope = itemScope,
+            item = item,
+            horizontal = false,
+            placement = placement,
+            last = isLast,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+        )
             .fillMaxWidth()
-            .defaultMinSize(minHeight = iconSize + tokens.itemMarginBottom)
-            .drawBehind {
-                val startY = iconTop.toPx() + iconSize.toPx()
-                val centerX = when (placement) {
-                    NativeTimelineItemPlacement.Left -> iconSize.toPx() / 2f
-                    NativeTimelineItemPlacement.Right -> size.width - iconSize.toPx() / 2f
-                }
-                if (!isLast && size.height > startY) {
-                    drawLine(
-                        color = tokens.lineColor,
-                        start = Offset(centerX, startY),
-                        end = Offset(centerX, size.height),
-                        strokeWidth = tokens.lineWidth.toPx(),
-                        cap = StrokeCap.Butt,
-                        pathEffect = nativeTimelinePathEffect(item, tokens),
-                    )
-                }
-            },
+            .defaultMinSize(minHeight = iconSize + tokens.itemMarginBottom),
     ) {
+        if (!isLast) {
+            val lineScope = remember(item.key, index) {
+                NativeTimelinePartScope(NativeTimelinePart.Line, item.key, index)
+            }
+            Box(
+                modifier = nativeTimelinePartModifier(
+                    lineScope, item, false, placement, isLast, style, dispatcher, hoveredParts, hasCustomization,
+                )
+                    .align(
+                        when (placement) {
+                            NativeTimelineItemPlacement.Left -> AbsoluteAlignment.TopLeft
+                            NativeTimelineItemPlacement.Right -> AbsoluteAlignment.TopRight
+                        },
+                    )
+                    .padding(top = iconTop + iconSize)
+                    .width(iconSize)
+                    .fillMaxHeight()
+                    .drawBehind {
+                        val centerX = size.width / 2f
+                        drawLine(
+                            color = tokens.lineColor,
+                            start = Offset(centerX, 0f),
+                            end = Offset(centerX, size.height),
+                            strokeWidth = tokens.lineWidth.toPx(),
+                            cap = StrokeCap.Butt,
+                            pathEffect = nativeTimelinePathEffect(item, tokens),
+                        )
+                    },
+            )
+        }
         NativeTimelineAxis(
             modifier = Modifier
                 .align(
@@ -266,6 +353,15 @@ private fun NativeTimelineItemVertical(
             tokens = tokens,
             iconSize = iconSize,
             iconTop = iconTop,
+            scopeKey = item.key,
+            index = index,
+            isLast = isLast,
+            horizontal = false,
+            placement = placement,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
         )
         NativeTimelineContent(
             item = item,
@@ -277,6 +373,15 @@ private fun NativeTimelineItemVertical(
                 NativeTimelineItemPlacement.Left -> AbsoluteAlignment.Left
                 NativeTimelineItemPlacement.Right -> AbsoluteAlignment.Right
             },
+            scopeKey = item.key,
+            index = index,
+            isLast = isLast,
+            horizontal = false,
+            placement = placement,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
         )
     }
 }
@@ -284,32 +389,63 @@ private fun NativeTimelineItemVertical(
 @Composable
 private fun NativeTimelineItemHorizontal(
     item: NativeTimelineItemSpec,
+    index: Int,
     isLast: Boolean,
+    placement: NativeTimelineItemPlacement,
     tokens: NativeTimelineTokens,
     iconSize: Dp,
     titleFontSize: TextUnit,
     titleMarginTop: Dp,
+    style: NativeTimelineStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTimelinePartScope>,
+    hoveredParts: MutableMap<NativeTimelinePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     NativeTimelineHorizontalLayout(
         item = item,
+        index = index,
         isLast = isLast,
+        placement = placement,
         tokens = tokens,
         iconSize = iconSize,
         titleFontSize = titleFontSize,
         titleMarginTop = titleMarginTop,
+        style = style,
+        dispatcher = dispatcher,
+        hoveredParts = hoveredParts,
+        hasCustomization = hasCustomization,
     )
 }
 
 @Composable
 private fun NativeTimelineHorizontalLayout(
     item: NativeTimelineItemSpec,
+    index: Int,
     isLast: Boolean,
+    placement: NativeTimelineItemPlacement,
     tokens: NativeTimelineTokens,
     iconSize: Dp,
     titleFontSize: TextUnit,
     titleMarginTop: Dp,
+    style: NativeTimelineStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTimelinePartScope>,
+    hoveredParts: MutableMap<NativeTimelinePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
-    SubcomposeLayout { constraints ->
+    val itemScope = remember(item.key, index) { NativeTimelinePartScope(NativeTimelinePart.Item, item.key, index) }
+    SubcomposeLayout(
+        modifier = nativeTimelinePartModifier(
+            itemScope,
+            item,
+            horizontal = true,
+            placement = placement,
+            last = isLast,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+        ),
+    ) { constraints ->
         val contentConstraints = constraints.copy(minWidth = 0, minHeight = 0)
         val contentPlaceable = subcompose("content") {
             NativeTimelineContent(
@@ -320,6 +456,15 @@ private fun NativeTimelineHorizontalLayout(
                 modifier = Modifier.padding(top = tokens.horizontalContentGap),
                 horizontalAlignment = Alignment.Start,
                 includeBottomMargin = false,
+                scopeKey = item.key,
+                index = index,
+                isLast = isLast,
+                horizontal = true,
+                placement = placement,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
             )
         }.first().measure(contentConstraints)
         val minAxisWidth = (iconSize + tokens.timelineGap).roundToPx()
@@ -333,6 +478,13 @@ private fun NativeTimelineHorizontalLayout(
                 tokens = tokens,
                 iconSize = iconSize,
                 modifier = Modifier.width(with(this) { axisWidth.toDp() }),
+                scopeKey = item.key,
+                index = index,
+                placement = placement,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
             )
         }.first().measure(Constraints.fixedWidth(axisWidth))
         layout(axisWidth, axisPlaceable.height + contentPlaceable.height) {
@@ -349,11 +501,23 @@ private fun NativeTimelineAxis(
     tokens: NativeTimelineTokens,
     iconSize: Dp,
     iconTop: Dp,
+    scopeKey: Any?,
+    index: Int,
+    isLast: Boolean,
+    horizontal: Boolean,
+    placement: NativeTimelineItemPlacement,
+    style: NativeTimelineStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTimelinePartScope>,
+    hoveredParts: MutableMap<NativeTimelinePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val iconPaddingTop = iconTop.coerceAtLeast(0.dp)
     val iconOffsetY = iconTop.coerceAtMost(0.dp)
+    val axisScope = remember(scopeKey, index) { NativeTimelinePartScope(NativeTimelinePart.Axis, scopeKey, index) }
     Box(
-        modifier = modifier.height(iconSize + tokens.itemMarginBottom),
+        modifier = nativeTimelinePartModifier(
+            axisScope, item, horizontal, placement, isLast, style, dispatcher, hoveredParts, hasCustomization,
+        ).then(modifier).height(iconSize + tokens.itemMarginBottom),
     ) {
         NativeTimelineMarker(
             item = item,
@@ -363,6 +527,15 @@ private fun NativeTimelineAxis(
                 .padding(top = iconPaddingTop)
                 .offset(y = iconOffsetY)
                 .align(AbsoluteAlignment.TopLeft),
+            scopeKey = scopeKey,
+            index = index,
+            isLast = isLast,
+            horizontal = horizontal,
+            placement = placement,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
         )
     }
 }
@@ -374,34 +547,60 @@ private fun NativeTimelineAxisHorizontal(
     tokens: NativeTimelineTokens,
     iconSize: Dp,
     modifier: Modifier,
+    scopeKey: Any?,
+    index: Int,
+    placement: NativeTimelineItemPlacement,
+    style: NativeTimelineStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTimelinePartScope>,
+    hoveredParts: MutableMap<NativeTimelinePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
+    val axisScope = remember(scopeKey, index) { NativeTimelinePartScope(NativeTimelinePart.Axis, scopeKey, index) }
     Box(
-        modifier = modifier
-            .height(iconSize + tokens.horizontalContentGap)
-            .drawBehind {
-                val centerY = iconSize.toPx() / 2f
-                val (startX, endX) = nativeTimelineHorizontalLineBounds(
-                    width = size.width,
-                    iconWidth = iconSize.toPx(),
-                    layoutDirection = layoutDirection,
-                )
-                if (!isLast && size.width > iconSize.toPx()) {
-                    drawLine(
-                        color = tokens.lineColor,
-                        start = Offset(startX, centerY),
-                        end = Offset(endX, centerY),
-                        strokeWidth = tokens.lineWidth.toPx(),
-                        cap = StrokeCap.Butt,
-                        pathEffect = nativeTimelinePathEffect(item, tokens),
-                    )
-                }
-            },
+        modifier = nativeTimelinePartModifier(
+            axisScope, item, true, placement, isLast, style, dispatcher, hoveredParts, hasCustomization,
+        ).then(modifier)
+            .height(iconSize + tokens.horizontalContentGap),
     ) {
+        if (!isLast) {
+            val lineScope = remember(scopeKey, index) {
+                NativeTimelinePartScope(NativeTimelinePart.Line, scopeKey, index)
+            }
+            Box(
+                modifier = nativeTimelinePartModifier(
+                    lineScope, item, true, placement, isLast, style, dispatcher, hoveredParts, hasCustomization,
+                )
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .padding(start = iconSize)
+                    .height(iconSize)
+                    .drawBehind {
+                        val centerY = size.height / 2f
+                        drawLine(
+                            color = tokens.lineColor,
+                            start = Offset(0f, centerY),
+                            end = Offset(size.width, centerY),
+                            strokeWidth = tokens.lineWidth.toPx(),
+                            cap = StrokeCap.Butt,
+                            pathEffect = nativeTimelinePathEffect(item, tokens),
+                        )
+                    },
+            )
+        }
         NativeTimelineMarker(
             item = item,
             tokens = tokens,
             iconSize = iconSize,
             modifier = Modifier.align(Alignment.TopStart),
+            scopeKey = scopeKey,
+            index = index,
+            isLast = isLast,
+            horizontal = true,
+            placement = placement,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
         )
     }
 }
@@ -412,12 +611,25 @@ private fun NativeTimelineMarker(
     tokens: NativeTimelineTokens,
     iconSize: Dp,
     modifier: Modifier,
+    scopeKey: Any?,
+    index: Int,
+    isLast: Boolean,
+    horizontal: Boolean,
+    placement: NativeTimelineItemPlacement,
+    style: NativeTimelineStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTimelinePartScope>,
+    hoveredParts: MutableMap<NativeTimelinePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val tone = timelineTone(tokens, item.type)
+    val markerScope = remember(scopeKey, index) { NativeTimelinePartScope(NativeTimelinePart.Marker, scopeKey, index) }
+    val markerModifier = nativeTimelinePartModifier(
+        markerScope, item, horizontal, placement, isLast, style, dispatcher, hoveredParts, hasCustomization,
+    ).then(modifier)
     if (item.icon != null) {
         CompositionLocalProvider(LocalContentColor provides (item.color ?: tone.iconColor)) {
             Box(
-                modifier = modifier.size(iconSize),
+                modifier = markerModifier.size(iconSize),
                 contentAlignment = Alignment.Center,
             ) {
                 item.icon.invoke()
@@ -425,7 +637,7 @@ private fun NativeTimelineMarker(
         }
     } else {
         Box(
-            modifier = modifier
+            modifier = markerModifier
                 .size(iconSize)
                 .border(
                     width = 2.dp,
@@ -445,6 +657,15 @@ private fun NativeTimelineContent(
     modifier: Modifier,
     horizontalAlignment: Alignment.Horizontal,
     includeBottomMargin: Boolean = true,
+    scopeKey: Any?,
+    index: Int,
+    isLast: Boolean,
+    horizontal: Boolean,
+    placement: NativeTimelineItemPlacement,
+    style: NativeTimelineStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTimelinePartScope>,
+    hoveredParts: MutableMap<NativeTimelinePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     Column(
         modifier = modifier.padding(bottom = if (includeBottomMargin) tokens.itemMarginBottom else 0.dp),
@@ -453,34 +674,85 @@ private fun NativeTimelineContent(
     ) {
         val titleContent = item.header
         if (titleContent != null || item.title != null) {
+            val titleScope = remember(scopeKey, index) { NativeTimelinePartScope(NativeTimelinePart.Title, scopeKey, index) }
             val titlePaddingTop = titleMarginTop.coerceAtLeast(0.dp)
             val titleOffsetY = titleMarginTop.coerceAtMost(0.dp)
             NativeTimelineTextProvider(
                 color = tokens.titleTextColor,
                 fontSize = titleFontSize,
                 fontWeight = tokens.titleFontWeight,
-                modifier = Modifier
+                modifier = nativeTimelinePartModifier(
+                    titleScope, item, horizontal, placement, isLast, style, dispatcher, hoveredParts, hasCustomization,
+                )
                     .padding(top = titlePaddingTop, bottom = tokens.titleMarginBottom)
                     .offset(y = titleOffsetY),
                 content = titleContent ?: { Text(item.title.orEmpty()) },
             )
         }
+        val mainScope = remember(scopeKey, index) { NativeTimelinePartScope(NativeTimelinePart.Content, scopeKey, index) }
         NativeTimelineTextProvider(
             color = tokens.contentTextColor,
             fontSize = tokens.contentFontSize,
             fontWeight = 400,
+            modifier = nativeTimelinePartModifier(
+                mainScope, item, horizontal, placement, isLast, style, dispatcher, hoveredParts, hasCustomization,
+            ),
         ) {
             item.defaultContent?.invoke() ?: Text(item.content.orEmpty())
         }
         Spacer(modifier = Modifier.height(tokens.metaMarginTop))
+        val metaScope = remember(scopeKey, index) { NativeTimelinePartScope(NativeTimelinePart.Meta, scopeKey, index) }
         NativeTimelineTextProvider(
             color = tokens.metaTextColor,
             fontSize = 12.sp,
             fontWeight = 400,
+            modifier = nativeTimelinePartModifier(
+                metaScope, item, horizontal, placement, isLast, style, dispatcher, hoveredParts, hasCustomization,
+            ),
         ) {
             item.footer?.invoke() ?: Text(item.time?.toString().orEmpty())
         }
     }
+}
+
+@Composable
+private fun nativeTimelinePartModifier(
+    scope: NativeTimelinePartScope,
+    item: NativeTimelineItemSpec,
+    horizontal: Boolean,
+    placement: NativeTimelineItemPlacement,
+    last: Boolean,
+    style: NativeTimelineStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTimelinePartScope>,
+    hoveredParts: MutableMap<NativeTimelinePartScope, Boolean>,
+    hasCustomization: Boolean,
+): Modifier {
+    val state = nativeTimelinePartState(
+        scope = scope,
+        type = item.type,
+        horizontal = horizontal,
+        placement = placement,
+        last = last,
+        hovered = hoveredParts[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeTimeline",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hoveredParts[scope] == true,
+        onHoverChange = { hoveredParts[scope] = it },
+        enabled = hasCustomization,
+        stableKey = scope.key ?: scope.index,
+        properties = nativeInspectionProperties(
+            "index" to scope.index?.let(::nativeInspectionNumber),
+            "type" to nativeInspectionChoice(item.type),
+            "horizontal" to nativeInspectionBoolean(horizontal),
+            "last" to nativeInspectionBoolean(last),
+        ),
+    )
 }
 
 @Composable

@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -155,6 +157,8 @@ fun NativeFloatButton(
     description: String? = null,
     descriptionContent: (@Composable () -> Unit)? = null,
     menu: (@Composable ColumnScope.() -> Unit)? = null,
+    style: NativeFloatButtonStyle = NativeFloatButtonStyle(),
+    interactions: NativeFloatButtonInteractions = NativeFloatButtonInteractions(),
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val placement = remember(left, right, top, bottom) {
@@ -175,6 +179,8 @@ fun NativeFloatButton(
         description = description,
         descriptionContent = descriptionContent,
         menu = menu,
+        style = style,
+        interactions = interactions,
         content = content,
     )
 }
@@ -253,6 +259,8 @@ private fun NativeFloatButtonInternal(
     description: String?,
     descriptionContent: (@Composable () -> Unit)?,
     menu: (@Composable ColumnScope.() -> Unit)?,
+    style: NativeFloatButtonStyle,
+    interactions: NativeFloatButtonInteractions,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.floatButton
@@ -369,6 +377,15 @@ private fun NativeFloatButtonInternal(
     val bodyScale = 1f - menuProgress * 0.25f
     val bodyAlpha = 1f - menuProgress
     val closeScale = 0.75f + menuProgress * 0.25f
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeFloatButtonPart.Root) }
+    val hoveredParts = remember { mutableStateMapOf<NativeFloatButtonPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeFloatButtonStyle() || interactions != NativeFloatButtonInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
 
     val hoverModifier = if (menuTrigger == NativeFloatButtonMenuTrigger.Hover) {
         Modifier.nativeOnPointerEvent(PointerEventType.Enter) {
@@ -385,10 +402,12 @@ private fun NativeFloatButtonInternal(
         interactionSource = interactionSource,
         indication = null,
     ) {
-        if (menuTrigger == NativeFloatButtonMenuTrigger.Click) {
-            updateShowMenu(!mergedShowMenu)
+        dispatcher.performClick(NativeFloatButtonPart.Body) {
+            if (menuTrigger == NativeFloatButtonMenuTrigger.Click) {
+                updateShowMenu(!mergedShowMenu)
+            }
+            onClick?.invoke()
         }
-        onClick?.invoke()
     }
     val buttonModifier = Modifier
         .requiredWidth(width)
@@ -434,10 +453,43 @@ private fun NativeFloatButtonInternal(
         position = if (inGroup || inMenu) NativeFloatButtonPosition.Relative else position,
         placement = placement,
     ) {
+        val rootState = nativeFloatButtonPartState(
+            part = NativeFloatButtonPart.Root,
+            type = type,
+            shape = effectiveShape,
+            menuOpen = mergedShowMenu,
+            hovered = hoveredParts[NativeFloatButtonPart.Root] == true,
+            pressed = dispatcher.pressedPart == NativeFloatButtonPart.Root,
+        )
+        NativeComponentInspection(
+            component = "NativeFloatButton",
+            modifier = style.root?.resolve(rootState) ?: Modifier,
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "type" to nativeInspectionChoice(type),
+                "shape" to nativeInspectionChoice(effectiveShape),
+                "menuOpen" to nativeInspectionBoolean(mergedShowMenu),
+            ),
+        ) { inspectedModifier ->
         Box(
-            modifier = Modifier
+            modifier = inspectedModifier
                 .requiredWidth(width)
-                .defaultMinSize(minHeight = height),
+                .defaultMinSize(minHeight = height)
+                .then(
+                    if (hasCustomization) {
+                        Modifier
+                            .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                            .nativeFixedInteractionTarget(
+                                part = NativeFloatButtonPart.Root,
+                                dispatcher = dispatcher,
+                                hovered = hoveredParts[NativeFloatButtonPart.Root] == true,
+                                onHoverChange = { hoveredParts[NativeFloatButtonPart.Root] = it },
+                            )
+                            .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                    } else {
+                        Modifier
+                    },
+                ),
             contentAlignment = Alignment.BottomCenter,
         ) {
             if (menuTrigger != null && menu != null) {
@@ -464,9 +516,26 @@ private fun NativeFloatButtonInternal(
                         null
                     },
                     menu = menu,
+                    type = type,
+                    shape = effectiveShape,
+                    style = style,
+                    interactions = interactions,
+                    hasCustomization = hasCustomization,
                 )
             }
-            Box(modifier = buttonModifier, contentAlignment = Alignment.Center) {
+            Box(
+                modifier = nativeFloatButtonPartModifier(
+                    part = NativeFloatButtonPart.Body,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts,
+                    type = type,
+                    shape = effectiveShape,
+                    menuOpen = mergedShowMenu,
+                    enabled = hasCustomization,
+                ).then(buttonModifier),
+                contentAlignment = Alignment.Center,
+            ) {
                 CompositionLocalProvider(LocalContentColor provides contentColor) {
                     ProvideTextStyle(
                         LocalTextStyle.current.merge(
@@ -490,6 +559,13 @@ private fun NativeFloatButtonInternal(
                             description = description,
                             descriptionContent = descriptionContent,
                             content = content,
+                            style = style,
+                            dispatcher = dispatcher,
+                            hoveredParts = hoveredParts,
+                            type = type,
+                            shape = effectiveShape,
+                            menuOpen = mergedShowMenu,
+                            hasCustomization = hasCustomization,
                         )
                     }
                 }
@@ -504,6 +580,7 @@ private fun NativeFloatButtonInternal(
                 }
             }
         }
+        }
     }
 }
 
@@ -516,6 +593,11 @@ private fun NativeFloatButtonMenuPopup(
     onDismissRequest: () -> Unit,
     onPointerEnter: (() -> Unit)?,
     onPointerExit: (() -> Unit)?,
+    type: NativeFloatButtonType,
+    shape: NativeFloatButtonShape,
+    style: NativeFloatButtonStyle,
+    interactions: NativeFloatButtonInteractions,
+    hasCustomization: Boolean,
     menu: @Composable ColumnScope.() -> Unit,
 ) {
     if (!visible) return
@@ -529,9 +611,53 @@ private fun NativeFloatButtonMenuPopup(
             clippingEnabled = false,
         ),
     ) {
+        val dispatcher = remember { NativePartInteractionDispatcher(NativeFloatButtonPart.Menu) }
+        var hovered by remember { mutableStateOf(false) }
+        val customizationScope = rememberCoroutineScope()
+        val touchSlop = LocalViewConfiguration.current.touchSlop
+        SideEffect {
+            dispatcher.enabled = hasCustomization
+            dispatcher.resolveInteractions = interactions::resolve
+        }
+        val state = nativeFloatButtonPartState(
+            part = NativeFloatButtonPart.Menu,
+            type = type,
+            shape = shape,
+            menuOpen = visible,
+            hovered = hovered,
+            pressed = dispatcher.pressedPart == NativeFloatButtonPart.Menu,
+        )
+        NativeIndependentInspectionRoot(kind = "NativeFloatButtonMenu") {
         CompositionLocalProvider(LocalNativeFloatButtonMenuContext provides true) {
             Box(
-                modifier = Modifier
+                modifier = (style.menu?.resolve(state) ?: Modifier)
+                    .nativeFixedPart(
+                        component = "NativeFloatButton",
+                        partName = nativeInspectionPartName(NativeFloatButtonPart.Menu),
+                        part = NativeFloatButtonPart.Menu,
+                        dispatcher = dispatcher,
+                        state = state.state,
+                        hovered = hovered,
+                        onHoverChange = { hovered = it },
+                        enabled = hasCustomization,
+                        properties = nativeInspectionProperties(
+                            "type" to nativeInspectionChoice(type),
+                            "shape" to nativeInspectionChoice(shape),
+                            "menuOpen" to nativeInspectionBoolean(visible),
+                        ),
+                    )
+                    .then(
+                        if (hasCustomization) {
+                            Modifier
+                                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                                .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                                .nativeOnPointerEvent(PointerEventType.Release) {
+                                    dispatcher.performPointerClickUnless(emptySet())
+                                }
+                        } else {
+                            Modifier
+                        },
+                    )
                     .then(
                         if (onPointerEnter != null || onPointerExit != null) {
                             Modifier
@@ -554,6 +680,7 @@ private fun NativeFloatButtonMenuPopup(
                     menu()
                 }
             }
+        }
         }
     }
 }
@@ -588,6 +715,13 @@ private fun NativeFloatButtonBody(
     contentColor: Color,
     description: String?,
     descriptionContent: (@Composable () -> Unit)?,
+    style: NativeFloatButtonStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeFloatButtonPart>,
+    hoveredParts: MutableMap<NativeFloatButtonPart, Boolean>,
+    type: NativeFloatButtonType,
+    shape: NativeFloatButtonShape,
+    menuOpen: Boolean,
+    hasCustomization: Boolean,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
@@ -604,7 +738,19 @@ private fun NativeFloatButtonBody(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(tokens.bodyGap),
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Box(
+                modifier = nativeFloatButtonPartModifier(
+                    part = NativeFloatButtonPart.Icon,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts,
+                    type = type,
+                    shape = shape,
+                    menuOpen = menuOpen,
+                    enabled = hasCustomization,
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
                 content()
             }
             NativeFloatButtonDescription(
@@ -612,11 +758,30 @@ private fun NativeFloatButtonBody(
                 descriptionContent = descriptionContent,
                 tokens = tokens,
                 contentColor = contentColor,
+                modifier = nativeFloatButtonPartModifier(
+                    part = NativeFloatButtonPart.Description,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts,
+                    type = type,
+                    shape = shape,
+                    menuOpen = menuOpen,
+                    enabled = hasCustomization,
+                ),
             )
         }
         if (menuTrigger != null) {
             NativeFloatButtonCloseIcon(
-                modifier = Modifier.matchParentSize()
+                modifier = nativeFloatButtonPartModifier(
+                    part = NativeFloatButtonPart.Close,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts,
+                    type = type,
+                    shape = shape,
+                    menuOpen = menuOpen,
+                    enabled = hasCustomization,
+                ).matchParentSize()
                     .scale(closeScale)
                     .alpha(menuProgress),
                 color = contentColor,
@@ -631,8 +796,10 @@ private fun NativeFloatButtonDescription(
     descriptionContent: (@Composable () -> Unit)?,
     tokens: NativeFloatButtonTokens,
     contentColor: Color,
+    modifier: Modifier,
 ) {
     if (description == null && descriptionContent == null) return
+    Box(modifier = modifier) {
     ProvideTextStyle(
         LocalTextStyle.current.merge(
             TextStyle(
@@ -653,6 +820,43 @@ private fun NativeFloatButtonDescription(
             )
         }
     }
+    }
+}
+
+@Composable
+private fun nativeFloatButtonPartModifier(
+    part: NativeFloatButtonPart,
+    style: NativeFloatButtonStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeFloatButtonPart>,
+    hovered: MutableMap<NativeFloatButtonPart, Boolean>,
+    type: NativeFloatButtonType,
+    shape: NativeFloatButtonShape,
+    menuOpen: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeFloatButtonPartState(
+        part = part,
+        type = type,
+        shape = shape,
+        menuOpen = menuOpen,
+        hovered = hovered[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeFloatButton",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[part] == true,
+        onHoverChange = { hovered[part] = it },
+        enabled = enabled,
+        properties = nativeInspectionProperties(
+            "type" to nativeInspectionChoice(type),
+            "shape" to nativeInspectionChoice(shape),
+            "menuOpen" to nativeInspectionBoolean(menuOpen),
+        ),
+    )
 }
 
 @Composable

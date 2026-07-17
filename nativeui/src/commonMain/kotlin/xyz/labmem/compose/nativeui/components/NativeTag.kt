@@ -24,9 +24,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -34,6 +37,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.core.NativeSize
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeInteractionColors
 import xyz.labmem.compose.nativeui.theme.NativeTagTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -98,6 +102,8 @@ fun NativeTag(
     onClose: (() -> Unit)? = null,
     onUpdateChecked: ((Boolean) -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
+    style: NativeTagStyle = NativeTagStyle(),
+    interactions: NativeTagInteractions = NativeTagInteractions(),
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.tag
@@ -150,6 +156,16 @@ fun NativeTag(
         closable = closable && !checkable,
         hasLeading = icon != null || avatar != null,
     )
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeTagPart.Root) }
+    val partHovered = remember { mutableStateMapOf<NativeTagPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeTagStyle() || interactions != NativeTagInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization && !disabled
+        dispatcher.resolveInteractions = interactions::resolve
+        dispatcher.isPartEnabled = { !disabled }
+    }
 
     fun updateChecked() {
         if (!checkable || disabled) return
@@ -164,15 +180,38 @@ fun NativeTag(
         onClick?.invoke()
     }
 
+    val rootState = nativeTagPartState(
+        part = NativeTagPart.Root,
+        type = type,
+        disabled = disabled,
+        checkable = checkable,
+        checked = mergedChecked,
+        closable = closable,
+        hovered = partHovered[NativeTagPart.Root] == true,
+        pressed = dispatcher.pressedPart == NativeTagPart.Root,
+    )
+    NativeComponentInspection(
+        component = "NativeTag",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "type" to nativeInspectionChoice(type),
+            "checkable" to nativeInspectionBoolean(checkable),
+            "checked" to nativeInspectionBoolean(mergedChecked),
+            "closable" to nativeInspectionBoolean(closable),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = modifier
+        modifier = inspectedModifier
             .background(renderedBackground, shape)
             .then(
                 if (clickable) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = ::handleRootClick,
+                        onClick = {
+                            dispatcher.performClick(NativeTagPart.Root, ::handleRootClick)
+                        },
                     )
                 } else {
                     Modifier
@@ -180,7 +219,27 @@ fun NativeTag(
             )
             .then(if (checkable && enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .height(spec.height)
-            .defaultMinSize(minHeight = spec.height),
+            .defaultMinSize(minHeight = spec.height)
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = NativeTagPart.Root,
+                            dispatcher = dispatcher,
+                            hovered = partHovered[NativeTagPart.Root] == true,
+                            onHoverChange = { partHovered[NativeTagPart.Root] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            if (!clickable) {
+                                dispatcher.performPointerClickUnless(setOf(NativeTagPart.Close))
+                            }
+                        }
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Row(
             modifier = Modifier
@@ -192,6 +251,18 @@ fun NativeTag(
             if (icon != null) {
                 CompositionLocalProvider(LocalContentColor provides renderedText) {
                     NativeTagLeadingSlot(
+                        modifier = nativeTagPartModifier(
+                            part = NativeTagPart.Leading,
+                            style = style,
+                            dispatcher = dispatcher,
+                            hovered = partHovered,
+                            type = type,
+                            disabled = disabled,
+                            checkable = checkable,
+                            checked = mergedChecked,
+                            closable = closable,
+                            enabled = hasCustomization,
+                        ),
                         size = spec.height - 8.dp,
                         marginStart = if (round) -(spec.height - 8.dp) / 2 else 0.dp,
                         marginEnd = 4.dp,
@@ -200,6 +271,18 @@ fun NativeTag(
                 }
             } else if (avatar != null) {
                 NativeTagLeadingSlot(
+                    modifier = nativeTagPartModifier(
+                        part = NativeTagPart.Leading,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = partHovered,
+                        type = type,
+                        disabled = disabled,
+                        checkable = checkable,
+                        checked = mergedChecked,
+                        closable = closable,
+                        enabled = hasCustomization,
+                    ),
                     size = spec.height - 8.dp,
                     marginStart = if (round) -(spec.height - 8.dp) / 2 else 0.dp,
                     marginEnd = 6.dp,
@@ -210,15 +293,40 @@ fun NativeTag(
                     },
                 )
             }
-            ProvideNativeTagText(
-                textColor = renderedText,
-                fontSize = spec.fontSize,
-                strong = strong,
-                strongWeight = tokens.fontWeightStrong,
-                content = content,
-            )
+            Box(modifier = nativeTagPartModifier(
+                part = NativeTagPart.Content,
+                style = style,
+                dispatcher = dispatcher,
+                hovered = partHovered,
+                type = type,
+                disabled = disabled,
+                checkable = checkable,
+                checked = mergedChecked,
+                closable = closable,
+                enabled = hasCustomization,
+            )) {
+                ProvideNativeTagText(
+                    textColor = renderedText,
+                    fontSize = spec.fontSize,
+                    strong = strong,
+                    strongWeight = tokens.fontWeightStrong,
+                    content = content,
+                )
+            }
             if (!checkable && closable) {
                 NativeTagClose(
+                    modifier = nativeTagPartModifier(
+                        part = NativeTagPart.Close,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = partHovered,
+                        type = type,
+                        disabled = disabled,
+                        checkable = checkable,
+                        checked = mergedChecked,
+                        closable = closable,
+                        enabled = hasCustomization,
+                    ),
                     buttonSize = spec.closeSize,
                     iconSize = spec.closeIconSize,
                     borderRadius = if (round) spec.closeSize / 2 else tokens.closeBorderRadius,
@@ -228,8 +336,10 @@ fun NativeTag(
                     opacity = rootOpacity,
                     onClick = {
                         if (!disabled) {
-                            onClose?.invoke()
-                            if (triggerClickOnClose) onClick?.invoke()
+                            dispatcher.performClick(NativeTagPart.Close) {
+                                onClose?.invoke()
+                                if (triggerClickOnClose) onClick?.invoke()
+                            }
                         }
                     },
                 )
@@ -241,6 +351,7 @@ fun NativeTag(
                 radius = if (round) spec.height / 2 else tokens.borderRadius,
             )
         }
+    }
     }
 }
 
@@ -268,13 +379,14 @@ private fun BoxScope.NativeTagBorder(
 
 @Composable
 private fun NativeTagLeadingSlot(
+    modifier: Modifier,
     size: Dp,
     marginStart: Dp,
     marginEnd: Dp,
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
             .nativeTagHorizontalMargin(marginStart, marginEnd),
         contentAlignment = Alignment.Center,
@@ -349,6 +461,7 @@ fun NativeTagText(
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun NativeTagClose(
+    modifier: Modifier,
     buttonSize: Dp,
     iconSize: Dp,
     borderRadius: Dp,
@@ -379,7 +492,7 @@ private fun NativeTagClose(
         label = "nativeTagCloseIcon",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
             .padding(start = 4.dp)
             .size(buttonSize)
             .clip(RoundedCornerShape(borderRadius))
@@ -417,6 +530,41 @@ private fun NativeTagClose(
             )
         }
     }
+}
+
+@Composable
+private fun nativeTagPartModifier(
+    part: NativeTagPart,
+    style: NativeTagStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeTagPart>,
+    hovered: MutableMap<NativeTagPart, Boolean>,
+    type: NativeTagType,
+    disabled: Boolean,
+    checkable: Boolean,
+    checked: Boolean,
+    closable: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeTagPartState(
+        part = part,
+        type = type,
+        disabled = disabled,
+        checkable = checkable,
+        checked = checked,
+        closable = closable,
+        hovered = hovered[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeTag",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[part] == true,
+        onHoverChange = { hovered[part] = it },
+        enabled = enabled,
+    )
 }
 
 private enum class NativeTagVisualState {

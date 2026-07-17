@@ -327,6 +327,8 @@ private fun InfiniteScrollApiSections() {
         title = "NativeInfiniteScroll Props",
         titleKey = infiniteScrollApiSectionKey("props"),
         rows = listOf(
+            infiniteScrollApiRow("props", "style", "style", "NativeInfiniteScrollStyle", "NativeInfiniteScrollStyle()", "按 root、content 公开 part 和 loading/scrollable 状态解析局部 Modifier。"),
+            infiniteScrollApiRow("props", "interactions", "interactions", "NativeInfiniteScrollInteractions", "NativeInfiniteScrollInteractions()", "为 root 和 content 绑定语义交互；滚动阈值与 load 回调保持原有所有权。"),
             infiniteScrollApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符；通常设置固定高度。"),
             infiniteScrollApiRow("props", "state", "state", "NativeScrollbarState", "rememberNativeScrollbarState()", "内部 NativeScrollbar 的滚动状态，也可用于命令式滚动。"),
             infiniteScrollApiRow("props", "distance", "distance", "Dp", "0.dp", "触发加载的底部距离阈值；Compose 用 Dp，内部按当前 Density 转成像素，负值按 0 处理。"),

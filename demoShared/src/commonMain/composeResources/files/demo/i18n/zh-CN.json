@@ -1095,6 +1095,102 @@
         "card": { "title": "Spin 个性化", "description": "content、overlay、indicator、description 暴露真实 loading 与 delayed 状态。" },
         "demo": { "title": "Spin overlay 与 indicator part", "description": "包裹内容保持真实边界，overlay 事件向 Spin root 传播。" }
       },
+      "avatar": {
+        "card": { "title": "Avatar 个性化", "description": "root、image、content 反映图片回退、圆角和边框状态。" },
+        "demo": { "title": "Avatar 图片与内容 part", "description": "图片和文本使用真实节点，图片地址不进入 Inspector。" }
+      },
+      "carousel": {
+        "card": { "title": "Carousel 个性化", "description": "slide 与 dot 通过稳定 slide key 和 index 区分。" },
+        "demo": { "title": "Carousel 重复节点定制", "description": "轮播切换先执行，再派发 slide、dot、arrow 与 root 事件。" }
+      },
+      "collapse": {
+        "card": { "title": "Collapse 个性化", "description": "item、header、arrow、extra、content 共享稳定业务 name。" },
+        "demo": { "title": "Collapse 展开节点定制", "description": "展开状态更新后再派发命中 part，折叠内容按显示策略卸载。" }
+      },
+      "page-header": {
+        "card": { "title": "PageHeader 个性化", "description": "header、main、back、avatar、标题和内容区域均可独立定制。" },
+        "demo": { "title": "PageHeader 区域定制", "description": "返回行为先执行，随后派发 back 与 PageHeader root 事件。" }
+      },
+      "tag": {
+        "card": { "title": "Tag 个性化", "description": "leading、content、close 读取 checked、closable 和 disabled 状态。" },
+        "demo": { "title": "Tag 可选与关闭 part", "description": "选中或关闭行为先执行，再派发命中 part 与 root。" }
+      },
+      "float-button": {
+        "card": { "title": "FloatButton 个性化", "description": "body、icon、description、close 和 menu 对应真实可见节点。" },
+        "demo": { "title": "FloatButton 菜单定制", "description": "菜单 Popup 保持 FloatButton ownership 和内置开合行为。" }
+      },
+      "affix": {
+        "card": { "title": "Affix 个性化", "description": "单一 root part 公开 position、edge 和 affixed 状态。" },
+        "demo": { "title": "Affix root 定制", "description": "滚动过程中样式解析器读取真实吸附状态。" }
+      },
+      "anchor": {
+        "card": { "title": "Anchor 个性化", "description": "rail、indicator、background 和 link 暴露真实锚点层级。" },
+        "demo": { "title": "Anchor 稳定链接定制", "description": "重复 link 使用显式 key、href 与 level 作为公开 scope。" }
+      },
+      "back-top": {
+        "card": { "title": "BackTop 个性化", "description": "root、button、content 读取可见状态与定位方式。" },
+        "demo": { "title": "BackTop 点击传播", "description": "滚动回顶先执行，再派发 content、button 和 root 事件。" }
+      },
+      "breadcrumb": {
+        "card": { "title": "Breadcrumb 个性化", "description": "item、link、separator 通过位置 index 区分。" },
+        "demo": { "title": "Breadcrumb 节点定制", "description": "最后一项和活动路由状态通过 selected 暴露。" }
+      },
+      "pagination": {
+        "card": { "title": "Pagination 个性化", "description": "prefix、item、sizePicker、quickJumper、suffix 均可定制。" },
+        "demo": { "title": "Pagination 页项定制", "description": "item scope 公开 itemType 与 page，分页更新先执行。" }
+      },
+      "steps": {
+        "card": { "title": "Steps 个性化", "description": "item、indicator、title、description、separator 使用 1-based index。" },
+        "demo": { "title": "Steps 状态节点定制", "description": "当前步骤更新后再派发命中 part 与 Steps root。" }
+      },
+      "calendar": {
+        "card": { "title": "Calendar 个性化", "description": "header、grid、dateHeader 和 cell 公开真实日历状态。" },
+        "demo": { "title": "Calendar 日期单元定制", "description": "每个 cell 使用日期 timestamp，并公开选中、禁用与跨月状态。" }
+      },
+      "image": {
+        "card": { "title": "Image 个性化", "description": "图片、占位、错误、预览、工具栏和动作均有公开 part。" },
+        "demo": { "title": "Image 预览与工具栏", "description": "预览使用独立 Inspector root，动作只公开枚举，不公开图片地址。" }
+      },
+      "list": {
+        "card": { "title": "List 个性化", "description": "item、prefix、main、suffix 共享稳定 item key 与 index。" },
+        "demo": { "title": "List 重复项定制", "description": "业务点击先执行，再派发命中子 part、item 与 List root。" }
+      },
+      "table": {
+        "card": { "title": "Table 个性化", "description": "head、body、row、headerCell、dataCell 对应真实表格节点。" },
+        "demo": { "title": "Table 行列定制", "description": "单元格 scope 公开 header、rowIndex 与 columnIndex。" }
+      },
+      "descriptions": {
+        "card": { "title": "Descriptions 个性化", "description": "header、title、table、row、label、content 均可独立定制。" },
+        "demo": { "title": "Descriptions 标签与内容", "description": "inline 与 bordered 模式都把 label/content 登记到真实节点。" }
+      },
+      "timeline": {
+        "card": { "title": "Timeline 个性化", "description": "item、axis、line、marker、title、content、meta 共享稳定 key。" },
+        "demo": { "title": "Timeline 真实线段定制", "description": "line 是真实绘制节点，重复项使用业务 key 与 index。" }
+      },
+      "infinite-scroll": {
+        "card": { "title": "InfiniteScroll 个性化", "description": "只公开真实 root 与 content，不伪造 trigger/loading/finished part。" },
+        "demo": { "title": "InfiniteScroll 单一 ownership", "description": "内部 Scrollbar 不重复登记 Inspector 组件树。" }
+      },
+      "heatmap": {
+        "card": { "title": "Heatmap 个性化", "description": "content、table、labels、cell、footer、indicator 均可定制。" },
+        "demo": { "title": "Heatmap 矩阵单元定制", "description": "cell scope 使用 timestamp、rowIndex 和 columnIndex。" }
+      },
+      "scrollbar": {
+        "card": { "title": "Scrollbar 个性化", "description": "viewport、content 与横纵 track/thumb 对应真实节点。" },
+        "demo": { "title": "Scrollbar 轨道与滑块", "description": "隐藏动画结束后 track/thumb 自动从 Inspector 注销。" }
+      },
+      "virtual-list": {
+        "card": { "title": "VirtualList 个性化", "description": "viewport 真实登记，item 只登记当前组合范围。" },
+        "demo": { "title": "VirtualList 可见项定制", "description": "每个组合项使用业务 key 与 index，内部滚动条不重复 ownership。" }
+      },
+      "split": {
+        "card": { "title": "Split 个性化", "description": "pane1、pane2、trigger 对应真实布局与拖动状态。" },
+        "demo": { "title": "Split 面板与触发器", "description": "拖动和键盘调整保持内置行为，trigger 公开 dragging 状态。" }
+      },
+      "watermark": {
+        "card": { "title": "Watermark 个性化", "description": "root、content、overlay 使用稳定全屏 layer identity。" },
+        "demo": { "title": "Watermark 图层定制", "description": "Inspector 只公开布尔配置，不登记水印文本或图片 URL。" }
+      },
       "api": {
         "button": {
           "style": "为 root、label、icon 提供读取 NativePartState 的单实例样式。",
@@ -1683,6 +1779,8 @@
           "arrowPlacement": "箭头位置，Left / Right。",
           "displayDirective": "If 折叠后卸载内容；Show 保留内容实例。",
           "triggerAreas": "允许触发展开的区域。",
+          "style": "按 root、item、header、arrow、headerExtra、content 公开 part 解析局部 Modifier。",
+          "interactions": "按 item name 为折叠项各 part 解析语义交互；展开更新先执行。",
           "modifier": "Compose 布局修饰符。"
         },
         "events": {
@@ -1797,6 +1895,8 @@
           "textColor": "文字或 slot 前景色；Compose 侧补充以替代 DOM style。",
           "onLoad": "图片加载成功回调。",
           "onError": "图片加载失败回调。",
+          "style": "按 root、image、content 公开 part 和状态解析局部 Modifier。",
+          "interactions": "为 root、image、content 绑定语义交互；命中 part 后再传播到 root。",
           "modifier": "Compose 布局修饰符。"
         },
         "group": {
@@ -1805,7 +1905,9 @@
           "size": "组内头像尺寸，传给子 Avatar。",
           "customSize": "组内头像自定义尺寸。",
           "vertical": "头像是否纵向排列。",
-          "expandOnHover": "悬浮组时把重叠间距展开为 0。"
+          "expandOnHover": "悬浮组时把重叠间距展开为 0。",
+          "style": "按 root、avatar、rest 公开 part 和组展开状态解析局部 Modifier。",
+          "interactions": "按 option key/index 为 avatar、rest 和 root 解析语义交互。"
         },
         "usage": {
           "defaultSlot": "头像内容 slot；常用于文字、图标或自定义图片内容。",
@@ -1962,6 +2064,8 @@
           "strong": "文字是否加粗。",
           "triggerClickOnClose": "关闭时是否同时触发标签点击事件，对应 Naive trigger-click-on-close。",
           "type": "Default / Primary / Info / Success / Warning / Error。",
+          "style": "按 root、leading、content、close 公开 part 和 checked/disabled 状态解析局部 Modifier。",
+          "interactions": "为标签各公开 part 绑定语义交互；选中和关闭内置行为先执行。",
           "modifier": "Compose 布局修饰符。"
         },
         "events": {
@@ -2106,6 +2210,8 @@
           "showDivider": "是否显示列表项之间的分割线。",
           "header": "列表头部 slot。",
           "footer": "列表底部 slot。",
+          "style": "按 root、header、item、prefix、main、suffix、footer 公开 part 和列表状态解析局部 Modifier。",
+          "interactions": "按 item key/index 为列表项各公开 part 解析语义交互；兼容 item 点击先执行。",
           "modifier": "Compose 布局修饰符。"
         },
         "usage": {
@@ -2240,6 +2346,8 @@
           "triggerTop": "触发顶部固定时，Affix 与滚动视口顶部的距离。",
           "triggerBottom": "触发底部固定时，Affix 与滚动视口底部的距离。",
           "position": "定位语义：Fixed 使用窗口级 Popup 近似 CSS fixed；Absolute 在最近的 NativeScrollbar 视口内偏移定位。",
+          "style": "为 root 公开 part 按 affixed、position 和 edge 状态解析局部 Modifier。",
+          "interactions": "为 Affix root 绑定语义交互，不改变滚动监听和固钉定位。",
           "modifier": "外层布局修饰符；fixed 固钉时内容会脱离原位置，absolute 固钉时在原层级偏移。",
           "content": "默认内容 slot，对应 Naive Affix default slot。"
         },
@@ -2308,6 +2416,8 @@
           "position": "Affix 定位方式：Fixed / Absolute。",
           "controller": "命令式控制器，提供 scrollTo(href)。",
           "links": "列表式链接数据入口；也可以使用 NativeAnchor { link(...) } DSL。",
+          "style": "按 root、rail、indicator、background、link 公开 part 和 active 状态解析局部 Modifier。",
+          "interactions": "按规范化 href 为 link 解析语义交互；滚动和 targetedHref 更新先执行。",
           "modifier": "外层布局修饰符。"
         },
         "linkTarget": {
@@ -2412,6 +2522,8 @@
           "finishIcon": "Steps 级 finish 状态图标 slot，对应 Naive finish-icon slot。",
           "errorIcon": "Steps 级 error 状态图标 slot，对应 Naive error-icon slot。",
           "steps": "列表式步骤数据入口；也可以使用 NativeSteps { step(...) } DSL。",
+          "style": "按 root、item、indicator、title、description、separator 公开 part 和步骤状态解析局部 Modifier。",
+          "interactions": "按 step index 为各公开 part 解析语义交互；可点击步骤先更新 current。",
           "modifier": "外层布局修饰符。"
         },
         "stepsSlots": {
@@ -2485,6 +2597,8 @@
         "breadcrumbProps": {
           "items": "列表式数据入口；也可以使用 NativeBreadcrumb { item(...) } DSL。",
           "separator": "全局分隔符，对应 Naive Breadcrumb 的 separator。",
+          "style": "按 root、item、link、separator 公开 part 和 active 状态解析局部 Modifier。",
+          "interactions": "按 item index 为链接和分隔符解析语义交互；路由或外链行为先执行。",
           "modifier": "外层布局修饰符。",
           "content": "DSL 默认内容，用 item(...) 添加面包屑项。"
         },
@@ -2593,6 +2707,8 @@
           "imageWidth": "水印图片绘制宽度；只设宽度时按图片比例推导高度。",
           "imageHeight": "水印图片绘制高度；只设高度时按图片比例推导宽度。",
           "imageOpacity": "水印图片不透明度，范围会限制在 0 到 1。",
+          "style": "按 root、content、overlay 公开 part 和 fullscreen/image 状态解析局部 Modifier。",
+          "interactions": "为 root、content、overlay 绑定语义交互；默认空定制保持水印层指针穿透。",
           "modifier": "外层布局修饰符。"
         },
         "usage": {
@@ -2703,6 +2819,8 @@
           "descriptionContent": "自定义描述 slot；优先级高于 description。",
           "menu": "菜单内容 slot；设置 menuTrigger 后可折叠多个 NativeFloatButton。",
           "content": "默认内容 slot，通常放 NativeIcon。",
+          "style": "按 root、body、icon、description、close、menu 公开 part 和菜单状态解析局部 Modifier。",
+          "interactions": "为按钮、关闭图标和菜单等公开 part 绑定语义交互；内置点击/菜单切换先执行。",
           "modifier": "外层布局修饰符。"
         },
         "groupProps": {
@@ -2777,6 +2895,8 @@
           "position": "Relative 按自然位置渲染，Fixed 在当前有界父容器内按 right / bottom 放置。",
           "accessibilityLabel": "语义化标签，默认读取 nativeui i18n。",
           "content": "默认内容 slot；可以替换为文字或自定义图标。",
+          "style": "按 root、button、content 公开 part 和显示/滚动状态解析局部 Modifier。",
+          "interactions": "为返回顶部按钮各公开 part 绑定语义交互；onClick 与滚动回顶先执行。",
           "modifier": "外层布局修饰符。"
         },
         "events": {
@@ -3027,6 +3147,8 @@
           "interaction": "交互 / 平台差异"
         },
         "api": {
+          "style": "按 root、pane1、pane2、trigger 公开 part 和 dragging/size 状态解析局部 Modifier。",
+          "interactions": "为两个面板和分隔条绑定语义交互；拖拽、键盘调整与双击重置先执行。",
           "interaction": {
             "pointerCursor": "Desktop/Web 使用 ew-resize / ns-resize；Android 外接鼠标使用系统双向 resize 指针。纯触控设备没有 hover 光标，但拖拽行为不变。",
             "inputModes": "鼠标和触控可拖拽；分隔条获得焦点后可用方向键按 keyboardStep 调整。组件必须放在宽高有界的容器中。"
@@ -3509,7 +3631,17 @@
       },
       "dialog": {
         "title": "对话框 Dialog",
-        "subtitle": "执行之前，请确认。"
+        "subtitle": "执行之前，请确认。",
+        "parentMount": {
+          "title": "父级容器挂载",
+          "description": "使用 mountTarget=Parent 将遮罩和对话框限制在父级有界容器内。",
+          "open": "打开页面内对话框",
+          "dialogTitle": "页面内确认",
+          "dialogContent": "遮罩只覆盖当前父级容器。"
+        },
+        "api": {
+          "mountTarget": "挂载边界：Window 使用独立 Popup 覆盖窗口；Parent 在父级有界 Box 内渲染。"
+        }
       },
       "skeleton": {
         "title": "骨架屏 Skeleton",
@@ -3539,7 +3671,11 @@
       },
       "image": {
         "title": "图像 Image",
-        "subtitle": "预览一下。"
+        "subtitle": "预览一下。",
+        "api": {
+          "style": "按 root、image、placeholder、error、preview、toolbar、action 公开 part 和加载/预览状态解析局部 Modifier。",
+          "interactions": "按工具栏 action 为图片和独立预览 Popup 的公开 part 解析语义交互；预览和工具栏内置行为先执行。"
+        }
       },
       "config-provider": {
         "title": "全局化配置 Config Provider",
@@ -3577,7 +3713,9 @@
           }
         },
         "api": {
-          "trigger": "None 始终显示；Hover 在指针悬浮、内容实际滚动或拇指拖动期间显示，触屏平台无需 hover。"
+          "trigger": "None 始终显示；Hover 在指针悬浮、内容实际滚动或拇指拖动期间显示，触屏平台无需 hover。",
+          "style": "NativeScrollbar 主容器按 root、viewport、content、横纵 track/thumb 公开 part 和滚动/拖拽状态解析局部 Modifier。",
+          "interactions": "NativeScrollbar 主容器为 viewport、content、track 和 thumb 绑定语义交互；滚动与拖拽先执行。"
         }
       },
       "virtual-list": {
@@ -3590,6 +3728,8 @@
           "contentType": "为异构列表标记可复用的 Compose 内容类型；结构相同的项应返回相同值。",
           "scrollbarTrigger": "Hover 在指针平台悬浮时显示；Android/触屏 Web 在实际滚动期间也会显示，拖动拇指时保持可见。",
           "onScroll": "首个可见项或其偏移实际变化时回调；相同位置不会重复派发。",
+          "style": "按 root、viewport、item 公开 part 和当前组合项状态解析局部 Modifier。",
+          "interactions": "按 item key/index 为当前已组合项解析语义交互；内部滚动条保持单一所有权。",
           "itemContent": "项目内容 slot；外层会撑满列表宽度，并按固定高度或最小高度约束。",
           "scrollTo": "滚动到绝对纵向距离、index、key 或 top/bottom；left 仅保留 Naive 调用形态，无法解析 item 目标时返回 false。",
           "animateMethods": "animateScrollTo、animateScrollToIndex、animateScrollToKey、animateScrollToBottom 提供对应动画版本。"
@@ -3658,6 +3798,8 @@
             "onUpdateValue": "选中日期时触发，info.month 从 1 开始。",
             "content": "每个日期单元格的默认 slot。",
             "header": "日历标题 slot。",
+            "style": "按 root、header、grid、dateHeader、cell 公开 part 和日期状态解析局部 Modifier。",
+            "interactions": "按日期 timestamp/index 为单元格解析语义交互；选中和面板切换先执行。",
             "modifier": "Compose 布局修饰符。"
           },
           "usage": {
@@ -4089,6 +4231,8 @@
             "singleLine": "是否隐藏列之间的竖线。",
             "size": "表格尺寸；Small/Medium/Large 对齐 Naive，Tiny 作为 NativeUI 尺寸兼容。",
             "striped": "是否显示斑马纹。",
+            "style": "按 root、head、body、row、headerCell、dataCell 公开 part 和表格状态解析局部 Modifier。",
+            "interactions": "按 rowIndex/columnIndex 为行和单元格解析语义交互。",
             "modifier": "Compose 布局修饰符。"
           },
           "usage": {
@@ -4177,6 +4321,8 @@
             "responsive": "自适应模式；Auto 下中窄宽会隐藏 size picker / quick jumper，compact 宽度进入 simple。",
             "displayOrder": "不同部分的展示顺序。",
             "showQuickJumpDropdown": "是否在页码省略项 hover 时显示可跳转页下拉菜单。",
+            "style": "按 root、prefix、item、sizePicker、quickJumper、suffix 公开 part 和页码状态解析局部 Modifier。",
+            "interactions": "按分页 item type/page 解析语义交互；页码与 pageSize 更新先执行。",
             "onUpdatePage": "当前页变化时触发。",
             "onUpdatePageSize": "分页大小变化时触发。"
           },
@@ -7795,6 +7941,8 @@
           "separator": "分隔符；仅在 labelPlacement = Left 且 bordered = false 时显示。",
           "size": "尺寸优先级为显式 size、NativeConfigProvider 默认值、Medium；Tiny 会按 Small 处理。",
           "title": "标题文本；非空 title 优先于 header slot，空字符串会使用 header。",
+          "style": "按 root、header、title、table、row、label、content 公开 part 和布局状态解析局部 Modifier。",
+          "interactions": "按 rowIndex/itemIndex 为描述项标签和内容解析语义交互。",
           "modifier": "Compose 布局修饰符。",
           "labelModifier": "所有 label 的修饰符，对应 label-style / label-class 的 Compose 表达。",
           "contentModifier": "所有内容单元格的修饰符，对应 content-style / content-class 的 Compose 表达。",
@@ -8031,6 +8179,8 @@
         "itemPlacement": "垂直时间线的物理节点方向：Left 或 Right；RTL 不反转，水平模式下不生效。",
         "size": "时间线尺寸；对齐 Naive 的 medium / large，Tiny 和 Small 按 Medium 视觉处理，标题轴点对齐会跟随系统 fontScale。",
           "items": "数据驱动入口，适合从列表渲染时间线。",
+          "style": "按 root、item、axis、line、marker、title、content、meta 公开 part 和状态解析局部 Modifier。",
+          "interactions": "按 timeline item key/index 为各公开 part 解析语义交互。",
           "modifier": "Compose 布局修饰符。"
         },
         "item": {
@@ -8768,6 +8918,8 @@
           "yGap": "单元格纵向间距；为空时使用尺寸 token。",
           "textStyle": "月份、星期和默认指示器文案的基础文本样式。",
           "zoneId": "时间戳转换日期与日边界时使用的跨平台 IANA 时区；三端 common 代码可用 nativeHeatmapZoneId(id) 创建。",
+          "style": "按 root、content、table、labels、cell、footer、indicator 公开 part 和数据状态解析局部 Modifier。",
+          "interactions": "按 cell timestamp/index 为热力格、标签和指示器解析语义交互。",
           "modifier": "外层布局修饰符。"
         },
         "slots": {
@@ -8891,6 +9043,8 @@
           "contentPadding": "传给内部 NativeScrollbar 内容区域的 padding。",
           "inverted": "反色滚动条，用于深色布局或图片背景。",
         "hasMore": "是否还有更多数据；为 false 时，底部剩余的鼠标、触控板或触摸 nested-scroll 输入会交给外层容器。",
+          "style": "按 root、content 公开 part 和 loading/scrollable 状态解析局部 Modifier。",
+          "interactions": "为 root 和 content 绑定语义交互；滚动阈值与 load 回调保持原有所有权。",
           "content": "默认内容 slot，对应 Naive default slot。"
         },
         "events": {
@@ -8953,6 +9107,8 @@
           "subtitle": "副标题文本；非空时优先于 subtitleContent slot。",
           "extra": "右侧额外文本；非空时优先于 extraContent slot。",
           "onBack": "点击返回区域时触发；只有设置后才渲染返回区域。",
+          "style": "按 root、header、main、back、avatar、title、subtitle、extra、content、footer 公开 part 解析局部 Modifier。",
+          "interactions": "为各公开 part 绑定语义交互；返回按钮仍先执行 onBack。",
           "modifier": "外层布局修饰符。"
         },
         "usage": {
@@ -9126,6 +9282,8 @@
           "prevSlideScale": "card 效果中上一张 slide 的缩放。",
           "nextSlideScale": "card 效果中下一张 slide 的缩放。",
           "controller": "命令式控制器。",
+          "style": "按 root、slides、slide、dots、dot、arrows、previous、next 公开 part 解析局部 Modifier。",
+          "interactions": "按 slide key/index 为轮播页、指示点和箭头解析语义交互；内置切换先执行。",
           "modifier": "外层容器修饰符；通常需要设置高度。"
         },
         "events": {
@@ -9496,6 +9654,10 @@
           "title": "调整位置",
           "description": "通过 position 设置 Modal 在窗口中的固定位置。"
         },
+        "parentMount": {
+          "title": "父级容器挂载",
+          "description": "使用 mountTarget=Parent 将遮罩、定位和拖拽边界限制在父级有界容器内。"
+        },
         "presetCard": {
           "title": "使用 Card 预设",
           "description": "Card 预设复用 NativeCard 的 header、footer、segmented 与滚动能力。"
@@ -9536,6 +9698,7 @@
         "props": {
           "show": "是否展示 Modal。",
           "preset": "预设内容：None / Card / Dialog / Confirm。",
+          "mountTarget": "挂载边界：Window 使用独立 Popup 覆盖窗口；Parent 在父级有界 Box 内渲染。",
           "showMask": "是否显示遮罩层。设为 false 时 Modal 作为悬浮窗，不拦截底层页面。",
           "maskClosable": "点击遮罩时是否请求关闭。",
           "closeOnEsc": "按下 Esc 时是否请求关闭。",
@@ -9592,6 +9755,7 @@
           "dialogPreset": "复用 NativeDialogCard 的按钮、状态图标和 action slot。",
           "provider": "对应 Naive ModalProvider 与 useModal。",
           "pointerTracker": "在应用根部记录最近点击点，让直接使用的 NativeModal 支持 transformOrigin=Mouse；NativeModalProvider 已内置。",
+          "parentMount": "对应 Naive to 的局部挂载意图；调用方必须让页面内容和 Modal 成为同一个有界 Box 的子项。",
           "create": "命令式创建 Modal，返回 reactive，可更新 title/content/preset 或 destroy。",
           "theme": "覆盖遮罩、raw 文本色和阴影；Card/Dialog 预设还会读取对应组件 token。",
           "shadowPlatform": "Desktop/Web 使用缓存的三层 Skia blur 对齐 Naive boxShadow3；Android 使用带主题 ambient/spot color 的平台 elevation 近似。Popup 预留 56.dp 阴影安全区。",
@@ -9606,6 +9770,9 @@
       "samples": {
         "comeOn": "来吧",
         "open": "打开",
+        "parentViewport": "这个区域是 Modal 的父级视口。",
+        "parentModalTitle": "父级容器 Modal",
+        "parentModalContent": "遮罩和面板不会超出这个容器。",
         "modalTitle": "模态框",
         "oh": "噢！",
         "ohShort": "噢!",

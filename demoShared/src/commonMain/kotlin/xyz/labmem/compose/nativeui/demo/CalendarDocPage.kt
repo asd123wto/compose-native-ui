@@ -77,6 +77,8 @@ fun CalendarPageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             calendarApiRow("props", "onUpdateValue", "onUpdateValue", "(Long, NativeCalendarDateInfo) -> Unit", "null", "选中日期时触发，info.month 从 1 开始。"),
             calendarApiRow("props", "content", "content", "@Composable NativeCalendarCellScope.() -> Unit", "null", "每个日期单元格的默认 slot。"),
             calendarApiRow("props", "header", "header", "@Composable NativeCalendarHeaderScope.() -> Unit", "null", "日历标题 slot。"),
+            calendarApiRow("props", "style", "style", "NativeCalendarStyle", "NativeCalendarStyle()", "按 root、header、grid、dateHeader、cell 公开 part 和日期状态解析局部 Modifier。"),
+            calendarApiRow("props", "interactions", "interactions", "NativeCalendarInteractions", "NativeCalendarInteractions()", "按日期 timestamp/index 为单元格解析语义交互；选中和面板切换先执行。"),
             calendarApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
         ),
     )

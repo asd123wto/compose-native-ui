@@ -18,10 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeCollapseTokens
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -109,6 +113,8 @@ fun NativeCollapse(
     headerExtra: (@Composable NativeCollapseItemScope.() -> Unit)? = null,
     onItemHeaderClick: ((NativeCollapseHeaderClickInfo) -> Unit)? = null,
     onUpdateExpandedNames: ((List<Any>) -> Unit)? = null,
+    style: NativeCollapseStyle = NativeCollapseStyle(),
+    interactions: NativeCollapseInteractions = NativeCollapseInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.collapse
     val depth = LocalNativeCollapseDepth.current
@@ -116,6 +122,19 @@ fun NativeCollapse(
         mutableStateOf(defaultExpandedNames)
     }
     val resolvedExpandedNames = expandedNames ?: innerExpandedNames
+    val rootScope = remember { NativeCollapsePartScope(NativeCollapsePart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeCollapsePartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeCollapseStyle() || interactions != NativeCollapseInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+        dispatcher.isPartEnabled = { scope ->
+            scope.part == NativeCollapsePart.Root || items.firstOrNull { it.name == scope.name }?.disabled != true
+        }
+    }
 
     fun updateExpandedNames(next: List<Any>) {
         if (expandedNames == null) {
@@ -143,11 +162,51 @@ fun NativeCollapse(
         )
     }
 
+    val rootState = nativeCollapsePartState(
+        scope = rootScope,
+        accordion = accordion,
+        disabled = false,
+        expanded = resolvedExpandedNames.isNotEmpty(),
+        hovered = hoveredParts[rootScope] == true,
+        pressed = dispatcher.pressedPart == rootScope,
+    )
+    NativeComponentInspection(
+        component = "NativeCollapse",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "accordion" to nativeInspectionBoolean(accordion),
+        ),
+    ) { inspectedModifier ->
     CompositionLocalProvider(LocalNativeCollapseDepth provides depth + 1) {
         Column(
-            modifier = modifier
+            modifier = inspectedModifier
                 .fillMaxWidth()
-                .then(if (depth == 0) Modifier else Modifier.padding(start = tokens.nestedIndent)),
+                .then(if (depth == 0) Modifier else Modifier.padding(start = tokens.nestedIndent))
+                .then(
+                    if (hasCustomization) {
+                        Modifier
+                            .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                            .nativeFixedInteractionTarget(
+                                part = rootScope,
+                                dispatcher = dispatcher,
+                                hovered = hoveredParts[rootScope] == true,
+                                onHoverChange = { hoveredParts[rootScope] = it },
+                            )
+                            .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                            .nativeOnPointerEvent(PointerEventType.Release) {
+                                dispatcher.performPointerClickUnless(
+                                    setOf(
+                                        NativeCollapsePart.Header,
+                                        NativeCollapsePart.Arrow,
+                                        NativeCollapsePart.HeaderExtra,
+                                    ).map { NativeCollapsePartScope(it, null) }.toSet(),
+                                )
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             items.forEachIndexed { index, item ->
                 NativeCollapseItemView(
@@ -162,9 +221,15 @@ fun NativeCollapse(
                     globalHeader = header,
                     globalHeaderExtra = headerExtra,
                     onToggle = { toggleItem(item.name, item.disabled) },
+                    accordion = accordion,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
                 )
             }
         }
+    }
     }
 }
 
@@ -186,6 +251,8 @@ fun NativeCollapse(
     headerExtra: (@Composable NativeCollapseItemScope.() -> Unit)? = null,
     onItemHeaderClick: ((NativeCollapseHeaderClickInfo) -> Unit)? = null,
     onUpdateExpandedNames: ((List<Any>) -> Unit)? = null,
+    style: NativeCollapseStyle = NativeCollapseStyle(),
+    interactions: NativeCollapseInteractions = NativeCollapseInteractions(),
     content: NativeCollapseScope.() -> Unit,
 ) {
     val scope = NativeCollapseScope().apply(content)
@@ -203,6 +270,8 @@ fun NativeCollapse(
         headerExtra = headerExtra,
         onItemHeaderClick = onItemHeaderClick,
         onUpdateExpandedNames = onUpdateExpandedNames,
+        style = style,
+        interactions = interactions,
     )
 }
 
@@ -248,6 +317,11 @@ private fun NativeCollapseItemView(
     globalHeader: (@Composable NativeCollapseItemScope.() -> Unit)?,
     globalHeaderExtra: (@Composable NativeCollapseItemScope.() -> Unit)?,
     onToggle: () -> Unit,
+    accordion: Boolean,
+    style: NativeCollapseStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCollapsePartScope>,
+    hoveredParts: MutableMap<NativeCollapsePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val scope = remember(item.name, expanded, item.disabled) {
         NativeCollapseItemScope(
@@ -267,8 +341,18 @@ private fun NativeCollapseItemView(
         label = "nativeCollapseArrowColor",
     )
 
+    val itemScope = remember(item.name) { NativeCollapsePartScope(NativeCollapsePart.Item, item.name) }
     Column(
-        modifier = Modifier
+        modifier = nativeCollapsePartModifier(
+            scope = itemScope,
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hoveredParts,
+            accordion = accordion,
+            disabled = item.disabled,
+            expanded = expanded,
+            enabled = hasCustomization,
+        )
             .fillMaxWidth()
             .then(if (index == 0) Modifier else Modifier.padding(top = tokens.itemMarginTop)),
     ) {
@@ -309,12 +393,29 @@ private fun NativeCollapseItemView(
                 globalHeader = globalHeader,
                 onToggle = onToggle,
                 modifier = Modifier.weight(1f),
+                accordion = accordion,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
             )
             val extra = item.headerExtra ?: globalHeaderExtra
             if (extra != null) {
                 NativeCollapseClickableArea(
                     enabled = !item.disabled && NativeCollapseTriggerArea.Extra in triggerAreas,
-                    onClick = onToggle,
+                    onClick = {
+                        dispatcher.performClick(NativeCollapsePartScope(NativeCollapsePart.HeaderExtra, item.name), onToggle)
+                    },
+                    modifier = nativeCollapsePartModifier(
+                        scope = NativeCollapsePartScope(NativeCollapsePart.HeaderExtra, item.name),
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts,
+                        accordion = accordion,
+                        disabled = item.disabled,
+                        expanded = expanded,
+                        enabled = hasCustomization,
+                    ),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         CompositionLocalProvider(LocalContentColor provides titleColor) {
@@ -331,7 +432,16 @@ private fun NativeCollapseItemView(
             durationMillis = 150,
         ) {
             Column(
-                modifier = Modifier
+                modifier = nativeCollapsePartModifier(
+                    scope = NativeCollapsePartScope(NativeCollapsePart.Content, item.name),
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts,
+                    accordion = accordion,
+                    disabled = item.disabled,
+                    expanded = expanded,
+                    enabled = hasCustomization,
+                )
                     .fillMaxWidth()
                     .padding(top = tokens.contentPaddingTop),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -361,6 +471,11 @@ private fun RowScope.NativeCollapseHeaderMain(
     globalHeader: (@Composable NativeCollapseItemScope.() -> Unit)?,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    accordion: Boolean,
+    style: NativeCollapseStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCollapsePartScope>,
+    hoveredParts: MutableMap<NativeCollapsePartScope, Boolean>,
+    hasCustomization: Boolean,
 ) {
     val headerContent: @Composable () -> Unit = {
         val header = item.header ?: globalHeader
@@ -392,7 +507,19 @@ private fun RowScope.NativeCollapseHeaderMain(
         )
         NativeCollapseClickableArea(
             enabled = !disabled && NativeCollapseTriggerArea.Arrow in triggerAreas,
-            onClick = onToggle,
+            onClick = {
+                dispatcher.performClick(NativeCollapsePartScope(NativeCollapsePart.Arrow, item.name), onToggle)
+            },
+            modifier = nativeCollapsePartModifier(
+                scope = NativeCollapsePartScope(NativeCollapsePart.Arrow, item.name),
+                style = style,
+                dispatcher = dispatcher,
+                hovered = hoveredParts,
+                accordion = accordion,
+                disabled = disabled,
+                expanded = expanded,
+                enabled = hasCustomization,
+            ),
         ) {
             Box(
                 modifier = Modifier
@@ -417,8 +544,19 @@ private fun RowScope.NativeCollapseHeaderMain(
 
     NativeCollapseClickableArea(
         enabled = !disabled && NativeCollapseTriggerArea.Main in triggerAreas,
-        onClick = onToggle,
-        modifier = modifier,
+        onClick = {
+            dispatcher.performClick(NativeCollapsePartScope(NativeCollapsePart.Header, item.name), onToggle)
+        },
+        modifier = modifier.then(nativeCollapsePartModifier(
+            scope = NativeCollapsePartScope(NativeCollapsePart.Header, item.name),
+            style = style,
+            dispatcher = dispatcher,
+            hovered = hoveredParts,
+            accordion = accordion,
+            disabled = disabled,
+            expanded = expanded,
+            enabled = hasCustomization,
+        )),
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(tokens.arrowGap),
@@ -433,6 +571,41 @@ private fun RowScope.NativeCollapseHeaderMain(
             }
         }
     }
+}
+
+@Composable
+private fun nativeCollapsePartModifier(
+    scope: NativeCollapsePartScope,
+    style: NativeCollapseStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeCollapsePartScope>,
+    hovered: MutableMap<NativeCollapsePartScope, Boolean>,
+    accordion: Boolean,
+    disabled: Boolean,
+    expanded: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeCollapsePartState(
+        scope = scope,
+        accordion = accordion,
+        disabled = disabled,
+        expanded = expanded,
+        hovered = hovered[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeCollapse",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[scope] == true,
+        onHoverChange = { hovered[scope] = it },
+        enabled = enabled,
+        stableKey = scope.name,
+        properties = nativeInspectionProperties(
+            "accordion" to nativeInspectionBoolean(accordion),
+        ),
+    )
 }
 
 @Composable

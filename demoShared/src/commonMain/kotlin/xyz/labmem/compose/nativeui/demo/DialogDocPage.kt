@@ -1,10 +1,15 @@
 package xyz.labmem.compose.nativeui.demo
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -22,6 +27,7 @@ fun DialogPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
     var asyncContent by remember { mutableStateOf("点击，倒计时 3 秒") }
     var maskOpen by remember { mutableStateOf(false) }
     var actionOpen by remember { mutableStateOf(false) }
+    var parentMountOpen by remember { mutableStateOf(false) }
     var composeNativeOpen by remember { mutableStateOf(false) }
 
     fun push(content: String, type: NativeMessageType = NativeMessageType.Info) {
@@ -35,6 +41,7 @@ fun DialogPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
         asyncOpen,
         maskOpen,
         actionOpen,
+        parentMountOpen,
         composeNativeOpen,
     ).count { it }
 
@@ -113,6 +120,49 @@ fun DialogPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                         )
                     },
                     DocDemoCardSpec(
+                        title = "父级容器挂载",
+                        description = "使用 mountTarget=Parent 将遮罩和对话框限制在父级有界容器内。",
+                        code = { dialogParentMountCode() },
+                        titleKey = "demo.pages.dialog.parentMount.title",
+                        descriptionKey = "demo.pages.dialog.parentMount.description",
+                    ) {
+                        val locale = NativeThemeDefaults.locale
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(220.dp)
+                                .background(NativeThemeDefaults.palette.cardAlt),
+                        ) {
+                            Box(Modifier.padding(16.dp)) {
+                                NativeButton(
+                                    text = locale.demoMessage(
+                                        key = "demo.pages.dialog.parentMount.open",
+                                        fallback = "打开页面内对话框",
+                                    ),
+                                    onClick = { parentMountOpen = true },
+                                )
+                            }
+                            NativeDialog(
+                                show = parentMountOpen,
+                                mountTarget = NativeDialogMountTarget.Parent,
+                                type = NativeDialogType.Warning,
+                                title = locale.demoMessage(
+                                    key = "demo.pages.dialog.parentMount.dialogTitle",
+                                    fallback = "页面内确认",
+                                ),
+                                content = locale.demoMessage(
+                                    key = "demo.pages.dialog.parentMount.dialogContent",
+                                    fallback = "遮罩只覆盖当前父级容器。",
+                                ),
+                                positiveText = locale.dialogConfirmText,
+                                negativeText = locale.dialogCancelText,
+                                onConfirm = { parentMountOpen = false },
+                                onCancel = { parentMountOpen = false },
+                                onDismissRequest = { parentMountOpen = false },
+                            )
+                        }
+                    },
+                    DocDemoCardSpec(
                         title = "Compose 原生对话框",
                         description = "使用 Compose Desktop DialogWindow 承载，内部仍渲染 Native UI 风格的 Dialog 卡片。",
                         code = { dialogComposeNativeCode() },
@@ -131,6 +181,13 @@ fun DialogPageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
         rows = listOf(
             DocApiRow("show", "Boolean", "-", "是否显示弹窗；对应 DialogProvider 创建后的可见状态"),
             DocApiRow("mode", "NativeDialogMode", "InWindow", "弹窗承载方式；InWindow 在当前窗口内弹出，ComposeNative 使用 Compose Desktop DialogWindow，ScreenCentered 为旧别名"),
+            DocApiRow(
+                "mountTarget",
+                "NativeDialogMountTarget",
+                "Window",
+                "挂载边界：Window 使用独立 Popup 覆盖窗口；Parent 在父级有界 Box 内渲染。",
+                descriptionKey = "demo.pages.dialog.api.mountTarget",
+            ),
             DocApiRow("type", "NativeDialogType", "Default", "类型：Default / Info / Success / Warning / Error"),
             DocApiRow("title", "String?", "null", "标题；对应 title"),
             DocApiRow("content", "String?", "null", "正文；对应 content"),
@@ -403,6 +460,27 @@ private fun dialogReactiveListCode(): String = """
     ).count { it }
 
     Text("当前页面中共有 ${'$'}openDialogCount 个对话框。")
+""".trimIndent()
+
+private fun dialogParentMountCode(): String = """
+    Box(Modifier.fillMaxWidth().height(220.dp)) {
+        NativeButton(
+            text = "打开页面内对话框",
+            onClick = { parentMountOpen = true }
+        )
+        NativeDialog(
+            show = parentMountOpen,
+            mountTarget = NativeDialogMountTarget.Parent,
+            type = NativeDialogType.Warning,
+            title = "页面内确认",
+            content = "遮罩只覆盖当前父级容器。",
+            positiveText = "确认",
+            negativeText = "取消",
+            onConfirm = { parentMountOpen = false },
+            onCancel = { parentMountOpen = false },
+            onDismissRequest = { parentMountOpen = false }
+        )
+    }
 """.trimIndent()
 
 private fun dialogComposeNativeCode(): String = """

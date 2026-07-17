@@ -8,18 +8,15 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.distinctUntilChanged
+import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 
 /**
  * @author ltty
@@ -203,12 +200,24 @@ fun <T> NativeVirtualList(
     key: ((item: T) -> Any)? = null,
     contentType: ((item: T) -> Any?)? = null,
     onScroll: ((firstVisibleIndex: Int, firstVisibleOffset: Int) -> Unit)? = null,
+    style: NativeVirtualListStyle = NativeVirtualListStyle(),
+    interactions: NativeVirtualListInteractions = NativeVirtualListInteractions(),
     itemContent: @Composable (item: T, index: Int) -> Unit,
 ) {
     val dynamicSizing = itemResizable && !ignoreItemResize
     val initialScrollTracker = state.initialScrollTracker
     val currentKey by rememberUpdatedState(key)
     val currentOnScroll by rememberUpdatedState(onScroll)
+    val rootScope = remember { NativeVirtualListPartScope(NativeVirtualListPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeVirtualListPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeVirtualListStyle() || interactions != NativeVirtualListInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
     LaunchedEffect(initialScrollTracker, defaultScrollIndex, defaultScrollKey, items, key) {
         val index = initialScrollTracker.consume(
             items = items,
@@ -227,8 +236,58 @@ fun <T> NativeVirtualList(
             .collect { (index, offset) -> currentOnScroll?.invoke(index, offset) }
     }
 
+    val rootState = nativeVirtualListPartState(rootScope, dynamicSizing, state.lazyListState.isScrollInProgress)
+    val viewportScope = remember { NativeVirtualListPartScope(NativeVirtualListPart.Viewport) }
+    val viewportState = nativeVirtualListPartState(
+        viewportScope,
+        dynamicSizing,
+        state.lazyListState.isScrollInProgress,
+        hovered = hoveredParts[viewportScope] == true,
+        pressed = dispatcher.pressedPart == viewportScope,
+    )
+    val viewportModifier = (style.viewport?.resolve(viewportState) ?: Modifier).nativeFixedPart(
+        component = "NativeVirtualList",
+        partName = "viewport",
+        part = viewportScope,
+        dispatcher = dispatcher,
+        state = viewportState.state,
+        hovered = hoveredParts[viewportScope] == true,
+        onHoverChange = { hoveredParts[viewportScope] = it },
+        enabled = hasCustomization,
+        properties = nativeInspectionProperties(
+            "dynamicSizing" to nativeInspectionBoolean(dynamicSizing),
+            "scrolling" to nativeInspectionBoolean(state.lazyListState.isScrollInProgress),
+        ),
+    )
+    NativeComponentInspection(
+        component = "NativeVirtualList",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "itemCount" to nativeInspectionNumber(items.size),
+            "dynamicSizing" to nativeInspectionBoolean(dynamicSizing),
+        ),
+    ) { inspectedModifier ->
+    CompositionLocalProvider(
+        LocalNativeScrollbarInspectionEnabled provides false,
+        LocalNativeLazyScrollbarViewportModifier provides viewportModifier,
+    ) {
     NativeLazyScrollbar(
-        modifier = modifier,
+        modifier = inspectedModifier.then(
+            if (hasCustomization) Modifier
+                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                .nativeFixedInteractionTarget(
+                    part = rootScope,
+                    dispatcher = dispatcher,
+                    hovered = hoveredParts[rootScope] == true,
+                    onHoverChange = { hoveredParts[rootScope] = it },
+                )
+                .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                .nativeOnPointerEvent(PointerEventType.Release) {
+                    dispatcher.performPointerClickUnless(emptySet())
+                }
+            else Modifier,
+        ),
         state = state.lazyListState,
         trigger = scrollbarTrigger,
         itemSize = if (dynamicSizing) Dp.Unspecified else itemSize,
@@ -250,7 +309,14 @@ fun <T> NativeVirtualList(
             key = key,
             contentType = contentType,
             itemContent = itemContent,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+            scrolling = state.lazyListState.isScrollInProgress,
         )
+    }
+    }
     }
 }
 
@@ -261,14 +327,43 @@ private fun <T> LazyListScope.nativeVirtualListItems(
     key: ((item: T) -> Any)?,
     contentType: ((item: T) -> Any?)?,
     itemContent: @Composable (item: T, index: Int) -> Unit,
+    style: NativeVirtualListStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeVirtualListPartScope>,
+    hoveredParts: MutableMap<NativeVirtualListPartScope, Boolean>,
+    hasCustomization: Boolean,
+    scrolling: Boolean,
 ) {
     itemsIndexed(
         items = items,
         key = if (key == null) null else { _, item -> key(item) },
         contentType = { _, item -> contentType?.invoke(item) },
     ) { index, item ->
+        val itemKey = key?.invoke(item)
+        val scope = remember(itemKey, index) { NativeVirtualListPartScope(NativeVirtualListPart.Item, itemKey, index) }
+        val state = nativeVirtualListPartState(
+            scope = scope,
+            dynamicSizing = dynamicSizing,
+            scrolling = scrolling,
+            hovered = hoveredParts[scope] == true,
+            pressed = dispatcher.pressedPart == scope,
+        )
         androidx.compose.foundation.layout.Box(
-            modifier = Modifier
+            modifier = (style.item?.resolve(state) ?: Modifier).nativeFixedPart(
+                component = "NativeVirtualList",
+                partName = "item",
+                part = scope,
+                dispatcher = dispatcher,
+                state = state.state,
+                hovered = hoveredParts[scope] == true,
+                onHoverChange = { hoveredParts[scope] = it },
+                enabled = hasCustomization,
+                stableKey = itemKey ?: index,
+                properties = nativeInspectionProperties(
+                    "index" to nativeInspectionNumber(index),
+                    "dynamicSizing" to nativeInspectionBoolean(dynamicSizing),
+                    "scrolling" to nativeInspectionBoolean(scrolling),
+                ),
+            )
                 .fillMaxWidth()
                 .then(
                     if (dynamicSizing) {

@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -85,6 +87,8 @@ fun NativeBackTop(
     onClick: (() -> Unit)? = null,
     position: NativeBackTopPosition = NativeBackTopPosition.Fixed,
     accessibilityLabel: String = NativeThemeDefaults.locale.backTopLabelText,
+    style: NativeBackTopStyle = NativeBackTopStyle(),
+    interactions: NativeBackTopInteractions = NativeBackTopInteractions(),
     content: @Composable BoxScope.() -> Unit = { NativeBackTopDefaultIcon() },
 ) {
     val density = LocalDensity.current
@@ -108,6 +112,8 @@ fun NativeBackTop(
         },
         position = position,
         accessibilityLabel = accessibilityLabel,
+        style = style,
+        interactions = interactions,
         content = content,
     )
 }
@@ -129,6 +135,8 @@ fun NativeBackTop(
     onClick: (() -> Unit)? = null,
     position: NativeBackTopPosition = NativeBackTopPosition.Fixed,
     accessibilityLabel: String = NativeThemeDefaults.locale.backTopLabelText,
+    style: NativeBackTopStyle = NativeBackTopStyle(),
+    interactions: NativeBackTopInteractions = NativeBackTopInteractions(),
     content: @Composable BoxScope.() -> Unit = { NativeBackTopDefaultIcon() },
 ) {
     val density = LocalDensity.current
@@ -155,6 +163,8 @@ fun NativeBackTop(
         },
         position = position,
         accessibilityLabel = accessibilityLabel,
+        style = style,
+        interactions = interactions,
         content = content,
     )
 }
@@ -188,6 +198,8 @@ private fun NativeBackTopCore(
     onClick: () -> Unit,
     position: NativeBackTopPosition,
     accessibilityLabel: String,
+    style: NativeBackTopStyle,
+    interactions: NativeBackTopInteractions,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.backTop
@@ -219,6 +231,9 @@ private fun NativeBackTopCore(
                 tokens = tokens,
                 onClick = onClick,
                 accessibilityLabel = accessibilityLabel,
+                position = position,
+                style = style,
+                interactions = interactions,
                 content = content,
             )
         }
@@ -230,6 +245,9 @@ private fun NativeBackTopButton(
     tokens: NativeBackTopTokens,
     onClick: () -> Unit,
     accessibilityLabel: String,
+    position: NativeBackTopPosition,
+    style: NativeBackTopStyle,
+    interactions: NativeBackTopInteractions,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -264,19 +282,65 @@ private fun NativeBackTopButton(
     val shadowInset = tokens.shadowInset()
     val shapeRadius = tokens.borderRadius
     val shape = RoundedCornerShape(shapeRadius)
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeBackTopPart.Root) }
+    val partHovered = remember { mutableStateMapOf<NativeBackTopPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeBackTopStyle() || interactions != NativeBackTopInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativeBackTopPartState(
+        part = NativeBackTopPart.Root,
+        position = position,
+        visible = true,
+        hovered = partHovered[NativeBackTopPart.Root] == true,
+        pressed = dispatcher.pressedPart == NativeBackTopPart.Root,
+    )
 
+    NativeComponentInspection(
+        component = "NativeBackTop",
+        modifier = style.root?.resolve(rootState) ?: Modifier,
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "position" to nativeInspectionChoice(position),
+        ),
+    ) { inspectedModifier ->
     Box(
-        modifier = Modifier
+        modifier = inspectedModifier
             .nativeBackTopCompactShadow(
                 blurRadius = animatedShadowElevation,
                 color = animatedShadowColor,
                 cornerRadius = shapeRadius,
                 shadowInset = shadowInset,
             )
-            .padding(shadowInset),
+            .padding(shadowInset)
+            .then(
+                if (hasCustomization) {
+                    Modifier
+                        .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                        .nativeFixedInteractionTarget(
+                            part = NativeBackTopPart.Root,
+                            dispatcher = dispatcher,
+                            hovered = partHovered[NativeBackTopPart.Root] == true,
+                            onHoverChange = { partHovered[NativeBackTopPart.Root] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                } else {
+                    Modifier
+                },
+            ),
     ) {
         Box(
-            modifier = Modifier
+            modifier = nativeBackTopPartModifier(
+                part = NativeBackTopPart.Button,
+                style = style,
+                dispatcher = dispatcher,
+                hovered = partHovered,
+                position = position,
+                enabled = hasCustomization,
+            )
                 .widthIn(min = tokens.width)
                 .defaultMinSize(minWidth = tokens.width, minHeight = tokens.height)
                 .background(tokens.color, shape)
@@ -286,7 +350,7 @@ private fun NativeBackTopButton(
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
-                    onClick = onClick,
+                    onClick = { dispatcher.performClick(NativeBackTopPart.Button, onClick) },
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -303,11 +367,49 @@ private fun NativeBackTopButton(
                         ),
                     ),
                 ) {
-                    content()
+                    Box(modifier = nativeBackTopPartModifier(
+                        part = NativeBackTopPart.Content,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = partHovered,
+                        position = position,
+                        enabled = hasCustomization,
+                    )) {
+                        content()
+                    }
                 }
             }
         }
     }
+    }
+}
+
+@Composable
+private fun nativeBackTopPartModifier(
+    part: NativeBackTopPart,
+    style: NativeBackTopStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeBackTopPart>,
+    hovered: MutableMap<NativeBackTopPart, Boolean>,
+    position: NativeBackTopPosition,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeBackTopPartState(
+        part = part,
+        position = position,
+        visible = true,
+        hovered = hovered[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeBackTop",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[part] == true,
+        onHoverChange = { hovered[part] = it },
+        enabled = enabled,
+    )
 }
 
 private fun NativeBackTopTokens.shadowInset(): Dp {

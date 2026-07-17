@@ -56,6 +56,30 @@ class CustomizationRegistryTest {
                 "notification",
                 "loading-bar",
                 "spin",
+                "avatar",
+                "carousel",
+                "collapse",
+                "page-header",
+                "tag",
+                "float-button",
+                "affix",
+                "anchor",
+                "back-top",
+                "breadcrumb",
+                "pagination",
+                "steps",
+                "calendar",
+                "image",
+                "list",
+                "table",
+                "descriptions",
+                "timeline",
+                "infinite-scroll",
+                "heatmap",
+                "scrollbar",
+                "virtual-list",
+                "split",
+                "watermark",
             ),
             specs.mapTo(linkedSetOf()) { it.componentKey },
         )
@@ -245,6 +269,40 @@ class CustomizationRegistryTest {
             assertFalse(spec.supportsSlotScope)
             assertFalse(spec.supportsPrimitive)
         }
+
+        val r5Parts = linkedMapOf(
+            "avatar" to listOf("root", "image", "content"),
+            "carousel" to listOf("root", "slides", "slide", "dots", "dot", "arrows", "previous", "next"),
+            "collapse" to listOf("root", "item", "header", "arrow", "headerExtra", "content"),
+            "page-header" to listOf("root", "header", "main", "back", "avatar", "title", "subtitle", "extra", "content", "footer"),
+            "tag" to listOf("root", "leading", "content", "close"),
+            "float-button" to listOf("root", "body", "icon", "description", "close", "menu"),
+            "affix" to listOf("root"),
+            "anchor" to listOf("root", "rail", "indicator", "background", "link"),
+            "back-top" to listOf("root", "button", "content"),
+            "breadcrumb" to listOf("root", "item", "link", "separator"),
+            "pagination" to listOf("root", "prefix", "item", "sizePicker", "quickJumper", "suffix"),
+            "steps" to listOf("root", "item", "indicator", "title", "description", "separator"),
+            "calendar" to listOf("root", "header", "grid", "dateHeader", "cell"),
+            "image" to listOf("root", "image", "placeholder", "error", "preview", "toolbar", "action"),
+            "list" to listOf("root", "header", "item", "prefix", "main", "suffix", "footer"),
+            "table" to listOf("root", "head", "body", "row", "headerCell", "dataCell"),
+            "descriptions" to listOf("root", "header", "title", "table", "row", "label", "content"),
+            "timeline" to listOf("root", "item", "axis", "line", "marker", "title", "content", "meta"),
+            "infinite-scroll" to listOf("root", "content"),
+            "heatmap" to listOf("root", "content", "table", "labels", "cell", "footer", "indicator"),
+            "scrollbar" to listOf("root", "viewport", "content", "verticalTrack", "verticalThumb", "horizontalTrack", "horizontalThumb"),
+            "virtual-list" to listOf("root", "viewport", "item"),
+            "split" to listOf("root", "pane1", "pane2", "trigger"),
+            "watermark" to listOf("root", "content", "overlay"),
+        )
+        r5Parts.forEach { (componentKey, expectedParts) ->
+            val spec = specs.single { it.componentKey == componentKey }
+            assertEquals(expectedParts, spec.supportedParts)
+            assertEquals(listOf("style", "interactions"), spec.demoKeys)
+            assertFalse(spec.supportsSlotScope)
+            assertFalse(spec.supportsPrimitive)
+        }
     }
 
     @Test
@@ -366,6 +424,60 @@ class CustomizationRegistryTest {
         }
         assertTrue(r4FeedbackPageSource.contains("titleKey = \"demo.customization.\$componentKey.card.title\""))
         assertTrue(r4FeedbackPageSource.contains("descriptionKey = \"demo.customization.\$componentKey.card.description\""))
+
+        val r5NavigationPageSource = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationR5NavigationDocCards.kt",
+        ).readText()
+        listOf(
+            "avatar",
+            "carousel",
+            "collapse",
+            "pageHeader",
+            "tag",
+            "floatButton",
+            "affix",
+            "anchor",
+            "backTop",
+            "breadcrumb",
+            "pagination",
+            "steps",
+        ).forEach { functionPrefix ->
+            assertEquals(
+                1,
+                Regex("internal fun ${functionPrefix}CustomizationCard\\(\\): DocDemoCardSpec")
+                    .findAll(r5NavigationPageSource)
+                    .count(),
+            )
+        }
+        assertTrue(r5NavigationPageSource.contains("titleKey = \"demo.customization.\$componentKey.card.title\""))
+        assertTrue(r5NavigationPageSource.contains("descriptionKey = \"demo.customization.\$componentKey.card.description\""))
+
+        val r5DisplayPageSource = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationR5DisplayDocCards.kt",
+        ).readText()
+        listOf(
+            "calendar",
+            "image",
+            "list",
+            "table",
+            "descriptions",
+            "timeline",
+            "infiniteScroll",
+            "heatmap",
+            "scrollbar",
+            "virtualList",
+            "split",
+            "watermark",
+        ).forEach { functionPrefix ->
+            assertEquals(
+                1,
+                Regex("internal fun ${functionPrefix}CustomizationCard\\(\\): DocDemoCardSpec")
+                    .findAll(r5DisplayPageSource)
+                    .count(),
+            )
+        }
+        assertTrue(r5DisplayPageSource.contains("titleKey = \"demo.customization.\$componentKey.card.title\""))
+        assertTrue(r5DisplayPageSource.contains("descriptionKey = \"demo.customization.\$componentKey.card.description\""))
 
         val inspectorSource = root.resolve(
             "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationInspectorDocCard.kt",
@@ -587,6 +699,111 @@ class CustomizationRegistryTest {
         assertTrue(notificationSource.contains("delay(exitCleanupMillis)"))
         assertTrue(notificationSource.contains("nodes = nodes.filterNot { it.item.id == node.item.id }"))
         assertTrue(notificationSource.contains("AnimatedVisibility("))
+    }
+
+    @Test
+    fun r5ComponentsKeepVirtualizationPopupOwnershipAndSensitiveBoundaries() {
+        val root = locateRepositoryRoot()
+        val sourceRoot = root.resolve(
+            "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/components",
+        )
+        val navigationContract = sourceRoot.resolve("NativeR5NavigationCustomization.kt").readText()
+        val displayContract = sourceRoot.resolve("NativeR5DisplayCustomization.kt").readText()
+        val r5Components = linkedMapOf(
+            "NativeAvatar.kt" to "NativeAvatar",
+            "NativeCarousel.kt" to "NativeCarousel",
+            "NativeCollapse.kt" to "NativeCollapse",
+            "NativePageHeader.kt" to "NativePageHeader",
+            "NativeTag.kt" to "NativeTag",
+            "NativeFloatButton.kt" to "NativeFloatButton",
+            "NativeAffix.kt" to "NativeAffix",
+            "NativeAnchor.kt" to "NativeAnchor",
+            "NativeBackTop.kt" to "NativeBackTop",
+            "NativeBreadcrumb.kt" to "NativeBreadcrumb",
+            "NativePagination.kt" to "NativePagination",
+            "NativeSteps.kt" to "NativeSteps",
+            "NativeCalendar.kt" to "NativeCalendar",
+            "NativeImage.kt" to "NativeImage",
+            "NativeList.kt" to "NativeList",
+            "NativeTable.kt" to "NativeTable",
+            "NativeDescriptions.kt" to "NativeDescriptions",
+            "NativeTimeline.kt" to "NativeTimeline",
+            "NativeInfiniteScroll.kt" to "NativeInfiniteScroll",
+            "NativeHeatmap.kt" to "NativeHeatmap",
+            "NativeScrollbar.kt" to "NativeScrollbar",
+            "NativeVirtualList.kt" to "NativeVirtualList",
+            "NativeSplit.kt" to "NativeSplit",
+            "NativeWatermark.kt" to "NativeWatermark",
+        )
+        r5Components.forEach { (fileName, componentName) ->
+            val source = sourceRoot.resolve(fileName).readText()
+            val publicSurface = navigationContract + displayContract + source
+            assertTrue(publicSurface.contains("enum class ${componentName}Part"), "$componentName needs a public anatomy")
+            assertTrue(publicSurface.contains("data class ${componentName}Style"), "$componentName needs public style")
+            assertTrue(publicSurface.contains("data class ${componentName}Interactions"), "$componentName needs interactions")
+            assertTrue(source.contains("component = \"$componentName\""), "$componentName needs a stable Inspector name")
+            assertTrue(source.contains("style: ${componentName}Style"), "$componentName must expose style")
+            assertTrue(source.contains("interactions: ${componentName}Interactions"), "$componentName must expose interactions")
+        }
+
+        val imageSource = sourceRoot.resolve("NativeImage.kt").readText()
+        val imagePreviewSource = sourceRoot.resolve("NativeImagePreviewBasic.kt").readText()
+        val imageDesktopSource = root.resolve(
+            "nativeui/src/desktopMain/kotlin/xyz/labmem/compose/nativeui/components/NativeImagePreview.desktop.kt",
+        ).readText()
+        assertTrue(displayContract.contains("NativeIndependentInspectionRoot(kind = \"image-preview\")"))
+        assertTrue(imagePreviewSource.contains("NativeImagePopupInspection("))
+        assertTrue(imageDesktopSource.contains("NativeImagePopupInspection("))
+
+        val scrollbarSource = sourceRoot.resolve("NativeScrollbar.kt").readText()
+        val verticalVisibilityIndex = scrollbarSource.indexOf(
+            "visible = showTracks && state.verticalScrollState.maxValue > 0",
+        )
+        val verticalThumbIndex = scrollbarSource.indexOf("NativeVerticalScrollbarThumb(", verticalVisibilityIndex)
+        val horizontalVisibilityIndex = scrollbarSource.indexOf(
+            "visible = showTracks && xScrollable && state.horizontalScrollState.maxValue > 0",
+        )
+        val horizontalThumbIndex = scrollbarSource.indexOf("NativeHorizontalScrollbarThumb(", horizontalVisibilityIndex)
+        assertTrue(verticalVisibilityIndex >= 0 && verticalThumbIndex > verticalVisibilityIndex)
+        assertTrue(horizontalVisibilityIndex >= 0 && horizontalThumbIndex > horizontalVisibilityIndex)
+        assertTrue(scrollbarSource.contains("val trackPart = NativeScrollbarPart.VerticalTrack"))
+        assertTrue(scrollbarSource.contains("val thumbPart = NativeScrollbarPart.VerticalThumb"))
+        assertTrue(scrollbarSource.contains("val trackPart = NativeScrollbarPart.HorizontalTrack"))
+        assertTrue(scrollbarSource.contains("val thumbPart = NativeScrollbarPart.HorizontalThumb"))
+
+        val virtualListSource = sourceRoot.resolve("NativeVirtualList.kt").readText()
+        val itemComposition = virtualListSource.substringAfter("itemsIndexed(")
+            .substringBefore("private fun nativeVirtualList")
+        assertTrue(itemComposition.contains("NativeVirtualListPartScope(NativeVirtualListPart.Item, itemKey, index)"))
+        assertTrue(itemComposition.contains("stableKey = itemKey ?: index"))
+        assertFalse(virtualListSource.substringBefore("itemsIndexed(").contains("NativeVirtualListPart.Item"))
+
+        val infiniteScrollSource = sourceRoot.resolve("NativeInfiniteScroll.kt").readText()
+        assertEquals(
+            1,
+            Regex("LocalNativeScrollbarInspectionEnabled provides false").findAll(infiniteScrollSource).count(),
+        )
+        assertEquals(
+            1,
+            Regex("LocalNativeScrollbarInspectionEnabled provides false").findAll(virtualListSource).count(),
+        )
+        assertEquals(1, Regex("NativeComponentInspection\\(").findAll(infiniteScrollSource).count())
+        assertEquals(1, Regex("NativeComponentInspection\\(").findAll(virtualListSource).count())
+
+        val watermarkSource = sourceRoot.resolve("NativeWatermark.kt").readText()
+        assertTrue(watermarkSource.contains("val layerId = remember { nextNativeWatermarkLayerId() }"))
+        assertTrue(watermarkSource.contains("id = layerId"))
+        assertTrue(watermarkSource.contains("stableKey = spec.id"))
+        assertTrue(watermarkSource.contains("stableKey = stableKey"))
+        val watermarkInspectionProperties = Regex(
+            "\\\"(?:content|text|imageUrl|src)\\\"\\s+to\\s+nativeInspection",
+        )
+        assertFalse(
+            watermarkInspectionProperties.containsMatchIn(watermarkSource),
+            "Watermark text and image URL must stay out of Inspector properties",
+        )
+        assertTrue(watermarkSource.contains("\"image\" to nativeInspectionBoolean"))
+        assertTrue(watermarkSource.contains("\"selectable\" to nativeInspectionBoolean"))
     }
 
     private fun locateRepositoryRoot(): Path {

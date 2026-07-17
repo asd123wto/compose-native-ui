@@ -88,6 +88,8 @@ fun AvatarPageAdvanced() {
             avatarApiRow("props", "textColor", "textColor", "Color?", "null", "文字或 slot 前景色；Compose 侧补充以替代 DOM style。"),
             avatarApiRow("props", "onLoad", "onLoad", "(() -> Unit)?", "null", "图片加载成功回调。"),
             avatarApiRow("props", "onError", "onError", "(() -> Unit)?", "null", "图片加载失败回调。"),
+            avatarApiRow("props", "style", "style", "NativeAvatarStyle", "NativeAvatarStyle()", "按 root、image、content 公开 part 和状态解析局部 Modifier。"),
+            avatarApiRow("props", "interactions", "interactions", "NativeAvatarInteractions", "NativeAvatarInteractions()", "为 root、image、content 绑定语义交互；命中 part 后再传播到 root。"),
             avatarApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
         ),
     )
@@ -102,6 +104,8 @@ fun AvatarPageAdvanced() {
             avatarApiRow("group", "customSize", "customSize", "Dp?", "null", "组内头像自定义尺寸。"),
             avatarApiRow("group", "vertical", "vertical", "Boolean", "false", "头像是否纵向排列。"),
             avatarApiRow("group", "expandOnHover", "expandOnHover", "Boolean", "false", "悬浮组时把重叠间距展开为 0。"),
+            avatarApiRow("group", "style", "style", "NativeAvatarGroupStyle", "NativeAvatarGroupStyle()", "按 root、avatar、rest 公开 part 和组展开状态解析局部 Modifier。"),
+            avatarApiRow("group", "interactions", "interactions", "NativeAvatarGroupInteractions", "NativeAvatarGroupInteractions()", "按 option key/index 为 avatar、rest 和 root 解析语义交互。"),
         ),
     )
 

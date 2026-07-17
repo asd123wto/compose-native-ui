@@ -76,6 +76,8 @@ fun AffixPageAdvanced() {
             affixApiRow("props", "triggerTop", "triggerTop", "Dp?", "null", "触发顶部固定时，Affix 与滚动视口顶部的距离。"),
             affixApiRow("props", "triggerBottom", "triggerBottom", "Dp?", "null", "触发底部固定时，Affix 与滚动视口底部的距离。"),
             affixApiRow("props", "position", "position", "NativeAffixPosition", "Fixed", "定位语义：Fixed 使用窗口级 Popup 近似 CSS fixed；Absolute 在最近的 NativeScrollbar 视口内偏移定位。"),
+            affixApiRow("props", "style", "style", "NativeAffixStyle", "NativeAffixStyle()", "为 root 公开 part 按 affixed、position 和 edge 状态解析局部 Modifier。"),
+            affixApiRow("props", "interactions", "interactions", "NativeAffixInteractions", "NativeAffixInteractions()", "为 Affix root 绑定语义交互，不改变滚动监听和固钉定位。"),
             affixApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符；fixed 固钉时内容会脱离原位置，absolute 固钉时在原层级偏移。"),
             affixApiRow("props", "content", "content", "@Composable BoxScope.() -> Unit", "-", "默认内容 slot，对应 Naive Affix default slot。"),
         ),

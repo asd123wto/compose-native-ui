@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,10 @@ private val NativeScrollbarRailInlineInset = 2.dp
 private val NativeScrollbarRailEdgeInset = 4.dp
 private const val NativeLazyScrollbarDragDispatchIntervalNanos = 72_000_000L
 private const val NativeLazyScrollbarContentTypeSampleCount = 64
+
+internal val LocalNativeScrollbarInspectionEnabled = staticCompositionLocalOf { true }
+internal val LocalNativeLazyScrollbarViewportModifier = staticCompositionLocalOf<Modifier> { Modifier }
+internal val LocalNativeScrollbarContentModifier = staticCompositionLocalOf<Modifier> { Modifier }
 
 /**
  * Sparse measured-size corrections over a uniform lazy-list estimate.
@@ -320,8 +325,11 @@ fun NativeScrollbar(
     contentPadding: Dp = 0.dp,
     inverted: Boolean = false,
     onScroll: ((top: Int, left: Int) -> Unit)? = null,
+    style: NativeScrollbarStyle = NativeScrollbarStyle(),
+    interactions: NativeScrollbarInteractions = NativeScrollbarInteractions(),
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val injectedContentModifier = LocalNativeScrollbarContentModifier.current
     val motion = NativeThemeDefaults.motion
     val tokens = NativeThemeDefaults.semantic.scrollbar
     val resolvedVerticalSize = size.takeOrElse { tokens.width }
@@ -331,6 +339,13 @@ fun NativeScrollbar(
     var containerHeight by remember { mutableStateOf(0) }
     var viewportBounds by remember { mutableStateOf<Rect?>(null) }
     var thumbDragging by remember { mutableStateOf(false) }
+    val rootPart = NativeScrollbarPart.Root
+    val dispatcher = remember { NativePartInteractionDispatcher(rootPart) }
+    val hoveredParts = remember { mutableStateMapOf<NativeScrollbarPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeScrollbarStyle() || interactions != NativeScrollbarInteractions()
+    val inspectionEnabled = LocalNativeScrollbarInspectionEnabled.current
     val lazyScrollSignalHolder = remember { NativeLazyScrollSignalHolder() }
     val showTracks = nativeScrollbarTracksVisible(
         trigger = trigger,
@@ -338,22 +353,53 @@ fun NativeScrollbar(
         scrolling = state.verticalScrollState.isScrollInProgress || state.horizontalScrollState.isScrollInProgress,
         thumbDragging = thumbDragging,
     )
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
 
     LaunchedEffect(state.verticalScrollState.value, state.horizontalScrollState.value) {
         onScroll?.invoke(state.verticalScrollState.value, state.horizontalScrollState.value)
         lazyScrollSignalHolder.value = state.verticalScrollState.value + state.horizontalScrollState.value
     }
 
-    Box(
-        modifier = modifier
-            .onGloballyPositioned { viewportBounds = it.boundsInWindow() }
-            .onSizeChanged {
-                containerWidth = it.width
-                containerHeight = it.height
-            }
-            .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
-            .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false },
-    ) {
+    val rootState = nativeScrollbarPartState(
+        part = rootPart,
+        xScrollable = xScrollable,
+        verticalOverflow = state.verticalScrollState.maxValue > 0,
+        horizontalOverflow = xScrollable && state.horizontalScrollState.maxValue > 0,
+        dragging = thumbDragging,
+        hovered = hoveredParts[rootPart] == true,
+        pressed = dispatcher.pressedPart == rootPart,
+    )
+    val rootContent: @Composable (Modifier) -> Unit = { rootModifier ->
+        Box(
+            modifier = rootModifier
+                .onGloballyPositioned {
+                    viewportBounds = it.boundsInWindow()
+                    if (hasCustomization) dispatcher.tracker.updateRootCoordinates(it)
+                }
+                .onSizeChanged {
+                    containerWidth = it.width
+                    containerHeight = it.height
+                }
+                .nativeOnPointerEvent(PointerEventType.Enter) { hovered = true }
+                .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
+                .then(
+                    if (hasCustomization) Modifier
+                        .nativeFixedInteractionTarget(
+                            part = rootPart,
+                            dispatcher = dispatcher,
+                            hovered = hoveredParts[rootPart] == true,
+                            onHoverChange = { hoveredParts[rootPart] = it },
+                        )
+                        .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                        .nativeOnPointerEvent(PointerEventType.Release) {
+                            dispatcher.performPointerClickUnless(emptySet())
+                        }
+                    else Modifier,
+                ),
+        ) {
         val scrollModifier = if (xScrollable) {
             Modifier
                 .fillMaxSize()
@@ -369,10 +415,50 @@ fun NativeScrollbar(
             LocalNativeLazyViewportBounds provides viewportBounds,
             LocalNativeLazyScrollSignal provides lazyScrollSignalHolder,
         ) {
-            Box(
-                modifier = scrollModifier.padding(contentPadding),
-                content = content,
+            val viewportPart = NativeScrollbarPart.Viewport
+            val viewportState = nativeScrollbarPartState(
+                part = viewportPart,
+                xScrollable = xScrollable,
+                verticalOverflow = state.verticalScrollState.maxValue > 0,
+                horizontalOverflow = xScrollable && state.horizontalScrollState.maxValue > 0,
+                dragging = thumbDragging,
+                hovered = hoveredParts[viewportPart] == true,
+                pressed = dispatcher.pressedPart == viewportPart,
             )
+            Box(
+                modifier = nativeScrollbarPartModifier(
+                    part = viewportPart,
+                    state = viewportState,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hoveredParts = hoveredParts,
+                    hasCustomization = hasCustomization,
+                    inspectionEnabled = inspectionEnabled,
+                ).then(scrollModifier),
+            ) {
+                val contentPart = NativeScrollbarPart.Content
+                val contentState = nativeScrollbarPartState(
+                    part = contentPart,
+                    xScrollable = xScrollable,
+                    verticalOverflow = state.verticalScrollState.maxValue > 0,
+                    horizontalOverflow = xScrollable && state.horizontalScrollState.maxValue > 0,
+                    dragging = thumbDragging,
+                    hovered = hoveredParts[contentPart] == true,
+                    pressed = dispatcher.pressedPart == contentPart,
+                )
+                Box(
+                    modifier = nativeScrollbarPartModifier(
+                        part = contentPart,
+                        state = contentState,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hoveredParts = hoveredParts,
+                        hasCustomization = hasCustomization,
+                        inspectionEnabled = inspectionEnabled,
+                    ).then(injectedContentModifier).padding(contentPadding),
+                    content = content,
+                )
+            }
         }
 
         AnimatedVisibility(
@@ -394,6 +480,12 @@ fun NativeScrollbar(
                 yPlacement = yPlacement,
                 inverted = inverted,
                 onDragActiveChange = { thumbDragging = it },
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+                inspectionEnabled = inspectionEnabled,
+                xScrollable = xScrollable,
             )
         }
 
@@ -414,8 +506,32 @@ fun NativeScrollbar(
                 size = size.takeOrElse { tokens.height },
                 inverted = inverted,
                 onDragActiveChange = { thumbDragging = it },
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+                inspectionEnabled = inspectionEnabled,
+                xScrollable = xScrollable,
             )
         }
+    }
+    }
+    val resolvedRootModifier = modifier.then(style.root?.resolve(rootState) ?: Modifier)
+    if (inspectionEnabled) {
+        NativeComponentInspection(
+            component = "NativeScrollbar",
+            modifier = resolvedRootModifier,
+            state = rootState.state,
+            properties = nativeInspectionProperties(
+                "xScrollable" to nativeInspectionBoolean(xScrollable),
+                "verticalOverflow" to nativeInspectionBoolean(state.verticalScrollState.maxValue > 0),
+                "horizontalOverflow" to nativeInspectionBoolean(xScrollable && state.horizontalScrollState.maxValue > 0),
+                "dragging" to nativeInspectionBoolean(thumbDragging),
+            ),
+            content = rootContent,
+        )
+    } else {
+        rootContent(resolvedRootModifier)
     }
 }
 
@@ -438,6 +554,7 @@ fun NativeLazyScrollbar(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     content: LazyListScope.() -> Unit,
 ) {
+    val viewportModifier = LocalNativeLazyScrollbarViewportModifier.current
     var hovered by remember { mutableStateOf(false) }
     var thumbDragging by remember { mutableStateOf(false) }
     var viewportBounds by remember { mutableStateOf<Rect?>(null) }
@@ -466,7 +583,7 @@ fun NativeLazyScrollbar(
         ) {
             LazyColumn(
                 state = state,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(viewportModifier),
                 contentPadding = contentPadding,
                 verticalArrangement = verticalArrangement,
                 horizontalAlignment = horizontalAlignment,
@@ -663,11 +780,18 @@ private fun NativeVerticalScrollbarThumb(
     yPlacement: NativeScrollbarYPlacement,
     inverted: Boolean,
     onDragActiveChange: (Boolean) -> Unit,
+    style: NativeScrollbarStyle? = null,
+    dispatcher: NativePartInteractionDispatcher<NativeScrollbarPart>? = null,
+    hoveredParts: MutableMap<NativeScrollbarPart, Boolean>? = null,
+    hasCustomization: Boolean = false,
+    inspectionEnabled: Boolean = false,
+    xScrollable: Boolean = false,
 ) {
     if (containerHeight <= 0 || state.maxValue <= 0) return
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     var hovered by remember { mutableStateOf(false) }
+    var dragging by remember { mutableStateOf(false) }
     val railHeightPx = (containerHeight - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
     if (railHeightPx <= 0) return
     val contentHeightPx = containerHeight.toFloat() + state.maxValue.toFloat()
@@ -688,14 +812,57 @@ private fun NativeVerticalScrollbarThumb(
     }
     val currentScrollByThumb by rememberUpdatedState(::scrollByThumb)
     val currentOnDragActiveChange by rememberUpdatedState(onDragActiveChange)
+    val trackPart = NativeScrollbarPart.VerticalTrack
+    val thumbPart = NativeScrollbarPart.VerticalThumb
+    val verticalOverflow = state.maxValue > 0
+    val trackState = nativeScrollbarPartState(
+        part = trackPart,
+        xScrollable = xScrollable,
+        verticalOverflow = verticalOverflow,
+        horizontalOverflow = false,
+        dragging = dragging,
+        hovered = hoveredParts?.get(trackPart) == true,
+        pressed = dispatcher?.pressedPart == trackPart,
+    )
+    val trackModifier = if (style != null && dispatcher != null && hoveredParts != null) {
+        nativeScrollbarPartModifier(
+            part = trackPart,
+            state = trackState,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+            inspectionEnabled = inspectionEnabled,
+        )
+    } else Modifier
     Box(
-        modifier = Modifier
+        modifier = trackModifier
             .width(hitSize)
             .fillMaxHeight()
             .padding(vertical = NativeScrollbarRailInlineInset),
     ) {
+        val thumbState = nativeScrollbarPartState(
+            part = thumbPart,
+            xScrollable = xScrollable,
+            verticalOverflow = verticalOverflow,
+            horizontalOverflow = false,
+            dragging = dragging,
+            hovered = hoveredParts?.get(thumbPart) == true,
+            pressed = dispatcher?.pressedPart == thumbPart,
+        )
+        val thumbModifier = if (style != null && dispatcher != null && hoveredParts != null) {
+            nativeScrollbarPartModifier(
+                part = thumbPart,
+                state = thumbState,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+                inspectionEnabled = inspectionEnabled,
+            )
+        } else Modifier
         Box(
-            modifier = Modifier
+            modifier = thumbModifier
                 .align(if (yPlacement == NativeScrollbarYPlacement.Right) Alignment.TopEnd else Alignment.TopStart)
                 .offset { IntOffset(0, offsetPx) }
                 .width(size)
@@ -704,9 +871,18 @@ private fun NativeVerticalScrollbarThumb(
                 .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
                 .pointerInput(state.maxValue) {
                     detectDragGestures(
-                        onDragStart = { currentOnDragActiveChange(true) },
-                        onDragEnd = { currentOnDragActiveChange(false) },
-                        onDragCancel = { currentOnDragActiveChange(false) },
+                        onDragStart = {
+                            dragging = true
+                            currentOnDragActiveChange(true)
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            currentOnDragActiveChange(false)
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            currentOnDragActiveChange(false)
+                        },
                         onDrag = { change, dragAmount ->
                             change.consume()
                             currentScrollByThumb(dragAmount.y)
@@ -714,7 +890,10 @@ private fun NativeVerticalScrollbarThumb(
                     )
                 }
                 .background(
-                    nativeScrollbarThumbColor(inverted = inverted, hovered = hovered),
+                    nativeScrollbarThumbColor(
+                        inverted = inverted,
+                        hovered = hovered || hoveredParts?.get(thumbPart) == true,
+                    ),
                     RoundedCornerShape(NativeThemeDefaults.semantic.scrollbar.borderRadius),
                 ),
         )
@@ -1122,11 +1301,18 @@ private fun NativeHorizontalScrollbarThumb(
     size: Dp,
     inverted: Boolean,
     onDragActiveChange: (Boolean) -> Unit,
+    style: NativeScrollbarStyle? = null,
+    dispatcher: NativePartInteractionDispatcher<NativeScrollbarPart>? = null,
+    hoveredParts: MutableMap<NativeScrollbarPart, Boolean>? = null,
+    hasCustomization: Boolean = false,
+    inspectionEnabled: Boolean = false,
+    xScrollable: Boolean = true,
 ) {
     if (containerWidth <= 0 || state.maxValue <= 0) return
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     var hovered by remember { mutableStateOf(false) }
+    var dragging by remember { mutableStateOf(false) }
     val railWidthPx = (containerWidth - with(density) { (NativeScrollbarRailInlineInset * 2).roundToPx() }).coerceAtLeast(0)
     if (railWidthPx <= 0) return
     val contentWidthPx = containerWidth.toFloat() + state.maxValue.toFloat()
@@ -1146,14 +1332,57 @@ private fun NativeHorizontalScrollbarThumb(
         }
     }
     val currentOnDragActiveChange by rememberUpdatedState(onDragActiveChange)
+    val trackPart = NativeScrollbarPart.HorizontalTrack
+    val thumbPart = NativeScrollbarPart.HorizontalThumb
+    val horizontalOverflow = state.maxValue > 0
+    val trackState = nativeScrollbarPartState(
+        part = trackPart,
+        xScrollable = xScrollable,
+        verticalOverflow = false,
+        horizontalOverflow = horizontalOverflow,
+        dragging = dragging,
+        hovered = hoveredParts?.get(trackPart) == true,
+        pressed = dispatcher?.pressedPart == trackPart,
+    )
+    val trackModifier = if (style != null && dispatcher != null && hoveredParts != null) {
+        nativeScrollbarPartModifier(
+            part = trackPart,
+            state = trackState,
+            style = style,
+            dispatcher = dispatcher,
+            hoveredParts = hoveredParts,
+            hasCustomization = hasCustomization,
+            inspectionEnabled = inspectionEnabled,
+        )
+    } else Modifier
     Box(
-        modifier = Modifier
+        modifier = trackModifier
             .height(size)
             .fillMaxWidth()
             .padding(horizontal = NativeScrollbarRailInlineInset),
     ) {
+        val thumbState = nativeScrollbarPartState(
+            part = thumbPart,
+            xScrollable = xScrollable,
+            verticalOverflow = false,
+            horizontalOverflow = horizontalOverflow,
+            dragging = dragging,
+            hovered = hoveredParts?.get(thumbPart) == true,
+            pressed = dispatcher?.pressedPart == thumbPart,
+        )
+        val thumbModifier = if (style != null && dispatcher != null && hoveredParts != null) {
+            nativeScrollbarPartModifier(
+                part = thumbPart,
+                state = thumbState,
+                style = style,
+                dispatcher = dispatcher,
+                hoveredParts = hoveredParts,
+                hasCustomization = hasCustomization,
+                inspectionEnabled = inspectionEnabled,
+            )
+        } else Modifier
         Box(
-            modifier = Modifier
+            modifier = thumbModifier
                 .offset { IntOffset(offsetPx, 0) }
                 .width(with(density) { thumbWidthPx.toDp() })
                 .height(size)
@@ -1161,9 +1390,18 @@ private fun NativeHorizontalScrollbarThumb(
                 .nativeOnPointerEvent(PointerEventType.Exit) { hovered = false }
                 .pointerInput(state.maxValue, maxOffset) {
                     detectDragGestures(
-                        onDragStart = { currentOnDragActiveChange(true) },
-                        onDragEnd = { currentOnDragActiveChange(false) },
-                        onDragCancel = { currentOnDragActiveChange(false) },
+                        onDragStart = {
+                            dragging = true
+                            currentOnDragActiveChange(true)
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            currentOnDragActiveChange(false)
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            currentOnDragActiveChange(false)
+                        },
                         onDrag = { change, dragAmount ->
                             change.consume()
                             scrollByThumb(dragAmount.x)
@@ -1171,9 +1409,51 @@ private fun NativeHorizontalScrollbarThumb(
                     )
                 }
                 .background(
-                    nativeScrollbarThumbColor(inverted = inverted, hovered = hovered),
+                    nativeScrollbarThumbColor(
+                        inverted = inverted,
+                        hovered = hovered || hoveredParts?.get(thumbPart) == true,
+                    ),
                     RoundedCornerShape(NativeThemeDefaults.semantic.scrollbar.borderRadius),
                 ),
         )
     }
+}
+
+@Composable
+private fun nativeScrollbarPartModifier(
+    part: NativeScrollbarPart,
+    state: NativeScrollbarPartState,
+    style: NativeScrollbarStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeScrollbarPart>,
+    hoveredParts: MutableMap<NativeScrollbarPart, Boolean>,
+    hasCustomization: Boolean,
+    inspectionEnabled: Boolean,
+): Modifier {
+    val resolved = style.resolve(part)?.resolve(state) ?: Modifier
+    if (!inspectionEnabled) {
+        return resolved.then(
+            if (hasCustomization) Modifier.nativeFixedInteractionTarget(
+                part = part,
+                dispatcher = dispatcher,
+                hovered = hoveredParts[part] == true,
+                onHoverChange = { hoveredParts[part] = it },
+            ) else Modifier,
+        )
+    }
+    return resolved.nativeFixedPart(
+        component = "NativeScrollbar",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hoveredParts[part] == true,
+        onHoverChange = { hoveredParts[part] = it },
+        enabled = hasCustomization,
+        properties = nativeInspectionProperties(
+            "xScrollable" to nativeInspectionBoolean(state.xScrollable),
+            "verticalOverflow" to nativeInspectionBoolean(state.verticalOverflow),
+            "horizontalOverflow" to nativeInspectionBoolean(state.horizontalOverflow),
+            "dragging" to nativeInspectionBoolean(state.dragging),
+        ),
+    )
 }

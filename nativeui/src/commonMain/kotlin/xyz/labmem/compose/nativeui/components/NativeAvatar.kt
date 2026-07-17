@@ -20,8 +20,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +92,8 @@ fun NativeAvatar(
     bordered: Boolean? = null,
     color: Color? = null,
     textColor: Color? = null,
+    style: NativeAvatarStyle = NativeAvatarStyle(),
+    interactions: NativeAvatarInteractions = NativeAvatarInteractions(),
 ) {
     NativeAvatar(
         modifier = modifier,
@@ -100,6 +104,8 @@ fun NativeAvatar(
         bordered = bordered,
         color = color,
         textColor = textColor,
+        style = style,
+        interactions = interactions,
     ) {
         NativeAvatarText(text)
     }
@@ -123,6 +129,8 @@ fun NativeAvatar(
     onError: (() -> Unit)? = null,
     placeholder: (@Composable () -> Unit)? = null,
     fallback: (@Composable () -> Unit)? = null,
+    style: NativeAvatarStyle = NativeAvatarStyle(),
+    interactions: NativeAvatarInteractions = NativeAvatarInteractions(),
     content: (@Composable () -> Unit)? = null,
 ) {
     val tokens = NativeThemeDefaults.semantic.avatar
@@ -143,7 +151,25 @@ fun NativeAvatar(
     val foreground = textColor ?: tokens.textColor
     val inheritTagSize = tagRound != null && customSize == null && size == null && groupContext == null
     var avatarPixelSize by remember { mutableStateOf<IntSize?>(null) }
-    val rootModifier = modifier
+    val hasImage = !src.isNullOrBlank()
+    val dispatcher = remember { NativePartInteractionDispatcher(NativeAvatarPart.Root) }
+    val hovered = remember { mutableStateMapOf<NativeAvatarPart, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeAvatarStyle() || interactions != NativeAvatarInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
+    val rootState = nativeAvatarPartState(
+        part = NativeAvatarPart.Root,
+        hasImage = hasImage,
+        round = resolvedRound,
+        bordered = resolvedBordered,
+        hovered = hovered[NativeAvatarPart.Root] == true,
+        pressed = dispatcher.pressedPart == NativeAvatarPart.Root,
+    )
+    val rootModifier = Modifier
         .then(if (inheritTagSize) Modifier.fillMaxSize() else Modifier.requiredSize(resolvedSize))
         .onSizeChanged { avatarPixelSize = it }
         .clip(shape)
@@ -156,37 +182,94 @@ fun NativeAvatar(
             },
         )
 
-    Box(
-        modifier = rootModifier,
-        contentAlignment = Alignment.Center,
-    ) {
-        if (!src.isNullOrBlank()) {
-            NativeImageRasterized(
-                src = src,
-                fallbackSrc = fallbackSrc,
-                objectFit = objectFit.toNativeImageObjectFit(),
-                lazy = lazy,
-                previewDisabled = true,
-                rasterSize = avatarPixelSize?.let { nativeAvatarRasterSize(it) },
-                onLoad = onLoad,
-                onError = onError,
-                placeholder = placeholder,
-                error = fallback,
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            CompositionLocalProvider(LocalContentColor provides foreground) {
-                ProvideTextStyle(
-                    LocalTextStyle.current.merge(
-                        TextStyle(
-                            color = foreground,
-                            fontSize = tokens.fontSize,
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                        ),
-                    ),
+    NativeComponentInspection(
+        component = "NativeAvatar",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "hasImage" to nativeInspectionBoolean(hasImage),
+            "round" to nativeInspectionBoolean(resolvedRound),
+            "bordered" to nativeInspectionBoolean(resolvedBordered),
+        ),
+    ) { inspectedModifier ->
+        Box(
+            modifier = inspectedModifier
+                .then(rootModifier)
+                .then(
+                    if (hasCustomization) {
+                        Modifier
+                            .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                            .nativeFixedInteractionTarget(
+                                part = NativeAvatarPart.Root,
+                                dispatcher = dispatcher,
+                                hovered = hovered[NativeAvatarPart.Root] == true,
+                                onHoverChange = { hovered[NativeAvatarPart.Root] = it },
+                            )
+                            .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                            .nativeOnPointerEvent(PointerEventType.Release) {
+                                dispatcher.performPointerClickUnless(emptySet())
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (hasImage) {
+                Box(
+                    modifier = nativeAvatarPartModifier(
+                        part = NativeAvatarPart.Image,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        hasImage = true,
+                        round = resolvedRound,
+                        bordered = resolvedBordered,
+                        enabled = hasCustomization,
+                    ).fillMaxSize(),
                 ) {
-                    content?.invoke()
+                    NativeImageRasterized(
+                        src = src.orEmpty(),
+                        fallbackSrc = fallbackSrc,
+                        objectFit = objectFit.toNativeImageObjectFit(),
+                        lazy = lazy,
+                        previewDisabled = true,
+                        rasterSize = avatarPixelSize?.let { nativeAvatarRasterSize(it) },
+                        onLoad = onLoad,
+                        onError = onError,
+                        placeholder = placeholder,
+                        error = fallback,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            } else {
+                Box(
+                    modifier = nativeAvatarPartModifier(
+                        part = NativeAvatarPart.Content,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hovered,
+                        hasImage = false,
+                        round = resolvedRound,
+                        bordered = resolvedBordered,
+                        enabled = hasCustomization,
+                    ).fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CompositionLocalProvider(LocalContentColor provides foreground) {
+                        ProvideTextStyle(
+                            LocalTextStyle.current.merge(
+                                TextStyle(
+                                    color = foreground,
+                                    fontSize = tokens.fontSize,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                ),
+                            ),
+                        ) {
+                            content?.invoke()
+                        }
+                    }
                 }
             }
         }
@@ -257,6 +340,8 @@ fun NativeAvatarGroup(
     customSize: Dp? = null,
     vertical: Boolean = false,
     expandOnHover: Boolean = false,
+    style: NativeAvatarGroupStyle = NativeAvatarGroupStyle(),
+    interactions: NativeAvatarGroupInteractions = NativeAvatarGroupInteractions(),
     avatar: @Composable (NativeAvatarGroupAvatarScope) -> Unit = { scope ->
         NativeAvatar(
             src = scope.option.src,
@@ -274,11 +359,28 @@ fun NativeAvatarGroup(
     val displayedOptions = nativeAvatarGroupDisplayedOptions(options, max)
     val restOptions = nativeAvatarGroupRestOptions(options, max)
     var hovered by remember { mutableStateOf(false) }
+    val rootScope = remember { NativeAvatarGroupPartScope(NativeAvatarGroupPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeAvatarGroupPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeAvatarGroupStyle() || interactions != NativeAvatarGroupInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
     val gap by animateDpAsState(
         targetValue = if (expandOnHover && hovered) 0.dp else tokens.groupGap,
         label = "NativeAvatarGroupGap",
     )
-    val groupModifier = modifier
+    val rootState = nativeAvatarGroupPartState(
+        scope = rootScope,
+        vertical = vertical,
+        expanded = expandOnHover && hovered,
+        hovered = hoveredParts[rootScope] == true,
+        pressed = dispatcher.pressedPart == rootScope,
+    )
+    val groupModifier = Modifier
         .then(
             if (expandOnHover) {
                 Modifier
@@ -289,17 +391,76 @@ fun NativeAvatarGroup(
             },
         )
 
-    CompositionLocalProvider(LocalNativeAvatarGroupContext provides NativeAvatarGroupContext(resolvedSize)) {
-        NativeAvatarGroupLayout(
-            modifier = groupModifier,
-            vertical = vertical,
-            gap = gap,
-        ) {
-            displayedOptions.forEach { option ->
-                avatar(NativeAvatarGroupAvatarScope(option))
-            }
-            if (restOptions.isNotEmpty()) {
-                rest(NativeAvatarGroupRestScope(restOptions, restOptions.size))
+    NativeComponentInspection(
+        component = "NativeAvatarGroup",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "vertical" to nativeInspectionBoolean(vertical),
+            "expanded" to nativeInspectionBoolean(expandOnHover && hovered),
+        ),
+    ) { inspectedModifier ->
+        CompositionLocalProvider(LocalNativeAvatarGroupContext provides NativeAvatarGroupContext(resolvedSize)) {
+            NativeAvatarGroupLayout(
+                modifier = inspectedModifier
+                    .then(groupModifier)
+                    .then(
+                        if (hasCustomization) {
+                            Modifier
+                                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                                .nativeFixedInteractionTarget(
+                                    part = rootScope,
+                                    dispatcher = dispatcher,
+                                    hovered = hoveredParts[rootScope] == true,
+                                    onHoverChange = { hoveredParts[rootScope] = it },
+                                )
+                                .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                                .nativeOnPointerEvent(PointerEventType.Release) {
+                                    dispatcher.performPointerClickUnless(emptySet())
+                                }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                vertical = vertical,
+                gap = gap,
+            ) {
+                displayedOptions.forEachIndexed { index, option ->
+                    val partScope = NativeAvatarGroupPartScope(
+                        part = NativeAvatarGroupPart.Avatar,
+                        key = option.key,
+                        index = index,
+                    )
+                    Box(modifier = nativeAvatarGroupPartModifier(
+                        scope = partScope,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts,
+                        vertical = vertical,
+                        expanded = expandOnHover && hovered,
+                        enabled = hasCustomization,
+                    )) {
+                        avatar(NativeAvatarGroupAvatarScope(option))
+                    }
+                }
+                if (restOptions.isNotEmpty()) {
+                    val partScope = NativeAvatarGroupPartScope(
+                        part = NativeAvatarGroupPart.Rest,
+                        key = restOptions.size,
+                        index = displayedOptions.size,
+                    )
+                    Box(modifier = nativeAvatarGroupPartModifier(
+                        scope = partScope,
+                        style = style,
+                        dispatcher = dispatcher,
+                        hovered = hoveredParts,
+                        vertical = vertical,
+                        expanded = expandOnHover && hovered,
+                        enabled = hasCustomization,
+                    )) {
+                        rest(NativeAvatarGroupRestScope(restOptions, restOptions.size))
+                    }
+                }
             }
         }
     }
@@ -312,16 +473,35 @@ fun NativeAvatarGroup(
     customSize: Dp? = null,
     vertical: Boolean = false,
     expandOnHover: Boolean = false,
+    style: NativeAvatarGroupStyle = NativeAvatarGroupStyle(),
+    interactions: NativeAvatarGroupInteractions = NativeAvatarGroupInteractions(),
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.avatar
     val resolvedSize = customSize ?: nativeAvatarSize(size, tokens.heightMedium)
     var hovered by remember { mutableStateOf(false) }
+    val rootScope = remember { NativeAvatarGroupPartScope(NativeAvatarGroupPart.Root) }
+    val dispatcher = remember { NativePartInteractionDispatcher(rootScope) }
+    val hoveredParts = remember { mutableStateMapOf<NativeAvatarGroupPartScope, Boolean>() }
+    val customizationScope = rememberCoroutineScope()
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeAvatarGroupStyle() || interactions != NativeAvatarGroupInteractions()
+    SideEffect {
+        dispatcher.enabled = hasCustomization
+        dispatcher.resolveInteractions = interactions::resolve
+    }
     val gap by animateDpAsState(
         targetValue = if (expandOnHover && hovered) 0.dp else tokens.groupGap,
         label = "NativeAvatarGroupSlotGap",
     )
-    val groupModifier = modifier
+    val rootState = nativeAvatarGroupPartState(
+        scope = rootScope,
+        vertical = vertical,
+        expanded = expandOnHover && hovered,
+        hovered = hoveredParts[rootScope] == true,
+        pressed = dispatcher.pressedPart == rootScope,
+    )
+    val groupModifier = Modifier
         .then(
             if (expandOnHover) {
                 Modifier
@@ -331,15 +511,109 @@ fun NativeAvatarGroup(
                 Modifier
             },
         )
-    CompositionLocalProvider(LocalNativeAvatarGroupContext provides NativeAvatarGroupContext(resolvedSize)) {
-        NativeAvatarGroupLayout(
-            modifier = groupModifier,
-            vertical = vertical,
-            gap = gap,
-        ) {
-            content()
+    NativeComponentInspection(
+        component = "NativeAvatarGroup",
+        modifier = modifier.then(style.root?.resolve(rootState) ?: Modifier),
+        state = rootState.state,
+        properties = nativeInspectionProperties(
+            "vertical" to nativeInspectionBoolean(vertical),
+            "expanded" to nativeInspectionBoolean(expandOnHover && hovered),
+        ),
+    ) { inspectedModifier ->
+        CompositionLocalProvider(LocalNativeAvatarGroupContext provides NativeAvatarGroupContext(resolvedSize)) {
+            NativeAvatarGroupLayout(
+                modifier = inspectedModifier
+                    .then(groupModifier)
+                    .then(
+                        if (hasCustomization) {
+                            Modifier
+                                .onGloballyPositioned { dispatcher.tracker.updateRootCoordinates(it) }
+                                .nativeFixedInteractionTarget(
+                                    part = rootScope,
+                                    dispatcher = dispatcher,
+                                    hovered = hoveredParts[rootScope] == true,
+                                    onHoverChange = { hoveredParts[rootScope] = it },
+                                )
+                                .nativePartInteractionRoot(dispatcher, customizationScope, touchSlop)
+                                .nativeOnPointerEvent(PointerEventType.Release) {
+                                    dispatcher.performPointerClickUnless(emptySet())
+                                }
+                        } else {
+                            Modifier
+                        },
+                    ),
+                vertical = vertical,
+                gap = gap,
+            ) {
+                content()
+            }
         }
     }
+}
+
+@Composable
+private fun nativeAvatarPartModifier(
+    part: NativeAvatarPart,
+    style: NativeAvatarStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAvatarPart>,
+    hovered: MutableMap<NativeAvatarPart, Boolean>,
+    hasImage: Boolean,
+    round: Boolean,
+    bordered: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeAvatarPartState(
+        part = part,
+        hasImage = hasImage,
+        round = round,
+        bordered = bordered,
+        hovered = hovered[part] == true,
+        pressed = dispatcher.pressedPart == part,
+    )
+    return (style.resolve(part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeAvatar",
+        partName = nativeInspectionPartName(part),
+        part = part,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[part] == true,
+        onHoverChange = { hovered[part] = it },
+        enabled = enabled,
+    )
+}
+
+@Composable
+private fun nativeAvatarGroupPartModifier(
+    scope: NativeAvatarGroupPartScope,
+    style: NativeAvatarGroupStyle,
+    dispatcher: NativePartInteractionDispatcher<NativeAvatarGroupPartScope>,
+    hovered: MutableMap<NativeAvatarGroupPartScope, Boolean>,
+    vertical: Boolean,
+    expanded: Boolean,
+    enabled: Boolean,
+): Modifier {
+    val state = nativeAvatarGroupPartState(
+        scope = scope,
+        vertical = vertical,
+        expanded = expanded,
+        hovered = hovered[scope] == true,
+        pressed = dispatcher.pressedPart == scope,
+    )
+    return (style.resolve(scope.part)?.resolve(state) ?: Modifier).nativeFixedPart(
+        component = "NativeAvatarGroup",
+        partName = nativeInspectionPartName(scope.part),
+        part = scope,
+        dispatcher = dispatcher,
+        state = state.state,
+        hovered = hovered[scope] == true,
+        onHoverChange = { hovered[scope] = it },
+        enabled = enabled,
+        stableKey = scope.key ?: scope.index,
+        properties = nativeInspectionProperties(
+            "index" to scope.index?.let(::nativeInspectionNumber),
+            "vertical" to nativeInspectionBoolean(vertical),
+        ),
+    )
 }
 
 @Composable
