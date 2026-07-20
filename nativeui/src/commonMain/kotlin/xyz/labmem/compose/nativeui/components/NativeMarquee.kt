@@ -18,11 +18,15 @@ fun NativeMarquee(
     modifier: Modifier = Modifier,
     autoFill: Boolean = false,
     speed: Float = 48f,
+    style: NativeMarqueeStyle = NativeMarqueeStyle(),
+    interactions: NativeMarqueeInteractions = NativeMarqueeInteractions(),
 ) {
     NativeMarquee(
         modifier = modifier,
         autoFill = autoFill,
         speed = speed,
+        style = style,
+        interactions = interactions,
     ) {
         Text(
             text = text,
@@ -38,6 +42,8 @@ fun NativeMarquee(
     modifier: Modifier = Modifier,
     autoFill: Boolean = false,
     speed: Float = 48f,
+    style: NativeMarqueeStyle = NativeMarqueeStyle(),
+    interactions: NativeMarqueeInteractions = NativeMarqueeInteractions(),
     content: @Composable () -> Unit,
 ) {
     var containerWidthPx by remember { mutableIntStateOf(0) }
@@ -75,8 +81,28 @@ fun NativeMarquee(
         }
     }
 
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeMarquee",
+        enabled = style != NativeMarqueeStyle() || interactions != NativeMarqueeInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeMarqueePartState(
+                state = nativeR6PartState(hovered, pressed, selected = stridePx > 0 && speed > 0f),
+                autoFill = autoFill,
+                moving = stridePx > 0 && speed > 0f,
+            )
+        },
+        commonState = NativeMarqueePartState::state,
+        style = { style.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "autoFill" to nativeInspectionBoolean(it.autoFill),
+                "moving" to nativeInspectionBoolean(it.moving),
+            )
+        },
+    )
     Box(
-        modifier = modifier
+        modifier = rootModifier
             .fillMaxWidth()
             .clipToBounds()
             .onSizeChanged { containerWidthPx = it.width },

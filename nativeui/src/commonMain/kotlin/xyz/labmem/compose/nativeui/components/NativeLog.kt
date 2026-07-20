@@ -146,6 +146,8 @@ fun NativeLog(
     onReachBottom: (() -> Unit)? = null,
     onRequireMore: ((from: NativeLogScrollPosition) -> Unit)? = null,
     onScroll: ((top: Int, maxValue: Int) -> Unit)? = null,
+    style: NativeLogStyle = NativeLogStyle(),
+    interactions: NativeLogInteractions = NativeLogInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.log
     val motion = NativeThemeDefaults.motion
@@ -235,8 +237,36 @@ fun NativeLog(
         }
     }
 
-    Box(
-        modifier = modifier
+    val hasCustomization = style != NativeLogStyle() || interactions != NativeLogInteractions()
+    NativeFixedCustomizationHost(
+      component = "NativeLog",
+      rootPart = NativeLogPart.Root,
+      modifier = modifier,
+      enabled = hasCustomization,
+      resolveInteractions = interactions::resolve,
+      stateFactory = { part, hovered, pressed ->
+        NativeLogPartState(
+            part = part,
+            state = nativeR6PartState(hovered, pressed, loading = loading),
+            rows = rows.coerceAtLeast(1),
+            lineCount = mergedLines.size,
+            scrollable = scrollbarState.verticalScrollState.maxValue > 0,
+        )
+      },
+      commonState = NativeLogPartState::state,
+      resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+      partName = ::nativeInspectionPartName,
+      properties = {
+        nativeInspectionProperties(
+            "rows" to nativeInspectionNumber(it.rows),
+            "lineCount" to nativeInspectionNumber(it.lineCount),
+            "scrollable" to nativeInspectionBoolean(it.scrollable),
+            "loading" to nativeInspectionBoolean(it.loading),
+        )
+      },
+    ) { rootModifier ->
+      Box(
+        modifier = rootModifier
             .fillMaxWidth()
             .height(height)
             .clipToBounds()
@@ -251,21 +281,27 @@ fun NativeLog(
                 }
             },
     ) {
-        NativeScrollbar(
-            modifier = Modifier.fillMaxSize(),
+        CompositionLocalProvider(
+          LocalNativeScrollbarInspectionEnabled provides false,
+          LocalNativeCodeInspectionEnabled provides false,
+        ) {
+          NativeScrollbar(
+            modifier = partModifier(NativeLogPart.Viewport).fillMaxSize(),
             state = scrollbarState,
             trigger = NativeScrollbarTrigger.Hover,
             onScroll = { top, _ -> handleScrollPosition(top) },
         ) {
             if (language == null) {
-                NativeLogPlainContent(
-                    text = plainText,
-                    fontSize = safeFontSize,
-                    lineHeight = lineHeightTextUnit,
-                )
+                Box(modifier = partModifier(NativeLogPart.Content).fillMaxWidth()) {
+                    NativeLogPlainContent(
+                        text = plainText,
+                        fontSize = safeFontSize,
+                        lineHeight = lineHeightTextUnit,
+                    )
+                }
             } else {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = partModifier(NativeLogPart.Content).fillMaxWidth(),
                 ) {
                     mergedLines.forEach { line ->
                         NativeLogLine(
@@ -280,6 +316,7 @@ fun NativeLog(
                     }
                 }
             }
+          }
         }
 
         AnimatedVisibility(
@@ -297,11 +334,13 @@ fun NativeLog(
                     transformOrigin = TransformOrigin(1f, 0f),
                 ),
             modifier = Modifier
+                .then(partModifier(NativeLogPart.Loader))
                 .align(Alignment.TopEnd)
                 .padding(top = 8.dp, end = 16.dp),
         ) {
             NativeLogLoader(spinProps = spinProps)
         }
+      }
     }
 }
 

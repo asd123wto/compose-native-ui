@@ -7,12 +7,19 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativeui.theme.NativeThingTokens
+
+private val LocalNativeThingCustomization = compositionLocalOf<NativeFixedCustomizationScope<NativeThingPart, NativeThingPartState>?> { null }
+
+@Composable
+private fun Modifier.nativeThingPart(part: NativeThingPart): Modifier =
+    LocalNativeThingCustomization.current?.partModifier(part)?.then(this) ?: this
 
 @Composable
 fun NativeThing(
@@ -32,18 +39,131 @@ fun NativeThing(
     action: (@Composable ColumnScope.() -> Unit)? = null,
     defaultContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    NativeThing(
+        modifier = modifier,
+        title = title,
+        titleExtra = titleExtra,
+        description = description,
+        content = content,
+        contentIndented = contentIndented,
+        descriptionModifier = descriptionModifier,
+        contentModifier = contentModifier,
+        avatar = avatar,
+        header = header,
+        headerExtra = headerExtra,
+        descriptionContent = descriptionContent,
+        footer = footer,
+        action = action,
+        style = NativeThingStyle(),
+        interactions = NativeThingInteractions(),
+        defaultContent = defaultContent,
+    )
+}
+
+@Composable
+fun NativeThing(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    titleExtra: String? = null,
+    description: String? = null,
+    content: String? = null,
+    contentIndented: Boolean = false,
+    descriptionModifier: Modifier = Modifier,
+    contentModifier: Modifier = Modifier,
+    avatar: (@Composable BoxScope.() -> Unit)? = null,
+    header: (@Composable BoxScope.() -> Unit)? = null,
+    headerExtra: (@Composable BoxScope.() -> Unit)? = null,
+    descriptionContent: (@Composable BoxScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    action: (@Composable ColumnScope.() -> Unit)? = null,
+    interactions: NativeThingInteractions,
+    defaultContent: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    NativeThing(
+        modifier = modifier,
+        title = title,
+        titleExtra = titleExtra,
+        description = description,
+        content = content,
+        contentIndented = contentIndented,
+        descriptionModifier = descriptionModifier,
+        contentModifier = contentModifier,
+        avatar = avatar,
+        header = header,
+        headerExtra = headerExtra,
+        descriptionContent = descriptionContent,
+        footer = footer,
+        action = action,
+        style = NativeThingStyle(),
+        interactions = interactions,
+        defaultContent = defaultContent,
+    )
+}
+
+@Composable
+fun NativeThing(
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    titleExtra: String? = null,
+    description: String? = null,
+    content: String? = null,
+    contentIndented: Boolean = false,
+    descriptionModifier: Modifier = Modifier,
+    contentModifier: Modifier = Modifier,
+    avatar: (@Composable BoxScope.() -> Unit)? = null,
+    header: (@Composable BoxScope.() -> Unit)? = null,
+    headerExtra: (@Composable BoxScope.() -> Unit)? = null,
+    descriptionContent: (@Composable BoxScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    action: (@Composable ColumnScope.() -> Unit)? = null,
+    style: NativeThingStyle,
+    interactions: NativeThingInteractions = NativeThingInteractions(),
+    defaultContent: (@Composable ColumnScope.() -> Unit)? = null,
+) {
     val tokens = NativeThemeDefaults.semantic.thing
+    val hasHeader = header != null || title != null || headerExtra != null || titleExtra != null
+    val hasDescription = descriptionContent != null || description != null
+    val hasContent = content != null || defaultContent != null
+    val hasCustomization = style != NativeThingStyle() || interactions != NativeThingInteractions()
     NativeThingTextProvider(tokens) {
-        Row(modifier = modifier.fillMaxWidth()) {
-            val hasHeader = header != null || title != null || headerExtra != null || titleExtra != null
-            val hasDescription = descriptionContent != null || description != null
-            val hasContent = content != null || defaultContent != null
+      NativeFixedCustomizationHost(
+        component = "NativeThing",
+        rootPart = NativeThingPart.Root,
+        modifier = modifier,
+        enabled = hasCustomization,
+        resolveInteractions = interactions::resolve,
+        stateFactory = { part, hovered, pressed ->
+            val visible = when (part) {
+                NativeThingPart.Root, NativeThingPart.Main -> true
+                NativeThingPart.Avatar -> avatar != null
+                NativeThingPart.Header -> hasHeader
+                NativeThingPart.Title -> header != null || title != null
+                NativeThingPart.HeaderExtra -> headerExtra != null || titleExtra != null
+                NativeThingPart.Description -> hasDescription
+                NativeThingPart.Content -> hasContent
+                NativeThingPart.Footer -> footer != null
+                NativeThingPart.Action -> action != null
+            }
+            NativeThingPartState(part, nativeR6PartState(hovered, pressed), visible, contentIndented)
+        },
+        commonState = NativeThingPartState::state,
+        resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+        partName = ::nativeInspectionPartName,
+        properties = {
+            nativeInspectionProperties(
+                "visible" to nativeInspectionBoolean(it.visible),
+                "contentIndented" to nativeInspectionBoolean(it.contentIndented),
+            )
+        },
+      ) { rootModifier ->
+        CompositionLocalProvider(LocalNativeThingCustomization provides this) {
+          Row(modifier = rootModifier.fillMaxWidth()) {
             val hasNonIndentedHeaderCluster = !contentIndented && (avatar != null || hasHeader || hasDescription)
             val hasIndentedLeadingContent = contentIndented && (hasHeader || hasDescription)
             if (contentIndented && avatar != null) {
                 NativeThingAvatar(tokens = tokens, content = avatar)
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.nativeThingPart(NativeThingPart.Main).weight(1f)) {
                 if (!contentIndented) {
                     NativeThingNonIndentedHeader(
                         tokens = tokens,
@@ -87,26 +207,28 @@ fun NativeThing(
                 )
                 if (footer != null) {
                     Column(
-                        modifier = if (hasNonIndentedHeaderCluster || hasIndentedLeadingContent || hasContent) {
+                        modifier = Modifier.nativeThingPart(NativeThingPart.Footer).then(if (hasNonIndentedHeaderCluster || hasIndentedLeadingContent || hasContent) {
                             Modifier.padding(top = tokens.sectionMarginTop)
                         } else {
                             Modifier
-                        },
+                        }),
                         content = footer,
                     )
                 }
                 if (action != null) {
                     Column(
-                        modifier = if (hasNonIndentedHeaderCluster || hasIndentedLeadingContent || hasContent || footer != null) {
+                        modifier = Modifier.nativeThingPart(NativeThingPart.Action).then(if (hasNonIndentedHeaderCluster || hasIndentedLeadingContent || hasContent || footer != null) {
                             Modifier.padding(top = tokens.sectionMarginTop)
                         } else {
                             Modifier
-                        },
+                        }),
                         content = action,
                     )
                 }
             }
+          }
         }
+      }
     }
 }
 
@@ -126,7 +248,7 @@ private fun NativeThingNonIndentedHeader(
     val hasDescription = descriptionContent != null || description != null
     if (avatar == null && !hasHeader && !hasDescription) return
 
-    Row(modifier = Modifier.fillMaxWidth()) {
+    Row(modifier = Modifier.nativeThingPart(NativeThingPart.Header).fillMaxWidth()) {
         if (avatar != null) {
             NativeThingAvatar(tokens = tokens, content = avatar)
         }
@@ -165,12 +287,12 @@ private fun NativeThingStackedHeader(
     val hasExtra = headerExtra != null || titleExtra != null
     if (!hasTitle && !hasExtra) return
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.nativeThingPart(NativeThingPart.Header).fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (hasTitle) {
-            Box(modifier = if (hasExtra) Modifier.weight(1f) else Modifier) {
+            Box(modifier = Modifier.nativeThingPart(NativeThingPart.Title).then(if (hasExtra) Modifier.weight(1f) else Modifier)) {
                 NativeThingTitle(tokens = tokens) {
                     if (header != null) {
                         Box(content = header)
@@ -182,7 +304,8 @@ private fun NativeThingStackedHeader(
         }
         if (hasExtra) {
             Box(
-                modifier = if (hasTitle) Modifier.padding(start = tokens.avatarMarginEnd) else Modifier,
+                modifier = Modifier.nativeThingPart(NativeThingPart.HeaderExtra)
+                    .then(if (hasTitle) Modifier.padding(start = tokens.avatarMarginEnd) else Modifier),
                 contentAlignment = if (hasTitle) Alignment.CenterEnd else Alignment.CenterStart,
             ) {
                 if (headerExtra != null) {
@@ -220,7 +343,7 @@ private fun RowScope.NativeThingAvatar(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
-        modifier = Modifier
+        modifier = Modifier.nativeThingPart(NativeThingPart.Avatar)
             .padding(top = tokens.avatarMarginTop, end = tokens.avatarMarginEnd),
         content = content,
     )
@@ -234,7 +357,7 @@ private fun NativeThingDescription(
 ) {
     if (descriptionContent == null && description == null) return
     Box(
-        modifier = modifier,
+        modifier = modifier.nativeThingPart(NativeThingPart.Description),
     ) {
         if (descriptionContent != null) {
             descriptionContent()
@@ -252,7 +375,7 @@ private fun NativeThingContent(
 ) {
     if (content == null && defaultContent == null) return
     Column(
-        modifier = modifier,
+        modifier = modifier.nativeThingPart(NativeThingPart.Content),
     ) {
         if (defaultContent != null) {
             defaultContent()

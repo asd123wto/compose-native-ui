@@ -1873,6 +1873,99 @@ NativeVirtualList(
 }
 ```
 
+The V4-R6 display/layout batch closes the component customization matrix with
+25 components. It intentionally uses two typed patterns:
+
+- Root-only components use the generic `NativeRootPartStyle` resolver and a
+  component-specific `Part`, `PartState`, `PartStyle`, `Style`, and
+  `Interactions`. Internal Text, Canvas, repeated marquee copies, and layout
+  measurement wrappers are not public anatomy.
+- Structured components use `NativeStructuredPartStyle`. Repeated or
+  shape-dependent parts additionally use `NativeStructuredPartInteractions`
+  with a typed scope, so an interaction can resolve from the real item index
+  without converting business content to a key.
+
+| Root-only component | Typed customization API |
+| --- | --- |
+| Ellipsis | `NativeEllipsisPart`, `NativeEllipsisPartState`, `NativeEllipsisPartStyle`, `NativeEllipsisStyle`, `NativeEllipsisInteractions` |
+| GradientText | `NativeGradientTextPart`, `NativeGradientTextPartState`, `NativeGradientTextPartStyle`, `NativeGradientTextStyle`, `NativeGradientTextInteractions` |
+| Icon | `NativeIconPart`, `NativeIconPartState`, `NativeIconPartStyle`, `NativeIconStyle`, `NativeIconInteractions` |
+| Typography | `NativeTypographyPart`, `NativeTypographyKind`, `NativeTypographyPartState`, `NativeTypographyPartStyle`, `NativeTypographyStyle`, `NativeTypographyInteractions` |
+| Countdown | `NativeCountdownPart`, `NativeCountdownPartState`, `NativeCountdownPartStyle`, `NativeCountdownStyle`, `NativeCountdownInteractions` |
+| Code | `NativeCodePart`, `NativeCodePartState`, `NativeCodePartStyle`, `NativeCodeStyle`, `NativeCodeInteractions` |
+| NumberAnimation | `NativeNumberAnimationPart`, `NativeNumberAnimationPartState`, `NativeNumberAnimationPartStyle`, `NativeNumberAnimationStyle`, `NativeNumberAnimationInteractions` |
+| Time | `NativeTimePart`, `NativeTimePartState`, `NativeTimePartStyle`, `NativeTimeStyle`, `NativeTimeInteractions` |
+| Highlight | `NativeHighlightPart`, `NativeHighlightPartState`, `NativeHighlightPartStyle`, `NativeHighlightStyle`, `NativeHighlightInteractions` |
+| Marquee | `NativeMarqueePart`, `NativeMarqueePartState`, `NativeMarqueePartStyle`, `NativeMarqueeStyle`, `NativeMarqueeInteractions` |
+| Flex | `NativeFlexPart`, `NativeFlexPartState`, `NativeFlexPartStyle`, `NativeFlexStyle`, `NativeFlexInteractions` |
+| Grid | `NativeGridPart`, `NativeGridPartState`, `NativeGridPartStyle`, `NativeGridStyle`, `NativeGridInteractions` |
+| Space | `NativeSpacePart`, `NativeSpacePartState`, `NativeSpacePartStyle`, `NativeSpaceStyle`, `NativeSpaceInteractions` |
+| Element | `NativeElementPart`, `NativeElementPartState`, `NativeElementPartStyle`, `NativeElementStyle`, `NativeElementInteractions` |
+
+| Structured component | Typed customization API | Public anatomy |
+| --- | --- | --- |
+| Divider | `NativeDividerPart`, `NativeDividerPartState`, `NativeDividerPartStyle`, `NativeDividerStyle`, `NativeDividerInteractions` | root/leftLine/title/rightLine |
+| Empty | `NativeEmptyPart`, `NativeEmptyPartState`, `NativeEmptyPartStyle`, `NativeEmptyStyle`, `NativeEmptyInteractions` | root/icon/description/extra |
+| Log | `NativeLogPart`, `NativeLogPartState`, `NativeLogPartStyle`, `NativeLogStyle`, `NativeLogInteractions` | root/viewport/content/loader |
+| QRCode | `NativeQRCodePart`, `NativeQRCodePartState`, `NativeQRCodePartStyle`, `NativeQRCodeStyle`, `NativeQRCodeInteractions` | root/code/icon |
+| Statistic | `NativeStatisticPart`, `NativeStatisticPartState`, `NativeStatisticPartStyle`, `NativeStatisticStyle`, `NativeStatisticInteractions` | root/label/value/prefix/content/suffix |
+| Thing | `NativeThingPart`, `NativeThingPartState`, `NativeThingPartStyle`, `NativeThingStyle`, `NativeThingInteractions` | root/avatar/main/header/title/headerExtra/description/content/footer/action |
+| Badge | `NativeBadgePart`, `NativeBadgePartState`, `NativeBadgePartStyle`, `NativeBadgeStyle`, `NativeBadgeInteractions` | root/content/badge |
+| Progress | `NativeProgressPart`, `NativeProgressPartScope`, `NativeProgressPartState`, `NativeProgressPartStyle`, `NativeProgressPartInteractions`, `NativeProgressStyle`, `NativeProgressInteractions` | root/rail/fill/indicator; fill is a real node only for line progress |
+| Result | `NativeResultPart`, `NativeResultPartState`, `NativeResultPartStyle`, `NativeResultStyle`, `NativeResultInteractions` | root/icon/header/title/description/content/footer |
+| Skeleton | `NativeSkeletonPart`, `NativeSkeletonPartScope`, `NativeSkeletonPartState`, `NativeSkeletonPartStyle`, `NativeSkeletonPartInteractions`, `NativeSkeletonStyle`, `NativeSkeletonInteractions` | root/item; item carries repeat index |
+| Layout | `NativeLayoutPart`, `NativeLayoutPartState`, `NativeLayoutPartStyle`, `NativeLayoutStyle`, `NativeLayoutInteractions` | root/header/footer/content/sider/resizeHandle/trigger |
+
+Empty style and interaction objects do not add pointer input modifiers. Inspector
+properties contain only controlled configuration metadata: Ellipsis/Code/Time/
+Highlight text, Log content, QRCode value, Statistic value, Thing business text,
+and Result text stay out of the inspection model. Built-in behavior runs before
+the hit part and root interaction; `consume()` stops only part-to-root
+propagation.
+
+```kotlin
+NativeEllipsis(
+    text = account.privateSummary,
+    lineClamp = 2,
+    partStyle = NativeEllipsisStyle(
+        root = NativeEllipsisPartStyle { state ->
+            Modifier.alpha(if (state.overflowed) 0.82f else 1f)
+        },
+    ),
+    interactions = NativeEllipsisInteractions(
+        root = NativeInteractions(onContextClick = ::openSummaryActions),
+    ),
+)
+
+NativeSkeleton(
+    repeat = 3,
+    text = true,
+    style = NativeSkeletonStyle(
+        item = NativeSkeletonPartStyle { state ->
+            Modifier.alpha(if (state.index == 0) 1f else 0.72f)
+        },
+    ),
+    interactions = NativeSkeletonInteractions(
+        item = NativeSkeletonPartInteractions { scope ->
+            NativeInteractions(onClick = { inspectPlaceholder(scope.index) })
+        },
+    ),
+)
+
+NativeLayout(
+    style = NativeLayoutStyle(
+        sider = NativeLayoutPartStyle { state ->
+            Modifier.alpha(if (state.collapsed) 0.86f else 1f)
+        },
+    ),
+    interactions = NativeLayoutInteractions(
+        trigger = NativeInteractions(onClick = ::recordSiderToggle),
+    ),
+) {
+    NativeLayoutContent { Workspace() }
+}
+```
+
 #### Button
 
 - `NativeButton(text, modifier, type, tone, level, secondary, tertiary, quaternary, ghost, textMode, color, textColor, size, bordered, strong, dashed, block, round, circle, disabled, enabled, focusable, keyboard, loading, attrType, tagName, iconPlacement, icon, spinProps, pressRepeat, waveOverflowPadding, tag, tagOnHover, previewState, style, interactions, leading, trailing, content, onClick)`
@@ -2050,8 +2143,9 @@ NativeHr()
 - `NativeCardSegmented.content` and `.footer` accept `None`, `Line`, or `Soft`;
   `.action` controls the action-area separator. `NativeCardSegmented.All` uses
   line separators for every area.
-- When `contentScrollable = true`, give `contentHeight` a bounded value. The
-  fallback is `220.dp`, but an explicit height makes nested layouts predictable.
+- When `contentScrollable = true`, `contentHeight` is the maximum content
+  viewport height. Short content keeps its intrinsic height; overflowing content
+  scrolls inside that bound. The fallback maximum is `220.dp`.
 - `closable` only renders the close control. The application owns visibility
   state and removes the card from composition in `onClose`.
 - `style` and `interactions` target `root`, `header`, `content`, `footer`, and
@@ -3001,6 +3095,10 @@ passes the same `NativeAnchorState` to the visible anchor.
 - `NativeAnchor(..., content: NativeAnchorScope.() -> Unit)` is the DSL overload.
   `NativeAnchorScope.link(title, href, key, children)` creates text links;
   `link(href, key, titleContent, children)` supplies a composable title slot.
+- `NativeAnchor(activeHref, onNavigate, ..., links)` and its DSL overload are
+  controlled entries for `LazyListState`, paged containers, or other external
+  positioning models. `activeHref` owns the visible selection and `onNavigate`
+  receives a normalized `#id`; this mode does not require `NativeAnchorTarget`.
 - `NativeAnchorLinkSpec(key, title, href, titleContent, children)` is the
   data model. Supply a stable `key` when links can be inserted, removed or
   reordered. Without one, a unique normalized href is used; duplicate hrefs
@@ -3022,6 +3120,8 @@ Href and target ids accept either `section` or `#section` and normalize both to
 `#section`. Blank strings, `#` alone, and strings containing a second `#` are
 invalid and are ignored. There is no implicit target discovery: every valid
 link that must scroll needs a matching `NativeAnchorTarget`.
+The controlled overload is the exception because the caller maps each href to
+its own external destination.
 
 **Existing scrollbar and data-driven links**
 

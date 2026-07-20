@@ -117,7 +117,7 @@ fun EmptyPageAdvanced() {
             DocApiRow("icon", "(@Composable (Color, Dp) -> Unit)?", "null", "自定义图标内容。"),
             DocApiRow("extra", "(@Composable () -> Unit)?", "null", "额外操作内容。"),
             DocApiRow("modifier", "Modifier", "Modifier", "外层修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeEmptyStyle", "NativeEmptyInteractions"),
     )
 }
 
@@ -271,7 +271,7 @@ fun EllipsisPageAdvanced() {
                 "参数与 NativeEllipsis 一致；指针平台首次 hover 前使用轻量 Text，触屏平台立即使用完整 renderer。",
                 descriptionKey = "demo.pages.ellipsis.api.performant",
             ),
-        ),
+        ) + customizationApiRows("partStyle", "NativeEllipsisStyle", "NativeEllipsisInteractions"),
     )
 }
 

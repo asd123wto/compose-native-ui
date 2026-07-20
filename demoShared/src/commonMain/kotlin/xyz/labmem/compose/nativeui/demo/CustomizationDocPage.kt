@@ -30,6 +30,25 @@ internal data class NativeCustomizationDemoSpec(
     val card: @Composable () -> DocDemoCardSpec,
 )
 
+private fun r6CustomizationDemoSpec(
+    componentKey: String,
+    title: String,
+    supportedParts: List<String>,
+    card: @Composable () -> DocDemoCardSpec,
+): NativeCustomizationDemoSpec = NativeCustomizationDemoSpec(
+    componentKey = componentKey,
+    title = title,
+    supportedParts = supportedParts,
+    supportsThemeTokens = true,
+    supportsPartStyle = true,
+    supportsPartInteractions = true,
+    supportsSlotScope = false,
+    supportsPrimitive = false,
+    cardKey = "customization.$componentKey.card",
+    demoKeys = listOf("style", "interactions", "inspector"),
+    card = card,
+)
+
 internal val NativeCustomizationDemoRegistry = listOf(
     NativeCustomizationDemoSpec(
         componentKey = "button",
@@ -900,6 +919,35 @@ internal val NativeCustomizationDemoRegistry = listOf(
         demoKeys = listOf("style", "interactions"),
         card = { watermarkCustomizationCard() },
     ),
+    r6CustomizationDemoSpec("divider", "Divider", listOf("root", "leftLine", "title", "rightLine")) { dividerCustomizationCard() },
+    r6CustomizationDemoSpec("ellipsis", "Ellipsis", listOf("root")) { ellipsisCustomizationCard() },
+    r6CustomizationDemoSpec("gradient-text", "GradientText", listOf("root")) { gradientTextCustomizationCard() },
+    r6CustomizationDemoSpec("icon", "Icon", listOf("root")) { iconCustomizationCard() },
+    r6CustomizationDemoSpec("typography", "Typography", listOf("root")) { typographyCustomizationCard() },
+    r6CustomizationDemoSpec("countdown", "Countdown", listOf("root")) { countdownCustomizationCard() },
+    r6CustomizationDemoSpec("code", "Code", listOf("root")) { codeCustomizationCard() },
+    r6CustomizationDemoSpec("empty", "Empty", listOf("root", "icon", "description", "extra")) { emptyCustomizationCard() },
+    r6CustomizationDemoSpec("log", "Log", listOf("root", "viewport", "content", "loader")) { logCustomizationCard() },
+    r6CustomizationDemoSpec("number-animation", "NumberAnimation", listOf("root")) { numberAnimationCustomizationCard() },
+    r6CustomizationDemoSpec("qr-code", "QRCode", listOf("root", "code", "icon")) { qrCodeCustomizationCard() },
+    r6CustomizationDemoSpec("statistic", "Statistic", listOf("root", "label", "value", "prefix", "content", "suffix")) { statisticCustomizationCard() },
+    r6CustomizationDemoSpec(
+        "thing",
+        "Thing",
+        listOf("root", "avatar", "main", "header", "title", "headerExtra", "description", "content", "footer", "action"),
+    ) { thingCustomizationCard() },
+    r6CustomizationDemoSpec("time", "Time", listOf("root")) { timeCustomizationCard() },
+    r6CustomizationDemoSpec("highlight", "Highlight", listOf("root")) { highlightCustomizationCard() },
+    r6CustomizationDemoSpec("badge", "Badge", listOf("root", "content", "badge")) { badgeCustomizationCard() },
+    r6CustomizationDemoSpec("marquee", "Marquee", listOf("root")) { marqueeCustomizationCard() },
+    r6CustomizationDemoSpec("progress", "Progress", listOf("root", "rail", "fill", "indicator")) { progressCustomizationCard() },
+    r6CustomizationDemoSpec("result", "Result", listOf("root", "icon", "header", "title", "description", "content", "footer")) { resultCustomizationCard() },
+    r6CustomizationDemoSpec("skeleton", "Skeleton", listOf("root", "item")) { skeletonCustomizationCard() },
+    r6CustomizationDemoSpec("flex", "Flex", listOf("root")) { flexCustomizationCard() },
+    r6CustomizationDemoSpec("layout", "Layout", listOf("root", "header", "footer", "content", "sider", "resizeHandle", "trigger")) { layoutCustomizationCard() },
+    r6CustomizationDemoSpec("grid", "Grid", listOf("root")) { gridCustomizationCard() },
+    r6CustomizationDemoSpec("space", "Space", listOf("root")) { spaceCustomizationCard() },
+    r6CustomizationDemoSpec("element", "Element", listOf("root")) { elementCustomizationCard() },
 )
 
 @Composable
@@ -919,6 +967,7 @@ fun CustomizationPageAdvanced() {
         },
         lazyCacheAhead = 720.dp,
         lazyCacheBehind = 360.dp,
+        rightNavigation = true,
     ) {
         item(key = "customization.header", contentType = "customization-header") {
             DocPageHeader(
@@ -932,7 +981,14 @@ fun CustomizationPageAdvanced() {
         item(key = "customization.support", contentType = "customization-support") {
             CustomizationSupportSummary(NativeCustomizationDemoRegistry)
         }
-        item(key = "customization.inspector", contentType = "customization-inspector") {
+        item(
+            key = "customization.inspector",
+            contentType = "customization-inspector",
+            anchor = docLazyDemoAnchor(
+                title = "组件选择与边界高亮",
+                titleKey = "demo.customization.inspector.cardTitle",
+            ),
+        ) {
             DocSection(
                 title = locale.demoMessage("demo.customization.inspector.sectionTitle", fallback = "Inspector"),
                 subtitle = locale.demoMessage(
@@ -940,13 +996,24 @@ fun CustomizationPageAdvanced() {
                     fallback = "选择 NativeUI 公开节点并查看边界、状态与安全属性。",
                 ),
             ) {
-                DocCardColumn(initial = 1, chunkSize = 1) { listOf(inspectorCustomizationCard()) }
+                customizationLazyDemoCard(
+                    anchorId = docLazyDemoAnchor(
+                        title = "组件选择与边界高亮",
+                        titleKey = "demo.customization.inspector.cardTitle",
+                    ).id,
+                    card = ::inspectorCustomizationCard,
+                )
             }
         }
         NativeCustomizationDemoRegistry.forEach { spec ->
+            val specAnchor = docLazyDemoAnchor(
+                title = "${spec.title} Customization",
+                titleKey = "demo.customization.${spec.componentKey}.card.title",
+            )
             item(
                 key = spec.cardKey,
                 contentType = "customization-component-section",
+                anchor = specAnchor,
             ) {
                 DocSection(
                     title = spec.title,
@@ -955,11 +1022,22 @@ fun CustomizationPageAdvanced() {
                         fallback = "Parts: ${spec.supportedParts.joinToString()}",
                     ),
                 ) {
-                    DocCardColumn(initial = 1, chunkSize = 1) { listOf(spec.card()) }
+                    customizationLazyDemoCard(
+                        anchorId = specAnchor.id,
+                        card = spec.card,
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun customizationLazyDemoCard(
+    anchorId: String,
+    card: @Composable () -> DocDemoCardSpec,
+) {
+    DocDemoCard(card(), anchorId = anchorId)
 }
 
 @Composable
@@ -985,7 +1063,7 @@ private fun CustomizationSupportSummary(specs: List<NativeCustomizationDemoSpec>
         if (specs.isEmpty()) {
             Text(
                 text = locale.demoMessage(
-                    "demo.customization.empty",
+                    "demo.customization.emptyState",
                     fallback = "尚无已完成的个性化组件。",
                 ),
                 color = palette.textMuted,

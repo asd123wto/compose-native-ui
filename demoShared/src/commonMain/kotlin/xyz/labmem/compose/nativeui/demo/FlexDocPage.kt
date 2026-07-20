@@ -347,7 +347,7 @@ fun FlexPageAdvanced() {
                     DocApiRow("reverse", "Boolean", "false", "是否按 row-reverse / column-reverse 反向排列"),
                     DocApiRow("wrap", "Boolean", "true", "是否允许横向换行；vertical=true 时和 Naive UI 一样强制 nowrap"),
                     DocApiRow("content", "@Composable () -> Unit", "-", "默认内容插槽；Compose 子项直接参与测量，不生成额外 DOM 包裹层"),
-                ),
+                ) + customizationApiRows("style", "NativeFlexStyle", "NativeFlexInteractions"),
             )
         }
 
@@ -435,4 +435,3 @@ private fun FlexColorCell(text: String) {
         Text(text = text, color = palette.text, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
     }
 }
-

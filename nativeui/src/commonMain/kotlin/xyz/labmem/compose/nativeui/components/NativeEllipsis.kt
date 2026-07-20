@@ -39,13 +39,39 @@ fun NativeEllipsis(
     fontWeight: FontWeight? = null,
     lineHeight: TextUnit = TextUnit.Unspecified,
     style: TextStyle = LocalTextStyle.current,
+    partStyle: NativeEllipsisStyle = NativeEllipsisStyle(),
+    interactions: NativeEllipsisInteractions = NativeEllipsisInteractions(),
 ) {
     var overflowed by remember(text, lineClamp) { mutableStateOf(false) }
     var expanded by remember(text, lineClamp) { mutableStateOf(false) }
     val maxLines = nativeEllipsisMaxLines(lineClamp = lineClamp, expanded = expanded)
     val canExpand = expandTrigger == NativeEllipsisExpandTrigger.Click && lineClamp != null
+    val baseTextModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeEllipsis",
+        enabled = partStyle != NativeEllipsisStyle() || interactions != NativeEllipsisInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeEllipsisPartState(
+                state = nativeR6PartState(hovered, pressed, selected = expanded),
+                lineClamp = lineClamp,
+                overflowed = overflowed,
+                expanded = expanded,
+                performant = false,
+            )
+        },
+        commonState = NativeEllipsisPartState::state,
+        style = { partStyle.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "lineClamp" to it.lineClamp?.let(::nativeInspectionNumber),
+                "overflowed" to nativeInspectionBoolean(it.overflowed),
+                "expanded" to nativeInspectionBoolean(it.expanded),
+                "performant" to nativeInspectionBoolean(false),
+            )
+        },
+    )
     val textModifier = if (canExpand) {
-        modifier
+        baseTextModifier
             .pointerHoverIcon(nativeClickablePointerIcon(true))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -54,7 +80,7 @@ fun NativeEllipsis(
                 expanded = !expanded
             }
     } else {
-        modifier
+        baseTextModifier
     }
     val textContent: @Composable () -> Unit = {
         Text(
@@ -102,6 +128,8 @@ fun NativePerformantEllipsis(
     fontWeight: FontWeight? = null,
     lineHeight: TextUnit = TextUnit.Unspecified,
     style: TextStyle = LocalTextStyle.current,
+    partStyle: NativeEllipsisStyle = NativeEllipsisStyle(),
+    interactions: NativeEllipsisInteractions = NativeEllipsisInteractions(),
 ) {
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     var activated by remember { mutableStateOf(false) }
@@ -126,10 +154,36 @@ fun NativePerformantEllipsis(
             fontWeight = fontWeight,
             lineHeight = lineHeight,
             style = style,
+            partStyle = partStyle,
+            interactions = interactions,
         )
     } else {
         val needsInteractiveRenderer = tooltip || expandTrigger != null
         val lightweightModifier = modifier
+            .nativeSingleRootCustomizationModifier(
+                component = "NativeEllipsis",
+                enabled = partStyle != NativeEllipsisStyle() || interactions != NativeEllipsisInteractions(),
+                interactions = interactions.root,
+                stateFactory = { hovered, pressed ->
+                    NativeEllipsisPartState(
+                        state = nativeR6PartState(hovered, pressed),
+                        lineClamp = lineClamp,
+                        overflowed = false,
+                        expanded = false,
+                        performant = true,
+                    )
+                },
+                commonState = NativeEllipsisPartState::state,
+                style = { partStyle.root?.resolve(it) },
+                properties = {
+                    nativeInspectionProperties(
+                        "lineClamp" to it.lineClamp?.let(::nativeInspectionNumber),
+                        "overflowed" to nativeInspectionBoolean(false),
+                        "expanded" to nativeInspectionBoolean(false),
+                        "performant" to nativeInspectionBoolean(true),
+                    )
+                },
+            )
             .then(
                 if (supportsMouseHover && needsInteractiveRenderer) {
                     Modifier.nativeOnPointerEvent(PointerEventType.Enter) {

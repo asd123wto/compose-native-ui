@@ -23,15 +23,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.LocalNativeAdaptiveInfo
 import xyz.labmem.compose.nativeui.core.NativeBreakpoint
 import xyz.labmem.compose.nativeui.core.NativeCardSize
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+import kotlin.math.abs
 import kotlin.math.min
 
-internal enum class DocPageAnchorKind {
+enum class DocPageAnchorKind {
     Demo,
     Api,
 }
@@ -80,6 +83,7 @@ internal class DocPageAnchorRegistry {
 
 internal val LocalDocPageAnchorRegistry = staticCompositionLocalOf<DocPageAnchorRegistry?> { null }
 internal val LocalDocPageAnchorState = staticCompositionLocalOf<NativeAnchorState?> { null }
+internal val LocalDocLazyPageTargetedAnchorId = staticCompositionLocalOf<String?> { null }
 internal val LocalDemoMessageDispatcher = staticCompositionLocalOf<((NativeMessageItem) -> Unit)?> { null }
 
 @Composable
@@ -98,6 +102,27 @@ data class DocApiRow(
     val defaultValue: String,
     val description: String,
     val descriptionKey: String? = null,
+)
+
+internal fun customizationApiRows(
+    styleName: String,
+    styleType: String,
+    interactionsType: String,
+): List<DocApiRow> = listOf(
+    DocApiRow(
+        name = styleName,
+        type = styleType,
+        defaultValue = "$styleType()",
+        description = "按公开 part 和当前状态解析 Modifier；空值不改变默认视觉与布局。",
+        descriptionKey = "demo.customization.api.style",
+    ),
+    DocApiRow(
+        name = "interactions",
+        type = interactionsType,
+        defaultValue = "$interactionsType()",
+        description = "为公开 part 绑定语义事件；内置行为先执行，part 事件再向 root 传播。",
+        descriptionKey = "demo.customization.api.interactions",
+    ),
 )
 
 data class DocDemoCardSpec(
@@ -128,16 +153,37 @@ class DocLazyPageScope {
     fun item(
         key: Any? = null,
         contentType: Any? = null,
+        anchor: DocLazyPageAnchorSpec? = null,
         content: @Composable () -> Unit,
     ) {
-        items += DocLazyPageItem(key = key, contentType = contentType, content = content)
+        items += DocLazyPageItem(
+            key = key,
+            contentType = contentType,
+            anchor = anchor,
+            content = content,
+        )
     }
 }
+
+data class DocLazyPageAnchorSpec(
+    val id: String,
+    val title: String,
+    val titleKey: String? = null,
+    val kind: DocPageAnchorKind = DocPageAnchorKind.Demo,
+)
 
 internal data class DocLazyPageItem(
     val key: Any?,
     val contentType: Any?,
+    val anchor: DocLazyPageAnchorSpec?,
     val content: @Composable () -> Unit,
+)
+
+internal data class DocLazyPageNavigationEntry(
+    val id: String,
+    val title: String,
+    val kind: DocPageAnchorKind,
+    val itemIndex: Int,
 )
 
 @Composable
@@ -148,6 +194,7 @@ fun DocLazyPage(
     lazyCacheAhead: Dp = 0.dp,
     lazyCacheBehind: Dp = 0.dp,
     liveScrollOnThumbDrag: Boolean = false,
+    rightNavigation: Boolean = false,
     content: DocLazyPageScope.() -> Unit,
 ) {
     val pageItems = DocLazyPageScope().apply(content).items
@@ -163,32 +210,158 @@ fun DocLazyPage(
     }
     val horizontalPadding = docAdaptiveHorizontalPadding()
     val verticalPadding = if (LocalNativeAdaptiveInfo.current.breakpoint == NativeBreakpoint.Compact) 18.dp else 22.dp
-    NativeLazyScrollbar(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        estimatedItemSize = estimatedItemSize,
-        estimatedItemSizeForContentType = estimatedItemSizeForContentType,
-        itemContentType = { index -> pageItems[index].contentType ?: "doc-lazy-page-item" },
-        liveScrollOnThumbDrag = liveScrollOnThumbDrag,
-    ) {
-        items(
-            count = pageItems.size,
-            key = { index -> pageItems[index].key ?: "doc-lazy-page-item-$index" },
-            contentType = { index -> pageItems[index].contentType ?: "doc-lazy-page-item" },
-        ) { index ->
-            val item = pageItems[index]
-            if (item.key != null) {
-                androidx.compose.runtime.key(item.key) {
-                    item.content()
+    val locale = NativeThemeDefaults.locale
+    val navigationEntries = pageItems.mapIndexedNotNull { index, item ->
+        item.anchor?.let { anchor ->
+            DocLazyPageNavigationEntry(
+                id = anchor.id,
+                title = anchor.titleKey
+                    ?.let { key -> locale.demoMessage(key, fallback = anchor.title) }
+                    ?: demoText(anchor.title),
+                kind = anchor.kind,
+                itemIndex = index,
+            )
+        }
+    }
+    var targetedAnchorId by remember(pageItems.map { it.key }) { mutableStateOf<String?>(null) }
+    val activeAnchorId by remember(listState, navigationEntries) {
+        derivedStateOf {
+            docLazyPageActiveAnchorId(
+                entries = navigationEntries,
+                firstVisibleItemIndex = listState.firstVisibleItemIndex,
+            )
+        }
+    }
+    val coroutineScope = rememberCoroutineScope()
+    var navigationJob by remember { mutableStateOf<Job?>(null) }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val adaptiveInfo = LocalNativeAdaptiveInfo.current
+        val showRightNavigation = rightNavigation &&
+                adaptiveInfo.width >= DOC_RIGHT_RAIL_REVEAL_WIDTH &&
+                navigationEntries.isNotEmpty()
+        val rightRailWidth = if (adaptiveInfo.breakpoint == NativeBreakpoint.Medium) {
+            184.dp
+        } else {
+            DOC_RIGHT_RAIL_WIDTH
+        }
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            CompositionLocalProvider(
+                LocalDocLazyPageTargetedAnchorId provides targetedAnchorId,
+            ) {
+                NativeLazyScrollbar(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = verticalPadding),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    estimatedItemSize = estimatedItemSize,
+                    estimatedItemSizeForContentType = estimatedItemSizeForContentType,
+                    itemContentType = { index -> pageItems[index].contentType ?: "doc-lazy-page-item" },
+                    liveScrollOnThumbDrag = liveScrollOnThumbDrag,
+                ) {
+                    items(
+                        count = pageItems.size,
+                        key = { index -> pageItems[index].key ?: "doc-lazy-page-item-$index" },
+                        contentType = { index -> pageItems[index].contentType ?: "doc-lazy-page-item" },
+                    ) { index ->
+                        val item = pageItems[index]
+                        if (item.key != null) {
+                            androidx.compose.runtime.key(item.key) {
+                                item.content()
+                            }
+                        } else {
+                            item.content()
+                        }
+                    }
                 }
-            } else {
-                item.content()
+            }
+
+            if (showRightNavigation) {
+                DocLazyPageRightNavigation(
+                    entries = navigationEntries,
+                    activeAnchorId = activeAnchorId,
+                    modifier = Modifier
+                        .width(rightRailWidth)
+                        .fillMaxHeight()
+                        .padding(start = 22.dp, top = verticalPadding + 8.dp, end = 8.dp, bottom = 24.dp),
+                    onSelect = { entry ->
+                        targetedAnchorId = entry.id
+                        navigationJob?.cancel()
+                        navigationJob = coroutineScope.launch {
+                            if (docLazyPageShouldAnimateNavigation(
+                                    firstVisibleItemIndex = listState.firstVisibleItemIndex,
+                                    targetItemIndex = entry.itemIndex,
+                                )
+                            ) {
+                                listState.animateScrollToItem(entry.itemIndex)
+                            } else {
+                                listState.scrollToItem(entry.itemIndex)
+                            }
+                        }
+                    },
+                )
             }
         }
     }
 }
+
+@Composable
+private fun DocLazyPageRightNavigation(
+    entries: List<DocLazyPageNavigationEntry>,
+    activeAnchorId: String?,
+    modifier: Modifier = Modifier,
+    onSelect: (DocLazyPageNavigationEntry) -> Unit,
+) {
+    val entryByHref = remember(entries) { entries.associateBy { "#${it.id}" } }
+    val demoLinks = remember(entries) {
+        entries.filter { it.kind == DocPageAnchorKind.Demo }.map { entry ->
+            NativeAnchorLinkSpec(key = entry.id, title = entry.title, href = "#${entry.id}")
+        }
+    }
+    val apiLinks = remember(entries) {
+        entries.filter { it.kind == DocPageAnchorKind.Api }.map { entry ->
+            NativeAnchorLinkSpec(key = entry.id, title = entry.title, href = "#${entry.id}")
+        }
+    }
+    val links = remember(demoLinks, apiLinks) {
+        if (apiLinks.isEmpty()) {
+            demoLinks
+        } else {
+            demoLinks + NativeAnchorLinkSpec(
+                key = "doc-lazy-page-api",
+                title = "API",
+                children = apiLinks,
+            )
+        }
+    }
+
+    NativeAnchor(
+        activeHref = activeAnchorId,
+        onNavigate = { href -> entryByHref[href]?.let(onSelect) },
+        modifier = modifier,
+        showRail = false,
+        showBackground = false,
+        internalScrollable = true,
+        maxHeight = 720.dp,
+        links = links,
+    )
+}
+
+internal fun docLazyPageActiveAnchorId(
+    entries: List<DocLazyPageNavigationEntry>,
+    firstVisibleItemIndex: Int,
+): String? {
+    if (entries.isEmpty()) return null
+    return entries.lastOrNull { it.itemIndex <= firstVisibleItemIndex }?.id ?: entries.first().id
+}
+
+internal fun docLazyPageShouldAnimateNavigation(
+    firstVisibleItemIndex: Int,
+    targetItemIndex: Int,
+): Boolean = abs(firstVisibleItemIndex - targetItemIndex) <= 4
 
 fun DocLazyPageScope.demoCardsSection(
     key: Any,
@@ -200,13 +373,33 @@ fun DocLazyPageScope.demoCardsSection(
         DocLazySectionHeader(title = title, subtitle = subtitle)
     }
     cards.forEachIndexed { index, spec ->
+        val anchor = docLazyDemoAnchor(
+            title = spec.title,
+            titleKey = spec.titleKey,
+            index = index,
+        )
         item(
             key = "$key.card.${spec.titleKey ?: spec.title}.$index",
             contentType = "demo-card",
+            anchor = anchor,
         ) {
-            DocDemoCard(spec)
+            DocDemoCard(spec, anchorId = anchor.id)
         }
     }
+}
+
+internal fun docLazyDemoAnchor(
+    title: String,
+    titleKey: String? = null,
+    index: Int = 0,
+): DocLazyPageAnchorSpec {
+    val seed = titleKey ?: title
+    return DocLazyPageAnchorSpec(
+        id = "demo-${index + 1}-${docPageAnchorSlug(seed)}",
+        title = title,
+        titleKey = titleKey,
+        kind = DocPageAnchorKind.Demo,
+    )
 }
 
 @Composable
@@ -581,11 +774,12 @@ internal fun DocDemoCard(
     ) {
         val pageAnchorState = LocalDocPageAnchorState.current
         val targetedByAnchor = pageAnchorState?.targetedHref == "#$resolvedAnchorId"
+        val targetedByLazyNavigation = LocalDocLazyPageTargetedAnchorId.current == resolvedAnchorId
         NativeCard(
             modifier = Modifier.fillMaxWidth(),
             title = resolvedTitle,
             size = NativeCardSize.Small,
-            targeted = targeted || targetedByAnchor,
+            targeted = targeted || targetedByAnchor || targetedByLazyNavigation,
             headerExtra = {
                 NativeTooltip(tooltip = demoText("复制代码")) {
                     NativeButton(

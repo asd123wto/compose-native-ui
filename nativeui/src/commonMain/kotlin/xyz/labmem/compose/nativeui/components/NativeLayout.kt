@@ -120,6 +120,30 @@ fun rememberNativeLayoutState(): NativeLayoutState = remember { NativeLayoutStat
 
 private val LocalNativeLayoutContainerWidthPx = staticCompositionLocalOf<Int?> { null }
 internal val LocalNativeLayoutSiderCollapsed = staticCompositionLocalOf<Boolean?> { null }
+private val LocalNativeLayoutCustomization = compositionLocalOf<NativeFixedCustomizationScope<NativeLayoutPart, NativeLayoutPartState>?> { null }
+
+@Composable
+private fun Modifier.nativeLayoutPart(
+    part: NativeLayoutPart,
+    position: NativeLayoutPosition = NativeLayoutPosition.Static,
+    scrollable: Boolean = false,
+    collapsed: Boolean = false,
+    resizing: Boolean = false,
+): Modifier = LocalNativeLayoutCustomization.current
+    ?.partModifier(
+        part = part,
+        transformState = {
+            it.copy(
+                position = position,
+                scrollable = scrollable,
+                collapsed = collapsed,
+                resizing = resizing,
+                state = it.state.copy(selected = collapsed),
+            )
+        },
+    )
+    ?.then(this)
+    ?: this
 
 /**
  * @author ltty
@@ -291,19 +315,21 @@ private fun NativeLayoutScrollableBox(
 
         else -> {
             val scrollbarState = rememberNativeScrollbarState(verticalScrollState = scrollState)
-            NativeScrollbar(
-                modifier = modifier,
-                state = scrollbarState,
-                trigger = NativeScrollbarTrigger.Hover,
-                inverted = inverted,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(end = 8.dp)
-                        .then(if (contentPadding > 0.dp) Modifier.padding(contentPadding) else Modifier),
-                    content = content,
-                )
+            CompositionLocalProvider(LocalNativeScrollbarInspectionEnabled provides false) {
+                NativeScrollbar(
+                    modifier = modifier,
+                    state = scrollbarState,
+                    trigger = NativeScrollbarTrigger.Hover,
+                    inverted = inverted,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(end = 8.dp)
+                            .then(if (contentPadding > 0.dp) Modifier.padding(contentPadding) else Modifier),
+                        content = content,
+                    )
+                }
             }
         }
     }
@@ -329,6 +355,8 @@ fun NativeLayout(
     controller: NativeLayoutScrollController? = null,
     state: NativeLayoutState? = null,
     stateKey: String = "layout",
+    style: NativeLayoutStyle = NativeLayoutStyle(),
+    interactions: NativeLayoutInteractions = NativeLayoutInteractions(),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = layoutLayerColors(NativeLayoutLayer.Root, embedded = embedded, inverted = inverted)
@@ -350,8 +378,36 @@ fun NativeLayout(
         scrollState = scrollState,
     )
 
-    Box(
-        modifier = baseModifier
+    val hasCustomization = style != NativeLayoutStyle() || interactions != NativeLayoutInteractions()
+    NativeFixedCustomizationHost(
+      component = "NativeLayout",
+      rootPart = NativeLayoutPart.Root,
+      modifier = baseModifier,
+      enabled = hasCustomization,
+      resolveInteractions = interactions::resolve,
+      stateFactory = { part, hovered, pressed ->
+        NativeLayoutPartState(
+            part = part,
+            state = nativeR6PartState(hovered, pressed),
+            position = position,
+            scrollable = scrollable,
+        )
+      },
+      commonState = NativeLayoutPartState::state,
+      resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+      partName = ::nativeInspectionPartName,
+      properties = {
+        nativeInspectionProperties(
+            "position" to nativeInspectionChoice(it.position),
+            "scrollable" to nativeInspectionBoolean(it.scrollable),
+            "collapsed" to nativeInspectionBoolean(it.collapsed),
+            "resizing" to nativeInspectionBoolean(it.resizing),
+        )
+      },
+    ) { rootModifier ->
+      val customization = this
+      Box(
+        modifier = rootModifier
             .onSizeChanged { containerWidthPx = it.width }
             .background(colors.background, radius)
             .then(
@@ -362,6 +418,7 @@ fun NativeLayout(
         CompositionLocalProvider(
             LocalContentColor provides colors.text,
             LocalNativeLayoutContainerWidthPx provides containerWidthPx.takeIf { it > 0 },
+            LocalNativeLayoutCustomization provides customization,
         ) {
             NativeLayoutScrollableBox(
                 modifier = Modifier.fillMaxSize(),
@@ -372,6 +429,7 @@ fun NativeLayout(
                 content = content,
             )
         }
+      }
     }
 }
 
@@ -392,7 +450,10 @@ fun NativeLayoutHeader(
     val colors = layoutLayerColors(NativeLayoutLayer.Header, inverted = inverted)
     val sizeModifier = if (height != Dp.Unspecified) Modifier.height(height) else Modifier
     Box(
-        modifier = layoutPositionModifier(modifier, position)
+        modifier = layoutPositionModifier(
+            modifier.nativeLayoutPart(NativeLayoutPart.Header, position = position),
+            position,
+        )
             .fillMaxWidth()
             .then(sizeModifier)
             .background(colors.background),
@@ -437,7 +498,10 @@ fun NativeLayoutFooter(
     val colors = layoutLayerColors(NativeLayoutLayer.Footer, inverted = inverted)
     val sizeModifier = if (height != Dp.Unspecified) Modifier.height(height) else Modifier
     Box(
-        modifier = layoutPositionModifier(modifier, position)
+        modifier = layoutPositionModifier(
+            modifier.nativeLayoutPart(NativeLayoutPart.Footer, position = position),
+            position,
+        )
             .fillMaxWidth()
             .then(sizeModifier)
             .background(colors.background),
@@ -485,7 +549,10 @@ fun NativeLayoutContent(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    val baseModifier = layoutPositionModifier(modifier, position)
+    val baseModifier = layoutPositionModifier(
+        modifier.nativeLayoutPart(NativeLayoutPart.Content, position = position, scrollable = scrollable),
+        position,
+    )
     val colors = layoutLayerColors(NativeLayoutLayer.Root, embedded = embedded, inverted = inverted)
 
     BindNativeLayoutScrollState(
@@ -683,7 +750,16 @@ fun NativeLayoutSider(
     )
 
     Box(
-        modifier = layoutPositionModifier(modifier, layoutPosition)
+        modifier = layoutPositionModifier(
+            modifier.nativeLayoutPart(
+                NativeLayoutPart.Sider,
+                position = layoutPosition,
+                scrollable = scrollable,
+                collapsed = isCollapsed,
+                resizing = resizing,
+            ),
+            layoutPosition,
+        )
             .zIndex(if (showTrigger != NativeLayoutSiderTrigger.None) 1f else 0f)
             .width(visibleWidth)
             .fillMaxHeight()
@@ -721,7 +797,14 @@ fun NativeLayoutSider(
 
         if (resizable && !isCollapsed) {
             NativeLayoutSiderResizeHandle(
-                modifier = Modifier.align(
+                modifier = Modifier
+                    .nativeLayoutPart(
+                        NativeLayoutPart.ResizeHandle,
+                        position = layoutPosition,
+                        collapsed = isCollapsed,
+                        resizing = resizing,
+                    )
+                    .align(
                     if (position == NativeLayoutSiderPosition.Left) {
                         Alignment.CenterEnd
                     } else {
@@ -774,7 +857,13 @@ fun NativeLayoutSider(
 
         if (showTrigger != NativeLayoutSiderTrigger.None) {
             NativeLayoutSiderTriggerButton(
-                modifier = Modifier.align(
+                modifier = Modifier
+                    .nativeLayoutPart(
+                        NativeLayoutPart.Trigger,
+                        position = layoutPosition,
+                        collapsed = isCollapsed,
+                    )
+                    .align(
                     if (position == NativeLayoutSiderPosition.Left) Alignment.CenterEnd else Alignment.CenterStart,
                 ),
                 collapsed = isCollapsed,

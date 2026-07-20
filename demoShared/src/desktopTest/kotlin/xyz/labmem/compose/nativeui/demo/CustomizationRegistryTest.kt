@@ -80,6 +80,31 @@ class CustomizationRegistryTest {
                 "virtual-list",
                 "split",
                 "watermark",
+                "divider",
+                "ellipsis",
+                "gradient-text",
+                "icon",
+                "typography",
+                "countdown",
+                "code",
+                "empty",
+                "log",
+                "number-animation",
+                "qr-code",
+                "statistic",
+                "thing",
+                "time",
+                "highlight",
+                "badge",
+                "marquee",
+                "progress",
+                "result",
+                "skeleton",
+                "flex",
+                "layout",
+                "grid",
+                "space",
+                "element",
             ),
             specs.mapTo(linkedSetOf()) { it.componentKey },
         )
@@ -303,6 +328,44 @@ class CustomizationRegistryTest {
             assertFalse(spec.supportsSlotScope)
             assertFalse(spec.supportsPrimitive)
         }
+
+        val r6Parts = linkedMapOf(
+            "divider" to listOf("root", "leftLine", "title", "rightLine"),
+            "ellipsis" to listOf("root"),
+            "gradient-text" to listOf("root"),
+            "icon" to listOf("root"),
+            "typography" to listOf("root"),
+            "countdown" to listOf("root"),
+            "code" to listOf("root"),
+            "empty" to listOf("root", "icon", "description", "extra"),
+            "log" to listOf("root", "viewport", "content", "loader"),
+            "number-animation" to listOf("root"),
+            "qr-code" to listOf("root", "code", "icon"),
+            "statistic" to listOf("root", "label", "value", "prefix", "content", "suffix"),
+            "thing" to listOf(
+                "root", "avatar", "main", "header", "title", "headerExtra",
+                "description", "content", "footer", "action",
+            ),
+            "time" to listOf("root"),
+            "highlight" to listOf("root"),
+            "badge" to listOf("root", "content", "badge"),
+            "marquee" to listOf("root"),
+            "progress" to listOf("root", "rail", "fill", "indicator"),
+            "result" to listOf("root", "icon", "header", "title", "description", "content", "footer"),
+            "skeleton" to listOf("root", "item"),
+            "flex" to listOf("root"),
+            "layout" to listOf("root", "header", "footer", "content", "sider", "resizeHandle", "trigger"),
+            "grid" to listOf("root"),
+            "space" to listOf("root"),
+            "element" to listOf("root"),
+        )
+        r6Parts.forEach { (componentKey, expectedParts) ->
+            val spec = specs.single { it.componentKey == componentKey }
+            assertEquals(expectedParts, spec.supportedParts)
+            assertEquals(listOf("style", "interactions", "inspector"), spec.demoKeys)
+            assertFalse(spec.supportsSlotScope)
+            assertFalse(spec.supportsPrimitive)
+        }
     }
 
     @Test
@@ -325,9 +388,10 @@ class CustomizationRegistryTest {
         assertTrue(pageSource.contains("fun CustomizationPageAdvanced()"))
         assertTrue(pageSource.contains("DocLazyPage("))
         assertTrue(pageSource.contains("key = spec.cardKey"))
-        assertTrue(pageSource.contains("listOf(spec.card())"))
+        assertTrue(pageSource.contains("customizationLazyDemoCard("))
+        assertTrue(pageSource.contains("anchorId = specAnchor.id"))
         assertTrue(pageSource.contains("key = \"customization.inspector\""))
-        assertTrue(pageSource.contains("listOf(inspectorCustomizationCard())"))
+        assertTrue(pageSource.contains("card = ::inspectorCustomizationCard"))
         assertFalse(pageSource.contains("spec.cards()"))
         assertEquals(1, Regex("private fun buttonCustomizationCard\\(\\): DocDemoCardSpec").findAll(pageSource).count())
         assertEquals(1, Regex("private fun cardCustomizationCard\\(\\): DocDemoCardSpec").findAll(pageSource).count())
@@ -478,6 +542,61 @@ class CustomizationRegistryTest {
         }
         assertTrue(r5DisplayPageSource.contains("titleKey = \"demo.customization.\$componentKey.card.title\""))
         assertTrue(r5DisplayPageSource.contains("descriptionKey = \"demo.customization.\$componentKey.card.description\""))
+
+        val r6SimplePageSource = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationR6SimpleDocCards.kt",
+        ).readText()
+        listOf(
+            "ellipsis",
+            "gradientText",
+            "icon",
+            "typography",
+            "countdown",
+            "code",
+            "numberAnimation",
+            "time",
+            "highlight",
+            "marquee",
+            "flex",
+            "grid",
+            "space",
+            "element",
+        ).forEach { functionPrefix ->
+            assertEquals(
+                1,
+                Regex("internal fun ${functionPrefix}CustomizationCard\\(\\): DocDemoCardSpec")
+                    .findAll(r6SimplePageSource)
+                    .count(),
+            )
+        }
+        assertTrue(r6SimplePageSource.contains("titleKey = \"demo.customization.\$componentKey.card.title\""))
+        assertTrue(r6SimplePageSource.contains("descriptionKey = \"demo.customization.\$componentKey.card.description\""))
+
+        val r6StructuredPageSource = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationR6StructuredDocCards.kt",
+        ).readText()
+        listOf(
+            "divider",
+            "empty",
+            "log",
+            "qrCode",
+            "statistic",
+            "thing",
+            "badge",
+            "progress",
+            "result",
+            "skeleton",
+            "layout",
+        ).forEach { functionPrefix ->
+            assertEquals(
+                1,
+                Regex("internal fun ${functionPrefix}CustomizationCard\\(\\): DocDemoCardSpec")
+                    .findAll(r6StructuredPageSource)
+                    .count(),
+            )
+        }
+        assertTrue(r6StructuredPageSource.contains("titleKey = \"demo.customization.\$componentKey.card.title\""))
+        assertTrue(r6StructuredPageSource.contains("descriptionKey = \"demo.customization.\$componentKey.card.description\""))
 
         val inspectorSource = root.resolve(
             "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo/CustomizationInspectorDocCard.kt",
@@ -804,6 +923,123 @@ class CustomizationRegistryTest {
         )
         assertTrue(watermarkSource.contains("\"image\" to nativeInspectionBoolean"))
         assertTrue(watermarkSource.contains("\"selectable\" to nativeInspectionBoolean"))
+    }
+
+    @Test
+    fun r6ComponentsKeepRealAnatomyEmptyCustomizationAndSensitiveBoundaries() {
+        val root = locateRepositoryRoot()
+        val sourceRoot = root.resolve(
+            "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/components",
+        )
+        val simpleContract = sourceRoot.resolve("NativeR6SimpleCustomization.kt").readText()
+        val structuredContract = sourceRoot.resolve("NativeR6StructuredCustomization.kt").readText()
+        val components = linkedMapOf(
+            "NativeDivider.kt" to "NativeDivider",
+            "NativeEllipsis.kt" to "NativeEllipsis",
+            "NativeGradientText.kt" to "NativeGradientText",
+            "NativeIcon.kt" to "NativeIcon",
+            "NativeTypography.kt" to "NativeTypography",
+            "NativeCountdown.kt" to "NativeCountdown",
+            "NativeCode.kt" to "NativeCode",
+            "NativeEmpty.kt" to "NativeEmpty",
+            "NativeLog.kt" to "NativeLog",
+            "NativeNumberAnimation.kt" to "NativeNumberAnimation",
+            "NativeQRCode.kt" to "NativeQRCode",
+            "NativeStatistic.kt" to "NativeStatistic",
+            "NativeThing.kt" to "NativeThing",
+            "NativeTime.kt" to "NativeTime",
+            "NativeHighlight.kt" to "NativeHighlight",
+            "NativeBadge.kt" to "NativeBadge",
+            "NativeMarquee.kt" to "NativeMarquee",
+            "NativeProgress.kt" to "NativeProgress",
+            "NativeResult.kt" to "NativeResult",
+            "NativeSkeleton.kt" to "NativeSkeleton",
+            "NativeFlex.kt" to "NativeFlex",
+            "NativeLayout.kt" to "NativeLayout",
+            "NativeGrid.kt" to "NativeGrid",
+            "NativeSpace.kt" to "NativeSpace",
+            "NativeElement.kt" to "NativeElement",
+        )
+        components.forEach { (fileName, componentName) ->
+            val source = sourceRoot.resolve(fileName).readText()
+            val publicSurface = simpleContract + structuredContract + source
+            assertTrue(publicSurface.contains("enum class ${componentName}Part"), "$componentName needs public anatomy")
+            assertTrue(publicSurface.contains("data class ${componentName}Style"), "$componentName needs public style")
+            assertTrue(publicSurface.contains("data class ${componentName}Interactions"), "$componentName needs interactions")
+            assertTrue(source.contains("component = \"$componentName\""), "$componentName needs a stable Inspector name")
+            assertTrue(
+                source.contains("style: ${componentName}Style") || source.contains("partStyle: ${componentName}Style"),
+                "$componentName must expose style",
+            )
+            assertTrue(source.contains("interactions: ${componentName}Interactions"), "$componentName must expose interactions")
+        }
+
+        listOf(
+            "NativeEllipsis",
+            "NativeGradientText",
+            "NativeIcon",
+            "NativeTypography",
+            "NativeCountdown",
+            "NativeCode",
+            "NativeNumberAnimation",
+            "NativeTime",
+            "NativeHighlight",
+            "NativeMarquee",
+            "NativeFlex",
+            "NativeGrid",
+            "NativeSpace",
+            "NativeElement",
+        ).forEach { componentName ->
+            assertTrue(
+                simpleContract.contains("enum class ${componentName}Part { Root }"),
+                "$componentName must remain root-only",
+            )
+        }
+
+        val runtimeSource = sourceRoot.resolve("NativeR6CustomizationRuntime.kt").readText()
+        assertTrue(runtimeSource.contains("dispatcher.enabled = enabled"))
+        assertTrue(runtimeSource.contains("if (enabled)"))
+        assertTrue(runtimeSource.contains("} else Modifier"))
+
+        val sensitiveProperty = Regex(
+            "\\\"(?:value|text|code|content|title|description|label|prefix|suffix)\\\"\\s+to\\s+nativeInspection",
+        )
+        listOf(
+            "NativeEllipsis.kt",
+            "NativeCode.kt",
+            "NativeTime.kt",
+            "NativeHighlight.kt",
+            "NativeLog.kt",
+            "NativeQRCode.kt",
+            "NativeStatistic.kt",
+            "NativeThing.kt",
+            "NativeResult.kt",
+        ).forEach { fileName ->
+            val source = sourceRoot.resolve(fileName).readText()
+            assertFalse(
+                sensitiveProperty.containsMatchIn(source),
+                "$fileName must keep rendered or business content out of Inspector properties",
+            )
+        }
+
+        val progressSource = sourceRoot.resolve("NativeProgress.kt").readText()
+        val progressLineSource = progressSource.substringAfter("private fun NativeProgressLine(")
+            .substringBefore("private fun NativeProgressLineOutsideIndicator(")
+        assertTrue(progressLineSource.contains("nativeProgressPart(NativeProgressPart.Rail)"))
+        assertTrue(progressLineSource.contains("nativeProgressPart(NativeProgressPart.Fill)"))
+        val progressCircleSource = progressSource.substringAfter("private fun NativeProgressCircle(")
+            .substringBefore("private fun NativeProgressCircleIndicator(")
+        assertTrue(progressCircleSource.contains("nativeProgressPart(NativeProgressPart.Rail)"))
+        assertFalse(progressCircleSource.contains("nativeProgressPart(NativeProgressPart.Fill)"))
+
+        val skeletonSource = sourceRoot.resolve("NativeSkeleton.kt").readText()
+        assertTrue(skeletonSource.contains("stableKey = index"))
+        assertTrue(skeletonSource.contains("scope = NativeSkeletonPartScope(NativeSkeletonPart.Item, index)"))
+
+        val layoutSource = sourceRoot.resolve("NativeLayout.kt").readText()
+        assertTrue(layoutSource.contains("LocalNativeLayoutCustomization"))
+        assertTrue(layoutSource.contains("NativeLayoutPart.ResizeHandle"))
+        assertTrue(layoutSource.contains("NativeLayoutPart.Trigger"))
     }
 
     private fun locateRepositoryRoot(): Path {

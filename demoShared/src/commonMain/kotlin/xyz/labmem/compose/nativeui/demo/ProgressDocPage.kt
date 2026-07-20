@@ -113,7 +113,7 @@ fun ProgressPageAdvanced() {
             progressApiRow("props", "gap", "gapDegree / gapOffsetDegree", "Float?", "null / 0f", "Dashboard 缺口角度和位置；gapDegree 为空时 Dashboard 默认 75 度，其他类型默认 0。"),
             progressApiRow("props", "circleGap", "circleGap", "Float", "1f", "MultipleCircle 圈与圈之间的距离，按 viewBoxWidth 语义换算。"),
             progressApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeProgressStyle", "NativeProgressInteractions"),
     )
 
     DocApiSection(

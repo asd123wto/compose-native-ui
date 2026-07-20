@@ -32,6 +32,8 @@ internal fun inspectorCustomizationCard(): DocDemoCardSpec {
             fallback = "开启选择后命中最深公开节点；输入内容始终脱敏。",
         ),
         code = { inspectorCustomizationCode() },
+        titleKey = "demo.customization.inspector.cardTitle",
+        descriptionKey = "demo.customization.inspector.cardDescription",
     ) {
         val inspectionState = rememberNativeInspectionState()
         var inputValue by remember { mutableStateOf("") }

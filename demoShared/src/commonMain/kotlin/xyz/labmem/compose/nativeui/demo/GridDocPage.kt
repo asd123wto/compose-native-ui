@@ -442,7 +442,7 @@ fun GridPageAdvanced() {
             DocApiRow("layoutShiftDisabled", "Boolean", "false", "关闭响应式与折叠/后缀动态计算，固定使用 cols/xGap/yGap/span/offset"),
             DocApiRow("itemModifier", "Modifier", "Modifier", "统一追加到每个 GridItem；等价于 Naive UI itemStyle 的 Compose 语义"),
             DocApiRow("content", "@Composable () -> Unit", "-", "栅格内容"),
-        ),
+        ) + customizationApiRows("style", "NativeGridStyle", "NativeGridInteractions"),
     )
 
         }

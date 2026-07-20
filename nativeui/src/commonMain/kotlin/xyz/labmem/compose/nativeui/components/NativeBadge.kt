@@ -55,6 +55,75 @@ fun NativeBadge(
     valueContent: (@Composable () -> Unit)? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
+    NativeBadge(
+        value = value,
+        modifier = modifier,
+        max = max,
+        dot = dot,
+        type = type,
+        show = show,
+        showZero = showZero,
+        processing = processing,
+        color = color,
+        offset = offset,
+        valueContent = valueContent,
+        style = NativeBadgeStyle(),
+        interactions = NativeBadgeInteractions(),
+        content = content,
+    )
+}
+
+@Composable
+fun NativeBadge(
+    value: Any? = null,
+    modifier: Modifier = Modifier,
+    max: Int? = null,
+    dot: Boolean = false,
+    type: NativeBadgeType = NativeBadgeType.Default,
+    show: Boolean = true,
+    showZero: Boolean = false,
+    processing: Boolean = false,
+    color: Color? = null,
+    offset: DpOffset? = null,
+    valueContent: (@Composable () -> Unit)? = null,
+    interactions: NativeBadgeInteractions,
+    content: (@Composable () -> Unit)? = null,
+) {
+    NativeBadge(
+        value = value,
+        modifier = modifier,
+        max = max,
+        dot = dot,
+        type = type,
+        show = show,
+        showZero = showZero,
+        processing = processing,
+        color = color,
+        offset = offset,
+        valueContent = valueContent,
+        style = NativeBadgeStyle(),
+        interactions = interactions,
+        content = content,
+    )
+}
+
+@Composable
+fun NativeBadge(
+    value: Any? = null,
+    modifier: Modifier = Modifier,
+    max: Int? = null,
+    dot: Boolean = false,
+    type: NativeBadgeType = NativeBadgeType.Default,
+    show: Boolean = true,
+    showZero: Boolean = false,
+    processing: Boolean = false,
+    color: Color? = null,
+    offset: DpOffset? = null,
+    valueContent: (@Composable () -> Unit)? = null,
+    style: NativeBadgeStyle,
+    interactions: NativeBadgeInteractions = NativeBadgeInteractions(),
+    content: (@Composable () -> Unit)? = null,
+) {
     val tokens = NativeThemeDefaults.semantic.badge
     val showBadge = nativeBadgeShouldShow(
         show = show,
@@ -67,8 +136,41 @@ fun NativeBadge(
     val displayValue = nativeBadgeDisplayValue(value, max)
     val numericValue = nativeBadgeNumericValue(value)
 
-    NativeBadgeLayout(
-        modifier = modifier,
+    val hasCustomization = style != NativeBadgeStyle() || interactions != NativeBadgeInteractions()
+    NativeFixedCustomizationHost(
+      component = "NativeBadge",
+      rootPart = NativeBadgePart.Root,
+      modifier = modifier,
+      enabled = hasCustomization,
+      resolveInteractions = interactions::resolve,
+      stateFactory = { part, hovered, pressed ->
+        NativeBadgePartState(
+            part = part,
+            state = nativeR6PartState(hovered, pressed, selected = showBadge),
+            visible = when (part) {
+                NativeBadgePart.Root -> true
+                NativeBadgePart.Content -> content != null
+                NativeBadgePart.Badge -> showBadge
+            },
+            dot = dot,
+            processing = processing,
+            type = type,
+        )
+      },
+      commonState = NativeBadgePartState::state,
+      resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+      partName = ::nativeInspectionPartName,
+      properties = {
+        nativeInspectionProperties(
+            "visible" to nativeInspectionBoolean(it.visible),
+            "dot" to nativeInspectionBoolean(it.dot),
+            "processing" to nativeInspectionBoolean(it.processing),
+            "type" to nativeInspectionChoice(it.type),
+        )
+      },
+    ) { rootModifier ->
+      NativeBadgeLayout(
+        modifier = rootModifier,
         hasContent = content != null,
         dot = dot,
         offset = offset,
@@ -85,6 +187,7 @@ fun NativeBadge(
                 ),
             ) {
                 NativeBadgeSup(
+                    modifier = partModifier(NativeBadgePart.Badge),
                     text = displayValue,
                     dot = dot,
                     processing = processing,
@@ -95,8 +198,11 @@ fun NativeBadge(
                 )
             }
         },
-        content = content,
-    )
+        content = content?.let { contentSlot ->
+            { Box(modifier = partModifier(NativeBadgePart.Content)) { contentSlot() } }
+        },
+      )
+    }
 }
 
 @Composable
@@ -149,6 +255,7 @@ private fun NativeBadgeLayout(
 
 @Composable
 private fun NativeBadgeSup(
+    modifier: Modifier,
     text: String,
     dot: Boolean,
     processing: Boolean,
@@ -188,7 +295,7 @@ private fun NativeBadgeSup(
     }
 
     Box(
-        modifier = waveModifier
+        modifier = modifier.then(waveModifier)
             .then(
                 if (dot) {
                     Modifier.requiredSize(tokens.dotSize)

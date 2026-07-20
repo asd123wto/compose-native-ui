@@ -82,7 +82,7 @@ fun TimePageAdvanced() {
             timeApiRow("props", "localeTag", "localeTag", "String?", "null", "格式化和相对时间文案语言；默认跟随当前 NativeTheme locale。"),
             timeApiRow("props", "style", "style", "TextStyle", "LocalTextStyle.current", "文本样式。"),
             timeApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
-        ),
+        ) + customizationApiRows("partStyle", "NativeTimeStyle", "NativeTimeInteractions"),
     )
 
     DocApiSection(

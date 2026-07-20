@@ -112,6 +112,7 @@ fun NativeTag(
     val resolvedSize = size ?: tagDefaults?.size ?: NativeSize.Medium
     val resolvedBordered = bordered ?: tagDefaults?.bordered ?: true
     val spec = nativeTagSpec(tokens, resolvedSize)
+    val contentVerticalOffset = nativeTagContentVerticalOffset(resolvedSize)
     val shape = RoundedCornerShape(if (round) spec.height / 2 else tokens.borderRadius)
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
@@ -293,18 +294,20 @@ fun NativeTag(
                     },
                 )
             }
-            Box(modifier = nativeTagPartModifier(
-                part = NativeTagPart.Content,
-                style = style,
-                dispatcher = dispatcher,
-                hovered = partHovered,
-                type = type,
-                disabled = disabled,
-                checkable = checkable,
-                checked = mergedChecked,
-                closable = closable,
-                enabled = hasCustomization,
-            )) {
+            Box(
+                modifier = nativeTagPartModifier(
+                    part = NativeTagPart.Content,
+                    style = style,
+                    dispatcher = dispatcher,
+                    hovered = partHovered,
+                    type = type,
+                    disabled = disabled,
+                    checkable = checkable,
+                    checked = mergedChecked,
+                    closable = closable,
+                    enabled = hasCustomization,
+                ).offset(y = contentVerticalOffset),
+            ) {
                 ProvideNativeTagText(
                     textColor = renderedText,
                     fontSize = spec.fontSize,
@@ -615,6 +618,13 @@ private fun nativeTagSpec(tokens: NativeTagTokens, size: NativeSize): NativeTagS
             closeSize = tokens.closeSizeLarge,
             closeIconSize = tokens.closeIconSizeLarge,
         )
+    }
+}
+
+internal fun nativeTagContentVerticalOffset(size: NativeSize): Dp {
+    return when (size) {
+        NativeSize.Tiny, NativeSize.Small -> (-1).dp
+        NativeSize.Medium, NativeSize.Large -> 0.dp
     }
 }
 

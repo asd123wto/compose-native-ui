@@ -80,7 +80,7 @@ fun CountdownPageAdvanced() {
             countdownApiRow("props", "content", "content", "@Composable (NativeCountdownTimeInfo) -> Unit", "null", "自定义时间内容 slot；优先用于需要图标、颜色或多段内容的 Compose 场景。"),
             countdownApiRow("props", "onFinish", "onFinish", "() -> Unit", "null", "倒计时结束回调；一次倒计时只触发一次，reset 后可再次触发。"),
             countdownApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeCountdownStyle", "NativeCountdownInteractions"),
     )
 
     DocApiSection(

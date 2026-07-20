@@ -1,6 +1,7 @@
 package xyz.labmem.compose.nativeui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -9,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+internal val LocalNativeSpaceInspectionEnabled = staticCompositionLocalOf { true }
 
 /**
  * @author ltty
@@ -188,6 +191,8 @@ fun NativeSpace(
     align: NativeSpaceAlign? = null,
     justify: NativeSpaceJustify = NativeSpaceJustify.Start,
     stretchCrossAxis: Boolean = false,
+    style: NativeSpaceStyle = NativeSpaceStyle(),
+    interactions: NativeSpaceInteractions = NativeSpaceInteractions(),
     content: @Composable () -> Unit,
 ) {
     val gap = when {
@@ -199,8 +204,34 @@ fun NativeSpace(
     val horizontalGap = with(density) { gap.horizontal.roundToPx() }
     val verticalGap = with(density) { gap.vertical.roundToPx() }
 
+    val rootModifier = if (!LocalNativeSpaceInspectionEnabled.current) {
+        modifier
+    } else {
+        modifier.nativeSingleRootCustomizationModifier(
+            component = "NativeSpace",
+            enabled = style != NativeSpaceStyle() || interactions != NativeSpaceInteractions(),
+            interactions = interactions.root,
+            stateFactory = { hovered, pressed ->
+                NativeSpacePartState(
+                    state = nativeR6PartState(hovered, pressed),
+                    vertical = vertical,
+                    wrap = wrap,
+                    inline = inline,
+                )
+            },
+            commonState = NativeSpacePartState::state,
+            style = { style.root?.resolve(it) },
+            properties = {
+                nativeInspectionProperties(
+                    "vertical" to nativeInspectionBoolean(it.vertical),
+                    "wrap" to nativeInspectionBoolean(it.wrap),
+                    "inline" to nativeInspectionBoolean(it.inline),
+                )
+            },
+        )
+    }
     Layout(
-        modifier = modifier,
+        modifier = rootModifier,
         content = content,
     ) { measurables, constraints ->
         if (measurables.isEmpty()) {

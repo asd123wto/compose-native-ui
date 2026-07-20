@@ -391,7 +391,7 @@ fun SkeletonPageAdvanced() {
             skeletonApiRow("props", "animated", "animated", "Boolean?", "true", "是否启用颜色闪烁动画；null 时可继承 NativeSkeletonDefaults。"),
             skeletonApiRow("props", "sharp", "sharp", "Boolean?", "true", "是否显示为直角骨架；false 时使用主题圆角。"),
             skeletonApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符；单个骨架时可以覆盖默认宽高。"),
-        ),
+        ) + customizationApiRows("style", "NativeSkeletonStyle", "NativeSkeletonInteractions"),
     )
 
     DocApiSection(

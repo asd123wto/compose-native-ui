@@ -72,7 +72,7 @@ fun ThingPageAdvanced() {
             thingApiRow("props", "descriptionModifier", "descriptionModifier", "Modifier", "Modifier", "描述区域修饰符，对应 description-style / description-class 的 Compose 表达。"),
             thingApiRow("props", "contentModifier", "contentModifier", "Modifier", "Modifier", "内容区域修饰符，对应 content-style / content-class 的 Compose 表达。"),
             thingApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeThingStyle", "NativeThingInteractions"),
     )
 
     DocApiSection(

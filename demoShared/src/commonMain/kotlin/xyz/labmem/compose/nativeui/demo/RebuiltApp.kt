@@ -133,9 +133,9 @@ private const val PAGE_VIRTUAL_LIST = "virtual-list"
 private const val DEMO_REPO_URL = "https://gitee.com/notar_development_group/compose-desktop-ui"
 private val DOC_HEADER_HEIGHT = 60.dp
 private val DOC_DESKTOP_SIDEBAR_WIDTH = 272.dp
-private val DOC_RIGHT_RAIL_WIDTH = 210.dp
+internal val DOC_RIGHT_RAIL_WIDTH = 210.dp
 private val DOC_SIDEBAR_REVEAL_WIDTH = 1200.dp
-private val DOC_RIGHT_RAIL_REVEAL_WIDTH = 900.dp
+internal val DOC_RIGHT_RAIL_REVEAL_WIDTH = 900.dp
 
 private val sidebarMenuOptions: List<NativeMenuNode> = listOf(
     sidebarMenuItem(PAGE_OVERVIEW, "概览 Overview"),

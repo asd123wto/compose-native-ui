@@ -1,6 +1,7 @@
 package xyz.labmem.compose.nativeui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
@@ -73,25 +74,52 @@ fun NativeFlex(
     vertical: Boolean = false,
     reverse: Boolean = false,
     wrap: Boolean = true,
+    style: NativeFlexStyle = NativeFlexStyle(),
+    interactions: NativeFlexInteractions = NativeFlexInteractions(),
     content: @Composable () -> Unit,
 ) {
     val gap = size.resolve()
     val layoutDirection = LocalLayoutDirection.current
     val resolvedAlign = nativeFlexAlign(align)
     val stretchCrossAxis = resolvedAlign == null || resolvedAlign == NativeSpaceAlign.Stretch
-    NativeSpace(
-        modifier = modifier,
-        vertical = vertical,
-        horizontalSize = gap.horizontal,
-        verticalSize = gap.vertical,
-        wrap = wrap,
-        inline = inline,
-        reverse = reverse,
-        rtl = layoutDirection == LayoutDirection.Rtl,
-        align = resolvedAlign,
-        justify = nativeFlexJustify(justify),
-        stretchCrossAxis = stretchCrossAxis,
-        content = content,
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeFlex",
+        enabled = style != NativeFlexStyle() || interactions != NativeFlexInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeFlexPartState(
+                state = nativeR6PartState(hovered, pressed),
+                vertical = vertical,
+                wrap = wrap,
+                justify = justify,
+                align = align,
+            )
+        },
+        commonState = NativeFlexPartState::state,
+        style = { style.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "vertical" to nativeInspectionBoolean(it.vertical),
+                "wrap" to nativeInspectionBoolean(it.wrap),
+                "justify" to nativeInspectionChoice(it.justify),
+                "align" to it.align?.let(::nativeInspectionChoice),
+            )
+        },
     )
+    CompositionLocalProvider(LocalNativeSpaceInspectionEnabled provides false) {
+        NativeSpace(
+            modifier = rootModifier,
+            vertical = vertical,
+            horizontalSize = gap.horizontal,
+            verticalSize = gap.vertical,
+            wrap = wrap,
+            inline = inline,
+            reverse = reverse,
+            rtl = layoutDirection == LayoutDirection.Rtl,
+            align = resolvedAlign,
+            justify = nativeFlexJustify(justify),
+            stretchCrossAxis = stretchCrossAxis,
+            content = content,
+        )
+    }
 }
-

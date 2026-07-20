@@ -84,7 +84,7 @@ fun GradientTextPageAdvanced() {
             gradientTextApiRow("props", "gradient", "gradient", "NativeGradientTextGradient?", "null", "文字渐变色参数；Linear(from, to, degrees) 对应 Naive 对象写法，Custom(Brush) 表达任意 Compose brush。"),
             gradientTextApiRow("props", "color", "color", "NativeGradientTextGradient?", "null", "兼容 Naive color 别名；同时设置时优先于 gradient。"),
             gradientTextApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeGradientTextStyle", "NativeGradientTextInteractions"),
     )
 
     DocApiSection(

@@ -951,7 +951,7 @@ fun LayoutPageAdvanced() {
             DocApiRow("stateKey", "String", "\"layout\"", "状态读写键"),
             DocApiRow("onScroll", "((Int) -> Unit)?", "null", "滚动位置回调"),
             DocApiRow("content", "@Composable BoxScope.() -> Unit", "-", "默认内容插槽"),
-        ),
+        ) + customizationApiRows("style", "NativeLayoutStyle", "NativeLayoutInteractions"),
     )
 
     DocApiSection(

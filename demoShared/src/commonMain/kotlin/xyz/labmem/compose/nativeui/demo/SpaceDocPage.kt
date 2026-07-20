@@ -1,30 +1,15 @@
 package xyz.labmem.compose.nativeui.demo
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.labmem.compose.nativeui.components.NativeButton
-import xyz.labmem.compose.nativeui.components.NativeButtonLevel
-import xyz.labmem.compose.nativeui.components.NativeSpace
-import xyz.labmem.compose.nativeui.components.NativeSpaceAlign
-import xyz.labmem.compose.nativeui.components.NativeSpaceJustify
-import xyz.labmem.compose.nativeui.components.NativeSpacePreset
-import xyz.labmem.compose.nativeui.components.NativeSwitch
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
@@ -373,7 +358,7 @@ fun SpacePageAdvanced() {
                     DocApiRow("wrap", "Boolean", "true", "是否超宽换行；垂直模式下不会换行。"),
                     DocApiRow("inline", "Boolean", "false", "是否按内容宽度布局；false 时填满可用宽度。"),
                     DocApiRow("content", "@Composable () -> Unit", "-", "默认内容插槽。"),
-                ),
+                ) + customizationApiRows("style", "NativeSpaceStyle", "NativeSpaceInteractions"),
             )
         }
 

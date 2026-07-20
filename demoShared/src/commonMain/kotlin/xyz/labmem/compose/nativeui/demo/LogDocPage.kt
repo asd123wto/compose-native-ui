@@ -105,7 +105,7 @@ fun LogPageAdvanced(
             logApiRow("props", "onReachBottom", "onReachBottom", "() -> Unit", "null", "滚动位置到达底部时触发。"),
             logApiRow("props", "onRequireMore", "onRequireMore", "(NativeLogScrollPosition) -> Unit", "null", "触顶/触底，或已经在边界继续滚轮时触发。"),
             logApiRow("props", "onScroll", "onScroll", "(top: Int, maxValue: Int) -> Unit", "null", "滚动位置实际变化时回调物理像素；silent controller 滚动不会派发，可用于暂停或恢复 follow-tail。"),
-        ),
+        ) + customizationApiRows("style", "NativeLogStyle", "NativeLogInteractions"),
     )
 
     DocApiSection(

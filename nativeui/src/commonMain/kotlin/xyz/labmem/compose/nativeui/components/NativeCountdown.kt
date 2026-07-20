@@ -62,6 +62,63 @@ fun NativeCountdown(
     render: ((NativeCountdownTimeInfo) -> String)? = null,
     content: (@Composable (NativeCountdownTimeInfo) -> Unit)? = null,
 ) {
+    NativeCountdown(
+        modifier = modifier,
+        duration = duration,
+        active = active,
+        precision = precision,
+        controller = controller,
+        tabularNums = tabularNums,
+        onFinish = onFinish,
+        render = render,
+        style = NativeCountdownStyle(),
+        interactions = NativeCountdownInteractions(),
+        content = content,
+    )
+}
+
+@Composable
+fun NativeCountdown(
+    modifier: Modifier = Modifier,
+    duration: Long = 0L,
+    active: Boolean = true,
+    precision: Int = 0,
+    controller: NativeCountdownController = rememberNativeCountdownController(),
+    tabularNums: Boolean = true,
+    onFinish: (() -> Unit)? = null,
+    render: ((NativeCountdownTimeInfo) -> String)? = null,
+    interactions: NativeCountdownInteractions,
+    content: (@Composable (NativeCountdownTimeInfo) -> Unit)? = null,
+) {
+    NativeCountdown(
+        modifier = modifier,
+        duration = duration,
+        active = active,
+        precision = precision,
+        controller = controller,
+        tabularNums = tabularNums,
+        onFinish = onFinish,
+        render = render,
+        style = NativeCountdownStyle(),
+        interactions = interactions,
+        content = content,
+    )
+}
+
+@Composable
+fun NativeCountdown(
+    modifier: Modifier = Modifier,
+    duration: Long = 0L,
+    active: Boolean = true,
+    precision: Int = 0,
+    controller: NativeCountdownController = rememberNativeCountdownController(),
+    tabularNums: Boolean = true,
+    onFinish: (() -> Unit)? = null,
+    render: ((NativeCountdownTimeInfo) -> String)? = null,
+    style: NativeCountdownStyle,
+    interactions: NativeCountdownInteractions = NativeCountdownInteractions(),
+    content: (@Composable (NativeCountdownTimeInfo) -> Unit)? = null,
+) {
     val safePrecision = precision.coerceIn(0, 3)
     val safeDuration = max(0L, duration)
     val latestOnFinish by rememberUpdatedState(onFinish)
@@ -117,15 +174,36 @@ fun NativeCountdown(
     } else {
         LocalTextStyle.current
     }
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeCountdown",
+        enabled = style != NativeCountdownStyle() || interactions != NativeCountdownInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeCountdownPartState(
+                state = nativeR6PartState(hovered, pressed, selected = active && !finished),
+                active = active,
+                finished = finished,
+            )
+        },
+        commonState = NativeCountdownPartState::state,
+        style = { style.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "active" to nativeInspectionBoolean(it.active),
+                "finished" to nativeInspectionBoolean(it.finished),
+                "precision" to nativeInspectionNumber(safePrecision),
+            )
+        },
+    )
     if (content != null) {
         CompositionLocalProvider(LocalTextStyle provides textStyle) {
-            androidx.compose.foundation.layout.Box(modifier = modifier) {
+            androidx.compose.foundation.layout.Box(modifier = rootModifier) {
                 content(displayInfo)
             }
         }
     } else {
         val value = render?.invoke(displayInfo) ?: formatNativeCountdown(displayInfo, safePrecision)
-        Text(modifier = modifier, text = value, style = textStyle)
+        Text(modifier = rootModifier, text = value, style = textStyle)
     }
 }
 

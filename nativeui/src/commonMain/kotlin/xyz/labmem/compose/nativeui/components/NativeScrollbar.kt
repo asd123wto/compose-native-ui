@@ -402,12 +402,12 @@ fun NativeScrollbar(
         ) {
         val scrollModifier = if (xScrollable) {
             Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .horizontalScroll(state.horizontalScrollState)
                 .verticalScroll(state.verticalScrollState)
         } else {
             Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(state.verticalScrollState)
         }
 

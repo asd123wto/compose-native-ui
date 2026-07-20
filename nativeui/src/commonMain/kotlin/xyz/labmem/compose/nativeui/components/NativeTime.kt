@@ -32,6 +32,8 @@ fun NativeTime(
     text: Boolean = false,
     localeTag: String? = null,
     style: TextStyle = LocalTextStyle.current,
+    partStyle: NativeTimeStyle = NativeTimeStyle(),
+    interactions: NativeTimeInteractions = NativeTimeInteractions(),
 ) {
     val dateLocale = NativeThemeDefaults.locale.date
     // Compose 没有 <time> DOM 包裹；保留 text 只用于兼容 Naive API。
@@ -51,8 +53,30 @@ fun NativeTime(
         dateFormat = dateLocale.dateFormat,
         dateTimeFormat = "${dateLocale.dateFormat} HH:mm:ss",
     )
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeTime",
+        enabled = partStyle != NativeTimeStyle() || interactions != NativeTimeInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeTimePartState(
+                state = nativeR6PartState(hovered, pressed),
+                type = type,
+                unix = unix,
+                customFormat = !format.isNullOrBlank(),
+            )
+        },
+        commonState = NativeTimePartState::state,
+        style = { partStyle.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "type" to nativeInspectionChoice(it.type),
+                "unix" to nativeInspectionBoolean(it.unix),
+                "customFormat" to nativeInspectionBoolean(it.customFormat),
+            )
+        },
+    )
     Text(
-        modifier = modifier,
+        modifier = rootModifier,
         text = rendered,
         style = style.copy(color = style.color.takeOrElse { LocalContentColor.current }),
     )

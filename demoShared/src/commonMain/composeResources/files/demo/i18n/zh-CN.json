@@ -786,7 +786,7 @@
       "subtitle": "使用主题 token、公开 part、语义交互和 primitive 构建自己的设计系统。",
       "supportedTitle": "当前支持组件",
       "supportedDescription": "以下清单由 demo 注册表生成，仅包含已经完成并验证的组件。",
-      "empty": "尚无已完成的个性化组件。",
+      "emptyState": "尚无已完成的个性化组件。",
       "platformNote": "Desktop 与鼠标 Web 在次键释放时触发；Android/触屏使用独立长按。Compose Web 全局阻止 canvas 浏览器菜单，KeepDefault 无法恢复。",
       "anatomyNote": "样式与事件只保证作用于上方列出的公开 part。",
       "event": { "label": "事件", "waiting": "等待操作" },
@@ -856,7 +856,32 @@
         "modal": { "summary": "Card、Dialog 与 raw 预设统一支持 mask/panel/header/content/footer/action/close/按钮。" },
         "notification": { "summary": "支持 avatar/header/description/content/meta/action/close，并携带稳定 notificationId。" },
         "loading-bar": { "summary": "支持 root/bar，仅在命令式加载条可见期间登记。" },
-        "spin": { "summary": "支持 root/content/overlay/indicator/description，并暴露真实 loading/delayed 状态。" }
+        "spin": { "summary": "支持 root/content/overlay/indicator/description，并暴露真实 loading/delayed 状态。" },
+        "divider": { "summary": "支持 root/leftLine/title/rightLine；垂直模式只保留真实 root。" },
+        "ellipsis": { "summary": "只公开真实文本 root；Tooltip 不并入 Ellipsis anatomy。" },
+        "gradient-text": { "summary": "只公开渐变文字 root，并暴露类型与自定义渐变状态。" },
+        "icon": { "summary": "只公开图标 root；资源和 slot 内容不伪造子 part。" },
+        "typography": { "summary": "所有排印入口保持 root-only，并通过 kind/level 区分语义。" },
+        "countdown": { "summary": "只公开倒计时 root，并暴露 active/finished 状态。" },
+        "code": { "summary": "只公开代码 root；代码正文不会进入 Inspector 属性。" },
+        "empty": { "summary": "支持 root/icon/description/extra，并按实际可见性登记。" },
+        "log": { "summary": "支持 root/viewport/content/loader；日志正文不会进入 Inspector。" },
+        "number-animation": { "summary": "只公开数字动画 root，并暴露 active/precision 状态。" },
+        "qr-code": { "summary": "支持 root/code/icon；二维码 value 不会进入 Inspector。" },
+        "statistic": { "summary": "支持 root/label/value/prefix/content/suffix；业务值保持私有。" },
+        "thing": { "summary": "支持 avatar/main/header/title/description/content/footer/action 等真实区域。" },
+        "time": { "summary": "只公开时间文本 root；格式化结果不会进入 Inspector。" },
+        "highlight": { "summary": "只公开高亮文本 root；匹配文本保持在 Inspector 之外。" },
+        "badge": { "summary": "支持 root/content/badge；隐藏角标不会保留虚假节点。" },
+        "marquee": { "summary": "只公开跑马灯 root；内部复制项属于动画实现细节。" },
+        "progress": { "summary": "支持 root/rail/fill/indicator；非线性形态不伪造 fill 节点。" },
+        "result": { "summary": "支持 root/icon/header/title/description/content/footer，并按 slot 可见性登记。" },
+        "skeleton": { "summary": "支持 root/item；重复 item 使用稳定 index identity。" },
+        "flex": { "summary": "只公开 Flex 布局 root，不把子内容伪造成组件 anatomy。" },
+        "layout": { "summary": "支持 root/header/footer/content/sider/resizeHandle/trigger，共享单一 ownership。" },
+        "grid": { "summary": "只公开 Grid root；GridItem 保持现有布局 scope 而非虚假 part。" },
+        "space": { "summary": "只公开 Space root；子项直接参与布局测量。" },
+        "element": { "summary": "只公开 Element root，并保留 tag 语义状态。" }
       },
       "button": {
         "card": { "title": "Button 个性化", "description": "同一张组件卡覆盖 token、root/label/icon、语义事件和 headless primitive。" },
@@ -1191,7 +1216,34 @@
         "card": { "title": "Watermark 个性化", "description": "root、content、overlay 使用稳定全屏 layer identity。" },
         "demo": { "title": "Watermark 图层定制", "description": "Inspector 只公开布尔配置，不登记水印文本或图片 URL。" }
       },
+      "divider": { "card": { "title": "Divider 个性化", "description": "水平模式公开左右线条和标题，垂直模式只保留 root。" }, "demo": { "title": "Divider 结构化定制", "description": "样式和事件只作用于当前真实可见的分割线节点。" } },
+      "ellipsis": { "card": { "title": "Ellipsis 个性化", "description": "Ellipsis 与 PerformantEllipsis 都只公开文本根节点。" }, "demo": { "title": "Ellipsis Root 定制", "description": "Tooltip 保持独立组件 ownership，文本内容不进入 Inspector。" } },
+      "gradient-text": { "card": { "title": "GradientText 个性化", "description": "渐变文字只有一个稳定渲染根。" }, "demo": { "title": "GradientText Root 定制", "description": "Part state 暴露类型和是否使用自定义渐变。" } },
+      "icon": { "card": { "title": "Icon 个性化", "description": "资源与 slot 两种入口共享同一 root anatomy。" }, "demo": { "title": "Icon Root 定制", "description": "图标深度和内容来源进入受控状态，不登记资源内容。" } },
+      "typography": { "card": { "title": "Typography 个性化", "description": "Text、Link、Heading、List 等入口统一为 root-only。" }, "demo": { "title": "Typography 语义定制", "description": "kind 与 heading level 区分语义，不伪造内部文本节点。" } },
+      "countdown": { "card": { "title": "Countdown 个性化", "description": "倒计时只公开当前可见文本根。" }, "demo": { "title": "Countdown 状态定制", "description": "active 与 finished 状态可驱动样式和事件。" } },
+      "code": { "card": { "title": "Code 个性化", "description": "代码块与行内代码共享 root-only 契约。" }, "demo": { "title": "Code Root 定制", "description": "Inspector 只报告高亮和换行配置，不记录代码正文。" } },
+      "empty": { "card": { "title": "Empty 个性化", "description": "icon、description、extra 按实际可见性登记。" }, "demo": { "title": "Empty 可见节点定制", "description": "隐藏区域不留下透明检查或交互节点。" } },
+      "log": { "card": { "title": "Log 个性化", "description": "viewport、content、loader 对应日志真实布局。" }, "demo": { "title": "Log 视窗定制", "description": "Inspector 报告行数和滚动配置，不采集日志正文。" } },
+      "number-animation": { "card": { "title": "NumberAnimation 个性化", "description": "数字动画保持单一文本 root。" }, "demo": { "title": "NumberAnimation Root 定制", "description": "active、precision 和分隔符状态可用于样式解析。" } },
+      "qr-code": { "card": { "title": "QRCode 个性化", "description": "code 与 icon 是真实可见节点。" }, "demo": { "title": "QRCode 渲染定制", "description": "Inspector 报告渲染类型和纠错级别，不记录二维码 value。" } },
+      "statistic": { "card": { "title": "Statistic 个性化", "description": "label、value、prefix、content、suffix 独立公开。" }, "demo": { "title": "Statistic 内容定制", "description": "各区域保留真实边界，业务 value 不会被字符串化。" } },
+      "thing": { "card": { "title": "Thing 个性化", "description": "Thing 的可见内容区域拥有稳定公开 anatomy。" }, "demo": { "title": "Thing 区域定制", "description": "avatar、header、description、content、footer、action 按 slot 可见性登记。" } },
+      "time": { "card": { "title": "Time 个性化", "description": "格式化时间只公开文本 root。" }, "demo": { "title": "Time Root 定制", "description": "Inspector 报告类型、unix 和自定义格式状态，不记录格式化文本。" } },
+      "highlight": { "card": { "title": "Highlight 个性化", "description": "高亮片段由单一 Text 渲染，因此保持 root-only。" }, "demo": { "title": "Highlight Root 定制", "description": "匹配数量进入受控状态，原文和 patterns 不进入 Inspector。" } },
+      "badge": { "card": { "title": "Badge 个性化", "description": "content 与可见 badge 使用真实节点。" }, "demo": { "title": "Badge 内容与角标定制", "description": "隐藏 badge 不保留虚假节点，processing 状态可驱动样式。" } },
+      "marquee": { "card": { "title": "Marquee 个性化", "description": "跑马灯只公开稳定容器 root。" }, "demo": { "title": "Marquee Root 定制", "description": "动画复制项和 group 属于内部实现，不形成公开 anatomy。" } },
+      "progress": { "card": { "title": "Progress 个性化", "description": "线性进度公开 rail、fill、indicator。" }, "demo": { "title": "Progress 形态定制", "description": "圆形 Canvas 不伪造 fill 节点，多圈状态使用真实 index。" } },
+      "result": { "card": { "title": "Result 个性化", "description": "icon、header、title、description、content、footer 对应真实区域。" }, "demo": { "title": "Result 区域定制", "description": "节点按 slot 可见性登记，标题和说明文本不进入 Inspector。" } },
+      "skeleton": { "card": { "title": "Skeleton 个性化", "description": "单项公开 root，repeat 模式额外公开 item。" }, "demo": { "title": "Skeleton 重复项定制", "description": "每个重复 item 使用稳定 index 并支持按 index 解析事件。" } },
+      "flex": { "card": { "title": "Flex 个性化", "description": "Flex 只拥有布局根，不拥有调用方子内容。" }, "demo": { "title": "Flex Root 定制", "description": "vertical、wrap、justify、align 进入 root part state。" } },
+      "layout": { "card": { "title": "Layout 个性化", "description": "Layout 与 Header、Footer、Content、Sider 共享单一 ownership。" }, "demo": { "title": "Layout 区域定制", "description": "Sider 的 resizeHandle 和 trigger 保留真实折叠与拖动状态。" } },
+      "grid": { "card": { "title": "Grid 个性化", "description": "Grid 只公开自身布局 root。" }, "demo": { "title": "Grid Root 定制", "description": "cols、gap 与响应式模式进入状态，GridItem 不是伪造 part。" } },
+      "space": { "card": { "title": "Space 个性化", "description": "Space 只公开布局 root，子项直接参与测量。" }, "demo": { "title": "Space Root 定制", "description": "vertical、wrap、inline 与 reverse 状态可驱动样式。" } },
+      "element": { "card": { "title": "Element 个性化", "description": "Element 保持单一主题语义根。" }, "demo": { "title": "Element Root 定制", "description": "semantic tag 进入受控状态，但 Compose 不创建 DOM 节点。" } },
       "api": {
+        "style": "按公开 part 和当前状态解析 Modifier；空值不改变默认视觉与布局。",
+        "interactions": "为公开 part 绑定语义事件；内置行为先执行，part 事件再向 root 传播。",
         "button": {
           "style": "为 root、label、icon 提供读取 NativePartState 的单实例样式。",
           "interactions": "为 root、label、icon 绑定操作与 hover 事件；focus callback 当前仅 root。",
@@ -2390,6 +2442,10 @@
           "title": "块状与内部滚动",
           "description": "type = Block 会使用块状活动背景；internalScrollable 适合高度受限的目录。"
         },
+        "controlled": {
+          "title": "受控导航",
+          "description": "activeHref 和 onNavigate 可以把 Anchor 接到 LazyListState 或其他外部定位容器。"
+        },
         "theme": {
           "title": "主题覆盖",
           "description": "通过 NativeComponentThemeOverrides.anchor 覆盖轨道、文字和活动背景。"
@@ -2403,6 +2459,8 @@
       "api": {
         "props": {
           "state": "锚点状态，持有滚动目标 ScrollState、目标位置、当前 activeHref 和点击目标 targetedHref。",
+          "controlledActiveHref": "受控重载的当前 href；适用于 LazyListState、分页容器或外部拥有定位逻辑的目录。",
+          "onNavigate": "受控重载的导航回调，接收规范化后的 #id，由调用方完成实际定位。",
           "type": "Anchor 风格：Rail / Block，对应 Naive 的 rail / block。",
           "showRail": "是否展示侧边轨道；Block 类型会忽略轨道。",
           "showBackground": "Rail 类型下是否展示 active link 背景。",
@@ -2446,7 +2504,7 @@
       "affixProps": "affix=true 时复用 NativeAffix 语义；Compose 侧使用 state.scrollState，不接收 DOM listen-to。",
           "offsetTarget": "Naive 的 DOM selector、HTMLElement、Document、Window 在 Compose 中由 NativeAnchorState + NativeAnchorHost / NativeAnchorViewport 替代。",
           "hash": "Compose Desktop 没有浏览器 hash 与 document.getElementById；必须用 NativeAnchorTarget 显式注册目标。",
-          "events": "Anchor 没有事件；需要观察 active 时可从 NativeAnchorState 派生。"
+          "events": "ScrollState 模式从 NativeAnchorState 派生 active；受控模式通过 onNavigate 把点击交给外部容器。"
         }
       },
       "controls": {
@@ -2465,6 +2523,7 @@
         "extraOne": "非常长的 TOC",
         "extraTwo": "长到放不下",
         "extraThree": "更多内容",
+        "controlledActive": "当前项：",
         "targetDescription": "滚动容器中的目标区域，Anchor 会根据它的位置计算当前项。"
       }
     },
@@ -9636,7 +9695,7 @@
         },
         "contentScrollable": {
           "title": "内容滚动",
-          "description": "使用 Card 预设时，开启 contentScrollable 可以让滚动仅发生在内容区域。"
+          "description": "使用 Card 预设时，开启 contentScrollable 可以让滚动仅发生在内容区域；contentHeight 是最大高度，短内容仍按实际高度展示。"
         },
         "reactive": {
           "title": "命令式 API",
@@ -9717,7 +9776,7 @@
           "bordered": "Card/Dialog 预设是否显示内部边框；Modal 外层阴影始终由 Modal 绘制。",
           "segmented": "Card 预设的 header/content/footer 分隔配置。",
           "contentScrollable": "Card 预设内容区是否独立滚动。",
-          "contentHeight": "Card 预设内容区高度，通常与 contentScrollable 搭配。",
+          "contentHeight": "Card 预设内容区最大高度；短内容按实际高度展示，溢出后在内容区滚动。",
           "dialogType": "Dialog/Confirm 预设的状态类型。",
           "showIcon": "Dialog/Confirm 预设是否显示状态图标。"
         },

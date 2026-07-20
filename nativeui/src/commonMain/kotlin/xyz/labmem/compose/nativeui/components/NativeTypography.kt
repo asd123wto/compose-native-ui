@@ -4,16 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -33,16 +24,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 import xyz.labmem.compose.nativeui.theme.NativeTypographyTokens
 
@@ -92,6 +78,8 @@ fun NativeText(
     code: Boolean = false,
     depth: NativeTypographyDepth? = null,
     tag: String? = null,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
 ) {
     NativeText(
         modifier = modifier,
@@ -103,6 +91,8 @@ fun NativeText(
         code = code,
         depth = depth,
         tag = tag,
+        style = style,
+        interactions = interactions,
     ) {
         Text(text)
     }
@@ -119,6 +109,8 @@ fun NativeText(
     code: Boolean = false,
     depth: NativeTypographyDepth? = null,
     tag: String? = null,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.typography
@@ -133,14 +125,19 @@ fun NativeText(
         fontStyle = if (italic) FontStyle.Italic else LocalTextStyle.current.fontStyle,
         textDecoration = decoration,
     )
+    val rootModifier = modifier.nativeTypographyRootModifier(
+        kind = if (code) NativeTypographyKind.Code else NativeTypographyKind.Text,
+        style = style,
+        interactions = interactions,
+    )
     val codeModifier = if (code) {
-        modifier
+        rootModifier
             .clip(RoundedCornerShape(tokens.codeBorderRadius))
             .background(tokens.codeBackground)
             .border(1.dp, tokens.codeBorder, RoundedCornerShape(tokens.codeBorderRadius))
             .padding(horizontal = 5.dp, vertical = 1.dp)
     } else {
-        modifier
+        rootModifier
     }
     val textStyle = if (code) {
         baseStyle.copy(
@@ -166,8 +163,10 @@ fun NativeA(
     text: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
 ) {
-    NativeA(modifier = modifier, onClick = onClick) {
+    NativeA(modifier = modifier, onClick = onClick, style = style, interactions = interactions) {
         Text(text)
     }
 }
@@ -176,12 +175,15 @@ fun NativeA(
 fun NativeA(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.typography
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
+            .nativeTypographyRootModifier(NativeTypographyKind.Link, style = style, interactions = interactions)
             .then(
                 if (onClick != null) {
                     Modifier
@@ -209,8 +211,10 @@ fun NativeP(
     text: String,
     modifier: Modifier = Modifier,
     depth: NativeTypographyDepth? = null,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
 ) {
-    NativeP(modifier = modifier, depth = depth) {
+    NativeP(modifier = modifier, depth = depth, style = style, interactions = interactions) {
         Text(text)
     }
 }
@@ -219,12 +223,14 @@ fun NativeP(
 fun NativeP(
     modifier: Modifier = Modifier,
     depth: NativeTypographyDepth? = null,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.typography
     val color = nativeTypographyParagraphColor(tokens, depth)
     NativeTypographyBlock(
-        modifier = modifier,
+        modifier = modifier.nativeTypographyRootModifier(NativeTypographyKind.Paragraph, style = style, interactions = interactions),
         marginTop = tokens.paragraphMarginTop,
         marginBottom = tokens.paragraphMarginBottom,
     ) {
@@ -249,8 +255,10 @@ fun NativeH1(
     type: NativeTypographyType = NativeTypographyType.Default,
     prefix: NativeTypographyHeadingPrefix? = null,
     alignText: Boolean = false,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
 ) {
-    NativeH(level = 1, modifier = modifier, type = type, prefix = prefix, alignText = alignText) {
+    NativeH(level = 1, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions) {
         Text(text)
     }
 }
@@ -261,59 +269,61 @@ fun NativeH1(
     type: NativeTypographyType = NativeTypographyType.Default,
     prefix: NativeTypographyHeadingPrefix? = null,
     alignText: Boolean = false,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable () -> Unit,
 ) {
-    NativeH(level = 1, modifier = modifier, type = type, prefix = prefix, alignText = alignText, content = content)
+    NativeH(level = 1, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions, content = content)
 }
 
 @Composable
-fun NativeH2(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false) {
-    NativeH(level = 2, modifier = modifier, type = type, prefix = prefix, alignText = alignText) { Text(text) }
+fun NativeH2(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions()) {
+    NativeH(level = 2, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions) { Text(text) }
 }
 
 @Composable
-fun NativeH2(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, content: @Composable () -> Unit) {
-    NativeH(level = 2, modifier = modifier, type = type, prefix = prefix, alignText = alignText, content = content)
+fun NativeH2(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions(), content: @Composable () -> Unit) {
+    NativeH(level = 2, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions, content = content)
 }
 
 @Composable
-fun NativeH3(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false) {
-    NativeH(level = 3, modifier = modifier, type = type, prefix = prefix, alignText = alignText) { Text(text) }
+fun NativeH3(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions()) {
+    NativeH(level = 3, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions) { Text(text) }
 }
 
 @Composable
-fun NativeH3(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, content: @Composable () -> Unit) {
-    NativeH(level = 3, modifier = modifier, type = type, prefix = prefix, alignText = alignText, content = content)
+fun NativeH3(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions(), content: @Composable () -> Unit) {
+    NativeH(level = 3, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions, content = content)
 }
 
 @Composable
-fun NativeH4(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false) {
-    NativeH(level = 4, modifier = modifier, type = type, prefix = prefix, alignText = alignText) { Text(text) }
+fun NativeH4(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions()) {
+    NativeH(level = 4, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions) { Text(text) }
 }
 
 @Composable
-fun NativeH4(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, content: @Composable () -> Unit) {
-    NativeH(level = 4, modifier = modifier, type = type, prefix = prefix, alignText = alignText, content = content)
+fun NativeH4(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions(), content: @Composable () -> Unit) {
+    NativeH(level = 4, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions, content = content)
 }
 
 @Composable
-fun NativeH5(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false) {
-    NativeH(level = 5, modifier = modifier, type = type, prefix = prefix, alignText = alignText) { Text(text) }
+fun NativeH5(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions()) {
+    NativeH(level = 5, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions) { Text(text) }
 }
 
 @Composable
-fun NativeH5(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, content: @Composable () -> Unit) {
-    NativeH(level = 5, modifier = modifier, type = type, prefix = prefix, alignText = alignText, content = content)
+fun NativeH5(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions(), content: @Composable () -> Unit) {
+    NativeH(level = 5, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions, content = content)
 }
 
 @Composable
-fun NativeH6(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false) {
-    NativeH(level = 6, modifier = modifier, type = type, prefix = prefix, alignText = alignText) { Text(text) }
+fun NativeH6(text: String, modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions()) {
+    NativeH(level = 6, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions) { Text(text) }
 }
 
 @Composable
-fun NativeH6(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, content: @Composable () -> Unit) {
-    NativeH(level = 6, modifier = modifier, type = type, prefix = prefix, alignText = alignText, content = content)
+fun NativeH6(modifier: Modifier = Modifier, type: NativeTypographyType = NativeTypographyType.Default, prefix: NativeTypographyHeadingPrefix? = null, alignText: Boolean = false, style: NativeTypographyStyle = NativeTypographyStyle(), interactions: NativeTypographyInteractions = NativeTypographyInteractions(), content: @Composable () -> Unit) {
+    NativeH(level = 6, modifier = modifier, type = type, prefix = prefix, alignText = alignText, style = style, interactions = interactions, content = content)
 }
 
 @Composable
@@ -323,12 +333,18 @@ fun NativeH(
     type: NativeTypographyType = NativeTypographyType.Default,
     prefix: NativeTypographyHeadingPrefix? = null,
     alignText: Boolean = false,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable () -> Unit,
 ) {
     val safeLevel = level.coerceIn(1, 6)
     val tokens = NativeThemeDefaults.semantic.typography
     val spec = nativeTypographyHeadingSpec(tokens, safeLevel)
-    NativeTypographyBlock(modifier = modifier, marginTop = spec.marginTop, marginBottom = spec.marginBottom) {
+    NativeTypographyBlock(
+        modifier = modifier.nativeTypographyRootModifier(NativeTypographyKind.Heading, safeLevel, style, interactions),
+        marginTop = spec.marginTop,
+        marginBottom = spec.marginBottom,
+    ) {
         val barColor = nativeTypographyTypeColor(tokens, type)
         val rowModifier = if (prefix == NativeTypographyHeadingPrefix.Bar) {
             Modifier
@@ -369,8 +385,10 @@ fun NativeBlockquote(
     text: String,
     modifier: Modifier = Modifier,
     alignText: Boolean = false,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
 ) {
-    NativeBlockquote(modifier = modifier, alignText = alignText) {
+    NativeBlockquote(modifier = modifier, alignText = alignText, style = style, interactions = interactions) {
         Text(text)
     }
 }
@@ -379,10 +397,16 @@ fun NativeBlockquote(
 fun NativeBlockquote(
     modifier: Modifier = Modifier,
     alignText: Boolean = false,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.typography
-    NativeTypographyBlock(modifier = modifier, marginTop = 12.dp, marginBottom = 12.dp) {
+    NativeTypographyBlock(
+        modifier = modifier.nativeTypographyRootModifier(NativeTypographyKind.Blockquote, style = style, interactions = interactions),
+        marginTop = 12.dp,
+        marginBottom = 12.dp,
+    ) {
         val rowModifier = Modifier
             .padding(start = if (alignText) 0.dp else 16.dp)
             .drawBehind {
@@ -417,9 +441,16 @@ fun NativeBlockquote(
 fun NativeUl(
     modifier: Modifier = Modifier,
     alignText: Boolean = false,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    NativeListContainer(modifier = modifier, ordered = false, alignText = alignText, content = content)
+    NativeListContainer(
+        modifier = modifier.nativeTypographyRootModifier(NativeTypographyKind.UnorderedList, style = style, interactions = interactions),
+        ordered = false,
+        alignText = alignText,
+        content = content,
+    )
 }
 
 @Composable
@@ -427,12 +458,19 @@ fun NativeOl(
     modifier: Modifier = Modifier,
     alignText: Boolean = false,
     start: Int = 1,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val counter = remember(start) { NativeOrderedListCounter(start) }
     counter.nextIndex = start
     CompositionLocalProvider(LocalNativeOrderedListCounter provides counter) {
-        NativeListContainer(modifier = modifier, ordered = true, alignText = alignText, content = content)
+        NativeListContainer(
+            modifier = modifier.nativeTypographyRootModifier(NativeTypographyKind.OrderedList, style = style, interactions = interactions),
+            ordered = true,
+            alignText = alignText,
+            content = content,
+        )
     }
 }
 
@@ -440,8 +478,10 @@ fun NativeOl(
 fun NativeLi(
     text: String,
     modifier: Modifier = Modifier,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
 ) {
-    NativeLi(modifier = modifier) {
+    NativeLi(modifier = modifier, style = style, interactions = interactions) {
         Text(text)
     }
 }
@@ -449,13 +489,17 @@ fun NativeLi(
 @Composable
 fun NativeLi(
     modifier: Modifier = Modifier,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.typography
     val ordered = LocalNativeOrderedListCounter.current
     val marker = ordered?.nextIndex?.also { ordered.nextIndex = it + 1 }?.toString()?.plus(".") ?: "•"
     Row(
-        modifier = modifier.padding(top = tokens.listItemMarginTop),
+        modifier = modifier
+            .nativeTypographyRootModifier(NativeTypographyKind.ListItem, style = style, interactions = interactions)
+            .padding(top = tokens.listItemMarginTop),
         verticalAlignment = Alignment.Top,
     ) {
         Box(
@@ -486,10 +530,13 @@ fun NativeLi(
 @Composable
 fun NativeHr(
     modifier: Modifier = Modifier,
+    style: NativeTypographyStyle = NativeTypographyStyle(),
+    interactions: NativeTypographyInteractions = NativeTypographyInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.typography
     Box(
         modifier = modifier
+            .nativeTypographyRootModifier(NativeTypographyKind.HorizontalRule, style = style, interactions = interactions)
             .fillMaxWidth()
             .padding(vertical = 12.dp),
     ) {
@@ -530,6 +577,33 @@ private fun NativeTypographyBlock(
         content = content,
     )
 }
+
+@Composable
+private fun Modifier.nativeTypographyRootModifier(
+    kind: NativeTypographyKind,
+    level: Int? = null,
+    style: NativeTypographyStyle,
+    interactions: NativeTypographyInteractions,
+): Modifier = nativeSingleRootCustomizationModifier(
+    component = "NativeTypography",
+    enabled = style != NativeTypographyStyle() || interactions != NativeTypographyInteractions(),
+    interactions = interactions.root,
+    stateFactory = { hovered, pressed ->
+        NativeTypographyPartState(
+            state = nativeR6PartState(hovered, pressed),
+            kind = kind,
+            level = level,
+        )
+    },
+    commonState = NativeTypographyPartState::state,
+    style = { style.root?.resolve(it) },
+    properties = {
+        nativeInspectionProperties(
+            "kind" to nativeInspectionChoice(it.kind),
+            "level" to it.level?.let(::nativeInspectionNumber),
+        )
+    },
+)
 
 private data class NativeTypographyHeadingSpec(
     val fontSize: TextUnit,

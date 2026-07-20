@@ -56,6 +56,8 @@ fun NativeNumberAnimation(
     controller: NativeNumberAnimationController = rememberNativeNumberAnimationController(),
     tabularNums: Boolean = true,
     onFinish: (() -> Unit)? = null,
+    style: NativeNumberAnimationStyle = NativeNumberAnimationStyle(),
+    interactions: NativeNumberAnimationInteractions = NativeNumberAnimationInteractions(),
 ) {
     val safeDuration = max(0, duration)
     val safePrecision = precision.coerceIn(0, NATIVE_FIXED_DECIMAL_MAX_PRECISION)
@@ -111,8 +113,30 @@ fun NativeNumberAnimation(
     } else {
         LocalTextStyle.current
     }
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeNumberAnimation",
+        enabled = style != NativeNumberAnimationStyle() || interactions != NativeNumberAnimationInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeNumberAnimationPartState(
+                state = nativeR6PartState(hovered, pressed, selected = animating),
+                active = active,
+                showSeparator = showSeparator,
+                precision = safePrecision,
+            )
+        },
+        commonState = NativeNumberAnimationPartState::state,
+        style = { style.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "active" to nativeInspectionBoolean(it.active),
+                "showSeparator" to nativeInspectionBoolean(it.showSeparator),
+                "precision" to nativeInspectionNumber(it.precision),
+            )
+        },
+    )
     Text(
-        modifier = modifier,
+        modifier = rootModifier,
         text = formatNativeNumberAnimation(
             value = displayedValue,
             precision = safePrecision,

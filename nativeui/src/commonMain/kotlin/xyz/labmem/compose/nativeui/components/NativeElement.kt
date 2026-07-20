@@ -12,11 +12,27 @@ import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 fun NativeElement(
     modifier: Modifier = Modifier,
     tag: String = "div",
+    style: NativeElementStyle = NativeElementStyle(),
+    interactions: NativeElementInteractions = NativeElementInteractions(),
     content: @Composable BoxScope.() -> Unit,
 ) {
     @Suppress("UNUSED_VARIABLE")
     val semanticTag = tag
-    Box(modifier = modifier, content = content)
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeElement",
+        enabled = style != NativeElementStyle() || interactions != NativeElementInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeElementPartState(
+                state = nativeR6PartState(hovered, pressed),
+                semanticTag = tag,
+            )
+        },
+        commonState = NativeElementPartState::state,
+        style = { style.root?.resolve(it) },
+        properties = { nativeInspectionProperties("tag" to nativeInspectionChoice(it.semanticTag)) },
+    )
+    Box(modifier = rootModifier, content = content)
 }
 
 @Composable

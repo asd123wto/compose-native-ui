@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,6 +23,7 @@ import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 private val NativeSkeletonEasing = CubicBezierEasing(0.36f, 0f, 0.64f, 1f)
+private val LocalNativeSkeletonCustomization = compositionLocalOf<NativeFixedCustomizationScope<NativeSkeletonPartScope, NativeSkeletonPartState>?> { null }
 
 @Composable
 fun NativeSkeleton(
@@ -34,10 +37,13 @@ fun NativeSkeleton(
     repeat: Int = 1,
     animated: Boolean? = null,
     sharp: Boolean? = null,
+    style: NativeSkeletonStyle = NativeSkeletonStyle(),
+    interactions: NativeSkeletonInteractions = NativeSkeletonInteractions(),
 ) {
     val safeRepeat = repeat.coerceAtLeast(1)
+    val resolvedAnimated = animated ?: NativeThemeDefaults.componentDefaults.skeleton?.animated ?: true
     val itemModifier = nativeSkeletonItemModifier(
-        modifier = if (safeRepeat == 1) modifier else Modifier,
+        modifier = Modifier,
         text = text,
         round = round,
         circle = circle,
@@ -48,18 +54,53 @@ fun NativeSkeleton(
     )
     val color = nativeSkeletonColor(animated = animated)
 
-    if (safeRepeat == 1) {
-        NativeSkeletonItem(modifier = itemModifier, color = color)
-        return
-    }
-
-    Column(
-        modifier = modifier,
+    val rootScope = NativeSkeletonPartScope(NativeSkeletonPart.Root)
+    val hasCustomization = style != NativeSkeletonStyle() || interactions != NativeSkeletonInteractions()
+    NativeFixedCustomizationHost(
+      component = "NativeSkeleton",
+      rootPart = rootScope,
+      modifier = modifier,
+      enabled = hasCustomization,
+      resolveInteractions = interactions::resolve,
+      stateFactory = { scope, hovered, pressed ->
+        NativeSkeletonPartState(
+            scope = scope,
+            state = nativeR6PartState(hovered, pressed, loading = resolvedAnimated),
+            text = text,
+            round = round,
+            circle = circle,
+            animated = resolvedAnimated,
+        )
+      },
+      commonState = NativeSkeletonPartState::state,
+      resolveStyle = { scope, state -> style.resolve(scope.part)?.resolve(state) },
+      partName = { nativeInspectionPartName(it.part) },
+      properties = {
+        nativeInspectionProperties(
+            "repeat" to nativeInspectionNumber(safeRepeat),
+            "text" to nativeInspectionBoolean(it.text),
+            "round" to nativeInspectionBoolean(it.round),
+            "circle" to nativeInspectionBoolean(it.circle),
+            "animated" to nativeInspectionBoolean(it.animated),
+        )
+      },
+    ) { rootModifier ->
+      CompositionLocalProvider(LocalNativeSkeletonCustomization provides this) {
+       if (safeRepeat == 1) {
+        NativeSkeletonItem(modifier = rootModifier.then(itemModifier), color = color)
+       } else Column(
+        modifier = rootModifier,
         verticalArrangement = Arrangement.spacedBy(if (text) 6.dp else 8.dp),
-    ) {
-        repeat(safeRepeat) {
-            NativeSkeletonItem(modifier = itemModifier, color = color)
+       ) {
+        repeat(safeRepeat) { index ->
+            val scope = NativeSkeletonPartScope(NativeSkeletonPart.Item, index)
+            NativeSkeletonItem(
+                modifier = partModifier(scope, stableKey = index).then(itemModifier),
+                color = color,
+            )
         }
+       }
+      }
     }
 }
 

@@ -60,7 +60,7 @@ fun MarqueePageAdvanced() {
             marqueeApiRow("props", "speed", "speed", "Float", "48f", "移动速度，单位为像素每秒。"),
             marqueeApiRow("props", "text", "text", "String", "-", "文字便利用法，内部会保持单行不换行。"),
             marqueeApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "默认会填满父宽；需要限制宽度或添加外边距时传入。"),
-        ),
+        ) + customizationApiRows("style", "NativeMarqueeStyle", "NativeMarqueeInteractions"),
     )
 
     DocApiSection(

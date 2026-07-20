@@ -28,10 +28,90 @@ fun NativeStatistic(
     suffix: (@Composable RowScope.() -> Unit)? = null,
     content: (@Composable BoxScope.() -> Unit)? = null,
 ) {
+    NativeStatistic(
+        modifier = modifier,
+        label = label,
+        value = value,
+        tabularNums = tabularNums,
+        labelContent = labelContent,
+        prefix = prefix,
+        suffix = suffix,
+        style = NativeStatisticStyle(),
+        interactions = NativeStatisticInteractions(),
+        content = content,
+    )
+}
+
+@Composable
+fun NativeStatistic(
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    value: Any? = null,
+    tabularNums: Boolean = false,
+    labelContent: (@Composable BoxScope.() -> Unit)? = null,
+    prefix: (@Composable RowScope.() -> Unit)? = null,
+    suffix: (@Composable RowScope.() -> Unit)? = null,
+    interactions: NativeStatisticInteractions,
+    content: (@Composable BoxScope.() -> Unit)? = null,
+) {
+    NativeStatistic(
+        modifier = modifier,
+        label = label,
+        value = value,
+        tabularNums = tabularNums,
+        labelContent = labelContent,
+        prefix = prefix,
+        suffix = suffix,
+        style = NativeStatisticStyle(),
+        interactions = interactions,
+        content = content,
+    )
+}
+
+@Composable
+fun NativeStatistic(
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    value: Any? = null,
+    tabularNums: Boolean = false,
+    labelContent: (@Composable BoxScope.() -> Unit)? = null,
+    prefix: (@Composable RowScope.() -> Unit)? = null,
+    suffix: (@Composable RowScope.() -> Unit)? = null,
+    style: NativeStatisticStyle,
+    interactions: NativeStatisticInteractions = NativeStatisticInteractions(),
+    content: (@Composable BoxScope.() -> Unit)? = null,
+) {
     val tokens = NativeThemeDefaults.semantic.statistic
-    Column(modifier = modifier) {
+    val hasLabel = label != null || labelContent != null
+    val hasCustomization = style != NativeStatisticStyle() || interactions != NativeStatisticInteractions()
+    NativeFixedCustomizationHost(
+        component = "NativeStatistic",
+        rootPart = NativeStatisticPart.Root,
+        modifier = modifier,
+        enabled = hasCustomization,
+        resolveInteractions = interactions::resolve,
+        stateFactory = { part, hovered, pressed ->
+            val visible = when (part) {
+                NativeStatisticPart.Root, NativeStatisticPart.Value, NativeStatisticPart.Content -> true
+                NativeStatisticPart.Label -> hasLabel
+                NativeStatisticPart.Prefix -> prefix != null
+                NativeStatisticPart.Suffix -> suffix != null
+            }
+            NativeStatisticPartState(part, nativeR6PartState(hovered, pressed), visible, tabularNums)
+        },
+        commonState = NativeStatisticPartState::state,
+        resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+        partName = ::nativeInspectionPartName,
+        properties = {
+            nativeInspectionProperties(
+                "visible" to nativeInspectionBoolean(it.visible),
+                "tabularNums" to nativeInspectionBoolean(it.tabularNums),
+            )
+        },
+    ) { rootModifier ->
+      Column(modifier = rootModifier) {
         if (label != null || labelContent != null) {
-            NativeStatisticLabel(tokens = tokens) {
+            NativeStatisticLabel(modifier = partModifier(NativeStatisticPart.Label), tokens = tokens) {
                 if (nativeStatisticLabelUsesText(label)) {
                     Text(label.orEmpty())
                 } else {
@@ -39,13 +119,17 @@ fun NativeStatistic(
                 }
             }
         }
-        NativeStatisticValueRow(tokens = tokens, tabularNums = tabularNums) {
+        NativeStatisticValueRow(
+            modifier = partModifier(NativeStatisticPart.Value),
+            tokens = tokens,
+            tabularNums = tabularNums,
+        ) {
             if (prefix != null) {
                 NativeStatisticValuePart(
                     color = tokens.valuePrefixTextColor,
                     fontWeight = tokens.valueFontWeight,
                     style = NativeStatisticValueTextStyle(tokens, tabularNums),
-                    modifier = Modifier.padding(end = tokens.prefixMarginEnd),
+                    modifier = partModifier(NativeStatisticPart.Prefix).padding(end = tokens.prefixMarginEnd),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, content = prefix)
                 }
@@ -54,6 +138,7 @@ fun NativeStatistic(
                 color = tokens.valueTextColor,
                 fontWeight = tokens.valueFontWeight,
                 style = NativeStatisticValueTextStyle(tokens, tabularNums),
+                modifier = partModifier(NativeStatisticPart.Content),
             ) {
                 if (value != null) {
                     Text(value.toString())
@@ -66,17 +151,19 @@ fun NativeStatistic(
                     color = tokens.valueSuffixTextColor,
                     fontWeight = tokens.valueFontWeight,
                     style = NativeStatisticValueTextStyle(tokens, tabularNums),
-                    modifier = Modifier.padding(start = tokens.suffixMarginStart),
+                    modifier = partModifier(NativeStatisticPart.Suffix).padding(start = tokens.suffixMarginStart),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, content = suffix)
                 }
             }
         }
+      }
     }
 }
 
 @Composable
 private fun NativeStatisticLabel(
+    modifier: Modifier,
     tokens: NativeStatisticTokens,
     content: @Composable BoxScope.() -> Unit,
 ) {
@@ -90,19 +177,20 @@ private fun NativeStatisticLabel(
                 ),
             ),
         ) {
-            Box(content = content)
+            Box(modifier = modifier, content = content)
         }
     }
 }
 
 @Composable
 private fun NativeStatisticValueRow(
+    modifier: Modifier,
     tokens: NativeStatisticTokens,
     tabularNums: Boolean,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier = Modifier.padding(top = tokens.valueMarginTop),
+        modifier = modifier.padding(top = tokens.valueMarginTop),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProvideTextStyle(

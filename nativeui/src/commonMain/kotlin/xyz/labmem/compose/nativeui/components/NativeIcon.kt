@@ -37,6 +37,55 @@ fun NativeIcon(
     contentDescription: String? = null,
     content: (@Composable () -> Unit)? = null,
 ) {
+    NativeIcon(
+        modifier = modifier,
+        size = size,
+        color = color,
+        depth = depth,
+        component = component,
+        contentDescription = contentDescription,
+        style = NativeIconStyle(),
+        interactions = NativeIconInteractions(),
+        content = content,
+    )
+}
+
+@Composable
+fun NativeIcon(
+    modifier: Modifier = Modifier,
+    size: Dp? = null,
+    color: Color? = null,
+    depth: Int? = null,
+    component: DrawableResource? = null,
+    contentDescription: String? = null,
+    interactions: NativeIconInteractions,
+    content: (@Composable () -> Unit)? = null,
+) {
+    NativeIcon(
+        modifier = modifier,
+        size = size,
+        color = color,
+        depth = depth,
+        component = component,
+        contentDescription = contentDescription,
+        style = NativeIconStyle(),
+        interactions = interactions,
+        content = content,
+    )
+}
+
+@Composable
+fun NativeIcon(
+    modifier: Modifier = Modifier,
+    size: Dp? = null,
+    color: Color? = null,
+    depth: Int? = null,
+    component: DrawableResource? = null,
+    contentDescription: String? = null,
+    style: NativeIconStyle,
+    interactions: NativeIconInteractions = NativeIconInteractions(),
+    content: (@Composable () -> Unit)? = null,
+) {
     val palette = NativeThemeDefaults.palette
     val baseColor = when {
         color != null -> color
@@ -49,8 +98,30 @@ fun NativeIcon(
         ?: baseColor
 
     CompositionLocalProvider(LocalContentColor provides resolvedColor) {
+        val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+            component = "NativeIcon",
+            enabled = style != NativeIconStyle() || interactions != NativeIconInteractions(),
+            interactions = interactions.root,
+            stateFactory = { hovered, pressed ->
+                NativeIconPartState(
+                    state = nativeR6PartState(hovered, pressed),
+                    depth = depth,
+                    hasResource = component != null,
+                    hasContent = content != null,
+                )
+            },
+            commonState = NativeIconPartState::state,
+            style = { style.root?.resolve(it) },
+            properties = {
+                nativeInspectionProperties(
+                    "depth" to it.depth?.let(::nativeInspectionNumber),
+                    "hasResource" to nativeInspectionBoolean(it.hasResource),
+                    "hasContent" to nativeInspectionBoolean(it.hasContent),
+                )
+            },
+        )
         Box(
-            modifier = modifier.then(if (size != null) Modifier.size(size) else Modifier),
+            modifier = rootModifier.then(if (size != null) Modifier.size(size) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             when {

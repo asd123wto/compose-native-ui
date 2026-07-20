@@ -220,7 +220,7 @@ private fun HighlightApiSections() {
             highlightApiRow("props", "overflow", "overflow", "TextOverflow", "Clip", "文本溢出策略。"),
             highlightApiRow("props", "maxLines", "maxLines", "Int", "Int.MAX_VALUE", "最大行数。"),
             highlightApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
-        ),
+        ) + customizationApiRows("partStyle", "NativeHighlightStyle", "NativeHighlightInteractions"),
     )
 
     DocApiSection(

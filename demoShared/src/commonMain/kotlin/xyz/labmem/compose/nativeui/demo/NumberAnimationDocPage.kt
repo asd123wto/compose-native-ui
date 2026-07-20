@@ -81,7 +81,7 @@ fun NumberAnimationPageAdvanced(
             numberAnimationApiRow("props", "tabularNums", "tabularNums", "Boolean", "true", "是否使用等宽数字特性，避免动画过程数字宽度跳动。"),
             numberAnimationApiRow("props", "onFinish", "onFinish", "() -> Unit", "null", "动画结束回调。"),
             numberAnimationApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeNumberAnimationStyle", "NativeNumberAnimationInteractions"),
     )
 
     DocApiSection(

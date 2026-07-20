@@ -308,6 +308,8 @@ fun NativeAnchor(
                 ) {
                     NativeAnchorBody(
                         state = state,
+                        controlledActiveHref = null,
+                        onNavigate = null,
                         type = type,
                         showRail = showRail,
                         showBackground = showBackground,
@@ -324,6 +326,8 @@ fun NativeAnchor(
         } else {
             NativeAnchorBody(
                 state = state,
+                controlledActiveHref = null,
+                onNavigate = null,
                 type = type,
                 showRail = showRail,
                 showBackground = showBackground,
@@ -387,6 +391,76 @@ fun NativeAnchor(
     )
 }
 
+/**
+ * Anchor 受控入口。适用于 LazyListState、分页容器或由调用方拥有定位逻辑的目录；
+ * [activeHref] 控制当前项，[onNavigate] 接收规范化后的 `#id`，不要求注册 [NativeAnchorTarget]。
+ */
+@Composable
+fun NativeAnchor(
+    activeHref: String?,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    type: NativeAnchorType = NativeAnchorType.Rail,
+    showRail: Boolean = true,
+    showBackground: Boolean = true,
+    internalScrollable: Boolean = false,
+    maxHeight: Dp? = null,
+    style: NativeAnchorStyle = NativeAnchorStyle(),
+    interactions: NativeAnchorInteractions = NativeAnchorInteractions(),
+    links: List<NativeAnchorLinkSpec>,
+) {
+    val state = rememberNativeAnchorState()
+    ProvideNativeAnchorState(state) {
+        NativeAnchorBody(
+            state = state,
+            controlledActiveHref = activeHref,
+            onNavigate = onNavigate,
+            type = type,
+            showRail = showRail,
+            showBackground = showBackground,
+            bound = 12.dp,
+            ignoreGap = false,
+            internalScrollable = internalScrollable,
+            maxHeight = maxHeight,
+            links = links,
+            modifier = modifier,
+            style = style,
+            interactions = interactions,
+        )
+    }
+}
+
+/** Anchor 受控 DSL 入口。 */
+@Composable
+fun NativeAnchor(
+    activeHref: String?,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    type: NativeAnchorType = NativeAnchorType.Rail,
+    showRail: Boolean = true,
+    showBackground: Boolean = true,
+    internalScrollable: Boolean = false,
+    maxHeight: Dp? = null,
+    style: NativeAnchorStyle = NativeAnchorStyle(),
+    interactions: NativeAnchorInteractions = NativeAnchorInteractions(),
+    content: NativeAnchorScope.() -> Unit,
+) {
+    val scope = NativeAnchorScope().apply(content)
+    NativeAnchor(
+        activeHref = activeHref,
+        onNavigate = onNavigate,
+        modifier = modifier,
+        type = type,
+        showRail = showRail,
+        showBackground = showBackground,
+        internalScrollable = internalScrollable,
+        maxHeight = maxHeight,
+        style = style,
+        interactions = interactions,
+        links = scope.links,
+    )
+}
+
 @Composable
 private fun NativeAnchorControllerBinding(controller: NativeAnchorController?, state: NativeAnchorState) {
     val scope = rememberCoroutineScope()
@@ -408,6 +482,8 @@ private fun NativeAnchorControllerBinding(controller: NativeAnchorController?, s
 @Composable
 private fun NativeAnchorBody(
     state: NativeAnchorState,
+    controlledActiveHref: String?,
+    onNavigate: ((String) -> Unit)?,
     type: NativeAnchorType,
     showRail: Boolean,
     showBackground: Boolean,
@@ -424,13 +500,18 @@ private fun NativeAnchorBody(
     val tokens = NativeThemeDefaults.semantic.anchor
     val motion = NativeThemeDefaults.motion
     val hrefs = remember(links) { links.flatMap { it.flattenHrefs() } }
+    val activeHref = if (onNavigate != null) {
+        controlledActiveHref?.let(::nativeAnchorNormalizeHref)
+    } else {
+        state.activeHref
+    }
     val boundPx = with(density) { bound.toPx() }
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var linkColumnHeightPx by remember { mutableIntStateOf(0) }
     val titleCoordinatesMap = remember { mutableStateMapOf<String, LayoutCoordinates>() }
-    val titleMetrics = remember(state.activeHref, rootCoordinates, titleCoordinatesMap.toMap(), density, tokens) {
+    val titleMetrics = remember(activeHref, rootCoordinates, titleCoordinatesMap.toMap(), density, tokens) {
         val root = rootCoordinates?.takeIf { it.isAttached } ?: return@remember null
-        val title = state.activeHref?.let { titleCoordinatesMap[it] }?.takeIf { it.isAttached } ?: return@remember null
+        val title = activeHref?.let { titleCoordinatesMap[it] }?.takeIf { it.isAttached } ?: return@remember null
         val titlePosition = runCatching {
             root.localPositionOf(title, Offset.Zero)
         }.getOrNull() ?: return@remember null
@@ -445,7 +526,8 @@ private fun NativeAnchorBody(
         titleCoordinatesMap[href] = coordinates
     }
 
-    LaunchedEffect(state, hrefs, boundPx, ignoreGap) {
+    LaunchedEffect(state, hrefs, boundPx, ignoreGap, onNavigate) {
+        if (onNavigate != null) return@LaunchedEffect
         snapshotFlow {
             NativeAnchorResolveSnapshot(
                 scrollTop = state.scrollSignal,
@@ -507,7 +589,7 @@ private fun NativeAnchorBody(
         label = "nativeAnchorRailBarHeight",
     )
     val railBarColor = animateColorAsState(
-        targetValue = if (state.activeHref != null) tokens.railColorActive else Color.Transparent,
+        targetValue = if (activeHref != null) tokens.railColorActive else Color.Transparent,
         animationSpec = tween(motion.durationMid, easing = NativeAnchorEasing),
         label = "nativeAnchorRailBarColor",
     )
@@ -532,7 +614,7 @@ private fun NativeAnchorBody(
                     dispatcher = dispatcher,
                     hovered = hoveredParts,
                     type = type,
-                    active = state.activeHref != null,
+                    active = activeHref != null,
                     enabled = hasCustomization,
                 )
                     .offset {
@@ -559,7 +641,7 @@ private fun NativeAnchorBody(
                     dispatcher = dispatcher,
                     hovered = hoveredParts,
                     type = type,
-                    active = state.activeHref != null,
+                    active = activeHref != null,
                     enabled = hasCustomization,
                 )
                     .width(tokens.railWidth)
@@ -574,7 +656,7 @@ private fun NativeAnchorBody(
                         dispatcher = dispatcher,
                         hovered = hoveredParts,
                         type = type,
-                        active = state.activeHref != null,
+                        active = activeHref != null,
                         enabled = hasCustomization,
                     )
                         .offset { IntOffset(0, railBarTop.value.roundToPx()) }
@@ -591,6 +673,8 @@ private fun NativeAnchorBody(
                 NativeAnchorLinkColumn(
                     links = links,
                     state = state,
+                    activeHref = activeHref,
+                    onNavigate = onNavigate,
                     tokens = tokens,
                     type = type,
                     showRail = showActualRail,
@@ -610,7 +694,7 @@ private fun NativeAnchorBody(
     val rootState = nativeAnchorPartState(
         scope = rootScope,
         type = type,
-        active = state.activeHref != null,
+        active = activeHref != null,
         hovered = hoveredParts[rootScope] == true,
         pressed = dispatcher.pressedPart == rootScope,
     )
@@ -621,7 +705,7 @@ private fun NativeAnchorBody(
         state = rootState.state,
         properties = nativeInspectionProperties(
             "type" to nativeInspectionChoice(type),
-            "active" to nativeInspectionBoolean(state.activeHref != null),
+            "active" to nativeInspectionBoolean(activeHref != null),
         ),
     ) { inspectedModifier ->
     NativeAnchorTextProvider(tokens = tokens) {
@@ -664,6 +748,8 @@ private fun NativeAnchorBody(
 private fun NativeAnchorLinkColumn(
     links: List<NativeAnchorLinkSpec>,
     state: NativeAnchorState,
+    activeHref: String?,
+    onNavigate: ((String) -> Unit)?,
     tokens: NativeAnchorTokens,
     type: NativeAnchorType,
     showRail: Boolean,
@@ -703,7 +789,9 @@ private fun NativeAnchorLinkColumn(
                     type = type,
                     showRail = showRail,
                     level = level,
-                    active = normalizedHref != null && normalizedHref == state.activeHref,
+                    activeHref = activeHref,
+                    active = normalizedHref != null && normalizedHref == activeHref,
+                    onNavigate = onNavigate,
                     onTitleCoordinates = onTitleCoordinates,
                     identityKey = link.key ?: normalizedHref ?: nativeInspectionCompositeKey(level, index),
                     style = style,
@@ -724,7 +812,9 @@ private fun NativeAnchorLink(
     type: NativeAnchorType,
     showRail: Boolean,
     level: Int,
+    activeHref: String?,
     active: Boolean,
+    onNavigate: ((String) -> Unit)?,
     onTitleCoordinates: (String, LayoutCoordinates) -> Unit,
     identityKey: Any?,
     style: NativeAnchorStyle,
@@ -819,8 +909,22 @@ private fun NativeAnchorLink(
                                     interactionSource = interactionSource,
                                     indication = null,
                                 ) {
-                                    dispatcher.performClick(partScope) {
-                                        state.scrollToAnchorHref(scope = scope, href = normalizedHref, updateTargetedHref = true)
+                                    val navigate = {
+                                        if (onNavigate != null) {
+                                            state.targetedHref = normalizedHref
+                                            onNavigate(normalizedHref)
+                                        } else {
+                                            state.scrollToAnchorHref(
+                                                scope = scope,
+                                                href = normalizedHref,
+                                                updateTargetedHref = true,
+                                            )
+                                        }
+                                    }
+                                    if (hasCustomization) {
+                                        dispatcher.performClick(partScope, navigate)
+                                    } else {
+                                        navigate()
                                     }
                                 }
                             } else {
@@ -847,6 +951,8 @@ private fun NativeAnchorLink(
                 NativeAnchorLinkColumn(
                     links = link.children,
                     state = state,
+                    activeHref = activeHref,
+                    onNavigate = onNavigate,
                     tokens = tokens,
                     type = type,
                     showRail = showRail,

@@ -36,11 +36,15 @@ fun NativeDivider(
     modifier: Modifier = Modifier,
     titlePlacement: NativeDividerTitlePlacement = NativeDividerTitlePlacement.Center,
     dashed: Boolean = false,
+    style: NativeDividerStyle = NativeDividerStyle(),
+    interactions: NativeDividerInteractions = NativeDividerInteractions(),
 ) {
     NativeDivider(
         modifier = modifier,
         titlePlacement = titlePlacement,
         dashed = dashed,
+        style = style,
+        interactions = interactions,
     ) {
         Text(text)
     }
@@ -52,20 +56,51 @@ fun NativeDivider(
     titlePlacement: NativeDividerTitlePlacement = NativeDividerTitlePlacement.Center,
     dashed: Boolean = false,
     vertical: Boolean = false,
+    style: NativeDividerStyle = NativeDividerStyle(),
+    interactions: NativeDividerInteractions = NativeDividerInteractions(),
     content: (@Composable () -> Unit)? = null,
 ) {
     val tokens = NativeThemeDefaults.semantic.divider
-    if (vertical) {
-        NativeVerticalDivider(modifier = modifier, tokens = tokens)
-        return
-    }
-    NativeHorizontalDivider(
+    val hasCustomization = style != NativeDividerStyle() || interactions != NativeDividerInteractions()
+    NativeFixedCustomizationHost(
+        component = "NativeDivider",
+        rootPart = NativeDividerPart.Root,
         modifier = modifier,
-        tokens = tokens,
-        titlePlacement = titlePlacement,
-        dashed = dashed,
-        content = content,
-    )
+        enabled = hasCustomization,
+        resolveInteractions = interactions::resolve,
+        stateFactory = { part, hovered, pressed ->
+            NativeDividerPartState(
+                part = part,
+                state = nativeR6PartState(hovered, pressed),
+                vertical = vertical,
+                dashed = dashed,
+                titlePlacement = titlePlacement,
+            )
+        },
+        commonState = NativeDividerPartState::state,
+        resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+        partName = ::nativeInspectionPartName,
+        properties = {
+            nativeInspectionProperties(
+                "vertical" to nativeInspectionBoolean(it.vertical),
+                "dashed" to nativeInspectionBoolean(it.dashed),
+                "titlePlacement" to nativeInspectionChoice(it.titlePlacement),
+            )
+        },
+    ) { rootModifier ->
+        if (vertical) {
+            NativeVerticalDivider(modifier = rootModifier, tokens = tokens)
+        } else {
+            NativeHorizontalDivider(
+                modifier = rootModifier,
+                tokens = tokens,
+                titlePlacement = titlePlacement,
+                dashed = dashed,
+                content = content,
+                customization = this,
+            )
+        }
+    }
 }
 
 @Composable
@@ -75,6 +110,7 @@ private fun NativeHorizontalDivider(
     titlePlacement: NativeDividerTitlePlacement,
     dashed: Boolean,
     content: (@Composable () -> Unit)?,
+    customization: NativeFixedCustomizationScope<NativeDividerPart, NativeDividerPartState>,
 ) {
     Row(
         modifier = modifier
@@ -84,7 +120,7 @@ private fun NativeHorizontalDivider(
     ) {
         if (content == null) {
             NativeDividerLine(
-                modifier = Modifier.weight(1f),
+                modifier = customization.partModifier(NativeDividerPart.LeftLine).weight(1f),
                 tokens = tokens,
                 dashed = dashed,
             )
@@ -102,12 +138,13 @@ private fun NativeHorizontalDivider(
             NativeDividerTitlePlacement.Right -> Modifier.width(tokens.titleSideLineWidth)
         }
         NativeDividerLine(
-            modifier = leftModifier,
+            modifier = customization.partModifier(NativeDividerPart.LeftLine).then(leftModifier),
             tokens = tokens,
             dashed = dashed,
         )
         Box(
-            modifier = Modifier.padding(horizontal = tokens.titleMarginHorizontal),
+            modifier = customization.partModifier(NativeDividerPart.Title)
+                .padding(horizontal = tokens.titleMarginHorizontal),
             contentAlignment = Alignment.Center,
         ) {
             CompositionLocalProvider(LocalContentColor provides tokens.textColor) {
@@ -125,7 +162,7 @@ private fun NativeHorizontalDivider(
             }
         }
         NativeDividerLine(
-            modifier = rightModifier,
+            modifier = customization.partModifier(NativeDividerPart.RightLine).then(rightModifier),
             tokens = tokens,
             dashed = dashed,
         )

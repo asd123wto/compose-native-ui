@@ -155,7 +155,7 @@ fun ResultPageAdvanced() {
             resultApiRow("props", "title", "title", "String?", "null", "标题文本。"),
             resultApiRow("props", "description", "description", "String?", "null", "描述文本。"),
             resultApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "外层布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeResultStyle", "NativeResultInteractions"),
     )
 
     DocApiSection(

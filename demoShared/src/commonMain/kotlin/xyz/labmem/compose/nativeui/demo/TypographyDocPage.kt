@@ -1,11 +1,6 @@
 package xyz.labmem.compose.nativeui.demo
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,27 +8,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import xyz.labmem.compose.nativeui.components.NativeA
-import xyz.labmem.compose.nativeui.components.NativeBlockquote
-import xyz.labmem.compose.nativeui.components.NativeH
-import xyz.labmem.compose.nativeui.components.NativeH1
-import xyz.labmem.compose.nativeui.components.NativeH2
-import xyz.labmem.compose.nativeui.components.NativeH3
-import xyz.labmem.compose.nativeui.components.NativeH4
-import xyz.labmem.compose.nativeui.components.NativeH5
-import xyz.labmem.compose.nativeui.components.NativeH6
-import xyz.labmem.compose.nativeui.components.NativeHr
-import xyz.labmem.compose.nativeui.components.NativeLi
-import xyz.labmem.compose.nativeui.components.NativeMessageItem
-import xyz.labmem.compose.nativeui.components.NativeMessageType
-import xyz.labmem.compose.nativeui.components.NativeOl
-import xyz.labmem.compose.nativeui.components.NativeP
-import xyz.labmem.compose.nativeui.components.NativeSpace
-import xyz.labmem.compose.nativeui.components.NativeText
-import xyz.labmem.compose.nativeui.components.NativeTypographyDepth
-import xyz.labmem.compose.nativeui.components.NativeTypographyHeadingPrefix
-import xyz.labmem.compose.nativeui.components.NativeTypographyType
-import xyz.labmem.compose.nativeui.components.NativeUl
+import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
 
 private fun typographyDemoTitleKey(id: String): String = "demo.typography.demos.$id.title"
@@ -103,7 +78,7 @@ fun TypographyPageAdvanced(
             typographyApiRow("text", "code", "code", "Boolean", "false", "代码模式，使用等宽字体、代码背景和圆角。"),
             typographyApiRow("text", "depth", "depth", "NativeTypographyDepth?", "null", "文字深度：One / Two / Three，对应 Naive 的 1 / 2 / 3。"),
             typographyApiRow("text", "tag", "tag", "String?", "null", "Compose 兼容参数，仅保留语义记录，不创建 DOM 标签。"),
-        ),
+        ) + customizationApiRows("style", "NativeTypographyStyle", "NativeTypographyInteractions"),
     )
 
     DocApiSection(

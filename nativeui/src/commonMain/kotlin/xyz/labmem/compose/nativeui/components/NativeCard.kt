@@ -323,8 +323,8 @@ fun NativeCard(
         part: NativeCardPartTarget,
         onHoverChange: (Boolean) -> Unit,
     ): Modifier {
-        val inspected = if (inspectionEnabled) {
-            nativePartInspection(
+        val inspectionModifier = if (inspectionEnabled) {
+            Modifier.nativePartInspection(
                 component = "NativeCard",
                 part = when (part) {
                     NativeCardPartTarget.Root -> "root"
@@ -344,18 +344,21 @@ fun NativeCard(
         } else {
             Modifier
         }
-        if (part !in activePartTargets) return inspected
-        return Modifier
-            .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
-            .nativeOnPointerEvent(PointerEventType.Enter) {
-                onHoverChange(true)
-                partInteractions(part)?.onHoverChange?.invoke(true)
-            }
-            .nativeOnPointerEvent(PointerEventType.Exit) {
-                onHoverChange(false)
-                partInteractions(part)?.onHoverChange?.invoke(false)
-            }
-            .then(inspected)
+        if (part !in activePartTargets) return this.then(inspectionModifier)
+        return this
+            .then(
+                Modifier
+                    .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
+                    .nativeOnPointerEvent(PointerEventType.Enter) {
+                        onHoverChange(true)
+                        partInteractions(part)?.onHoverChange?.invoke(true)
+                    }
+                    .nativeOnPointerEvent(PointerEventType.Exit) {
+                        onHoverChange(false)
+                        partInteractions(part)?.onHoverChange?.invoke(false)
+                    },
+            )
+            .then(inspectionModifier)
     }
 
     var rootHoverInitialized by remember { mutableStateOf(false) }
@@ -579,7 +582,9 @@ fun NativeCard(
         }
 
         NativeCardContent(
-            modifier = contentStyleModifier.cardPartTarget(NativeCardPartTarget.Content) { contentHovered = it },
+            modifier = contentStyleModifier
+                .then(if (contentScrollable) Modifier.weight(1f, fill = false) else Modifier)
+                .cardPartTarget(NativeCardPartTarget.Content) { contentHovered = it },
             textColor = tokens.textColor,
             hasHeader = hasHeader,
             segmented = segmented.content,
@@ -657,7 +662,7 @@ private fun NativeCardContent(
     }
     val areaModifier = modifier
         .fillMaxWidth()
-        .then(if (contentScrollable) Modifier.height(contentHeight ?: 220.dp) else Modifier)
+        .then(if (contentScrollable) Modifier.heightIn(max = contentHeight ?: 220.dp) else Modifier)
         .then(
             if (segmented != NativeCardSegment.None && hasHeader) {
                 Modifier.border(top = 1.dp, color = borderColor)

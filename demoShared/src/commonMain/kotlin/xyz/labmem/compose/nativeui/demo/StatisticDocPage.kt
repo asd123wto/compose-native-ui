@@ -72,7 +72,7 @@ fun StatisticPageAdvanced() {
             statisticApiRow("props", "value", "value", "String | Number", "null", "统计数据的值；Compose 参数类型为 Any? 是为了兼容 Kotlin 数字类型，推荐传 String 或 Number。设置后优先于 content slot。"),
             statisticApiRow("props", "tabularNums", "tabularNums", "Boolean", "false", "是否让数字等宽；Compose 侧通过 fontFeatureSettings = \"tnum\" 表达。"),
             statisticApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeStatisticStyle", "NativeStatisticInteractions"),
     )
 
     DocApiSection(

@@ -108,7 +108,7 @@ fun IconPageAdvanced() {
             DocApiRow("size", "Dp?", "null", "图标大小。Naive UI 是 number|string，Compose 侧对应为 Dp。"),
             DocApiRow("component", "DrawableResource?", "null", "要展示的 SVG 图标资源，对应 Naive UI 的 component。"),
             DocApiRow("content", "Composable slot", "null", "图标内容插槽，对应 Naive UI 默认插槽。"),
-        ),
+        ) + customizationApiRows("style", "NativeIconStyle", "NativeIconInteractions"),
     )
 
     DocApiSection(

@@ -53,6 +53,8 @@ fun NativeHighlight(
     softWrap: Boolean = true,
     overflow: TextOverflow = TextOverflow.Clip,
     maxLines: Int = Int.MAX_VALUE,
+    partStyle: NativeHighlightStyle = NativeHighlightStyle(),
+    interactions: NativeHighlightInteractions = NativeHighlightInteractions(),
 ) {
     @Suppress("UNUSED_VARIABLE")
     val semanticHighlightTag = highlightTag
@@ -95,10 +97,32 @@ fun NativeHighlight(
         ranges = ranges,
         color = markBackground,
     )
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeHighlight",
+        enabled = partStyle != NativeHighlightStyle() || interactions != NativeHighlightInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeHighlightPartState(
+                state = nativeR6PartState(hovered, pressed),
+                matchCount = ranges.size,
+                selectable = selectable,
+                caseSensitive = caseSensitive,
+            )
+        },
+        commonState = NativeHighlightPartState::state,
+        style = { partStyle.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "matchCount" to nativeInspectionNumber(it.matchCount),
+                "selectable" to nativeInspectionBoolean(it.selectable),
+                "caseSensitive" to nativeInspectionBoolean(it.caseSensitive),
+            )
+        },
+    )
     val content: @Composable () -> Unit = {
         Text(
             text = annotatedText,
-            modifier = modifier.then(highlightBackgroundModifier),
+            modifier = rootModifier.then(highlightBackgroundModifier),
             style = style,
             softWrap = softWrap,
             overflow = overflow,

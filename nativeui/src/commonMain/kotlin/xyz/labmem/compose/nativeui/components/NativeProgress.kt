@@ -7,10 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -78,6 +75,16 @@ private sealed interface NativeProgressPaint {
 }
 
 private val NativeProgressEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val LocalNativeProgressCustomization = compositionLocalOf<NativeFixedCustomizationScope<NativeProgressPartScope, NativeProgressPartState>?> { null }
+
+@Composable
+private fun Modifier.nativeProgressPart(part: NativeProgressPart, index: Int? = null): Modifier {
+    val scope = NativeProgressPartScope(part, index)
+    return LocalNativeProgressCustomization.current
+        ?.partModifier(scope, stableKey = index)
+        ?.then(this)
+        ?: this
+}
 
 @Composable
 fun NativeProgress(
@@ -109,16 +116,53 @@ fun NativeProgress(
     gapOffsetDegree: Float = 0f,
     circleGap: Float = 1f,
     indicator: (@Composable () -> Unit)? = null,
+    style: NativeProgressStyle = NativeProgressStyle(),
+    interactions: NativeProgressInteractions = NativeProgressInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.progress
     val fill = nativeProgressPaint(color, gradient, nativeProgressFillColor(tokens, status))
     val safePercentage = nativeProgressClampPercentage(percentage)
 
-    when (type) {
+    val resolvedPercentages = percentages.ifEmpty { listOf(percentage) }
+        .map(::nativeProgressClampPercentage)
+    val rootScope = NativeProgressPartScope(NativeProgressPart.Root)
+    val hasCustomization = style != NativeProgressStyle() || interactions != NativeProgressInteractions()
+    NativeFixedCustomizationHost(
+      component = "NativeProgress",
+      rootPart = rootScope,
+      modifier = modifier,
+      enabled = hasCustomization,
+      resolveInteractions = interactions::resolve,
+      stateFactory = { scope, hovered, pressed ->
+        val currentPercentage = scope.index?.let { resolvedPercentages.getOrNull(it) } ?: safePercentage
+        NativeProgressPartState(
+            scope = scope,
+            state = nativeR6PartState(hovered, pressed, loading = processing),
+            type = type,
+            status = status,
+            percentage = currentPercentage,
+            processing = processing,
+        )
+      },
+      commonState = NativeProgressPartState::state,
+      resolveStyle = { scope, state -> style.resolve(scope.part)?.resolve(state) },
+      partName = { nativeInspectionPartName(it.part) },
+      properties = {
+        nativeInspectionProperties(
+            "type" to nativeInspectionChoice(it.type),
+            "status" to nativeInspectionChoice(it.status),
+            "percentage" to nativeInspectionNumber(it.percentage, "%"),
+            "processing" to nativeInspectionBoolean(it.processing),
+            "index" to it.index?.let(::nativeInspectionNumber),
+        )
+      },
+    ) { rootModifier ->
+     CompositionLocalProvider(LocalNativeProgressCustomization provides this) {
+      when (type) {
         NativeProgressType.Line -> {
             NativeProgressLine(
                 percentage = safePercentage,
-                modifier = modifier,
+                modifier = rootModifier,
                 status = status,
                 processing = processing,
                 showIndicator = showIndicator,
@@ -141,7 +185,7 @@ fun NativeProgress(
         NativeProgressType.Dashboard -> {
             NativeProgressCircle(
                 percentage = safePercentage,
-                modifier = modifier,
+                modifier = rootModifier,
                 type = type,
                 status = status,
                 showIndicator = showIndicator,
@@ -160,11 +204,9 @@ fun NativeProgress(
         }
 
         NativeProgressType.MultipleCircle -> {
-            val resolvedPercentages = percentages.ifEmpty { listOf(percentage) }
-                .map(::nativeProgressClampPercentage)
             NativeProgressMultipleCircle(
                 percentages = resolvedPercentages,
-                modifier = modifier,
+                modifier = rootModifier,
                 showIndicator = showIndicator,
                 indicatorTextColor = indicatorTextColor,
                 color = color,
@@ -180,6 +222,8 @@ fun NativeProgress(
                 tokens = tokens,
             )
         }
+      }
+     }
     }
 }
 
@@ -228,14 +272,14 @@ private fun NativeProgressLine(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            modifier = Modifier
+            modifier = Modifier.nativeProgressPart(NativeProgressPart.Rail)
                 .weight(1f)
                 .height(resolvedHeight)
                 .clip(railShape)
                 .background(railColor, railShape),
         ) {
             Box(
-                modifier = Modifier
+                modifier = Modifier.nativeProgressPart(NativeProgressPart.Fill)
                     .fillMaxHeight()
                     .fillMaxWidth((animatedPercentage / 100f).coerceIn(0f, 1f))
                     .clip(resolvedFillShape)
@@ -251,7 +295,8 @@ private fun NativeProgressLine(
             ) {
                 if (showIndicator && inside) {
                     Box(
-                        modifier = Modifier.padding(horizontal = tokens.lineInsideIndicatorPaddingHorizontal),
+                        modifier = Modifier.nativeProgressPart(NativeProgressPart.Indicator)
+                            .padding(horizontal = tokens.lineInsideIndicatorPaddingHorizontal),
                         contentAlignment = Alignment.CenterEnd,
                     ) {
                         CompositionLocalProvider(LocalContentColor provides (indicatorTextColor ?: tokens.textColorLineInner)) {
@@ -274,6 +319,7 @@ private fun NativeProgressLine(
 
         if (showIndicator && !inside) {
             NativeProgressLineOutsideIndicator(
+                modifier = Modifier.nativeProgressPart(NativeProgressPart.Indicator),
                 status = status,
                 text = indicatorText,
                 indicatorTextColor = indicatorTextColor,
@@ -286,6 +332,7 @@ private fun NativeProgressLine(
 
 @Composable
 private fun NativeProgressLineOutsideIndicator(
+    modifier: Modifier,
     status: NativeProgressStatus,
     text: String,
     indicatorTextColor: Color?,
@@ -295,7 +342,7 @@ private fun NativeProgressLineOutsideIndicator(
     when {
         indicator != null -> {
             Box(
-                modifier = Modifier.padding(start = tokens.lineIndicatorGap),
+                modifier = modifier.padding(start = tokens.lineIndicatorGap),
                 contentAlignment = Alignment.Center,
             ) {
                 CompositionLocalProvider(LocalContentColor provides (indicatorTextColor ?: tokens.textColorLineOuter)) {
@@ -308,6 +355,7 @@ private fun NativeProgressLineOutsideIndicator(
             Text(
                 text = text,
                 modifier = Modifier
+                    .then(modifier)
                     .padding(start = tokens.lineOuterTextPaddingStart)
                     .width(tokens.lineOuterTextWidth),
                 color = indicatorTextColor ?: tokens.textColorLineOuter,
@@ -319,7 +367,7 @@ private fun NativeProgressLineOutsideIndicator(
 
         else -> {
             Box(
-                modifier = Modifier
+                modifier = modifier
                     .padding(start = tokens.lineIndicatorGap)
                     .width(tokens.lineOuterIconWidth)
                     .height(tokens.iconSizeLine),
@@ -368,7 +416,7 @@ private fun NativeProgressCircle(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.nativeProgressPart(NativeProgressPart.Rail).fillMaxSize()) {
             val safeViewBox = viewBoxWidth.takeIf { it > 0f } ?: 100f
             val safeStroke = strokeWidth.coerceAtLeast(0.1f)
             val strokePx = (size.minDimension * safeStroke / (safeViewBox + safeStroke)).coerceAtLeast(0.5f)
@@ -409,14 +457,16 @@ private fun NativeProgressCircle(
         }
 
         if (showIndicator) {
-            NativeProgressCircleIndicator(
-                percentage = percentage,
-                unit = unit,
-                status = status,
-                indicatorTextColor = indicatorTextColor,
-                indicator = indicator,
-                tokens = tokens,
-            )
+            Box(modifier = Modifier.nativeProgressPart(NativeProgressPart.Indicator)) {
+                NativeProgressCircleIndicator(
+                    percentage = percentage,
+                    unit = unit,
+                    status = status,
+                    indicatorTextColor = indicatorTextColor,
+                    indicator = indicator,
+                    tokens = tokens,
+                )
+            }
         }
     }
 }
@@ -491,7 +541,7 @@ private fun NativeProgressMultipleCircle(
         modifier = modifier.size(tokens.multipleCircleSize),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.nativeProgressPart(NativeProgressPart.Rail).fillMaxSize()) {
             val safeViewBox = viewBoxWidth.takeIf { it > 0f } ?: 100f
             val safeStroke = strokeWidth.coerceAtLeast(0.1f)
             val strokePx = (size.minDimension * safeStroke / safeViewBox).coerceAtLeast(0.5f)
@@ -536,8 +586,10 @@ private fun NativeProgressMultipleCircle(
         }
 
         if (showIndicator && indicator != null) {
-            CompositionLocalProvider(LocalContentColor provides (indicatorTextColor ?: tokens.textColorCircle)) {
-                indicator()
+            Box(modifier = Modifier.nativeProgressPart(NativeProgressPart.Indicator)) {
+                CompositionLocalProvider(LocalContentColor provides (indicatorTextColor ?: tokens.textColorCircle)) {
+                    indicator()
+                }
             }
         }
     }

@@ -94,7 +94,7 @@ fun QRCodePageAdvanced(
             qrCodeApiRow("props", "errorCorrectionLevel", "errorCorrectionLevel", "L | M | Q | H", "M", "二维码纠错级别。"),
             qrCodeApiRow("props", "type", "type", "NativeQRCodeType", "Canvas", "渲染策略：Canvas 或 Svg。"),
             qrCodeApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeQRCodeStyle", "NativeQRCodeInteractions"),
     )
 
     DocApiSection(

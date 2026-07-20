@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +26,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+
+internal val LocalNativeCodeInspectionEnabled = staticCompositionLocalOf { true }
 
 @Composable
 fun NativeCode(
@@ -44,6 +47,8 @@ fun NativeCode(
     fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: FontWeight? = null,
     style: TextStyle = TextStyle.Default,
+    partStyle: NativeCodeStyle = NativeCodeStyle(),
+    interactions: NativeCodeInteractions = NativeCodeInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.code
     val resolvedColor = color.takeOrElse { tokens.textColor }
@@ -81,6 +86,30 @@ fun NativeCode(
         else -> resolvedCode
     }
     val codeText = highlighted ?: AnnotatedString(displayText.orEmpty())
+    val rootModifier = if (!LocalNativeCodeInspectionEnabled.current) modifier else modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeCode",
+        enabled = partStyle != NativeCodeStyle() || interactions != NativeCodeInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeCodePartState(
+                state = nativeR6PartState(hovered, pressed),
+                inline = inline,
+                wordWrap = wordWrap,
+                showLineNumbers = showLineNumbers,
+                highlighted = highlighted != null,
+            )
+        },
+        commonState = NativeCodePartState::state,
+        style = { partStyle.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "inline" to nativeInspectionBoolean(it.inline),
+                "wordWrap" to nativeInspectionBoolean(it.wordWrap),
+                "showLineNumbers" to nativeInspectionBoolean(it.showLineNumbers),
+                "highlighted" to nativeInspectionBoolean(it.highlighted),
+            )
+        },
+    )
     val content: @Composable () -> Unit = {
         Text(
             text = codeText,
@@ -90,7 +119,7 @@ fun NativeCode(
     }
 
     if (inline) {
-        Box(modifier = modifier.wrapContentWidth()) {
+        Box(modifier = rootModifier.wrapContentWidth()) {
             CompositionLocalProvider(LocalContentColor provides resolvedColor) {
                 ProvideTextStyle(resolvedStyle) { content() }
             }
@@ -100,9 +129,9 @@ fun NativeCode(
 
     val scrollState = if (wordWrap) null else rememberScrollState()
     val containerModifier = if (wordWrap) {
-        modifier
+        rootModifier
     } else {
-        modifier.horizontalScroll(scrollState!!)
+        rootModifier.horizontalScroll(scrollState!!)
     }
 
     Column(modifier = containerModifier) {

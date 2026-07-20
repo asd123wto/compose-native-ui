@@ -68,7 +68,7 @@ fun DividerPageAdvanced() {
             dividerApiRow("props", "titlePlacement", "titlePlacement", "NativeDividerTitlePlacement", "Center", "标题位置：Left / Center / Right，对应 Naive 的 title-placement。"),
             dividerApiRow("props", "vertical", "vertical", "Boolean", "false", "是否垂直分隔；垂直模式会忽略标题内容。"),
             dividerApiRow("props", "modifier", "modifier", "Modifier", "Modifier", "Compose 布局修饰符。"),
-        ),
+        ) + customizationApiRows("style", "NativeDividerStyle", "NativeDividerInteractions"),
     )
 
     DocApiSection(

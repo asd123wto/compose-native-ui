@@ -144,6 +144,8 @@ fun NativeGrid(
     collapsedRows: Int = 1,
     layoutShiftDisabled: Boolean = false,
     itemModifier: Modifier = Modifier,
+    style: NativeGridStyle = NativeGridStyle(),
+    interactions: NativeGridInteractions = NativeGridInteractions(),
     content: @Composable () -> Unit,
 ) {
     val localDensity = LocalDensity.current
@@ -151,9 +153,31 @@ fun NativeGrid(
         LocalWindowInfo.current.containerSize.width.toDp().value
     }
 
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeGrid",
+        enabled = style != NativeGridStyle() || interactions != NativeGridInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeGridPartState(
+                state = nativeR6PartState(hovered, pressed, selected = collapsed),
+                columns = cols.coerceAtLeast(1),
+                responsive = responsive,
+                itemResponsive = itemResponsive,
+            )
+        },
+        commonState = NativeGridPartState::state,
+        style = { style.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "columns" to nativeInspectionNumber(it.columns),
+                "responsive" to nativeInspectionChoice(it.responsive),
+                "itemResponsive" to nativeInspectionBoolean(it.itemResponsive),
+            )
+        },
+    )
     CompositionLocalProvider(LocalNativeGridItemModifier provides itemModifier) {
         Layout(
-            modifier = modifier,
+            modifier = rootModifier,
             content = content,
         ) { measurables, constraints ->
         val width = constraints.maxWidth

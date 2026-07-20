@@ -41,16 +41,44 @@ fun NativeEmpty(
     showDescription: Boolean = true,
     icon: (@Composable (color: Color, size: Dp) -> Unit)? = null,
     extra: (@Composable () -> Unit)? = null,
+    style: NativeEmptyStyle = NativeEmptyStyle(),
+    interactions: NativeEmptyInteractions = NativeEmptyInteractions(),
 ) {
-    Column(
-        modifier = modifier
+    val hasCustomization = style != NativeEmptyStyle() || interactions != NativeEmptyInteractions()
+    NativeFixedCustomizationHost(
+        component = "NativeEmpty",
+        rootPart = NativeEmptyPart.Root,
+        modifier = modifier,
+        enabled = hasCustomization,
+        resolveInteractions = interactions::resolve,
+        stateFactory = { part, hovered, pressed ->
+            val visible = when (part) {
+                NativeEmptyPart.Root -> true
+                NativeEmptyPart.Icon -> showIcon
+                NativeEmptyPart.Description -> showDescription
+                NativeEmptyPart.Extra -> extra != null
+            }
+            NativeEmptyPartState(part, nativeR6PartState(hovered, pressed), size, visible)
+        },
+        commonState = NativeEmptyPartState::state,
+        resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+        partName = ::nativeInspectionPartName,
+        properties = {
+            nativeInspectionProperties(
+                "size" to nativeInspectionChoice(it.size),
+                "visible" to nativeInspectionBoolean(it.visible),
+            )
+        },
+    ) { rootModifier ->
+      Column(
+        modifier = rootModifier
             .fillMaxWidth()
             .padding(vertical = verticalPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (showIcon) {
             Box(
-                modifier = Modifier.size(size.iconSize),
+                modifier = partModifier(NativeEmptyPart.Icon).size(size.iconSize),
                 contentAlignment = Alignment.Center,
             ) {
                 if (icon != null) {
@@ -67,6 +95,7 @@ fun NativeEmpty(
             if (showIcon) Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = text,
+                modifier = partModifier(NativeEmptyPart.Description),
                 color = textColor,
                 fontSize = size.fontSize,
                 lineHeight = (size.fontSize.value * 1.5f).sp,
@@ -75,8 +104,9 @@ fun NativeEmpty(
         }
         if (extra != null) {
             Spacer(modifier = Modifier.height(12.dp))
-            extra()
+            Box(modifier = partModifier(NativeEmptyPart.Extra)) { extra() }
         }
+      }
     }
 }
 

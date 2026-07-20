@@ -63,18 +63,100 @@ fun NativeResult(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    NativeResult(
+        modifier = modifier,
+        status = status,
+        size = size,
+        title = title,
+        description = description,
+        icon = icon,
+        footer = footer,
+        style = NativeResultStyle(),
+        interactions = NativeResultInteractions(),
+        content = content,
+    )
+}
+
+@Composable
+fun NativeResult(
+    modifier: Modifier = Modifier,
+    status: NativeResultStatus = NativeResultStatus.Info,
+    size: NativeResultSize = NativeResultSize.Medium,
+    title: String? = null,
+    description: String? = null,
+    icon: (@Composable () -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    interactions: NativeResultInteractions,
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    NativeResult(
+        modifier = modifier,
+        status = status,
+        size = size,
+        title = title,
+        description = description,
+        icon = icon,
+        footer = footer,
+        style = NativeResultStyle(),
+        interactions = interactions,
+        content = content,
+    )
+}
+
+@Composable
+fun NativeResult(
+    modifier: Modifier = Modifier,
+    status: NativeResultStatus = NativeResultStatus.Info,
+    size: NativeResultSize = NativeResultSize.Medium,
+    title: String? = null,
+    description: String? = null,
+    icon: (@Composable () -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
+    style: NativeResultStyle,
+    interactions: NativeResultInteractions = NativeResultInteractions(),
+    content: (@Composable ColumnScope.() -> Unit)? = null,
+) {
     val tokens = NativeThemeDefaults.semantic.result
     val spec = tokens.spec(size)
     val iconColor = tokens.iconColor(status)
     val hasTitle = !title.isNullOrEmpty()
     val hasDescription = !description.isNullOrEmpty()
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
+    val hasCustomization = style != NativeResultStyle() || interactions != NativeResultInteractions()
+    NativeFixedCustomizationHost(
+      component = "NativeResult",
+      rootPart = NativeResultPart.Root,
+      modifier = modifier,
+      enabled = hasCustomization,
+      resolveInteractions = interactions::resolve,
+      stateFactory = { part, hovered, pressed ->
+        val visible = when (part) {
+            NativeResultPart.Root, NativeResultPart.Icon -> true
+            NativeResultPart.Header -> hasTitle || hasDescription
+            NativeResultPart.Title -> hasTitle
+            NativeResultPart.Description -> hasDescription
+            NativeResultPart.Content -> content != null
+            NativeResultPart.Footer -> footer != null
+        }
+        NativeResultPartState(part, nativeR6PartState(hovered, pressed), status, size, visible)
+      },
+      commonState = NativeResultPartState::state,
+      resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+      partName = ::nativeInspectionPartName,
+      properties = {
+        nativeInspectionProperties(
+            "status" to nativeInspectionChoice(it.status),
+            "size" to nativeInspectionChoice(it.size),
+            "visible" to nativeInspectionBoolean(it.visible),
+        )
+      },
+    ) { rootModifier ->
+      Column(
+        modifier = rootModifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = partModifier(NativeResultPart.Icon).fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
             if (icon != null) {
@@ -92,6 +174,7 @@ fun NativeResult(
 
         if (hasTitle || hasDescription) {
             Spacer(modifier = Modifier.height(if (hasTitle) tokens.titleMarginTop else tokens.descriptionMarginTop))
+          Column(modifier = partModifier(NativeResultPart.Header).fillMaxWidth()) {
             if (hasTitle) {
                 Text(
                     text = title.orEmpty(),
@@ -100,7 +183,7 @@ fun NativeResult(
                     lineHeight = tokens.lineHeight,
                     fontWeight = FontWeight(tokens.titleFontWeight),
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = partModifier(NativeResultPart.Title).fillMaxWidth(),
                 )
             }
             if (hasDescription) {
@@ -111,15 +194,16 @@ fun NativeResult(
                     fontSize = spec.fontSize,
                     lineHeight = tokens.lineHeight,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = partModifier(NativeResultPart.Description).fillMaxWidth(),
                 )
             }
+          }
         }
 
         if (content != null) {
             Spacer(modifier = Modifier.height(tokens.contentMarginTop))
             NativeResultTextProvider(tokens = tokens, fontSize = spec.fontSize) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = partModifier(NativeResultPart.Content).fillMaxWidth()) {
                     content()
                 }
             }
@@ -129,13 +213,14 @@ fun NativeResult(
             Spacer(modifier = Modifier.height(tokens.footerMarginTop))
             NativeResultTextProvider(tokens = tokens, fontSize = spec.fontSize) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = partModifier(NativeResultPart.Footer).fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     footer()
                 }
             }
         }
+      }
     }
 }
 

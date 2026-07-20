@@ -106,7 +106,7 @@ fun CodePageAdvanced() {
             codeApiRow("props", "showLineNumbers", "showLineNumbers", "Boolean", "false", "是否显示行号；inline 或 wordWrap 时不生效。"),
             codeApiRow("props", "internalFontSize", "internalFontSize", "Int?", "null", "内部字体大小；主要给 n-log 之类的场景复用。"),
             codeApiRow("props", "internalNoHighlight", "internalNoHighlight", "Boolean", "false", "仅挂载样式，不做高亮。"),
-        ),
+        ) + customizationApiRows("partStyle", "NativeCodeStyle", "NativeCodeInteractions"),
     )
 
     DocApiSection(

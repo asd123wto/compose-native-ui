@@ -66,7 +66,7 @@ fun BadgePageAdvanced() {
             badgeApiRow("props", "processing", "processing", "Boolean", "false", "显示循环扩散波纹。"),
             badgeApiRow("props", "color", "color", "Color?", "null", "自定义标记颜色；Compose 使用 Color 而不是 CSS 字符串。"),
             badgeApiRow("props", "offset", "offset", "DpOffset?", "null", "在默认位置基础上的 x / y 偏移。"),
-        ),
+        ) + customizationApiRows("style", "NativeBadgeStyle", "NativeBadgeInteractions"),
     )
 
     DocApiSection(

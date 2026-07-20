@@ -71,6 +71,8 @@ fun NativeGradientText(
     fontSize: TextUnit = TextUnit.Unspecified,
     gradient: NativeGradientTextGradient? = null,
     color: NativeGradientTextGradient? = null,
+    style: NativeGradientTextStyle = NativeGradientTextStyle(),
+    interactions: NativeGradientTextInteractions = NativeGradientTextInteractions(),
 ) {
     NativeGradientText(
         modifier = modifier,
@@ -79,6 +81,8 @@ fun NativeGradientText(
         fontSize = fontSize,
         gradient = gradient,
         color = color,
+        style = style,
+        interactions = interactions,
     ) {
         Text(
             text = text,
@@ -100,6 +104,8 @@ fun NativeGradientText(
     fontSize: TextUnit = TextUnit.Unspecified,
     gradient: NativeGradientTextGradient? = null,
     color: NativeGradientTextGradient? = null,
+    style: NativeGradientTextStyle = NativeGradientTextStyle(),
+    interactions: NativeGradientTextInteractions = NativeGradientTextInteractions(),
     content: @Composable () -> Unit,
 ) {
     val tokens = NativeThemeDefaults.semantic.gradientText
@@ -117,7 +123,27 @@ fun NativeGradientText(
             fontWeight = FontWeight(tokens.fontWeight),
         ),
     )
-    Box(modifier = modifier) {
+    val rootModifier = modifier.nativeSingleRootCustomizationModifier(
+        component = "NativeGradientText",
+        enabled = style != NativeGradientTextStyle() || interactions != NativeGradientTextInteractions(),
+        interactions = interactions.root,
+        stateFactory = { hovered, pressed ->
+            NativeGradientTextPartState(
+                state = nativeR6PartState(hovered, pressed),
+                type = type,
+                customGradient = color != null || gradient != null,
+            )
+        },
+        commonState = NativeGradientTextPartState::state,
+        style = { style.root?.resolve(it) },
+        properties = {
+            nativeInspectionProperties(
+                "type" to nativeInspectionChoice(it.type),
+                "customGradient" to nativeInspectionBoolean(it.customGradient),
+            )
+        },
+    )
+    Box(modifier = rootModifier) {
         ProvideTextStyle(textStyle) {
             content()
         }

@@ -132,6 +132,9 @@ fun AnchorPageAdvanced(pageScrollState: ScrollState? = null) {
                         anchorCard("block", "块状与内部滚动", "type = Block 会使用块状活动背景；internalScrollable 适合高度受限的目录。", anchorBlockCode()) {
                             AnchorBlockDemo()
                         }.DocAnchorCard()
+                        anchorCard("controlled", "受控导航", "activeHref 和 onNavigate 可以把 Anchor 接到 LazyListState 或其他外部定位容器。", anchorControlledCode()) {
+                            AnchorControlledDemo()
+                        }.DocAnchorCard()
                         anchorCard("theme", "主题覆盖", "通过 NativeComponentThemeOverrides.anchor 覆盖轨道、文字和活动背景。", anchorThemeCode()) {
                             AnchorThemeDemo()
                         }.DocAnchorCard()
@@ -145,6 +148,8 @@ fun AnchorPageAdvanced(pageScrollState: ScrollState? = null) {
                     titleKey = anchorApiSectionKey("props"),
                     rows = listOf(
                         anchorApiRow("props", "state", "state", "NativeAnchorState", "-", "锚点状态，持有滚动目标 ScrollState、目标位置、当前 activeHref 和点击目标 targetedHref。"),
+                        anchorApiRow("props", "controlledActiveHref", "activeHref", "String?", "null", "受控重载的当前 href；适用于 LazyListState、分页容器或外部拥有定位逻辑的目录。"),
+                        anchorApiRow("props", "onNavigate", "onNavigate", "(String) -> Unit", "-", "受控重载的导航回调，接收规范化后的 #id，由调用方完成实际定位。"),
                         anchorApiRow("props", "type", "type", "NativeAnchorType", "Rail", "Anchor 风格：Rail / Block，对应 Naive 的 rail / block。"),
                         anchorApiRow("props", "showRail", "showRail", "Boolean", "true", "是否展示侧边轨道；Block 类型会忽略轨道。"),
                         anchorApiRow("props", "showBackground", "showBackground", "Boolean", "true", "Rail 类型下是否展示 active link 背景。"),
@@ -199,7 +204,7 @@ fun AnchorPageAdvanced(pageScrollState: ScrollState? = null) {
                         anchorApiRow("usage", "affixProps", "Affix props", "top / triggerTop / position", "-", "affix=true 时复用 NativeAffix 语义；Compose 侧使用 state.scrollState，不接收 DOM listen-to。"),
                     anchorApiRow("usage", "offsetTarget", "offset-target / listen-to", "-", "-", "Naive 的 DOM selector、HTMLElement、Document、Window 在 Compose 中由 NativeAnchorState + NativeAnchorHost / NativeAnchorViewport 替代。"),
                     anchorApiRow("usage", "hash", "browser hash", "-", "-", "Compose Desktop 没有浏览器 hash 与 document.getElementById；必须用 NativeAnchorTarget 显式注册目标。"),
-                    anchorApiRow("usage", "events", "Events", "-", "-", "Anchor 没有事件；需要观察 active 时可从 NativeAnchorState 派生。"),
+                    anchorApiRow("usage", "events", "Controlled navigation", "activeHref + onNavigate", "-", "ScrollState 模式从 NativeAnchorState 派生 active；受控模式通过 onNavigate 把点击交给外部容器。"),
                 ),
             )
         }
@@ -431,6 +436,24 @@ private fun AnchorBlockDemo() {
         NativeAnchorTarget("extra-one") { AnchorTargetBlock(extraOne) }
         NativeAnchorTarget("extra-two") { AnchorTargetBlock(extraTwo) }
         NativeAnchorTarget("extra-three") { AnchorTargetBlock(extraThree) }
+    }
+}
+
+@Composable
+private fun AnchorControlledDemo() {
+    val labels = anchorDemoLabels()
+    var activeHref by remember { mutableStateOf("#$AnchorHrefDemos") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        NativeAnchor(
+            activeHref = activeHref,
+            onNavigate = { activeHref = it },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            link(labels.demos, "#$AnchorHrefDemos")
+            link(labels.basic, "#$AnchorHrefBasic")
+            link(labels.api, "#$AnchorHrefApi")
+        }
+        Text("${anchorMessage("samples.controlledActive", "当前项：")} $activeHref")
     }
 }
 
@@ -849,6 +872,28 @@ Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         link("API", "#API")
     }
 }
+""".trimIndent()
+
+private fun anchorControlledCode(): String = """
+val listState = rememberLazyListState()
+val scope = rememberCoroutineScope()
+val links = listOf(
+    NativeAnchorLinkSpec(title = "Overview", href = "#overview"),
+    NativeAnchorLinkSpec(title = "API", href = "#api")
+)
+val activeHref by remember {
+    derivedStateOf { if (listState.firstVisibleItemIndex < 4) "#overview" else "#api" }
+}
+
+NativeAnchor(
+    activeHref = activeHref,
+    onNavigate = { href ->
+        scope.launch {
+            listState.scrollToItem(if (href == "#api") 4 else 0)
+        }
+    },
+    links = links
+)
 """.trimIndent()
 
 private fun anchorThemeCode(): String = """

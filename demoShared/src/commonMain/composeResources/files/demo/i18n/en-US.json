@@ -4809,7 +4809,7 @@
       "subtitle": "Build your own design system with theme tokens, public parts, semantic interactions and primitives.",
       "supportedTitle": "Supported Components",
       "supportedDescription": "This list is generated from the demo registry and contains only completed, verified components.",
-      "empty": "No completed customizable components yet.",
+      "emptyState": "No completed customizable components yet.",
       "platformNote": "Desktop and pointer Web fire on secondary release; Android/touch uses the separate long-press callback. Compose Web suppresses the canvas browser menu globally, so KeepDefault cannot restore it.",
       "anatomyNote": "Styles and events are only guaranteed for the public parts listed above.",
       "event": { "label": "Event", "waiting": "Waiting" },
@@ -4879,7 +4879,32 @@
         "modal": { "summary": "Supports mask/panel/header/content/footer/action/close/buttons across Card, Dialog and raw presets." },
         "notification": { "summary": "Supports avatar/header/description/content/meta/action/close with stable notificationId." },
         "loading-bar": { "summary": "Supports root/bar and registers only while the command-driven bar is visible." },
-        "spin": { "summary": "Supports root/content/overlay/indicator/description with real loading and delayed state." }
+        "spin": { "summary": "Supports root/content/overlay/indicator/description with real loading and delayed state." },
+        "divider": { "summary": "Supports root/leftLine/title/rightLine; vertical mode keeps only the real root." },
+        "ellipsis": { "summary": "Exposes only the real text root; Tooltip is not part of Ellipsis anatomy." },
+        "gradient-text": { "summary": "Exposes only the gradient-text root with type and custom-gradient state." },
+        "icon": { "summary": "Exposes only the icon root; resources and slot content do not create fake parts." },
+        "typography": { "summary": "All typography entries remain root-only and expose their kind and heading level." },
+        "countdown": { "summary": "Exposes only the countdown root with active and finished state." },
+        "code": { "summary": "Exposes only the code root; source code never enters Inspector properties." },
+        "empty": { "summary": "Supports root/icon/description/extra and registers only visible regions." },
+        "log": { "summary": "Supports root/viewport/content/loader while log content stays out of Inspector." },
+        "number-animation": { "summary": "Exposes only the number-animation root with active and precision state." },
+        "qr-code": { "summary": "Supports root/code/icon while the QR value stays out of Inspector." },
+        "statistic": { "summary": "Supports root/label/value/prefix/content/suffix while business values remain private." },
+        "thing": { "summary": "Supports real avatar/main/header/title/description/content/footer/action regions." },
+        "time": { "summary": "Exposes only the time-text root; formatted output stays out of Inspector." },
+        "highlight": { "summary": "Exposes only the highlight root while matched text stays out of Inspector." },
+        "badge": { "summary": "Supports root/content/badge; a hidden badge leaves no fake node." },
+        "marquee": { "summary": "Exposes only the marquee root; repeated copies are animation details." },
+        "progress": { "summary": "Supports root/rail/fill/indicator; non-line shapes do not fabricate a fill node." },
+        "result": { "summary": "Supports root/icon/header/title/description/content/footer according to slot visibility." },
+        "skeleton": { "summary": "Supports root/item with stable repeat-index identity." },
+        "flex": { "summary": "Exposes only the Flex root and does not turn child content into fake anatomy." },
+        "layout": { "summary": "Supports root/header/footer/content/sider/resizeHandle/trigger under one ownership tree." },
+        "grid": { "summary": "Exposes only the Grid root; GridItem remains a layout scope rather than a fake part." },
+        "space": { "summary": "Exposes only the Space root while children participate directly in measurement." },
+        "element": { "summary": "Exposes only the Element root with semantic tag state." }
       },
       "button": {
         "card": { "title": "Button Customization", "description": "One component card covers tokens, root/label/icon, semantic events and a headless primitive." },
@@ -5214,7 +5239,34 @@
         "card": { "title": "Watermark Customization", "description": "root, content and overlay use a stable fullscreen layer identity." },
         "demo": { "title": "Watermark Layer Customization", "description": "Inspector exposes boolean configuration only, never watermark text or image URLs." }
       },
+      "divider": { "card": { "title": "Divider Customization", "description": "Horizontal mode exposes both lines and title; vertical mode keeps only root." }, "demo": { "title": "Structured Divider Customization", "description": "Styles and events apply only to currently visible divider nodes." } },
+      "ellipsis": { "card": { "title": "Ellipsis Customization", "description": "Ellipsis and PerformantEllipsis expose only their text root." }, "demo": { "title": "Ellipsis Root Customization", "description": "Tooltip keeps separate ownership and text stays out of Inspector." } },
+      "gradient-text": { "card": { "title": "GradientText Customization", "description": "Gradient text has one stable rendering root." }, "demo": { "title": "GradientText Root Customization", "description": "Part state exposes type and whether a custom gradient is used." } },
+      "icon": { "card": { "title": "Icon Customization", "description": "Resource and slot entries share one root anatomy." }, "demo": { "title": "Icon Root Customization", "description": "Depth and content source are controlled state; resource content is not inspected." } },
+      "typography": { "card": { "title": "Typography Customization", "description": "Text, Link, Heading and List entries all remain root-only." }, "demo": { "title": "Typography Semantic Customization", "description": "kind and heading level express semantics without fake inner text nodes." } },
+      "countdown": { "card": { "title": "Countdown Customization", "description": "Countdown exposes only its visible text root." }, "demo": { "title": "Countdown State Customization", "description": "active and finished state can drive styles and events." } },
+      "code": { "card": { "title": "Code Customization", "description": "Block and inline code share a root-only contract." }, "demo": { "title": "Code Root Customization", "description": "Inspector reports highlighting and wrapping config without source code." } },
+      "empty": { "card": { "title": "Empty Customization", "description": "icon, description and extra register according to actual visibility." }, "demo": { "title": "Visible Empty-Part Customization", "description": "Hidden regions leave no transparent inspection or interaction nodes." } },
+      "log": { "card": { "title": "Log Customization", "description": "viewport, content and loader map to the real log layout." }, "demo": { "title": "Log Viewport Customization", "description": "Inspector reports row and scrolling configuration without log content." } },
+      "number-animation": { "card": { "title": "NumberAnimation Customization", "description": "Number animation keeps one text root." }, "demo": { "title": "NumberAnimation Root Customization", "description": "active, precision and separator state can drive styling." } },
+      "qr-code": { "card": { "title": "QRCode Customization", "description": "code and icon are real visible nodes." }, "demo": { "title": "QRCode Rendering Customization", "description": "Inspector reports rendering type and correction level, never the QR value." } },
+      "statistic": { "card": { "title": "Statistic Customization", "description": "label, value, prefix, content and suffix are independently public." }, "demo": { "title": "Statistic Content Customization", "description": "Regions retain real bounds and business values are never stringified." } },
+      "thing": { "card": { "title": "Thing Customization", "description": "Visible Thing regions form stable public anatomy." }, "demo": { "title": "Thing Region Customization", "description": "avatar, header, description, content, footer and action follow slot visibility." } },
+      "time": { "card": { "title": "Time Customization", "description": "Formatted time exposes only its text root." }, "demo": { "title": "Time Root Customization", "description": "Inspector reports type, unix and custom-format state without formatted text." } },
+      "highlight": { "card": { "title": "Highlight Customization", "description": "Highlighted spans share one Text renderer and remain root-only." }, "demo": { "title": "Highlight Root Customization", "description": "Match count is controlled state while source text and patterns stay private." } },
+      "badge": { "card": { "title": "Badge Customization", "description": "content and a visible badge use real nodes." }, "demo": { "title": "Badge Content And Marker Customization", "description": "A hidden badge leaves no fake node and processing state can drive styles." } },
+      "marquee": { "card": { "title": "Marquee Customization", "description": "Marquee exposes only its stable container root." }, "demo": { "title": "Marquee Root Customization", "description": "Animation copies and groups remain internal implementation details." } },
+      "progress": { "card": { "title": "Progress Customization", "description": "Line progress exposes rail, fill and indicator." }, "demo": { "title": "Progress Shape Customization", "description": "Circle Canvas does not fabricate fill nodes; multiple circles use real indices." } },
+      "result": { "card": { "title": "Result Customization", "description": "icon, header, title, description, content and footer map to real regions." }, "demo": { "title": "Result Region Customization", "description": "Nodes follow slot visibility while title and description text stay private." } },
+      "skeleton": { "card": { "title": "Skeleton Customization", "description": "A single skeleton exposes root; repeat mode additionally exposes items." }, "demo": { "title": "Repeated Skeleton Customization", "description": "Each repeated item uses a stable index and resolves events by index." } },
+      "flex": { "card": { "title": "Flex Customization", "description": "Flex owns only its layout root, not caller child content." }, "demo": { "title": "Flex Root Customization", "description": "vertical, wrap, justify and align are available in root part state." } },
+      "layout": { "card": { "title": "Layout Customization", "description": "Layout, Header, Footer, Content and Sider share one ownership tree." }, "demo": { "title": "Layout Region Customization", "description": "Sider resizeHandle and trigger retain real collapse and drag state." } },
+      "grid": { "card": { "title": "Grid Customization", "description": "Grid exposes only its own layout root." }, "demo": { "title": "Grid Root Customization", "description": "cols, gaps and responsive mode are state; GridItem is not a fake part." } },
+      "space": { "card": { "title": "Space Customization", "description": "Space exposes only its root while children participate directly in measurement." }, "demo": { "title": "Space Root Customization", "description": "vertical, wrap, inline and reverse state can drive styling." } },
+      "element": { "card": { "title": "Element Customization", "description": "Element keeps one theme-aware semantic root." }, "demo": { "title": "Element Root Customization", "description": "semantic tag is controlled state, but Compose creates no DOM node." } },
       "api": {
+        "style": "Resolve a Modifier from the public part and current state; empty values preserve default visuals and layout.",
+        "interactions": "Bind semantic events to public parts; built-in behavior runs before part-to-root propagation.",
         "button": {
           "style": "Provides per-instance root, label and icon styles that read NativePartState.",
           "interactions": "Binds action and hover events to root, label and icon; focus callbacks are currently root-only.",
@@ -6413,6 +6465,10 @@
           "title": "Block & Internal Scroll",
           "description": "type = Block uses a block active background. internalScrollable is useful for height-limited tables of contents."
         },
+        "controlled": {
+          "title": "Controlled Navigation",
+          "description": "activeHref and onNavigate connect Anchor to LazyListState or another externally positioned container."
+        },
         "theme": {
           "title": "Theme Override",
           "description": "Use NativeComponentThemeOverrides.anchor to override the rail, text and active background."
@@ -6426,6 +6482,8 @@
       "api": {
         "props": {
           "state": "Anchor state that holds the target ScrollState, registered target positions, activeHref and the clicked targetedHref.",
+          "controlledActiveHref": "Current href for the controlled overload, intended for LazyListState, paged containers, or externally owned positioning.",
+          "onNavigate": "Navigation callback for the controlled overload. It receives a normalized #id and lets the caller perform positioning.",
           "type": "Anchor style: Rail / Block, corresponding to Naive rail / block.",
           "showRail": "Whether to show the side rail. Block type ignores the rail.",
           "showBackground": "Whether to show the active link background in Rail type.",
@@ -6469,7 +6527,7 @@
       "affixProps": "When affix=true, NativeAffix semantics are reused. Compose uses state.scrollState instead of DOM listen-to.",
           "offsetTarget": "Naive DOM selector, HTMLElement, Document and Window are replaced by NativeAnchorState + NativeAnchorHost / NativeAnchorViewport in Compose.",
           "hash": "Compose Desktop has no browser hash or document.getElementById. Use NativeAnchorTarget to register targets explicitly.",
-          "events": "Anchor has no events. Derive active state from NativeAnchorState when needed."
+          "events": "ScrollState mode derives active from NativeAnchorState; controlled mode delegates clicks to the external container through onNavigate."
         }
       },
       "controls": {
@@ -6488,6 +6546,7 @@
         "extraOne": "Very Long TOC",
         "extraTwo": "Too Long to Fit",
         "extraThree": "More Content",
+        "controlledActive": "Active:",
         "targetDescription": "A target area inside the scroll container. Anchor calculates the active item from its position."
       }
     },
@@ -10177,7 +10236,7 @@
         },
         "contentScrollable": {
           "title": "Content Scrollable",
-          "description": "With the Card preset, contentScrollable makes only the content area scroll."
+          "description": "With the Card preset, contentScrollable keeps scrolling inside the content area. contentHeight is a maximum, so short content keeps its intrinsic height."
         },
         "reactive": {
           "title": "Imperative API",
@@ -10258,7 +10317,7 @@
           "bordered": "Whether Card/Dialog presets show their inner border. The outer Modal shadow is always drawn by Modal.",
           "segmented": "Card preset header/content/footer segment configuration.",
           "contentScrollable": "Whether the Card preset content area scrolls independently.",
-          "contentHeight": "Card preset content area height, usually used with contentScrollable.",
+          "contentHeight": "Maximum Card preset content height. Short content keeps its intrinsic height and overflow scrolls inside the content area.",
           "dialogType": "Status type for Dialog/Confirm presets.",
           "showIcon": "Whether Dialog/Confirm presets show the status icon."
         },

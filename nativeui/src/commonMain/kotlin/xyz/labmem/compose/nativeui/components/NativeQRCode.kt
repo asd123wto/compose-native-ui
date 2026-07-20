@@ -75,6 +75,8 @@ fun NativeQRCode(
     padding: Dp = 12.dp,
     errorCorrectionLevel: NativeQRCodeErrorCorrectionLevel = NativeQRCodeErrorCorrectionLevel.M,
     type: NativeQRCodeType = NativeQRCodeType.Canvas,
+    style: NativeQRCodeStyle = NativeQRCodeStyle(),
+    interactions: NativeQRCodeInteractions = NativeQRCodeInteractions(),
 ) {
     val tokens = NativeThemeDefaults.semantic.qrCode
     val safeSize = size.coerceAtLeast(1.dp)
@@ -86,15 +88,43 @@ fun NativeQRCode(
     val shape = RoundedCornerShape(tokens.borderRadius)
     var iconRasterSize by remember(iconSize) { mutableStateOf(IntSize.Zero) }
 
-    Box(
-        modifier = modifier
+    val hasIcon = !iconSrc.isNullOrBlank() && nativeQRCodeIconImageSupported
+    val hasCustomization = style != NativeQRCodeStyle() || interactions != NativeQRCodeInteractions()
+    NativeFixedCustomizationHost(
+        component = "NativeQRCode",
+        rootPart = NativeQRCodePart.Root,
+        modifier = modifier,
+        enabled = hasCustomization,
+        resolveInteractions = interactions::resolve,
+        stateFactory = { part, hovered, pressed ->
+            NativeQRCodePartState(
+                part = part,
+                state = nativeR6PartState(hovered, pressed),
+                type = type,
+                errorCorrectionLevel = errorCorrectionLevel,
+                hasIcon = hasIcon,
+            )
+        },
+        commonState = NativeQRCodePartState::state,
+        resolveStyle = { part, state -> style.resolve(part)?.resolve(state) },
+        partName = ::nativeInspectionPartName,
+        properties = {
+            nativeInspectionProperties(
+                "type" to nativeInspectionChoice(it.type),
+                "errorCorrectionLevel" to nativeInspectionChoice(it.errorCorrectionLevel),
+                "hasIcon" to nativeInspectionBoolean(it.hasIcon),
+            )
+        },
+    ) { rootModifier ->
+      Box(
+        modifier = rootModifier
             .requiredSize(safeSize + safePadding * 2)
             .background(backgroundColor, shape)
             .clip(shape)
             .padding(safePadding),
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.requiredSize(safeSize)) {
+        Canvas(modifier = partModifier(NativeQRCodePart.Code).requiredSize(safeSize)) {
             drawRect(backgroundColor)
             drawNativeQRCodeMatrix(
                 matrix = matrix,
@@ -103,10 +133,10 @@ fun NativeQRCode(
                 crisp = type == NativeQRCodeType.Svg,
             )
         }
-        if (!iconSrc.isNullOrBlank() && nativeQRCodeIconImageSupported) {
+        if (hasIcon) {
             val drawIconBackground = type == NativeQRCodeType.Canvas
             val iconShape = RoundedCornerShape(iconBorderRadius.coerceAtLeast(0.dp))
-            val iconModifier = Modifier
+            val iconModifier = partModifier(NativeQRCodePart.Icon)
                 .requiredSize(iconSize.coerceAtLeast(1.dp))
                 .then(if (drawIconBackground) Modifier.background(iconBackgroundColor, iconShape).clip(iconShape) else Modifier)
                 .onSizeChanged { sizePx ->
@@ -120,13 +150,14 @@ fun NativeQRCode(
                 contentAlignment = Alignment.Center,
             ) {
                 NativeQRCodeIconImage(
-                    src = iconSrc,
+                    src = iconSrc!!,
                     modifier = Modifier.requiredSize(iconSize.coerceAtLeast(1.dp)),
                     fillBounds = type == NativeQRCodeType.Svg,
                     rasterSize = iconRasterSize.takeIf { it.width > 0 && it.height > 0 },
                 )
             }
         }
+      }
     }
 }
 

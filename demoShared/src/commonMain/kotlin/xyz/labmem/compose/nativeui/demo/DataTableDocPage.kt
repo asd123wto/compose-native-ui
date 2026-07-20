@@ -403,6 +403,7 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
         },
         lazyCacheAhead = 1800.dp,
         lazyCacheBehind = 900.dp,
+        rightNavigation = true,
     ) {
         item(key = "data-table.header", contentType = "page-header") {
             DocPageHeader(
@@ -417,11 +418,29 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             cards = demoCards,
         )
 
-        item(key = "data-table.props", contentType = "api-section-large") {
+        item(
+            key = "data-table.props",
+            contentType = "api-section-large",
+            anchor = DocLazyPageAnchorSpec(
+                id = "api-data-table-props",
+                title = "DataTable Props",
+                titleKey = dataTableApiSectionKey("props"),
+                kind = DocPageAnchorKind.Api,
+            ),
+        ) {
             DataTablePropsApiSection()
         }
 
-        item(key = "data-table.usage", contentType = "api-section-medium") {
+        item(
+            key = "data-table.usage",
+            contentType = "api-section-medium",
+            anchor = DocLazyPageAnchorSpec(
+                id = "api-data-table-usage",
+                title = "Column / Pagination / Methods / Differences",
+                titleKey = dataTableApiSectionKey("usage"),
+                kind = DocPageAnchorKind.Api,
+            ),
+        ) {
             DataTableUsageApiSection()
         }
     }

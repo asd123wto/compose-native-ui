@@ -228,7 +228,7 @@ fun ElementPageAdvanced() {
                     DocApiRow("tag", "String", "\"div\"", "n-element 需要渲染为什么元素；Compose 侧保留语义字段"),
                     DocApiRow("modifier", "Modifier", "Modifier", "Compose 布局修饰符"),
                     DocApiRow("content", "@Composable BoxScope.() -> Unit", "-", "元素内容"),
-                ),
+                ) + customizationApiRows("style", "NativeElementStyle", "NativeElementInteractions"),
             )
         }
     }
