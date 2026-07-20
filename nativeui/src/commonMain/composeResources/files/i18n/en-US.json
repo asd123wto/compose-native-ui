@@ -136,5 +136,38 @@
   "heatmap": {
     "less": "Less",
     "more": "More"
+  },
+  "devTools": {
+    "components": "Components",
+    "layout": "Layout",
+    "compose": "Compose",
+    "theme": "Theme",
+    "close": "Close",
+    "search": "Search components",
+    "noNodes": "No matching registered nodes",
+    "selection": "Selection",
+    "coordinates": "Window coordinates",
+    "safeProperties": "Safe properties",
+    "stopSelecting": "Stop selecting",
+    "selectComponent": "Select component",
+    "clear": "Clear",
+    "instrumentation": "Library instrumentation",
+    "selectedNode": "Selected node",
+    "composeLimit": "Estimates do not expose state sources, compiler skip causes, Slot Table data, or arbitrary Modifier nodes.",
+    "effectivePalette": "Effective palette",
+    "semanticTokens": "Semantic tokens",
+    "componentOverrides": "Component overrides",
+    "highFrequency": "This node is composing at least 30 times per second."
+  },
+  "reorderable": {
+    "dragHandle": "Reorder item"
+  },
+  "window": {
+    "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
+    "enterFullscreen": "Enter fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "close": "Close"
   }
 }

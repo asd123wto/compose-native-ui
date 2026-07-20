@@ -38,6 +38,7 @@ kotlin {
                 implementation(compose.runtime)
                 implementation(compose.foundation)
                 implementation(compose.ui)
+                implementation(libs.kotlinx.coroutines.core)
             }
         }
         val commonTest by getting {
@@ -85,7 +86,7 @@ mavenPublishing {
 
     pom {
         name.set("NativeUI Debug Inspector")
-        description.set("Optional inspection registry, selection state, and bounds overlay for NativeUI Compose Multiplatform.")
+        description.set("Optional NativeUI Inspector, bounds overlay, sampled composition statistics, and in-app DevTools for Compose Multiplatform.")
         inceptionYear.set("2026")
         url.set("https://gitee.com/notar_development_group/compose-desktop-ui")
         licenses {

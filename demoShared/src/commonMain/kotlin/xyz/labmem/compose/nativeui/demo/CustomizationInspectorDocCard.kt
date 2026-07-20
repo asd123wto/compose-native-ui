@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import xyz.labmem.compose.nativeui.components.*
+import xyz.labmem.compose.nativeui.debug.NativeDevTools
 import xyz.labmem.compose.nativeui.debug.NativeInspectionHost
 import xyz.labmem.compose.nativeui.debug.NativeInspectionOverlay
 import xyz.labmem.compose.nativeui.debug.rememberNativeInspectionState
@@ -39,6 +40,7 @@ internal fun inspectorCustomizationCard(): DocDemoCardSpec {
         var inputValue by remember { mutableStateOf("") }
         var checked by remember { mutableStateOf(true) }
         var selected by remember { mutableStateOf<String?>("design") }
+        var showDevTools by remember { mutableStateOf(false) }
         val selectedNode = inspectionState.selectedNode
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -59,6 +61,10 @@ internal fun inspectorCustomizationCard(): DocDemoCardSpec {
                     text = locale.demoMessage("demo.customization.inspector.clearSelection", fallback = "清除选择"),
                     onClick = inspectionState::clearSelection,
                 )
+                NativeButton(
+                    text = locale.demoMessage("demo.customization.inspector.openDevTools", fallback = "打开 DevTools"),
+                    onClick = { showDevTools = true },
+                )
                 Text(
                     text = locale.demoMessage(
                         "demo.customization.inspector.nodeCount",
@@ -70,7 +76,7 @@ internal fun inspectorCustomizationCard(): DocDemoCardSpec {
                 )
             }
 
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(260.dp)
@@ -127,6 +133,15 @@ internal fun inspectorCustomizationCard(): DocDemoCardSpec {
                     rootId = InspectorDemoRootId,
                     modifier = Modifier.fillMaxSize().zIndex(10f),
                 )
+                NativeDevTools(
+                    show = showDevTools,
+                    onShowChange = { showDevTools = it },
+                    inspectionState = inspectionState,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(minOf(maxWidth * 0.94f, 390.dp))
+                        .zIndex(20f),
+                )
             }
 
             Row(
@@ -177,6 +192,7 @@ private fun inspectionValueText(value: NativeInspectionValue): String = when (va
 
 private fun inspectorCustomizationCode(): String = """
 val state = rememberNativeInspectionState()
+var showDevTools by remember { mutableStateOf(false) }
 
 Box {
     NativeInspectionHost(enabled = true, state = state, rootId = "main-window") {
@@ -185,5 +201,10 @@ Box {
         }
     }
     NativeInspectionOverlay(state = state, rootId = "main-window")
+    NativeDevTools(
+        show = showDevTools,
+        onShowChange = { showDevTools = it },
+        inspectionState = state,
+    )
 }
 """.trimIndent()

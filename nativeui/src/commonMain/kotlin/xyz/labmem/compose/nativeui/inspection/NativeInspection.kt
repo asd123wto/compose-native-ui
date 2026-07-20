@@ -3,10 +3,12 @@ package xyz.labmem.compose.nativeui.inspection
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import xyz.labmem.compose.nativeui.components.NativePartState
+import kotlin.time.Clock
 
 /** Controlled property values accepted by NativeUI inspection nodes. */
 @Immutable
@@ -44,8 +46,12 @@ data class NativeCompositionStats(
     val compositionPasses: Long,
     val estimatedRecompositionPasses: Long,
     val passesPerSecond: Double,
+    val passesPerSecondFiveSecondAverage: Double,
+    val layoutPasses: Long,
+    val drawPasses: Long,
     val mountCount: Long,
     val disposeCount: Long,
+    val firstComposedAtMillis: Long?,
     val lastComposedAtMillis: Long?,
     val accuracy: NativeCompositionMetricAccuracy = NativeCompositionMetricAccuracy.LibraryInstrumentation,
 )
@@ -73,6 +79,16 @@ interface NativeInspectionRegistration {
 
     fun attach(node: NativeInspectionNode)
     fun update(node: NativeInspectionNode)
+
+    /** Records one successfully applied library composition pass without publishing Compose state. */
+    fun recordComposition(timestampMillis: Long) = Unit
+
+    /** Records one layout callback without publishing Compose state. */
+    fun recordLayout() = Unit
+
+    /** Records one draw pass without publishing Compose state. */
+    fun recordDraw() = Unit
+
     fun unregister()
 }
 
@@ -220,12 +236,19 @@ fun Modifier.nativeInspectable(
             onDispose { registration.unregister() }
         }
         SideEffect {
+            registration.recordComposition(Clock.System.now().toEpochMilliseconds())
             registration.update(currentNode.value())
         }
-        this.onGloballyPositioned { coordinates ->
-            geometry.boundsInWindow = coordinates.boundsInWindow()
-            registration.update(currentNode.value())
-        }
+        this
+            .onGloballyPositioned { coordinates ->
+                registration.recordLayout()
+                geometry.boundsInWindow = coordinates.boundsInWindow()
+                registration.update(currentNode.value())
+            }
+            .drawWithContent {
+                registration.recordDraw()
+                drawContent()
+            }
     }
 }
 
@@ -272,13 +295,20 @@ fun NativeInspectableNode(
         onDispose { registration.unregister() }
     }
     SideEffect {
+        registration.recordComposition(Clock.System.now().toEpochMilliseconds())
         registration.update(currentNode.value())
     }
 
-    val inspectionModifier = modifier.onGloballyPositioned { coordinates ->
-        geometry.boundsInWindow = coordinates.boundsInWindow()
-        registration.update(currentNode.value())
-    }
+    val inspectionModifier = modifier
+        .onGloballyPositioned { coordinates ->
+            registration.recordLayout()
+            geometry.boundsInWindow = coordinates.boundsInWindow()
+            registration.update(currentNode.value())
+        }
+        .drawWithContent {
+            registration.recordDraw()
+            drawContent()
+        }
     CompositionLocalProvider(
         LocalNativeInspectionContext provides context.copy(parentId = registration.nodeId),
     ) {

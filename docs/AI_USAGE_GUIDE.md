@@ -28,7 +28,7 @@ repositories {
 
 dependencies {
     implementation("xyz.labmem.compose:nativeui:0.3.0")
-    implementation("xyz.labmem.compose:nativeui-debug:0.3.0") // optional Inspector host and overlay
+    implementation("xyz.labmem.compose:nativeui-debug:0.3.0") // optional Inspector and DevTools
     implementation("xyz.labmem.compose:nativexicons:0.3.0") // optional icon resources
     implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // optional direct Twemoji assets
 }
@@ -67,7 +67,8 @@ Platform support summary:
 | Module | Desktop | Android | Web/Wasm |
 | --- | --- | --- | --- |
 | `nativeui` | Full reference target for the current NativeUI surface. | Common components compile and the Android demo builds; bitmap/SVG image loading, lightweight image preview and image download work for HTTP/HTTPS, `file:`, `content://` and local paths after installing Android bridges. External links, system notifications, ColorPicker native preview, and Upload file picking use Android bridges. Upload default open supports `content://` and http(s), and default save can write readable `content://`, `file:` and local path sources to Downloads/NativeUI. NativeUI does not expose an Image share action; applications can add one through `renderToolbar` and their own Android share intent. Drawer, Modal, and Popover-family shadows use platform elevation approximations that honor the configured theme shadow color. | Common components compile and the Wasm demo distribution builds; bitmap images load through browser fetch/decode and SVG sources rasterize through Skiko for HTTP/HTTPS, data, same-origin absolute and relative URLs. Image preview uses a lightweight overlay, ColorPicker preview uses the browser color input, Upload can use the browser file input picker, default Upload save triggers a browser download, and default Upload open launches a new tab. Drawer, Modal, and Popover-family overlays use cached multi-layer Skia shadows. Some host integrations are still bridge points. |
-| `nativeui-debug` | Optional Inspector registry, selection state, and bounds overlay. | Same common Inspector protocol and overlay; touch selection uses Compose pointer input. | Same common Inspector protocol and overlay; browser developer tools remain separate. |
+| `nativeui-debug` | Optional Inspector registry, bounds overlay, sampled statistics, and Native DevTools. | Same common protocol and DevTools; touch selection uses Compose pointer input. | Same common protocol and DevTools; browser developer tools remain separate. |
+| `nativeui-desktop-window` | Desktop-only undecorated `NativeWindow`, title bar, controls, and best-effort edge resize. | Not available. | Not available. |
 | `nativexicons` | Packaged SVG registry and painter support. `NativeXIconsBootstrap` is an optional desktopMain cache-extraction optimization; classpath resources work without it. | Packaged SVG registry is available. `rememberNativeXIconPainter()` loads the bundled SVG asynchronously and rasterizes it through AndroidSVG, so it can be `null` during the first composition or when a resource fails to decode. | Packaged SVG registry is available. `rememberNativeXIconPainter()` loads the bundle through Compose resources and renders asynchronously through Skiko SVGDOM. |
 | `nativetwemoji` | Optional direct Twemoji asset registry and painter support. `NativeTwemojiBootstrap` is an optional desktopMain cache-extraction optimization; classpath resources work without it. | Packaged Twemoji registry is available. `rememberNativeTwemojiPainter()` loads the bundled SVG asynchronously and rasterizes it through AndroidSVG, so it can be `null` during the first composition or when a resource fails to decode. | Packaged Twemoji registry is available. `rememberNativeTwemojiPainter()` loads the bundle through Compose resources and renders asynchronously through Skiko SVGDOM. `NativeResult` does not require this module. |
 
@@ -80,6 +81,12 @@ import xyz.labmem.compose.nativeui.i18n.*
 import xyz.labmem.compose.nativeui.inspection.*
 import xyz.labmem.compose.nativeui.theme.*
 import xyz.labmem.compose.nativeui.debug.* // only when nativeui-debug is present
+```
+
+Desktop source sets may additionally import the optional window artifact:
+
+```kotlin
+import xyz.labmem.compose.nativeui.window.*
 ```
 
 Optional icon and emoji modules:
@@ -147,6 +154,7 @@ kotlin {
         }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation("xyz.labmem.compose:nativeui-desktop-window:0.3.0") // optional window UI
         }
     }
 }
@@ -210,6 +218,37 @@ fun main() = application {
     }
 }
 ```
+
+The optional Desktop window artifact wraps the same theme setup and supplies an
+undecorated NativeUI title bar. Do not place this JVM-only dependency in
+`commonMain`, Android, or Wasm source sets.
+
+```kotlin
+import androidx.compose.ui.window.application
+import xyz.labmem.compose.nativeui.window.NativeWindow
+
+fun main() = application {
+    NativeWindow(
+        title = "My NativeUI App",
+        onCloseRequest = ::exitApplication,
+    ) {
+        AppContent()
+    }
+}
+```
+
+`NativeWindow` owns `NativeTheme`, synchronizes the supplied `WindowState`, and
+provides minimize, maximize/restore, fullscreen, close, draggable-title, and
+double-click-title behavior. `NativeWindowTitleBar` can instead be embedded in
+a caller-managed undecorated `Window`. `nativeDesktopWindowCapabilities()`
+reports the documented platform family and best-effort limitations. Native
+Windows snap-layout menus, platform shadows, macOS traffic-light menus, and
+Wayland compositor decisions are not emulated.
+
+Setting `resizable = false` also removes the maximize/restore control, disables
+double-click-title maximize, and disables edge resize. Do not add a separate
+maximize affordance unless the caller intentionally owns that window-state
+policy.
 
 ### Android Host And Bridges
 
@@ -1214,7 +1253,7 @@ NativeContextMenu(
 
 The core artifact defines the controlled protocol only:
 `NativeInspectionValue`, `NativeCompositionMetricAccuracy`,
-`NativeCompositionStats`, `NativeInspectionNode`,
+`NativeCompositionStats`, `NativeCompositionSummary`, `NativeInspectionNode`,
 `NativeInspectionRegistration`, `NativeInspectionSink`,
 `NativeNoOpInspectionSink`, `NativeInspectionContext`,
 `LocalNativeInspectionSink`, `LocalNativeInspectionContext`,
@@ -1266,6 +1305,43 @@ Box {
 }
 ```
 
+Mount `NativeDevTools` in the same root layer when an in-app component tree,
+layout, instrumentation, and theme viewer is needed:
+
+```kotlin
+var showDevTools by remember { mutableStateOf(false) }
+val inspectionState = rememberNativeInspectionState()
+
+Box {
+    NativeInspectionHost(
+        enabled = showDevTools,
+        state = inspectionState,
+        rootId = "main-window",
+    ) {
+        AppContent()
+    }
+    NativeInspectionOverlay(
+        state = inspectionState,
+        rootId = "main-window",
+        modifier = Modifier.fillMaxSize(),
+    )
+    NativeDevTools(
+        show = showDevTools,
+        onShowChange = { showDevTools = it },
+        inspectionState = inspectionState,
+        extensions = appDevToolsExtensions,
+        modifier = Modifier.align(Alignment.CenterEnd).width(420.dp),
+    )
+}
+```
+
+An extension implements `NativeDevToolsExtension` with a stable unique `id`, a
+display `title`, an `order`, and composable `Content()`. Built-in ids
+`components`, `layout`, `compose`, and `theme` are reserved. The Theme page
+shows the effective `NativePalette`, representative semantic tokens, and names
+of enabled component overrides without reflecting or stringifying arbitrary
+theme objects.
+
 Set `inspectionState.setSelectionMode(true)` before interactive selection. The
 overlay then intercepts pointer presses, updates `hoveredNode`, selects the
 deepest registered node under the pointer, and draws hover/selection bounds.
@@ -1305,8 +1381,14 @@ Char, or enum). Lazy and virtualized content registers only currently composed
 items. Input publishes `NativeInspectionValue.Redacted` for its value even when
 the field is not a password field.
 
-Composition statistics are optional library instrumentation and cannot explain
-state sources, compiler skip reasons, slot tables, or arbitrary Modifier nodes.
+Composition statistics are optional library instrumentation. Recording uses
+ordinary counters and publishes only when `sampleCompositionStats()` runs;
+`NativeDevTools` samples every 500 ms while visible and starts no sampling loop
+while hidden. Each snapshot includes mount/dispose, composition, layout, draw,
+first/last composition time, a one-second rate, and a five-second average. It
+cannot explain state sources, compiler skip reasons, Slot Table contents,
+compiler skip decisions, arbitrary internal Composables, or arbitrary Modifier
+nodes. Do not describe these estimates as compiler or Recomposer tracing.
 
 P2 adds component-specific anatomy for Input, Select, and Menu. Input uses the
 shared `NativePartState`; Select and Menu use keyed component-specific states so
@@ -2626,7 +2708,8 @@ NativePerformantEllipsis(
 - `NativeImagePreview(srcList, current, show, defaultShow, showToolbar, showToolbarTooltip, previewModifier, toolbarStyle, onUpdateShow, onUpdateCurrent, onClose, onPreviewPrev, onPreviewNext, renderToolbar)`
 - Controller: `rememberNativeImageController()`.
 - Models: `NativeImageObjectFit`, `NativeImageToolbarAction`,
-  `NativeImageToolbarScope`, `NativeImageToolbarStyle`, `NativeImageLoadResult`.
+  `NativeImageToolbarScope`, `NativeImageToolbarStyle`, `NativeImageLoadResult`,
+  and `NativePainterLoadResult`.
 - Use a controller only for method-like preview opening. Keep load state in the
   component callbacks:
 
@@ -2649,6 +2732,36 @@ NativeButton(
     onClick = { imageController.showPreview() },
 )
 ```
+
+Use `rememberNativeImagePainter` when a standard Compose `Image` or another
+Painter consumer should use NativeUI's loader. It shares the same bounded
+bitmap cache, source/fallback order, SVG rasterization, and Desktop/Android/Wasm
+backend as `NativeImage`; `rasterSize` is part of the cache key.
+
+```kotlin
+when (val result = rememberNativeImagePainter(
+    src = photoUrl,
+    fallbackSrc = fallbackPhotoUrl,
+    rasterSize = IntSize(256, 256),
+)) {
+    NativePainterLoadResult.Loading -> NativeSkeleton(Modifier.size(128.dp))
+    is NativePainterLoadResult.Success -> Image(
+        painter = result.painter,
+        contentDescription = "Profile photo",
+        modifier = Modifier.size(128.dp),
+    )
+    is NativePainterLoadResult.Error -> NativeResult(
+        status = NativeResultStatus.Error,
+        title = "Image failed",
+    )
+}
+```
+
+Treat `NativePainterLoadResult` as explicit asynchronous state. Do not retain a
+Painter by source string yourself or add a second image cache around this API.
+An invalid/non-positive raster size is treated as unspecified. The fallback is
+attempted only after the primary source fails; a successful fallback produces
+`Success`.
 
 - For a business-owned gallery, control both visibility and current index.
   `NativeImageGroup` automatically collects child image sources when `srcList`
@@ -7140,6 +7253,48 @@ NativeThing(
     action = { NativeButton(text = "Open", onClick = ::openRelease) },
 )
 ```
+
+Use `NativeReorderableList` for a vertically scrolling, stable-key order editor.
+It supports mouse/stylus drag after pointer slop, touch long-press drag,
+Ctrl/Alt + Up/Down keyboard moves, optional drag handles, insertion markers,
+item movement animation, and edge auto-scroll.
+
+```kotlin
+var rows by remember { mutableStateOf(initialRows) }
+
+NativeReorderableList(
+    items = rows,
+    key = { it.id },
+    dragHandleOnly = true,
+    isItemEnabled = { !it.disabled },
+    isItemFixed = { it.fixed },
+    onMove = { from, to ->
+        rows = rows.toMutableList().apply {
+            add(to, removeAt(from))
+        }
+    },
+    onOrderChange = ::persistOrder,
+) { row, dragHandle ->
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        dragHandle()
+        Text(row.label, Modifier.weight(1f))
+    }
+}
+```
+
+Keys must be unique and stable. Supplying `onMove` selects controlled mode: the
+component reports the final indices and then renders the order in `items`, so
+the callback must apply the move. Without `onMove`, it retains the reordered
+list internally and reports snapshots through `onOrderChange`. A disabled item
+cannot initiate pointer or keyboard movement but may exchange positions with a
+regular item. A fixed item cannot move and no item may cross it.
+
+`onDragStart`, `onDragMove`, `onDragCancel`, and `onDragEnd` receive
+`NativeReorderEvent<T>` with the original/final indices and
+`NativeReorderTrigger.Pointer` or `Keyboard`. Keyboard moves emit the same
+start/move/end lifecycle synchronously. Pointer cancellation restores the order
+from drag start. `edgeAutoScrollThreshold` controls the top/bottom edge zone;
+pass a caller-owned `LazyListState` when the screen also needs scroll control.
 
 #### Statistic
 

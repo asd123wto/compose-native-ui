@@ -13,6 +13,8 @@ NativeUI 是一个面向 Compose Multiplatform 的组件库，目标是在 Compo
 ## 模块
 
 - `nativeui`：组件库主体，包含组件实现、主题 token、默认 i18n 和多平台底座。
+- `nativeui-debug`：可选的 Inspector、组件树、布局/组合统计、主题查看和 DevTools 面板。
+- `nativeui-desktop-window`：Desktop 专用无边框窗口、NativeUI 标题栏和窗口控制。
 - `nativeXIcons`：xicons 资源包，供 demo 与组件示例使用。
 - `nativeTwemoji`：Twemoji 资源包。
 - `demoShared`：三端共享的完整文档页面、路由、示例代码、API 表、i18n 和平台 bridge。
@@ -38,7 +40,7 @@ Desktop demo 的系统通知与托盘兼容 Windows、macOS 和 Linux。托盘�
 
 ## 版本变化
 
-- `v4`（开发中）：增加强类型 part 样式和自定义交互，当前覆盖 Button、Card、Input、Select、Menu、Transfer、DataTable、Tree、Checkbox、Radio、Switch、Tabs，并新增“自定义样式”共享 demo。API：新增 `NativePartStyle`、`NativeInteractions`、组件专属 `*Style` / `*Interactions` 和 `NativeButtonBehavior`；均为可选参数，暂不升级版本号。
+- `v4`（实现完成，待发布与人工平台验收）：89 个可见组件已按真实结构接入强类型 part 样式、自定义交互和 Inspector；R7 新增 Native DevTools、库内组合/布局/绘制统计、`NativeReorderableList`、`rememberNativeImagePainter` 共享缓存，以及独立的 `nativeui-desktop-window`。自动化三端门禁与本地发布已通过，需人工执行 [v4 目视验收手册](docs/V4_MANUAL_VISUAL_ACCEPTANCE.md)；当前公开发布版本号仍保持 `0.3.0`。
 - `v0.3`：升级为 Compose Multiplatform，三端共享组件和完整 demo。API：三个根坐标可解析 Desktop、Android、Web/Wasm 变体；系统通知增加 `permission()` / `requestPermission()` 和平台 bridge，既有 Desktop 调用保持兼容。
 - `v0.2`：补充自适应布局和 Desktop 系统通知。API：新增 `NativeBreakpoint`、`NativeResponsiveMode`、`NativeAdaptiveInfo`、`LocalNativeAdaptiveInfo`、`nativeBreakpointForWidth`；`notify` 签名不变。
 - `v0.1`：首个 Compose Desktop 发布，提供组件、主题、i18n、资源包和交互式文档。API：初始公开 API。
@@ -67,20 +69,33 @@ repositories {
 
 dependencies {
     implementation("xyz.labmem.compose:nativeui:0.3.0")
+    implementation("xyz.labmem.compose:nativeui-debug:0.3.0") // 可选：Inspector 与 DevTools
     implementation("xyz.labmem.compose:nativexicons:0.3.0") // 可选：xicons 资源
     implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // 可选：Twemoji 资源
 }
 ```
 
+Desktop source set 如需 NativeUI 无边框窗口，再单独添加：
+
+```kotlin
+kotlin {
+    sourceSets.desktopMain.dependencies {
+        implementation("xyz.labmem.compose:nativeui-desktop-window:0.3.0")
+    }
+}
+```
+
 在本仓库内开发 demo 或组件时，也可以继续使用 `implementation(project(":nativeui"))`。
 
-`nativeui`、`nativexicons` 和 `nativetwemoji` 都是独立发布的 Kotlin Multiplatform 坐标。Compose Desktop、Android 与 Web/Wasm 项目依赖根坐标即可，Gradle 会自动选择对应平台变体；不要在普通应用中直接依赖 `*-desktop` 变体。
+`nativeui`、`nativeui-debug`、`nativexicons` 和 `nativetwemoji` 都是独立发布的 Kotlin Multiplatform 坐标。Compose Desktop、Android 与 Web/Wasm 项目依赖根坐标即可，Gradle 会自动选择对应平台变体；不要在普通应用中直接依赖 `*-desktop` 变体。`nativeui-desktop-window` 是独立 JVM/Desktop artifact，只能放在 Desktop source set。
 
 资源包平台说明：
 
 | 模块 | Desktop | Android | Web/Wasm |
 | --- | --- | --- | --- |
 | `nativeui` | 完整参考目标。 | common 组件可编译，Android demo 可打包；图片加载、轻量预览和下载可通过 Android bridge 接入，外链、系统通知与 Upload 文件选择也走 Android bridge；Upload 默认打开支持 `content://` 与 http(s)，默认保存可把 `content://`、`file:` 和本地路径写入 Downloads/NativeUI，平台原生取色、图片分享、精细阴影等宿主能力仍存在降级。 | common 组件可编译，Wasm demo 可生成分发包；图片位图通过浏览器 fetch/decode 加载，SVG 通过 Skiko 栅格化，图片轻量预览可用；ColorPicker 预览块可调用浏览器原生取色器，Upload 可使用浏览器 input 选择文件，默认保存触发浏览器下载，默认打开会新开标签。 |
+| `nativeui-debug` | Inspector、边界高亮和 DevTools 可用。 | 同一公共协议和 DevTools；触摸选择使用 Compose pointer input。 | 同一公共协议和 DevTools；不会替代浏览器开发者工具。 |
+| `nativeui-desktop-window` | 无边框窗口、标题栏、控制按钮和边缘 resize；系统 snap、阴影和 Wayland 行为由窗口管理器决定。 | 不适用。 | 不适用。 |
 | `nativexicons` | 打包 SVG registry 与 painter 完整可用。 | 打包 SVG registry 可用；painter 通过 AndroidSVG 异步栅格化，首次组合可能短暂为空。 | 打包 SVG registry 可用；painter 通过 Compose resources 读取 bundle，并用 Skiko SVGDOM 异步渲染。 |
 | `nativetwemoji` | 打包 Twemoji SVG registry 与 painter 完整可用。 | 打包 Twemoji registry 可用；painter 通过 AndroidSVG 异步栅格化，首次组合可能短暂为空。 | 打包 Twemoji registry 可用；painter 通过 Compose resources 读取 bundle，并用 Skiko SVGDOM 异步渲染。 |
 
@@ -139,17 +154,26 @@ bash ./gradlew :desktopDemo:packageDistributionForCurrentOS --console plain
 
 Compose Desktop 原生安装包需要在对应系统上构建：Linux 生成 `.deb`，Windows 生成 `.msi`，macOS 生成 `.dmg`。支持 RPM 的 Linux 环境可以额外传入 `-PnativeuiDemoEnableRpm=true` 生成 `.rpm`。
 
-生成 `nativeui` 的 Dokka API 文档：
+生成 `nativeui` 的 Dokka API 文档（HTML 与 GitHub Flavored Markdown）：
 
 ```bash
 bash ./gradlew :nativeui:dokkaGenerate --console plain
 ```
 
-HTML 输出位置：
+只生成适合放到 GitHub 仓库中直接浏览的 Markdown 文档：
+
+```bash
+bash ./gradlew :nativeui:dokkaGeneratePublicationGfm --console plain
+```
+
+输出位置：
 
 ```text
 nativeui/build/dokka/html/index.html
+nativeui/build/dokka/gfm/index.md
 ```
+
+发布 Markdown 时请复制或提交整个 `nativeui/build/dokka/gfm/` 目录，目录内页面使用相对链接，不能只上传 `index.md`。
 
 ## 给 AI 使用的文档
 

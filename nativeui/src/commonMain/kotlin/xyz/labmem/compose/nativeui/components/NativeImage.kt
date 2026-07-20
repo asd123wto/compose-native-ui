@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
@@ -107,6 +109,21 @@ data class NativeImageLoadResult(
     val failed: Boolean = false,
     val sourceFailed: Boolean = false,
 )
+
+/** State returned by [rememberNativeImagePainter]. */
+@Immutable
+sealed interface NativePainterLoadResult {
+    /** The primary source, or its fallback, is still loading. */
+    data object Loading : NativePainterLoadResult
+
+    /** A source was decoded and is ready to draw. */
+    @Immutable
+    data class Success(val painter: Painter) : NativePainterLoadResult
+
+    /** Neither the primary source nor its fallback could be decoded. */
+    @Immutable
+    data class Error(val cause: Throwable? = null) : NativePainterLoadResult
+}
 
 private data class NativeImageGroupEntry(
     val id: String,
@@ -689,7 +706,70 @@ internal fun rememberNativeImage(
     return result
 }
 
-internal expect suspend fun nativeImageLoadBitmap(src: String, rasterSize: IntSize? = null): ImageBitmap?
+/**
+ * Loads an image as a [Painter] using the same bounded cache, SVG rasterizer,
+ * fallback order, and platform backends as [NativeImage].
+ */
+@Composable
+fun rememberNativeImagePainter(
+    src: String?,
+    fallbackSrc: String? = null,
+    rasterSize: IntSize? = null,
+): NativePainterLoadResult {
+    val result = rememberNativeImage(
+        src = src,
+        fallbackSrc = fallbackSrc,
+        onLoad = null,
+        onError = null,
+        rasterSize = rasterSize,
+    )
+    val bitmap = result.bitmap
+    return when {
+        bitmap != null -> NativePainterLoadResult.Success(remember(bitmap) { BitmapPainter(bitmap) })
+        result.failed -> NativePainterLoadResult.Error()
+        else -> NativePainterLoadResult.Loading
+    }
+}
+
+private data class NativeImageCacheKey(
+    val src: String,
+    val rasterWidth: Int?,
+    val rasterHeight: Int?,
+)
+
+private object NativeImageBitmapCache {
+    private const val MaxEntries = 96
+    private val bitmaps = mutableMapOf<NativeImageCacheKey, ImageBitmap>()
+    private val order = ArrayDeque<NativeImageCacheKey>()
+
+    fun get(key: NativeImageCacheKey): ImageBitmap? {
+        val bitmap = bitmaps[key] ?: return null
+        order.remove(key)
+        order.addLast(key)
+        return bitmap
+    }
+
+    fun put(key: NativeImageCacheKey, bitmap: ImageBitmap) {
+        bitmaps[key] = bitmap
+        order.remove(key)
+        order.addLast(key)
+        while (order.size > MaxEntries) {
+            bitmaps.remove(order.removeFirst())
+        }
+    }
+}
+
+internal suspend fun nativeImageLoadBitmap(src: String, rasterSize: IntSize? = null): ImageBitmap? {
+    val normalizedSize = nativeImageNormalizedRasterSize(rasterSize)
+    val key = NativeImageCacheKey(src, normalizedSize?.width, normalizedSize?.height)
+    NativeImageBitmapCache.get(key)?.let { return it }
+    return nativeImageDecodeBitmap(src, normalizedSize)?.also { NativeImageBitmapCache.put(key, it) }
+}
+
+internal fun nativeImageNormalizedRasterSize(rasterSize: IntSize?): IntSize? =
+    rasterSize?.takeIf { it.width > 0 && it.height > 0 }
+
+internal expect suspend fun nativeImageDecodeBitmap(src: String, rasterSize: IntSize? = null): ImageBitmap?
 
 internal expect suspend fun nativeImageDownload(src: String): Boolean
 

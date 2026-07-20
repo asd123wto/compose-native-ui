@@ -12,7 +12,6 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -21,8 +20,8 @@ import org.jetbrains.compose.resources.painterResource
 import xyz.labmem.compose.nativeui.generated.resources.logo_nativeui
 import xyz.labmem.compose.nativeui.theme.NativeConfig
 import xyz.labmem.compose.nativeui.theme.NativeLocale
-import xyz.labmem.compose.nativeui.theme.NativeTheme
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+import xyz.labmem.compose.nativeui.window.NativeWindow
 import xyz.labmem.compose.nativexicons.NativeXIconsBootstrap
 import java.awt.EventQueue
 import java.awt.Frame
@@ -186,11 +185,13 @@ fun main() {
             updateTrayMenu(windowVisibleValue = windowVisible)
         }
 
-        Window(
+        NativeWindow(
             onCloseRequest = { hideToTrayAction() },
             title = appTitle,
             state = windowState,
             icon = appIcon,
+            darkTheme = useDarkTheme,
+            config = NativeConfig(locale = language.locale),
             onPreviewKeyEvent = { event ->
                 if (event.type == KeyEventType.KeyDown && event.isCtrlPressed && event.key == Key.F) {
                     searchShortcutSeed += 1
@@ -219,31 +220,26 @@ fun main() {
                 startupLocale.t("demo.startup.windowDetail", fallback = "正在挂载界面内容..."),
                 0.82f,
             )
-            NativeTheme(
-                darkTheme = useDarkTheme,
-                config = NativeConfig(locale = language.locale),
-            ) {
-                if (startupFailure == null) {
-                    RebuiltApp(
-                        themeMode = themeMode,
-                        onThemeModeChange = { themeMode = it },
-                        language = language,
-                        onLanguageChange = { language = it },
-                        searchShortcutSignal = searchShortcutSeed,
-                        onSystemNotificationRequest = { sendSystemNotification() },
-                        startupSplash = startupSplash,
-                        onTrace = StartupTrace::mark,
-                    )
-                } else {
-                    val failureMessage = startupFailure.message
-                        ?: startupLocale.t("demo.startup.unknownError", fallback = "未知错误")
-                    startupSplash.update(
-                        startupLocale.t("demo.startup.startupFailure", fallback = "启动初始化失败"),
-                        failureMessage,
-                        1.0f,
-                    )
-                    StartupFailurePage(failureMessage)
-                }
+            if (startupFailure == null) {
+                RebuiltApp(
+                    themeMode = themeMode,
+                    onThemeModeChange = { themeMode = it },
+                    language = language,
+                    onLanguageChange = { language = it },
+                    searchShortcutSignal = searchShortcutSeed,
+                    onSystemNotificationRequest = { sendSystemNotification() },
+                    startupSplash = startupSplash,
+                    onTrace = StartupTrace::mark,
+                )
+            } else {
+                val failureMessage = startupFailure.message
+                    ?: startupLocale.t("demo.startup.unknownError", fallback = "未知错误")
+                startupSplash.update(
+                    startupLocale.t("demo.startup.startupFailure", fallback = "启动初始化失败"),
+                    failureMessage,
+                    1.0f,
+                )
+                StartupFailurePage(failureMessage)
             }
         }
     }

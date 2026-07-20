@@ -136,5 +136,38 @@
   "heatmap": {
     "less": "少",
     "more": "多"
+  },
+  "devTools": {
+    "components": "组件",
+    "layout": "布局",
+    "compose": "组合",
+    "theme": "主题",
+    "close": "关闭",
+    "search": "搜索组件",
+    "noNodes": "没有匹配的已登记节点",
+    "selection": "当前选择",
+    "coordinates": "窗口坐标",
+    "safeProperties": "安全属性",
+    "stopSelecting": "退出选择",
+    "selectComponent": "选择组件",
+    "clear": "清除",
+    "instrumentation": "库内插桩",
+    "selectedNode": "选中节点",
+    "composeLimit": "估算数据不提供 State 来源、编译器跳过原因、Slot Table 或任意 Modifier 节点。",
+    "effectivePalette": "有效调色板",
+    "semanticTokens": "语义 Token",
+    "componentOverrides": "组件覆盖",
+    "highFrequency": "该节点的组合频率已达到每秒 30 次或以上。"
+  },
+  "reorderable": {
+    "dragHandle": "调整项目顺序"
+  },
+  "window": {
+    "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "还原",
+    "enterFullscreen": "进入全屏",
+    "exitFullscreen": "退出全屏",
+    "close": "关闭"
   }
 }

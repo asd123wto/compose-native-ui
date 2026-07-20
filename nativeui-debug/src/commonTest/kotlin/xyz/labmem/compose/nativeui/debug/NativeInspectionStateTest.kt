@@ -62,6 +62,35 @@ class NativeInspectionStateTest {
     }
 
     @Test
+    fun clearRootInvalidatesRegistrationsThatHaveNotAttachedYet() {
+        val state = NativeInspectionState()
+        val pending = state.sink.createRegistration(rootId = "window-a", parentId = null)
+
+        state.clearRoot("window-a")
+        pending.attach(node(pending.nodeId, "window-a", "NativeButton"))
+        pending.recordComposition(1_000L)
+
+        assertNull(state.node(pending.nodeId))
+        assertEquals(0, state.sampleCompositionStats(1_000L).mountedNodes)
+    }
+
+    @Test
+    fun unregisteredRegistrationCannotAttachAgain() {
+        val state = NativeInspectionState()
+        val registration = state.attach(
+            rootId = "window-a",
+            component = "NativeButton",
+            bounds = Rect(0f, 0f, 100f, 40f),
+        )
+
+        registration.unregister()
+        registration.attach(node(registration.nodeId, "window-a", "NativeButton"))
+
+        assertNull(state.node(registration.nodeId))
+        assertEquals(1L, state.compositionSummary.disposeCount)
+    }
+
+    @Test
     fun hitTestPrefersTheDeepestRegisteredNode() {
         val state = NativeInspectionState()
         val root = state.attach("window-a", component = "NativeCard", bounds = Rect(0f, 0f, 200f, 200f))
@@ -147,6 +176,65 @@ class NativeInspectionStateTest {
         registration.unregister()
 
         assertEquals("", registration.nodeId)
+    }
+
+    @Test
+    fun compositionCountersPublishOnlyWhenSampled() {
+        val state = NativeInspectionState()
+        val registration = state.attach(
+            rootId = "window-a",
+            component = "NativeButton",
+            bounds = Rect(0f, 0f, 100f, 40f),
+        )
+
+        registration.recordComposition(1_000L)
+        registration.recordComposition(1_250L)
+        registration.recordLayout()
+        registration.recordDraw()
+        registration.recordDraw()
+        assertNull(state.node(registration.nodeId)?.composition)
+
+        val sampled = state.sampleCompositionStats(nowMillis = 1_500L)
+        val stats = state.node(registration.nodeId)?.composition
+        assertEquals(2L, stats?.compositionPasses)
+        assertEquals(1L, stats?.estimatedRecompositionPasses)
+        assertEquals(2.0, stats?.passesPerSecond)
+        assertEquals(0.4, stats?.passesPerSecondFiveSecondAverage)
+        assertEquals(1L, stats?.layoutPasses)
+        assertEquals(2L, stats?.drawPasses)
+        assertEquals(1L, stats?.mountCount)
+        assertEquals(1_000L, stats?.firstComposedAtMillis)
+        assertEquals(1_250L, stats?.lastComposedAtMillis)
+        assertEquals(1, sampled.mountedNodes)
+        assertEquals(1L, sampled.mountCount)
+        assertEquals(1L, sampled.layoutPasses)
+        assertEquals(2L, sampled.drawPasses)
+
+        registration.unregister()
+        assertEquals(1L, state.compositionSummary.disposeCount)
+        assertEquals(0, state.compositionSummary.mountedNodes)
+    }
+
+    @Test
+    fun compositionRatesPruneOneAndFiveSecondWindows() {
+        val state = NativeInspectionState()
+        val registration = state.attach(
+            rootId = "window-a",
+            component = "NativeButton",
+            bounds = Rect(0f, 0f, 100f, 40f),
+        )
+        listOf(0L, 1_000L, 4_500L, 5_000L).forEach(registration::recordComposition)
+
+        state.sampleCompositionStats(nowMillis = 5_000L)
+        assertEquals(2.0, state.node(registration.nodeId)?.composition?.passesPerSecond)
+        assertEquals(0.8, state.node(registration.nodeId)?.composition?.passesPerSecondFiveSecondAverage)
+
+        state.sampleCompositionStats(nowMillis = 6_001L)
+        assertEquals(0.0, state.node(registration.nodeId)?.composition?.passesPerSecond)
+        assertEquals(0.4, state.node(registration.nodeId)?.composition?.passesPerSecondFiveSecondAverage)
+
+        state.sampleCompositionStats(nowMillis = 10_001L)
+        assertEquals(0.0, state.node(registration.nodeId)?.composition?.passesPerSecondFiveSecondAverage)
     }
 
     private fun NativeInspectionState.attach(

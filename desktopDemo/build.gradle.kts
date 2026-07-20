@@ -42,6 +42,7 @@ kotlin {
                 implementation(libs.ktor.client.core)
                 implementation(libs.ktor.client.cio)
                 implementation(libs.dorkbox.system.tray)
+                implementation(project(":nativeui-desktop-window"))
             }
         }
         val commonTest by getting {

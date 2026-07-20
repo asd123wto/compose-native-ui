@@ -1,5 +1,6 @@
 package xyz.labmem.compose.nativeui.demo
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -39,6 +40,7 @@ fun ImagePageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                                 alt = "07akioni",
                             )
                         },
+                        imagePainterCard(),
                         imageCard("成组使用", "", groupImageCode()) {
                             val sources = remember { demoImageSources() }
                             NativeImageGroup {
@@ -320,6 +322,14 @@ fun ImagePageAdvanced(onPushMessage: ((NativeMessageItem) -> Unit)? = null) {
                 rows = imageGroupPreviewApiRows(),
             )
         }
+
+        item {
+            DocApiSection(
+                title = "Painter API",
+                rows = imagePainterApiRows(),
+                titleKey = "demo.pages.image.painter.apiTitle",
+            )
+        }
     }
 }
 
@@ -329,6 +339,34 @@ private fun imageCard(
     code: String,
     content: @Composable ColumnScope.() -> Unit,
 ): DocDemoCardSpec = DocDemoCardSpec(title, description, code, content)
+
+@Composable
+private fun imagePainterCard(): DocDemoCardSpec {
+    val locale = NativeThemeDefaults.locale
+    return DocDemoCardSpec(
+        title = locale.demoMessage("demo.pages.image.painter.cardTitle", fallback = "共享 Painter 加载"),
+        description = locale.demoMessage(
+            "demo.pages.image.painter.cardDescription",
+            fallback = "rememberNativeImagePainter 与 NativeImage 共享缓存、SVG 栅格化和 fallback 语义。",
+        ),
+        code = { imagePainterCode() },
+        titleKey = "demo.pages.image.painter.cardTitle",
+        descriptionKey = "demo.pages.image.painter.cardDescription",
+    ) {
+        when (val result = rememberNativeImagePainter(demoImageMethodDraw())) {
+            NativePainterLoadResult.Loading -> ImageLoadingBox(100.dp)
+            is NativePainterLoadResult.Success -> Image(
+                painter = result.painter,
+                contentDescription = "Painter API",
+                modifier = Modifier.size(100.dp),
+            )
+            is NativePainterLoadResult.Error -> Text(
+                locale.demoMessage("demo.pages.image.painter.error", fallback = "加载失败"),
+                color = NativeThemeDefaults.palette.error,
+            )
+        }
+    }
+}
 
 private fun demoImageAkioni(): String = DemoImageAssets.akioni
 
@@ -433,11 +471,57 @@ private fun imageGroupPreviewApiRows(): List<DocApiRow> = listOf(
     DocApiRow("DOM-only APIs", "Naive UI", "-", "Naive UI 的 imgProps、previewed-img-props、intersection-observer-options、teleport target 属于 DOM API；Compose 侧分别使用 Modifier、previewModifier、NativeScrollbar 可见区域和 Popup 层表达。"),
 )
 
+private fun imagePainterApiRows(): List<DocApiRow> = listOf(
+    DocApiRow(
+        "rememberNativeImagePainter.src",
+        "String?",
+        "null",
+        "图片来源；使用 NativeImage 相同的跨平台后端和有界缓存。",
+        descriptionKey = "demo.pages.image.painterApi.src",
+    ),
+    DocApiRow(
+        "fallbackSrc",
+        "String?",
+        "null",
+        "主来源解码失败后的回退来源；成功时返回 Success。",
+        descriptionKey = "demo.pages.image.painterApi.fallbackSrc",
+    ),
+    DocApiRow(
+        "rasterSize",
+        "IntSize?",
+        "null",
+        "SVG 栅格尺寸，也是共享缓存 key 的一部分；无效尺寸按未指定处理。",
+        descriptionKey = "demo.pages.image.painterApi.rasterSize",
+    ),
+    DocApiRow(
+        "NativePainterLoadResult",
+        "Loading / Success / Error",
+        "Loading",
+        "显式加载状态；Success 提供 Painter，Error 可携带平台错误原因。",
+        descriptionKey = "demo.pages.image.painterApi.result",
+    ),
+)
+
 private fun basicImageCode(): String = """
 NativeImage(
     src = imagePath,
     width = 100.dp,
 )
+""".trimIndent()
+
+private fun imagePainterCode(): String = """
+when (val result = rememberNativeImagePainter(
+    src = imagePath,
+    fallbackSrc = fallbackImagePath,
+    rasterSize = IntSize(128, 128),
+)) {
+    NativePainterLoadResult.Loading -> CircularProgressIndicator()
+    is NativePainterLoadResult.Success -> Image(
+        painter = result.painter,
+        contentDescription = null,
+    )
+    is NativePainterLoadResult.Error -> Text("Load failed")
+}
 """.trimIndent()
 
 private fun groupImageCode(): String = """

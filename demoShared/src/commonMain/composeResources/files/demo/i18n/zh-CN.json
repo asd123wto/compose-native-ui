@@ -801,12 +801,13 @@
       },
       "inspector": {
         "sectionTitle": "Inspector 组件检查器",
-        "sectionDescription": "选择 NativeUI 公开节点并查看边界、状态与经过控制的安全属性。",
-        "cardTitle": "组件选择与边界高亮",
-        "cardDescription": "开启选择后命中指针位置最深的公开节点；输入内容始终脱敏。",
+        "sectionDescription": "选择 NativeUI 公开节点，并通过 DevTools 查看组件树、布局、库内组合统计和生效主题。",
+        "cardTitle": "组件检查与 DevTools",
+        "cardDescription": "选择会命中指针位置最深的公开节点；DevTools 展示布局、组合统计和主题，输入内容始终脱敏。",
         "startSelecting": "选择组件",
         "stopSelecting": "退出选择",
         "clearSelection": "清除选择",
+        "openDevTools": "打开 DevTools",
         "nodeCount": "节点 {count}",
         "sampleTitle": "检查工作区",
         "sampleAction": "运行",
@@ -2246,11 +2247,16 @@
         "theme": {
           "title": "主题覆盖",
           "description": "通过 NativeComponentThemeOverrides.list 覆盖颜色、圆角、间距和字号。"
+        },
+        "reorderable": {
+          "title": "可重排列表",
+          "description": "鼠标拖拽、触摸长按或键盘移动；固定项不会被移动或跨越。"
         }
       },
       "apiSections": {
         "props": "List Props",
-        "usage": "ListItem / Slots / Theme"
+        "usage": "ListItem / Slots / Theme",
+        "reorderable": "NativeReorderableList"
       },
       "api": {
         "props": {
@@ -2276,7 +2282,30 @@
           "tokens": "可覆盖文字、背景、悬浮色、边框、圆角、padding 和字号 token。",
           "thing": "List 官方示例使用 Thing；Compose 侧可直接用 NativeThing 组合标题、描述、头像、操作和附加信息。",
           "methods": "List 没有命令式方法。"
+        },
+        "reorderable": {
+          "items": "数据与唯一稳定 key；重排期间通过 LazyColumn key 保留子项状态。",
+          "move": "受控模式的最终移动回调；未提供时列表保留内部顺序。",
+          "order": "最终顺序回调，受控和非受控模式都会触发。",
+          "handle": "为 true 时只有 itemContent 提供的 dragHandle 可开始拖拽；否则整个 item 可拖拽。",
+          "disabled": "禁用项不能由指针或键盘开始移动，但可被普通项换位。",
+          "fixed": "固定项不能移动，也不能被其他项跨越。",
+          "callbacks": "统一的拖拽生命周期，事件包含起点、终点和 Pointer/Keyboard 触发来源。",
+          "scroll": "指针进入垂直视口边缘后自动滚动。",
+          "keyboard": "焦点位于 item 或 handle 时使用 Ctrl/Alt 加方向键移动。"
         }
+      },
+      "reorderableSample": {
+        "profile": "个人资料",
+        "security": "安全策略",
+        "notifications": "通知",
+        "archive": "归档",
+        "integrations": "集成",
+        "fixed": "固定",
+        "disabled": "禁用",
+        "moveResult": "{item}：{from} -> {to}",
+        "noMove": "尚未移动",
+        "status": "移动结果：{status}"
       }
     },
     "thing": {
@@ -3731,6 +3760,18 @@
       "image": {
         "title": "图像 Image",
         "subtitle": "预览一下。",
+        "painter": {
+          "cardTitle": "共享 Painter 加载",
+          "cardDescription": "rememberNativeImagePainter 与 NativeImage 共享有界缓存、SVG 栅格化和 fallback 语义。",
+          "error": "加载失败",
+          "apiTitle": "Painter API"
+        },
+        "painterApi": {
+          "src": "图片来源；使用 NativeImage 相同的跨平台后端和有界缓存。",
+          "fallbackSrc": "主来源解码失败后的回退来源；成功时返回 Success。",
+          "rasterSize": "SVG 栅格尺寸，也是共享缓存 key 的一部分；无效尺寸按未指定处理。",
+          "result": "显式加载状态；Success 提供 Painter，Error 可携带平台错误原因。"
+        },
         "api": {
           "style": "按 root、image、placeholder、error、preview、toolbar、action 公开 part 和加载/预览状态解析局部 Modifier。",
           "interactions": "按工具栏 action 为图片和独立预览 Popup 的公开 part 解析语义交互；预览和工具栏内置行为先执行。"

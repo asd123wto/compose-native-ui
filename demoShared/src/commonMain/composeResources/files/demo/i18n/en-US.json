@@ -4824,12 +4824,13 @@
       },
       "inspector": {
         "sectionTitle": "Inspector",
-        "sectionDescription": "Select NativeUI public nodes and inspect their bounds, state, and controlled safe properties.",
-        "cardTitle": "Component Selection And Bounds",
-        "cardDescription": "Selection targets the deepest public node under the pointer; input content is always redacted.",
+        "sectionDescription": "Select NativeUI public nodes and use DevTools to inspect the component tree, layout, library composition statistics, and effective theme.",
+        "cardTitle": "Component Inspection And DevTools",
+        "cardDescription": "Selection targets the deepest public node under the pointer; DevTools shows layout, composition statistics, and theme while input content stays redacted.",
         "startSelecting": "Select Component",
         "stopSelecting": "Stop Selecting",
         "clearSelection": "Clear Selection",
+        "openDevTools": "Open DevTools",
         "nodeCount": "{count} nodes",
         "sampleTitle": "Inspection Workspace",
         "sampleAction": "Run",
@@ -6269,11 +6270,16 @@
         "theme": {
           "title": "Theme Overrides",
           "description": "Override colors, radius, spacing and font size through NativeComponentThemeOverrides.list."
+        },
+        "reorderable": {
+          "title": "Reorderable List",
+          "description": "Move items with mouse drag, touch long press, or the keyboard. Fixed items cannot move or be crossed."
         }
       },
       "apiSections": {
         "props": "List Props",
-        "usage": "ListItem / Slots / Theme"
+        "usage": "ListItem / Slots / Theme",
+        "reorderable": "NativeReorderableList"
       },
       "api": {
         "props": {
@@ -6299,7 +6305,30 @@
           "tokens": "Override text, background, hover color, border, radius, padding and font-size tokens.",
           "thing": "List's official demos use Thing. Compose can now use NativeThing directly for title, description, avatar, actions and extra content.",
           "methods": "List has no imperative methods."
+        },
+        "reorderable": {
+          "items": "Data and a unique stable key. LazyColumn keys preserve item state while reordering.",
+          "move": "Final move callback for controlled mode. Without it, the list retains its order internally.",
+          "order": "Final order callback emitted in both controlled and uncontrolled modes.",
+          "handle": "When true, dragging can only start from the dragHandle supplied to itemContent; otherwise the whole item is draggable.",
+          "disabled": "Disabled items cannot start a pointer or keyboard move, but regular items may exchange positions with them.",
+          "fixed": "Fixed items cannot move and other items cannot cross them.",
+          "callbacks": "Unified drag lifecycle. Events include source and target indices plus Pointer or Keyboard trigger origin.",
+          "scroll": "Automatically scrolls when the pointer enters the vertical viewport edge zone.",
+          "keyboard": "Press Ctrl/Alt with Up/Down while an item or handle is focused to move it."
         }
+      },
+      "reorderableSample": {
+        "profile": "Profile",
+        "security": "Security Policy",
+        "notifications": "Notifications",
+        "archive": "Archive",
+        "integrations": "Integrations",
+        "fixed": "Fixed",
+        "disabled": "Disabled",
+        "moveResult": "{item}: {from} -> {to}",
+        "noMove": "No move yet",
+        "status": "Move result: {status}"
       }
     },
     "thing": {
@@ -7754,6 +7783,18 @@
       "image": {
         "title": "Image",
         "subtitle": "Preview it.",
+        "painter": {
+          "cardTitle": "Shared Painter Loading",
+          "cardDescription": "rememberNativeImagePainter shares the bounded cache, SVG rasterization, and fallback semantics used by NativeImage.",
+          "error": "Load failed",
+          "apiTitle": "Painter API"
+        },
+        "painterApi": {
+          "src": "Image source using the same cross-platform backend and bounded cache as NativeImage.",
+          "fallbackSrc": "Fallback source decoded after the primary source fails; a successful fallback returns Success.",
+          "rasterSize": "SVG raster size and part of the shared cache key; invalid dimensions are treated as unspecified.",
+          "result": "Explicit loading state. Success provides a Painter and Error may carry the platform failure cause."
+        },
         "api": {
           "style": "Resolve a local Modifier for root, image, placeholder, error, preview, toolbar and action from loading/preview state.",
           "interactions": "Resolve interactions by toolbar action for image and independent preview Popup parts; built-in preview actions run first."

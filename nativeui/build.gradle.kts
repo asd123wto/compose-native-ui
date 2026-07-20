@@ -1,3 +1,24 @@
+import org.jetbrains.dokka.gradle.formats.DokkaFormatPlugin
+import org.jetbrains.dokka.gradle.internal.InternalDokkaGradlePluginApi
+
+@OptIn(InternalDokkaGradlePluginApi::class)
+abstract class DokkaGfmPlugin : DokkaFormatPlugin(formatName = "gfm") {
+    override fun DokkaFormatPlugin.DokkaFormatPluginContext.configure() {
+        project.dependencies {
+            dokkaPlugin(
+                dokkaExtension.dokkaEngineVersion.map { version ->
+                    create("org.jetbrains.dokka:gfm-plugin:$version")
+                },
+            )
+            formatDependencies.dokkaPublicationPluginClasspathApiOnly.dependencies.addLater(
+                dokkaExtension.dokkaEngineVersion.map { version ->
+                    create("org.jetbrains.dokka:gfm-template-processing-plugin:$version")
+                },
+            )
+        }
+    }
+}
+
 plugins {
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.jetbrainsCompose)
@@ -6,6 +27,8 @@ plugins {
     alias(libs.plugins.dokka)
     alias(libs.plugins.vanniktechMavenPublish)
 }
+
+apply<DokkaGfmPlugin>()
 
 group = "xyz.labmem.compose"
 version = "0.3.0"
@@ -64,6 +87,7 @@ kotlin {
         val commonTest by getting {
             dependencies {
                 implementation(libs.kotlin.test)
+                implementation(libs.kotlinx.coroutines.test)
             }
         }
         val desktopTest by getting {
@@ -86,6 +110,11 @@ dokka {
 
     dokkaPublications.named("html") {
         outputDirectory.set(layout.buildDirectory.dir("dokka/html"))
+        includes.from("src/dokka/module.md")
+    }
+
+    dokkaPublications.named("gfm") {
+        outputDirectory.set(layout.buildDirectory.dir("dokka/gfm"))
         includes.from("src/dokka/module.md")
     }
 

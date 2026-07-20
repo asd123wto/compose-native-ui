@@ -24,14 +24,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.labmem.compose.nativeui.inspection.*
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+
+/** Aggregated library-instrumentation counters sampled by Native DevTools. */
+@Immutable
+data class NativeCompositionSummary(
+    val mountedNodes: Int = 0,
+    val compositionPasses: Long = 0L,
+    val estimatedRecompositionPasses: Long = 0L,
+    val layoutPasses: Long = 0L,
+    val drawPasses: Long = 0L,
+    val mountCount: Long = 0L,
+    val disposeCount: Long = 0L,
+    val hottestPassesPerSecond: Double = 0.0,
+    val hottestFiveSecondAverage: Double = 0.0,
+)
 
 /** Observable registry backing the optional NativeUI Inspector. */
 @Stable
 class NativeInspectionState {
     private val registry = mutableStateMapOf<String, NativeInspectionNode>()
     private val registrationOrder = mutableMapOf<String, Long>()
+    private val registrations = mutableMapOf<String, RegistryRegistration>()
     private var nextNodeId: Long = 0L
     private var nextPopupRootId: Long = 0L
+    private var lifetimeMountCount: Long = 0L
+    private var lifetimeDisposeCount: Long = 0L
     internal val sink: NativeInspectionSink = RegistrySink()
 
     private var selectionModeState: Boolean by mutableStateOf(false)
@@ -43,6 +61,9 @@ class NativeInspectionState {
         private set
 
     var hoveredNodeId: String? by mutableStateOf(null)
+        private set
+
+    var compositionSummary: NativeCompositionSummary by mutableStateOf(NativeCompositionSummary())
         private set
 
     val nodes: List<NativeInspectionNode>
@@ -111,20 +132,40 @@ class NativeInspectionState {
     }
 
     fun clear() {
+        registrations.values.toList().forEach { it.dispose() }
         registry.clear()
         registrationOrder.clear()
+        registrations.clear()
         selectedNodeId = null
         hoveredNodeId = null
+        updateCompositionSummary()
     }
 
     fun clearRoot(rootId: String) {
-        val removedIds = registry.values
-            .filter { it.rootId == rootId }
-            .mapTo(hashSetOf()) { it.id }
+        val removedRegistrations = registrations.values.filter { it.rootId == rootId }
+        val removedIds = removedRegistrations.mapTo(hashSetOf()) { it.nodeId }
+        removedRegistrations.forEach { it.dispose() }
         registry.entries.removeAll { it.key in removedIds }
         registrationOrder.keys.removeAll(removedIds)
+        registrations.keys.removeAll(removedIds)
         if (selectedNodeId in removedIds) selectedNodeId = null
         if (hoveredNodeId in removedIds) hoveredNodeId = null
+        updateCompositionSummary()
+    }
+
+    /**
+     * Publishes one batched snapshot of composition counters to observable nodes.
+     * Recording itself uses ordinary fields, so observed components never read or
+     * recompose from these counter writes.
+     */
+    fun sampleCompositionStats(
+        nowMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    ): NativeCompositionSummary {
+        registrations.forEach { (nodeId, registration) ->
+            val node = registry[nodeId] ?: return@forEach
+            registry[nodeId] = node.copy(composition = registration.counter.snapshot(nowMillis))
+        }
+        return updateCompositionSummary()
     }
 
     private fun nodeDepth(node: NativeInspectionNode): Int {
@@ -158,7 +199,7 @@ class NativeInspectionState {
                 rootId = rootId,
                 parentId = parentId,
                 order = nextNodeId,
-            )
+            ).also { registrations[it.nodeId] = it }
         }
     }
 
@@ -169,19 +210,50 @@ class NativeInspectionState {
         private val order: Long,
     ) : NativeInspectionRegistration {
         private var attached = false
+        private var disposed = false
+        val counter = NativeCompositionCounter()
 
         override fun attach(node: NativeInspectionNode) {
+            if (disposed) return
+            if (!attached) {
+                counter.mountCount += 1L
+                lifetimeMountCount += 1L
+            }
             attached = true
             if (nodeId !in registrationOrder) registrationOrder[nodeId] = order
             registry[nodeId] = normalize(node)
         }
 
         override fun update(node: NativeInspectionNode) {
-            if (attached) registry[nodeId] = normalize(node)
+            if (attached && !disposed) registry[nodeId] = normalize(node)
+        }
+
+        override fun recordComposition(timestampMillis: Long) {
+            if (attached && !disposed) counter.record(timestampMillis)
+        }
+
+        override fun recordLayout() {
+            if (attached && !disposed) counter.layoutPasses += 1L
+        }
+
+        override fun recordDraw() {
+            if (attached && !disposed) counter.drawPasses += 1L
         }
 
         override fun unregister() {
+            dispose()
+            registrations.remove(nodeId)
+            updateCompositionSummary()
+        }
+
+        fun dispose() {
+            if (disposed) return
+            if (attached) {
+                counter.disposeCount += 1L
+                lifetimeDisposeCount += 1L
+            }
             attached = false
+            disposed = true
             registry.remove(nodeId)
             registrationOrder.remove(nodeId)
             if (selectedNodeId == nodeId) selectedNodeId = null
@@ -193,6 +265,69 @@ class NativeInspectionState {
             rootId = rootId,
             parentId = parentId,
         )
+    }
+
+    private fun updateCompositionSummary(): NativeCompositionSummary {
+        val activeCounters = registrations.values.filter { registry.containsKey(it.nodeId) }.map { it.counter }
+        return NativeCompositionSummary(
+            mountedNodes = registry.size,
+            compositionPasses = activeCounters.sumOf { it.compositionPasses },
+            estimatedRecompositionPasses = activeCounters.sumOf { (it.compositionPasses - 1L).coerceAtLeast(0L) },
+            layoutPasses = activeCounters.sumOf { it.layoutPasses },
+            drawPasses = activeCounters.sumOf { it.drawPasses },
+            mountCount = lifetimeMountCount,
+            disposeCount = lifetimeDisposeCount,
+            hottestPassesPerSecond = activeCounters.maxOfOrNull { it.lastPassesPerSecond } ?: 0.0,
+            hottestFiveSecondAverage = activeCounters.maxOfOrNull { it.lastFiveSecondAverage } ?: 0.0,
+        ).also { compositionSummary = it }
+    }
+}
+
+private class NativeCompositionCounter {
+    private val passTimestamps = ArrayDeque<Long>()
+    var compositionPasses: Long = 0L
+    var mountCount: Long = 0L
+    var disposeCount: Long = 0L
+    var layoutPasses: Long = 0L
+    var drawPasses: Long = 0L
+    var firstComposedAtMillis: Long? = null
+    var lastComposedAtMillis: Long? = null
+    var lastPassesPerSecond: Double = 0.0
+    var lastFiveSecondAverage: Double = 0.0
+
+    fun record(timestampMillis: Long) {
+        compositionPasses += 1L
+        if (firstComposedAtMillis == null) firstComposedAtMillis = timestampMillis
+        lastComposedAtMillis = timestampMillis
+        passTimestamps.addLast(timestampMillis)
+        prune(timestampMillis)
+    }
+
+    fun snapshot(nowMillis: Long): NativeCompositionStats {
+        prune(nowMillis)
+        val oneSecondPasses = passTimestamps.count { it >= nowMillis - 1_000L }
+        val fiveSecondPasses = passTimestamps.count { it >= nowMillis - 5_000L }
+        lastPassesPerSecond = oneSecondPasses.toDouble()
+        lastFiveSecondAverage = fiveSecondPasses / 5.0
+        return NativeCompositionStats(
+            compositionPasses = compositionPasses,
+            estimatedRecompositionPasses = (compositionPasses - 1L).coerceAtLeast(0L),
+            passesPerSecond = lastPassesPerSecond,
+            passesPerSecondFiveSecondAverage = lastFiveSecondAverage,
+            layoutPasses = layoutPasses,
+            drawPasses = drawPasses,
+            mountCount = mountCount,
+            disposeCount = disposeCount,
+            firstComposedAtMillis = firstComposedAtMillis,
+            lastComposedAtMillis = lastComposedAtMillis,
+        )
+    }
+
+    private fun prune(nowMillis: Long) {
+        val oldestAccepted = nowMillis - 5_000L
+        while (passTimestamps.firstOrNull()?.let { it < oldestAccepted } == true) {
+            passTimestamps.removeFirst()
+        }
     }
 }
 

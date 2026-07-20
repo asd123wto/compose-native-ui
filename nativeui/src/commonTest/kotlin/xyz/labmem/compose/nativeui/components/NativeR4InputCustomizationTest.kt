@@ -2,7 +2,7 @@ package xyz.labmem.compose.nativeui.components
 
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import xyz.labmem.compose.nativeui.core.NativeSize
@@ -281,7 +281,7 @@ class NativeR4InputCustomizationTest {
     }
 
     @Test
-    fun suspendingClickDispatchesOnlyAfterBusinessWorkCompletes() = runBlocking {
+    fun suspendingClickDispatchesOnlyAfterBusinessWorkCompletes() = runTest {
         val calls = mutableListOf<String>()
         val root = NativeUploadPartScope(NativeUploadPart.Root)
         val action = NativeUploadPartScope(NativeUploadPart.Action, "file-6", NativeUploadAction.Retry)

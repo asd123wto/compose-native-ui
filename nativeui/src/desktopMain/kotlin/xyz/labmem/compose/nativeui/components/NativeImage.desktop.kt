@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
 import org.jetbrains.skia.Image as SkiaImage
 import org.jetbrains.skia.Rect as SkiaRect
 
-internal actual suspend fun nativeImageLoadBitmap(src: String, rasterSize: IntSize?): ImageBitmap? {
+internal actual suspend fun nativeImageDecodeBitmap(src: String, rasterSize: IntSize?): ImageBitmap? {
     val bytes = nativeImageReadBytes(src) ?: return null
     if (nativeImageLooksSvg(src, bytes)) {
         return nativeImageRenderSvg(bytes, rasterSize)

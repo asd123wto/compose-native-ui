@@ -9,6 +9,8 @@ published component library version is `v0.3`.
 This repository contains:
 
 - `nativeui`: component library, theme tokens, i18n defaults and multiplatform foundation.
+- `nativeui-debug`: optional Inspector, component tree, layout/composition statistics, theme viewer, and DevTools panel.
+- `nativeui-desktop-window`: Desktop-only undecorated windows, NativeUI title bars, and window controls.
 - `nativeXIcons`: xicons resource bundle used by the demo and component examples.
 - `nativeTwemoji`: emoji resource bundle.
 - `demoShared`: complete documentation pages, routes, examples, API tables, i18n and platform bridges shared by all hosts.
@@ -50,7 +52,7 @@ APIs and Compose compatibility notes.
 
 ## Release Notes
 
-- `v4` (in development): adds typed part styling and custom interactions for Button, Card, Input, Select, Menu, Transfer, DataTable, Tree, Checkbox, Radio, Switch and Tabs, plus the shared Customization demo. API: adds `NativePartStyle`, `NativeInteractions`, component-specific `*Style` / `*Interactions`, and `NativeButtonBehavior`; all additions are optional and the project version remains unchanged for now.
+- `v4` (implementation complete, pending release and manual platform acceptance): all 89 visible components expose customization and Inspector support according to their real structure. R7 adds Native DevTools, library-level composition/layout/draw statistics, `NativeReorderableList`, the shared-cache `rememberNativeImagePainter` API, and the separate `nativeui-desktop-window` artifact. The automated three-target gate and Maven Local publication pass; follow the [v4 manual visual acceptance guide](docs/V4_MANUAL_VISUAL_ACCEPTANCE.md) for the remaining platform checks. The published version remains `0.3.0` for now.
 - `v0.3`: upgraded to Compose Multiplatform with shared components and complete demos across all three targets. API: the three root coordinates now resolve Desktop, Android and Web/Wasm variants; system notifications add `permission()` / `requestPermission()` and platform bridges while existing Desktop calls remain compatible.
 - `v0.2`: added adaptive layout support and Desktop system notifications. API: added `NativeBreakpoint`, `NativeResponsiveMode`, `NativeAdaptiveInfo`, `LocalNativeAdaptiveInfo` and `nativeBreakpointForWidth`; the `notify` signature is unchanged.
 - `v0.1`: first Compose Desktop release with components, theming, i18n, resource bundles and interactive documentation. API: initial public surface.
@@ -83,24 +85,39 @@ repositories {
 
 dependencies {
     implementation("xyz.labmem.compose:nativeui:0.3.0")
+    implementation("xyz.labmem.compose:nativeui-debug:0.3.0") // optional Inspector and DevTools
     implementation("xyz.labmem.compose:nativexicons:0.3.0") // optional xicons resources
     implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // optional emoji/result resources
+}
+```
+
+Add the optional NativeUI window artifact only to a Desktop source set:
+
+```kotlin
+kotlin {
+    sourceSets.desktopMain.dependencies {
+        implementation("xyz.labmem.compose:nativeui-desktop-window:0.3.0")
+    }
 }
 ```
 
 Inside this repository, demo and component development can still use
 `implementation(project(":nativeui"))`.
 
-`nativeui`, `nativexicons` and `nativetwemoji` are published as separate Kotlin
+`nativeui`, `nativeui-debug`, `nativexicons` and `nativetwemoji` are published as separate Kotlin
 Multiplatform coordinates. Compose Desktop, Android and Web/Wasm consumers
 should depend on the root coordinates; Gradle selects the matching platform
 variants automatically. Do not depend on `*-desktop` variants in ordinary apps.
+`nativeui-desktop-window` is a separate JVM/Desktop artifact and belongs only in
+a Desktop source set.
 
 Resource package platform notes:
 
 | Module | Desktop | Android | Web/Wasm |
 | --- | --- | --- | --- |
 | `nativeui` | Full reference target. | Common components compile and the Android demo packages; image loading, lightweight preview and image download can be wired through Android bridges, as can external links, system notifications and Upload file picking. Upload default open supports `content://` and http(s), and default save can write readable `content://`, `file:` and local path sources to Downloads/NativeUI. Native color picking, image sharing and fine-grained shadows still use fallbacks. | Common components compile and the Wasm demo distribution builds; bitmap images load through browser fetch/decode, SVG sources rasterize through Skiko, and lightweight image preview works. ColorPicker preview can use the browser native color input, and Upload can use the browser file input picker. Default save triggers a browser download, and default open launches a new tab. |
+| `nativeui-debug` | Inspector, bounds overlay, and DevTools are available. | Same common protocol and DevTools; touch selection uses Compose pointer input. | Same common protocol and DevTools; it does not replace browser developer tools. |
+| `nativeui-desktop-window` | Undecorated windows, title bars, controls, and edge resize. Native snap, shadows, and Wayland behavior remain window-manager responsibilities. | Not applicable. | Not applicable. |
 | `nativexicons` | Full packaged SVG registry and painter support. | Packaged SVG registry is available; painters rasterize asynchronously through AndroidSVG and may be briefly `null` during first composition. | Packaged SVG registry is available; painters load the resource bundle through Compose resources and render asynchronously through Skiko SVGDOM. |
 | `nativetwemoji` | Full packaged Twemoji SVG registry and painter support. | Packaged Twemoji registry is available; painters rasterize asynchronously through AndroidSVG and may be briefly `null` during first composition. | Packaged Twemoji registry is available; painters load the resource bundle through Compose resources and render asynchronously through Skiko SVGDOM. |
 
@@ -163,17 +180,30 @@ produces `.deb`, Windows produces `.msi`, and macOS produces `.dmg`. Linux
 environments with RPM-capable `jpackage` can pass
 `-PnativeuiDemoEnableRpm=true` to also build `.rpm`.
 
-Generate Dokka API docs for `nativeui`:
+Generate Dokka API docs for `nativeui` in both HTML and GitHub Flavored
+Markdown formats:
 
 ```bash
 bash ./gradlew :nativeui:dokkaGenerate --console plain
 ```
 
-The HTML output is written to:
+To generate only the Markdown documentation that can be browsed directly in a
+GitHub repository:
+
+```bash
+bash ./gradlew :nativeui:dokkaGeneratePublicationGfm --console plain
+```
+
+The outputs are written to:
 
 ```text
 nativeui/build/dokka/html/index.html
+nativeui/build/dokka/gfm/index.md
 ```
+
+Publish or commit the complete `nativeui/build/dokka/gfm/` directory because
+the generated pages use relative links; uploading only `index.md` is not
+sufficient.
 
 ## AI Usage
 

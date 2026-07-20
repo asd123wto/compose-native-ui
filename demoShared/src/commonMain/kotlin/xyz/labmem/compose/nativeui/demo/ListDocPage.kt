@@ -1,8 +1,12 @@
 package xyz.labmem.compose.nativeui.demo
 
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import xyz.labmem.compose.nativeui.components.*
@@ -52,6 +56,9 @@ fun ListPageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
                 listCard("theme", "主题覆盖", "通过 NativeComponentThemeOverrides.list 覆盖颜色、圆角、间距和字号。", listThemeCode()) {
                     ListThemeDemo()
                 },
+                listCard("reorderable", "可重排列表", "鼠标拖拽、触摸长按或键盘移动；固定项不会被移动或跨越。", listReorderableCode()) {
+                    ListReorderableDemo()
+                },
             )
         }
     }
@@ -87,6 +94,22 @@ fun ListPageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
             listApiRow("usage", "tokens", "NativeComponentThemeOverrides.list", "((NativeListTokens) -> NativeListTokens)?", "null", "可覆盖文字、背景、悬浮色、边框、圆角、padding 和字号 token。"),
             listApiRow("usage", "thing", "Thing usage", "-", "-", "List 官方示例使用 Thing；Compose 侧可直接用 NativeThing 组合标题、描述、头像、操作和附加信息。"),
             listApiRow("usage", "methods", "Methods", "-", "-", "List 没有命令式方法。"),
+        ),
+    )
+
+    DocApiSection(
+        title = "NativeReorderableList",
+        titleKey = listApiSectionKey("reorderable"),
+        rows = listOf(
+            listApiRow("reorderable", "items", "items / key", "List<T> / (T) -> Any", "-", "数据与唯一稳定 key；重排期间通过 LazyColumn key 保留子项状态。"),
+            listApiRow("reorderable", "move", "onMove", "(Int, Int) -> Unit", "null", "受控模式的最终移动回调；未提供时列表保留内部顺序。"),
+            listApiRow("reorderable", "order", "onOrderChange", "(List<T>) -> Unit", "null", "最终顺序回调，受控和非受控模式都会触发。"),
+            listApiRow("reorderable", "handle", "dragHandleOnly", "Boolean", "false", "为 true 时只有 itemContent 提供的 dragHandle 可开始拖拽；否则整个 item 可拖拽。"),
+            listApiRow("reorderable", "disabled", "isItemEnabled", "(T) -> Boolean", "{ true }", "禁用项不能由指针或键盘开始移动，但可被普通项换位。"),
+            listApiRow("reorderable", "fixed", "isItemFixed", "(T) -> Boolean", "{ false }", "固定项不能移动，也不能被其他项跨越。"),
+            listApiRow("reorderable", "callbacks", "onDragStart / Move / Cancel / End", "(NativeReorderEvent<T>) -> Unit", "null", "统一的拖拽生命周期，事件包含起点、终点和 Pointer/Keyboard 触发来源。"),
+            listApiRow("reorderable", "scroll", "edgeAutoScrollThreshold", "Dp", "48.dp", "指针进入垂直视口边缘后自动滚动。"),
+            listApiRow("reorderable", "keyboard", "keyboard", "built-in", "Ctrl/Alt + Up/Down", "焦点位于 item 或 handle 时使用 Ctrl/Alt 加方向键移动。"),
         ),
     )
 }
@@ -236,6 +259,87 @@ private fun ListThemeDemo() {
     }
 }
 
+private data class ReorderDemoItem(
+    val id: String,
+    val label: String,
+    val fixed: Boolean = false,
+    val disabled: Boolean = false,
+)
+
+@Composable
+private fun ListReorderableDemo() {
+    val palette = NativeThemeDefaults.palette
+    val locale = NativeThemeDefaults.locale
+    var order by remember(locale.localeTag) {
+        mutableStateOf(
+            listOf(
+                ReorderDemoItem("profile", locale.demoMessage("demo.list.reorderableSample.profile", fallback = "个人资料")),
+                ReorderDemoItem("security", locale.demoMessage("demo.list.reorderableSample.security", fallback = "安全策略"), fixed = true),
+                ReorderDemoItem("notifications", locale.demoMessage("demo.list.reorderableSample.notifications", fallback = "通知")),
+                ReorderDemoItem("archive", locale.demoMessage("demo.list.reorderableSample.archive", fallback = "归档"), disabled = true),
+                ReorderDemoItem("integrations", locale.demoMessage("demo.list.reorderableSample.integrations", fallback = "集成")),
+            ),
+        )
+    }
+    var lastMove by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        NativeReorderableList(
+            items = order,
+            key = ReorderDemoItem::id,
+            modifier = Modifier.fillMaxWidth().height(260.dp).border(1.dp, palette.border),
+            dragHandleOnly = true,
+            isItemEnabled = { !it.disabled },
+            isItemFixed = ReorderDemoItem::fixed,
+            onMove = { from, to ->
+                order = order.toMutableList().apply { add(to, removeAt(from)) }
+            },
+            onDragEnd = { event -> lastMove = Triple(event.item.id, event.fromIndex, event.toIndex) },
+        ) { item, dragHandle ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .background(palette.card)
+                    .border(0.5.dp, palette.border)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                dragHandle()
+                Text(item.label, color = if (item.disabled) palette.textDisabled else palette.text, modifier = Modifier.weight(1f))
+                when {
+                    item.fixed -> NativeTag(size = NativeSize.Small, bordered = false) {
+                        NativeTagText(locale.demoMessage("demo.list.reorderableSample.fixed", fallback = "固定"))
+                    }
+                    item.disabled -> NativeTag(size = NativeSize.Small) {
+                        NativeTagText(locale.demoMessage("demo.list.reorderableSample.disabled", fallback = "禁用"))
+                    }
+                }
+            }
+        }
+        val status = lastMove?.let { (itemId, from, to) ->
+            locale.demoMessage(
+                "demo.list.reorderableSample.moveResult",
+                args = mapOf(
+                    "item" to (order.firstOrNull { it.id == itemId }?.label ?: itemId),
+                    "from" to from,
+                    "to" to to,
+                ),
+                fallback = "{item}: {from} -> {to}",
+            )
+        } ?: locale.demoMessage("demo.list.reorderableSample.noMove", fallback = "尚未移动")
+        Text(
+            locale.demoMessage(
+                "demo.list.reorderableSample.status",
+                args = mapOf("status" to status),
+                fallback = "移动结果：{status}",
+            ),
+            color = palette.textMuted,
+        )
+    }
+}
+
 @Composable
 private fun SongListContent(
     title: String,
@@ -367,4 +471,31 @@ private fun listThemeCode(): String = """
             }
         }
     }
+""".trimIndent()
+
+private fun listReorderableCode(): String = """
+var items by remember { mutableStateOf(initialItems) }
+
+NativeReorderableList(
+    items = items,
+    key = { it.id },
+    dragHandleOnly = true,
+    isItemEnabled = { !it.disabled },
+    isItemFixed = { it.fixed },
+    onMove = { from, to ->
+        items = items.toMutableList().apply {
+            add(to, removeAt(from))
+        }
+    },
+) { item, dragHandle ->
+    NativeList(
+        items = listOf(
+            NativeListItem(
+                key = item.id,
+                prefix = { dragHandle() },
+                content = { Text(item.label) },
+            ),
+        ),
+    )
+}
 """.trimIndent()

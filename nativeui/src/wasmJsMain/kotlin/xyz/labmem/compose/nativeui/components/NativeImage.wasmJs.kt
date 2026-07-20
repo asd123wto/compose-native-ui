@@ -22,7 +22,7 @@ import kotlin.wasm.unsafe.UnsafeWasmMemoryApi
 import kotlin.wasm.unsafe.withScopedMemoryAllocator
 import org.jetbrains.skia.Rect as SkiaRect
 
-internal actual suspend fun nativeImageLoadBitmap(src: String, rasterSize: IntSize?): ImageBitmap? {
+internal actual suspend fun nativeImageDecodeBitmap(src: String, rasterSize: IntSize?): ImageBitmap? {
     return nativeWasmLoadImageBitmap(src, rasterSize = rasterSize)
 }
 
