@@ -61,8 +61,8 @@ fun nativeDesktopWindowCapabilities(
 ): NativeDesktopWindowCapabilities {
     val normalizedOs = osName.lowercase(Locale.ROOT)
     val platform = when {
-        "win" in normalizedOs -> NativeDesktopPlatform.Windows
         "mac" in normalizedOs || "darwin" in normalizedOs -> NativeDesktopPlatform.MacOS
+        "win" in normalizedOs -> NativeDesktopPlatform.Windows
         "linux" in normalizedOs && sessionType.equals("wayland", ignoreCase = true) -> NativeDesktopPlatform.LinuxWayland
         "linux" in normalizedOs -> NativeDesktopPlatform.LinuxX11
         else -> NativeDesktopPlatform.Unknown

@@ -184,6 +184,7 @@ fun NativeCard(
         dispatchNativeInteraction(
             part = partInteractions(snapshot.part),
             root = currentInteractions.root,
+            partIsRoot = snapshot.part == NativeCardPartTarget.Root,
             kind = kind,
             event = event,
         )
@@ -449,7 +450,10 @@ fun NativeCard(
                         ) {
                             longPressJob = coroutineScope.launch {
                                 delay(500L)
-                                if (primaryGestureActive) {
+                                if (
+                                    primaryGestureActive &&
+                                    interactionTracker.isPartTracked(snapshot.part)
+                                ) {
                                     longPressFired = true
                                     dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
                                 }
@@ -476,7 +480,7 @@ fun NativeCard(
                 longPressJob = null
                 val contextSnapshot = interactionTracker.takeContext()
                 val primarySnapshot = if (primaryGestureActive) {
-                    interactionTracker.takePrimaryOrKeyboard()
+                    interactionTracker.takePrimary()
                 } else {
                     null
                 }

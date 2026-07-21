@@ -3,18 +3,15 @@ package xyz.labmem.compose.nativetwemoji
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.IntSize
 import com.caverock.androidsvg.SVG
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import xyz.labmem.compose.nativetwemoji.generated.resources.Res
 import java.io.InputStream
@@ -38,12 +35,16 @@ actual fun rememberNativeTwemojiPainter(resourcePath: String): Painter? {
 }
 
 private object NativeTwemojiAndroidBundle {
+    @Volatile
     private var archive: NativeTwemojiStoredZipArchive? = null
+    private val archiveMutex = Mutex()
 
     suspend fun bytes(path: String): ByteArray? {
-        val loaded = archive ?: NativeTwemojiStoredZipArchive(
-            readBundleBytes() ?: return null,
-        ).also { archive = it }
+        val loaded = archive ?: archiveMutex.withLock {
+            archive ?: readBundleBytes()
+                ?.let(::NativeTwemojiStoredZipArchive)
+                ?.also { archive = it }
+        } ?: return null
         return loaded.read(path)
     }
 

@@ -182,6 +182,10 @@ internal actual fun nativeUploadPlatformPreviewSource(file: NativeUploadPlatform
     return file.takeIf { it.exists() && it.isFile }?.absolutePath
 }
 
+internal actual fun nativeUploadRetainPlatformFile(file: NativeUploadPlatformFile) = Unit
+
+internal actual fun nativeUploadReleasePlatformFile(file: NativeUploadPlatformFile) = Unit
+
 private fun nativeUploadLocalOpenTarget(file: NativeUploadFileInfo): File? {
     return file.file?.takeIf { it.exists() }
         ?: file.url?.let(::nativeUploadFileFromFileUrl)?.takeIf { it.exists() }

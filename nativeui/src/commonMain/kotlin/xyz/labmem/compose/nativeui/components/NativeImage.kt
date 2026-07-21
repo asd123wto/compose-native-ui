@@ -31,8 +31,11 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import androidx.compose.ui.geometry.Rect as ComposeRect
 
 private var NativeImageIdCounter = 0L
@@ -108,6 +111,7 @@ data class NativeImageLoadResult(
     val bitmap: ImageBitmap?,
     val failed: Boolean = false,
     val sourceFailed: Boolean = false,
+    val cause: Throwable? = null,
 )
 
 /** State returned by [rememberNativeImagePainter]. */
@@ -683,24 +687,38 @@ internal fun rememberNativeImage(
             return@LaunchedEffect
         }
         if (src.isNullOrBlank()) {
-            result = NativeImageLoadResult(bitmap = null, failed = true)
+            result = NativeImageLoadResult(
+                bitmap = null,
+                failed = true,
+                cause = IllegalArgumentException("Image source is blank"),
+            )
             latestOnError.value?.invoke()
             return@LaunchedEffect
         }
-        val bitmap = nativeImageLoadBitmap(src, rasterSize)
+        val primaryResult = nativeImageLoadBitmapResult(src, rasterSize)
+        val bitmap = primaryResult.getOrNull()
         if (bitmap != null) {
             result = NativeImageLoadResult(bitmap = bitmap)
             latestOnLoad.value?.invoke()
             return@LaunchedEffect
         }
-        val fallbackBitmap = fallbackSrc?.let { nativeImageLoadBitmap(it, rasterSize) }
+        val fallbackResult = fallbackSrc?.let { nativeImageLoadBitmapResult(it, rasterSize) }
+        val fallbackBitmap = fallbackResult?.getOrNull()
         if (fallbackBitmap != null) {
-            result = NativeImageLoadResult(bitmap = fallbackBitmap, sourceFailed = true)
+            result = NativeImageLoadResult(
+                bitmap = fallbackBitmap,
+                sourceFailed = true,
+                cause = primaryResult.exceptionOrNull(),
+            )
             latestOnError.value?.invoke()
             latestOnLoad.value?.invoke()
             return@LaunchedEffect
         }
-        result = NativeImageLoadResult(bitmap = null, failed = true)
+        result = NativeImageLoadResult(
+            bitmap = null,
+            failed = true,
+            cause = fallbackResult?.exceptionOrNull() ?: primaryResult.exceptionOrNull(),
+        )
         latestOnError.value?.invoke()
     }
     return result
@@ -726,50 +744,143 @@ fun rememberNativeImagePainter(
     val bitmap = result.bitmap
     return when {
         bitmap != null -> NativePainterLoadResult.Success(remember(bitmap) { BitmapPainter(bitmap) })
-        result.failed -> NativePainterLoadResult.Error()
+        result.failed -> NativePainterLoadResult.Error(result.cause)
         else -> NativePainterLoadResult.Loading
     }
 }
 
-private data class NativeImageCacheKey(
+internal data class NativeImageCacheKey(
     val src: String,
     val rasterWidth: Int?,
     val rasterHeight: Int?,
 )
 
-private object NativeImageBitmapCache {
-    private const val MaxEntries = 96
-    private val bitmaps = mutableMapOf<NativeImageCacheKey, ImageBitmap>()
-    private val order = ArrayDeque<NativeImageCacheKey>()
+@OptIn(ExperimentalAtomicApi::class)
+internal class NativeCostLruCache<K : Any, V : Any>(
+    private val maxEntries: Int,
+    private val maxCost: Long,
+    private val costOf: (V) -> Long,
+) {
+    private data class Entry<V>(val value: V, val cost: Long)
+    private data class State<K, V>(
+        val entries: Map<K, Entry<V>> = emptyMap(),
+        val order: List<K> = emptyList(),
+        val totalCost: Long = 0L,
+    )
 
-    fun get(key: NativeImageCacheKey): ImageBitmap? {
-        val bitmap = bitmaps[key] ?: return null
-        order.remove(key)
-        order.addLast(key)
-        return bitmap
+    private val state = AtomicReference(State<K, V>())
+
+    init {
+        require(maxEntries > 0)
+        require(maxCost > 0L)
     }
 
-    fun put(key: NativeImageCacheKey, bitmap: ImageBitmap) {
-        bitmaps[key] = bitmap
-        order.remove(key)
-        order.addLast(key)
-        while (order.size > MaxEntries) {
-            bitmaps.remove(order.removeFirst())
+    fun get(key: K): V? {
+        while (true) {
+            val current = state.load()
+            val entry = current.entries[key] ?: return null
+            if (current.order.lastOrNull() == key) return entry.value
+            val nextOrder = ArrayDeque(current.order)
+            nextOrder.remove(key)
+            nextOrder.addLast(key)
+            if (state.compareAndSet(current, current.copy(order = nextOrder.toList()))) {
+                return entry.value
+            }
         }
     }
+
+    fun put(key: K, value: V) {
+        val cost = costOf(value).coerceAtLeast(0L)
+        while (true) {
+            val current = state.load()
+            val nextEntries = current.entries.toMutableMap()
+            val nextOrder = ArrayDeque(current.order)
+            var nextCost = current.totalCost
+            nextEntries.remove(key)?.let { removed -> nextCost -= removed.cost }
+            nextOrder.remove(key)
+            if (cost <= maxCost) {
+                nextEntries[key] = Entry(value, cost)
+                nextOrder.addLast(key)
+                nextCost += cost
+            }
+            while (nextOrder.size > maxEntries || nextCost > maxCost) {
+                val removedKey = nextOrder.removeFirst()
+                nextEntries.remove(removedKey)?.let { removed -> nextCost -= removed.cost }
+            }
+            val next = State(
+                entries = nextEntries.toMap(),
+                order = nextOrder.toList(),
+                totalCost = nextCost,
+            )
+            if (state.compareAndSet(current, next)) return
+        }
+    }
+
+    fun clear() {
+        state.store(State())
+    }
+
+    internal val totalCost: Long
+        get() = state.load().totalCost
+
+    internal val size: Int
+        get() = state.load().entries.size
 }
 
-internal suspend fun nativeImageLoadBitmap(src: String, rasterSize: IntSize? = null): ImageBitmap? {
+private object NativeImageBitmapCache {
+    private const val MaxEntries = 96
+    private const val MaxBytes = 64L * 1024L * 1024L
+    private val bitmaps = NativeCostLruCache<NativeImageCacheKey, ImageBitmap>(
+        maxEntries = MaxEntries,
+        maxCost = MaxBytes,
+        costOf = { bitmap -> bitmap.width.toLong() * bitmap.height.toLong() * 4L },
+    )
+
+    fun get(key: NativeImageCacheKey): ImageBitmap? = bitmaps.get(key)
+
+    fun put(key: NativeImageCacheKey, bitmap: ImageBitmap) = bitmaps.put(key, bitmap)
+
+    fun clear() = bitmaps.clear()
+}
+
+/** Clears decoded bitmaps retained by the process-wide NativeImage memory cache. */
+fun clearNativeImageMemoryCache() {
+    NativeImageBitmapCache.clear()
+}
+
+internal suspend fun nativeImageLoadBitmapResult(
+    src: String,
+    rasterSize: IntSize? = null,
+): Result<ImageBitmap> {
     val normalizedSize = nativeImageNormalizedRasterSize(rasterSize)
     val key = NativeImageCacheKey(src, normalizedSize?.width, normalizedSize?.height)
-    NativeImageBitmapCache.get(key)?.let { return it }
-    return nativeImageDecodeBitmap(src, normalizedSize)?.also { NativeImageBitmapCache.put(key, it) }
+    NativeImageBitmapCache.get(key)?.let { return Result.success(it) }
+    return try {
+        val bitmap = nativeImageDecodeBitmap(src, normalizedSize).getOrElse { failure ->
+            if (failure is CancellationException) throw failure
+            return Result.failure(failure)
+        }
+        NativeImageBitmapCache.put(key, bitmap)
+        Result.success(bitmap)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Throwable) {
+        Result.failure(failure)
+    }
 }
 
-internal fun nativeImageNormalizedRasterSize(rasterSize: IntSize?): IntSize? =
-    rasterSize?.takeIf { it.width > 0 && it.height > 0 }
+internal suspend fun nativeImageLoadBitmap(src: String, rasterSize: IntSize? = null): ImageBitmap? =
+    nativeImageLoadBitmapResult(src, rasterSize).getOrNull()
 
-internal expect suspend fun nativeImageDecodeBitmap(src: String, rasterSize: IntSize? = null): ImageBitmap?
+internal fun nativeImageNormalizedRasterSize(rasterSize: IntSize?): IntSize? =
+    rasterSize
+        ?.takeIf { it.width > 0 && it.height > 0 }
+        ?.let { IntSize(it.width.coerceAtMost(4096), it.height.coerceAtMost(4096)) }
+
+internal expect suspend fun nativeImageDecodeBitmap(
+    src: String,
+    rasterSize: IntSize? = null,
+): Result<ImageBitmap>
 
 internal expect suspend fun nativeImageDownload(src: String): Boolean
 

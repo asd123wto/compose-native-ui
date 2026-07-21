@@ -26,7 +26,7 @@ private fun r6StructuredCustomizationCard(
     return DocDemoCardSpec(
         title = title,
         description = description,
-        code = { code },
+        code = { customizationScopedTokenCode(code) },
         titleKey = "demo.customization.$componentKey.card.title",
         descriptionKey = "demo.customization.$componentKey.card.description",
     ) {
@@ -36,7 +36,7 @@ private fun r6StructuredCustomizationCard(
                 "demo.customization.$componentKey.demo.description",
                 fallback = "只有当前实际组合的稳定结构节点会取得 Inspector ownership。",
             ),
-            content = content,
+            content = { CustomizationScopedTokenDemo(content = content) },
         )
     }
 }

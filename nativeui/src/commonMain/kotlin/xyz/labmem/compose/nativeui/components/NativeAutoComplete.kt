@@ -569,6 +569,7 @@ fun NativeAutoComplete(
         dispatchNativeInteraction(
             part = currentInteractions.resolve(optionScope),
             root = currentInteractions.menu,
+            partIsRoot = false,
             kind = NativeInteractionKind.Click,
             event = NativePointerEvent(
                 position = androidx.compose.ui.geometry.Offset.Zero,

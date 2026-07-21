@@ -270,6 +270,7 @@ internal fun dispatchNativeMenuOperation(
     builtIn: (() -> Unit)? = null,
     part: NativeInteractions?,
     root: NativeInteractions?,
+    partIsRoot: Boolean = false,
     kind: NativeInteractionKind,
     event: NativePointerEvent,
 ): Boolean {
@@ -278,6 +279,7 @@ internal fun dispatchNativeMenuOperation(
     dispatchNativeInteraction(
         part = part,
         root = root,
+        partIsRoot = partIsRoot,
         kind = kind,
         event = event,
     )
@@ -527,6 +529,7 @@ fun NativeMenu(
             builtIn = builtIn,
             part = currentInteractions.resolve(snapshot.part),
             root = currentInteractions.root,
+            partIsRoot = snapshot.part == NativeMenuRootPartScope,
             kind = kind,
             event = event,
         )
@@ -742,7 +745,11 @@ fun NativeMenu(
                         ) {
                             longPressJob = coroutineScope.launch {
                                 delay(500L)
-                                if (primaryGestureActive && !scopeDisabled(snapshot.part)) {
+                                if (
+                                    primaryGestureActive &&
+                                    customizationRuntime.tracker.isPartTracked(snapshot.part) &&
+                                    !scopeDisabled(snapshot.part)
+                                ) {
                                     longPressFired = true
                                     dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
                                 }
@@ -792,8 +799,8 @@ fun NativeMenu(
                         primaryScope != null &&
                         !customizationRuntime.isHandledByClickable(primaryScope)
                     ) {
-                        val snapshot = customizationRuntime.tracker.takePrimaryOrKeyboard()
-                        if (!longPressFired) {
+                        val snapshot = customizationRuntime.tracker.takePrimary()
+                        if (snapshot != null && !longPressFired) {
                             dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
                             if (
                                 !scopeDisabled(snapshot.part) &&

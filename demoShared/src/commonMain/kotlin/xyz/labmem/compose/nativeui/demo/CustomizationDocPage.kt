@@ -45,7 +45,7 @@ private fun r6CustomizationDemoSpec(
     supportsSlotScope = false,
     supportsPrimitive = false,
     cardKey = "customization.$componentKey.card",
-    demoKeys = listOf("style", "interactions", "inspector"),
+    demoKeys = listOf("tokens", "style", "interactions", "inspector"),
     card = card,
 )
 
@@ -948,7 +948,13 @@ internal val NativeCustomizationDemoRegistry = listOf(
     r6CustomizationDemoSpec("grid", "Grid", listOf("root")) { gridCustomizationCard() },
     r6CustomizationDemoSpec("space", "Space", listOf("root")) { spaceCustomizationCard() },
     r6CustomizationDemoSpec("element", "Element", listOf("root")) { elementCustomizationCard() },
-)
+).map { spec ->
+    if (spec.supportsThemeTokens && "tokens" !in spec.demoKeys) {
+        spec.copy(demoKeys = listOf("tokens") + spec.demoKeys)
+    } else {
+        spec
+    }
+}
 
 @Composable
 fun CustomizationPageAdvanced() {

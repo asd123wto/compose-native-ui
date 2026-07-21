@@ -579,16 +579,16 @@ private fun nativeInputNumberPropagatingInteractions(
     if (part == null && root == null) return null
     return NativeInteractions(
         onClick = if (part?.onClick != null || root?.onClick != null) {
-            { event -> dispatchNativeInteraction(part, root, NativeInteractionKind.Click, event) }
+            { event -> dispatchNativeInteraction(part, root, false, NativeInteractionKind.Click, event) }
         } else null,
         onDoubleClick = if (part?.onDoubleClick != null || root?.onDoubleClick != null) {
-            { event -> dispatchNativeInteraction(part, root, NativeInteractionKind.DoubleClick, event) }
+            { event -> dispatchNativeInteraction(part, root, false, NativeInteractionKind.DoubleClick, event) }
         } else null,
         onContextClick = if (part?.onContextClick != null || root?.onContextClick != null) {
-            { event -> dispatchNativeInteraction(part, root, NativeInteractionKind.ContextClick, event) }
+            { event -> dispatchNativeInteraction(part, root, false, NativeInteractionKind.ContextClick, event) }
         } else null,
         onLongPress = if (part?.onLongPress != null || root?.onLongPress != null) {
-            { event -> dispatchNativeInteraction(part, root, NativeInteractionKind.LongPress, event) }
+            { event -> dispatchNativeInteraction(part, root, false, NativeInteractionKind.LongPress, event) }
         } else null,
         onHoverChange = part?.onHoverChange,
         onFocusChange = part?.onFocusChange,

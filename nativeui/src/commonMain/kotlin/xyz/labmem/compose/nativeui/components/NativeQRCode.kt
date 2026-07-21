@@ -88,7 +88,8 @@ fun NativeQRCode(
     val shape = RoundedCornerShape(tokens.borderRadius)
     var iconRasterSize by remember(iconSize) { mutableStateOf(IntSize.Zero) }
 
-    val hasIcon = !iconSrc.isNullOrBlank() && nativeQRCodeIconImageSupported
+    val resolvedIconSrc = iconSrc?.takeIf { it.isNotBlank() && nativeQRCodeIconImageSupported }
+    val hasIcon = resolvedIconSrc != null
     val hasCustomization = style != NativeQRCodeStyle() || interactions != NativeQRCodeInteractions()
     NativeFixedCustomizationHost(
         component = "NativeQRCode",
@@ -133,7 +134,7 @@ fun NativeQRCode(
                 crisp = type == NativeQRCodeType.Svg,
             )
         }
-        if (hasIcon) {
+        if (resolvedIconSrc != null) {
             val drawIconBackground = type == NativeQRCodeType.Canvas
             val iconShape = RoundedCornerShape(iconBorderRadius.coerceAtLeast(0.dp))
             val iconModifier = partModifier(NativeQRCodePart.Icon)
@@ -150,7 +151,7 @@ fun NativeQRCode(
                 contentAlignment = Alignment.Center,
             ) {
                 NativeQRCodeIconImage(
-                    src = iconSrc!!,
+                    src = resolvedIconSrc,
                     modifier = Modifier.requiredSize(iconSize.coerceAtLeast(1.dp)),
                     fillBounds = type == NativeQRCodeType.Svg,
                     rasterSize = iconRasterSize.takeIf { it.width > 0 && it.height > 0 },

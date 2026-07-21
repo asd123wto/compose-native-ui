@@ -3,19 +3,16 @@ package xyz.labmem.compose.nativexicons
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.IntSize
 import com.caverock.androidsvg.SVG
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import xyz.labmem.compose.nativexicons.generated.resources.Res
 import java.io.InputStream
@@ -31,23 +28,28 @@ actual fun rememberNativeXIconPainter(
     resourcePath: String,
     tint: Color,
 ): Painter? {
-    var painter by remember(resourcePath, tint) { mutableStateOf<Painter?>(null) }
+    var painter by remember(resourcePath) { mutableStateOf<Painter?>(null) }
     LaunchedEffect(resourcePath, tint) {
-        painter = withContext(Dispatchers.Default) {
+        val loadedPainter = withContext(Dispatchers.Default) {
             val bytes = NativeXIconsAndroidBundle.bytes(resourcePath) ?: return@withContext null
             nativeXIconsAndroidSvgPainter(bytes, tint)
         }
+        if (loadedPainter != null) painter = loadedPainter
     }
     return painter
 }
 
 private object NativeXIconsAndroidBundle {
+    @Volatile
     private var archive: NativeXIconsStoredZipArchive? = null
+    private val archiveMutex = Mutex()
 
     suspend fun bytes(path: String): ByteArray? {
-        val loaded = archive ?: NativeXIconsStoredZipArchive(
-            readBundleBytes() ?: return null,
-        ).also { archive = it }
+        val loaded = archive ?: archiveMutex.withLock {
+            archive ?: readBundleBytes()
+                ?.let(::NativeXIconsStoredZipArchive)
+                ?.also { archive = it }
+        } ?: return null
         return loaded.read(path)
     }
 
@@ -103,5 +105,5 @@ private fun Color.toSvgColor(): String {
     val r = (red * 255).toInt().coerceIn(0, 255)
     val g = (green * 255).toInt().coerceIn(0, 255)
     val b = (blue * 255).toInt().coerceIn(0, 255)
-    return "#%02x%02x%02x".format(r, g, b)
+    return "rgba($r,$g,$b,$alpha)"
 }

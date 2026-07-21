@@ -4812,6 +4812,12 @@
       "emptyState": "No completed customizable components yet.",
       "platformNote": "Desktop and pointer Web fire on secondary release; Android/touch uses the separate long-press callback. Compose Web suppresses the canvas browser menu globally, so KeepDefault cannot restore it.",
       "anatomyNote": "Styles and events are only guaranteed for the public parts listed above.",
+      "shared": {
+        "tokens": {
+          "title": "Scoped Theme Tokens",
+          "description": "This example runs in its own Provider and overrides the primary, borderHover, and cardAlt palette tokens."
+        }
+      },
       "event": { "label": "Event", "waiting": "Waiting" },
       "r3": {
         "open": "Open",
@@ -4881,6 +4887,30 @@
         "notification": { "summary": "Supports avatar/header/description/content/meta/action/close with stable notificationId." },
         "loading-bar": { "summary": "Supports root/bar and registers only while the command-driven bar is visible." },
         "spin": { "summary": "Supports root/content/overlay/indicator/description with real loading and delayed state." },
+        "avatar": { "summary": "Covers root/image/content and registers the image or fallback only when it is actually visible." },
+        "carousel": { "summary": "Covers root/slides/slide/dots/dot/arrows/previous/next with stable identities for repeated parts." },
+        "collapse": { "summary": "Covers root/item/header/arrow/headerExtra/content with stable item keys and expanded state." },
+        "page-header": { "summary": "Covers root/header/main/back/avatar/title/subtitle/extra/content/footer according to visible slots." },
+        "tag": { "summary": "Covers root/leading/content/close; built-in close behavior runs before the hit-part event." },
+        "float-button": { "summary": "Covers root/body/icon/description/close/menu while preserving real menu and close anatomy." },
+        "affix": { "summary": "Exposes only the Affix root together with real fixed state and cross-platform semantic events." },
+        "anchor": { "summary": "Covers root/rail/indicator/background/link with stable href identity for repeated links." },
+        "back-top": { "summary": "Covers root/button/content and registers the actionable button only while visible." },
+        "breadcrumb": { "summary": "Covers root/item/link/separator with stable item indices and link state." },
+        "pagination": { "summary": "Covers root/prefix/item/sizePicker/quickJumper/suffix with stable page identity." },
+        "steps": { "summary": "Covers root/item/indicator/title/description/separator with stable item indices and status." },
+        "calendar": { "summary": "Covers root/header/grid/dateHeader/cell with stable date identity for cells." },
+        "image": { "summary": "Covers root/image/placeholder/error/preview/toolbar/action according to loading and preview state." },
+        "list": { "summary": "Covers root/header/item/prefix/main/suffix/footer with stable business keys for repeated items." },
+        "table": { "summary": "Covers root/head/body/row/headerCell/dataCell with stable row and column indices." },
+        "descriptions": { "summary": "Covers root/header/title/table/row/label/content with stable repeated-item indices." },
+        "timeline": { "summary": "Covers root/item/axis/line/marker/title/content/meta with stable repeated-item indices." },
+        "infinite-scroll": { "summary": "Covers root/content while reporting the real scroll-container loading boundary." },
+        "heatmap": { "summary": "Covers root/content/table/labels/cell/footer/indicator with stable cell coordinates." },
+        "scrollbar": { "summary": "Covers root/viewport/content and both horizontal and vertical track/thumb parts using real viewport state." },
+        "virtual-list": { "summary": "Covers root/viewport/item and identifies recycled items by business key rather than visible position." },
+        "split": { "summary": "Covers root/pane1/pane2/trigger with real drag state and pane dimensions." },
+        "watermark": { "summary": "Covers root/content/overlay while keeping the overlay non-interactive and separate from content." },
         "divider": { "summary": "Supports root/leftLine/title/rightLine; vertical mode keeps only the real root." },
         "ellipsis": { "summary": "Exposes only the real text root; Tooltip is not part of Ellipsis anatomy." },
         "gradient-text": { "summary": "Exposes only the gradient-text root with type and custom-gradient state." },
@@ -4987,7 +5017,7 @@
         "interactions": { "title": "side + optionValue Events", "description": "Selection or removal runs first, then the hit part; consume only stops propagation to root." },
         "events": { "root": "Transfer root context click", "long": "Transfer root long press" }
       },
-      "dataTable": {
+      "data-table": {
         "card": { "title": "DataTable Customization", "description": "Covers 14 public parts, rowKey + columnKey identity, and selection, row, and cell events." },
         "tokens": { "title": "Scoped DataTable Tokens", "description": "Override header, row hover, striped and border colors only in this Provider subtree." },
         "style": { "title": "Row/Cell State Styles", "description": "Rows use stable rowKey and cells use rowKey + columnKey; virtualization and fixed columns preserve the same identity." },
@@ -5316,6 +5346,8 @@
         "transfer": {
           "style": "v4 per-instance styles for root/sourcePanel/targetPanel/header/filter/list/item/checkbox/label/close/empty.",
           "interactions": "Fixed and repeated parts read side from NativeTransferPartScope; option child parts also read optionValue.",
+          "parts": "root, both panels, header/filter/list and item/checkbox/label/close/empty; unpublished internals have no compatibility guarantee.",
+          "scope": "Fixed parts expose side; repeated option parts use side + optionValue as their stable identity.",
           "dispatch": "Selection, unselection or close removal runs first, followed by the hit part and root; consume never rolls back built-in changes.",
           "state": "A disabled Transfer or disabled option blocks action events; part state keeps checked/selected, hovered, pressed and focus.",
           "platform": "Secondary release fires context click; touch uses a separate long press. Target close buttons stay visible on Android/touch Web."
@@ -6273,7 +6305,7 @@
         },
         "reorderable": {
           "title": "Reorderable List",
-          "description": "Move items with mouse drag, touch long press, or the keyboard. Fixed items cannot move or be crossed."
+          "description": "A 24-item list supports mouse drag, touch long press, keyboard moves, and edge auto-scroll. Fixed items cannot be crossed; an external key refresh cancels an active drag."
         }
       },
       "apiSections": {
@@ -6324,11 +6356,25 @@
         "notifications": "Notifications",
         "archive": "Archive",
         "integrations": "Integrations",
+        "generated": "Workspace {index}",
         "fixed": "Fixed",
         "disabled": "Disabled",
-        "moveResult": "{item}: {from} -> {to}",
+        "refreshNow": "Refresh keys now",
+        "refreshDuringDrag": "Refresh during next Pointer drag",
+        "eventResult": "{lifecycle}: {item} {from} -> {to}; trigger {trigger}",
+        "lifecycle": {
+          "started": "Started",
+          "moving": "Moving",
+          "canceled": "Canceled",
+          "completed": "Completed"
+        },
+        "trigger": {
+          "pointer": "Pointer",
+          "keyboard": "Keyboard"
+        },
         "noMove": "No move yet",
-        "status": "Move result: {status}"
+        "status": "Reorder event: {status}",
+        "refreshStatus": "External refresh #{version}: count preserved and key set updated"
       }
     },
     "thing": {
@@ -7793,7 +7839,8 @@
           "src": "Image source using the same cross-platform backend and bounded cache as NativeImage.",
           "fallbackSrc": "Fallback source decoded after the primary source fails; a successful fallback returns Success.",
           "rasterSize": "SVG raster size and part of the shared cache key; invalid dimensions are treated as unspecified.",
-          "result": "Explicit loading state. Success provides a Painter and Error may carry the platform failure cause."
+          "result": "Explicit loading state. Success provides a Painter; when all sources fail, Error.cause retains the actual failure returned by the platform.",
+          "clearCache": "Clears the process-wide NativeImage decoded-bitmap cache. Use only for account teardown or explicit memory-pressure handling, never during recomposition or after every load."
         },
         "api": {
           "style": "Resolve a local Modifier for root, image, placeholder, error, preview, toolbar and action from loading/preview state.",

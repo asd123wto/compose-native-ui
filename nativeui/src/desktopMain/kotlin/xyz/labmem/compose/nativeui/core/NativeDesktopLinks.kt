@@ -14,32 +14,23 @@ import java.util.concurrent.TimeUnit
  */
 object NativeDesktopLinks {
     fun openExternalLink(url: String): Boolean {
-        return openByCommand(url) || openByDesktop(url)
+        val uri = nativeExternalLinkUri(url) ?: return false
+        val externalForm = uri.toASCIIString()
+        return openByCommand(externalForm) || openByDesktop(uri)
     }
 
-    private fun openByDesktop(url: String): Boolean {
+    private fun openByDesktop(uri: URI): Boolean {
         return runCatching {
             val desktop = if (Desktop.isDesktopSupported()) Desktop.getDesktop() else return false
             if (!desktop.isSupported(Desktop.Action.BROWSE)) return false
-            desktop.browse(URI(url))
+            desktop.browse(uri)
             true
         }.getOrDefault(false)
     }
 
     private fun openByCommand(url: String): Boolean {
-        val osName = System.getProperty("os.name").orEmpty().lowercase(Locale.ROOT)
-        val commands = when {
-            osName.contains("win") -> listOf(
-                listOf("cmd", "/c", "start", "", url),
-                listOf("rundll32", "url.dll,FileProtocolHandler", url),
-            )
-
-            osName.contains("mac") -> listOf(
-                listOf("open", url),
-            )
-
-            else -> linuxCommands(url)
-        }
+        val osName = System.getProperty("os.name").orEmpty()
+        val commands = nativeDesktopLinkPlatformCommands(osName, url).ifEmpty { linuxCommands(url) }
         return commands.distinct().any { command ->
             openCommand(command)
         }
@@ -192,5 +183,26 @@ object NativeDesktopLinks {
                 true
             }
         }.getOrDefault(false)
+    }
+}
+
+internal fun nativeExternalLinkUri(url: String): URI? {
+    if (url.isBlank() || url.any(Char::isISOControl)) return null
+    val uri = runCatching { URI(url) }.getOrNull() ?: return null
+    if (!uri.isAbsolute) return null
+
+    return when (uri.scheme?.lowercase(Locale.ROOT)) {
+        "http", "https" -> uri.takeIf { !it.host.isNullOrBlank() }
+        "mailto", "tel" -> uri.takeIf { !it.rawSchemeSpecificPart.isNullOrBlank() }
+        else -> null
+    }
+}
+
+internal fun nativeDesktopLinkPlatformCommands(osName: String, url: String): List<List<String>> {
+    val normalizedOs = osName.lowercase(Locale.ROOT)
+    return when {
+        normalizedOs.contains("mac") || normalizedOs.contains("darwin") -> listOf(listOf("open", url))
+        normalizedOs.contains("win") -> listOf(listOf("rundll32", "url.dll,FileProtocolHandler", url))
+        else -> emptyList()
     }
 }

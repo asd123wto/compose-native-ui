@@ -1,11 +1,6 @@
 package xyz.labmem.compose.nativexicons
 
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
@@ -14,13 +9,12 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Rect
-import org.jetbrains.skia.svg.SVGDOM
-import org.jetbrains.skia.svg.SVGLength
-import org.jetbrains.skia.svg.SVGLengthUnit
-import org.jetbrains.skia.svg.SVGPreserveAspectRatio
-import org.jetbrains.skia.svg.SVGPreserveAspectRatioAlign
+import org.jetbrains.skia.impl.use
+import org.jetbrains.skia.svg.*
 import xyz.labmem.compose.nativexicons.generated.resources.Res
 
 internal actual fun nativeXIconsConfigureInstallRoot(root: Any?) = Unit
@@ -45,11 +39,14 @@ actual fun rememberNativeXIconPainter(
 
 private object NativeXIconsWasmBundle {
     private var archive: NativeXIconsStoredZipArchive? = null
+    private val archiveMutex = Mutex()
 
     suspend fun bytes(path: String): ByteArray? {
-        val loaded = archive ?: NativeXIconsStoredZipArchive(
-            Res.readBytes("files/xicons/xicons-bundle.zip"),
-        ).also { archive = it }
+        val loaded = archive ?: archiveMutex.withLock {
+            archive ?: NativeXIconsStoredZipArchive(
+                Res.readBytes("files/xicons/xicons-bundle.zip"),
+            ).also { archive = it }
+        }
         return loaded.read(path)
     }
 }
@@ -62,7 +59,8 @@ private fun nativeXIconsWasmSvgPainter(
         .decodeToString()
         .replace("currentColor", tint.toSvgColor())
         .encodeToByteArray()
-    NativeXIconsWasmSvgPainter(SVGDOM(Data.makeFromBytes(coloredSvg)), Density(1f))
+    val dom = Data.makeFromBytes(coloredSvg).use(::SVGDOM)
+    NativeXIconsWasmSvgPainter(dom, Density(1f))
 }.getOrNull()
 
 private class NativeXIconsWasmSvgPainter(

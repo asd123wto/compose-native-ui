@@ -9,10 +9,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
 import com.caverock.androidsvg.SVG
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.net.URI
 import kotlin.math.roundToInt
 
@@ -20,35 +22,59 @@ internal suspend fun nativeAndroidLoadImageBitmap(
     src: String,
     rasterSize: IntSize? = null,
     defaultSvgSize: IntSize = IntSize(256, 256),
-): ImageBitmap? {
-    val bytes = nativeAndroidReadImageBytes(src) ?: return null
-    return withContext(Dispatchers.Default) {
-        if (nativeAndroidLooksSvg(src, bytes)) {
-            nativeAndroidRenderSvg(bytes, rasterSize, defaultSvgSize)
-        } else {
-            runCatching {
+): Result<ImageBitmap> {
+    val bytes = nativeAndroidReadImageBytesResult(src).getOrElse { return Result.failure(it) }
+    return try {
+        val bitmap = withContext(Dispatchers.Default) {
+            if (nativeAndroidLooksSvg(src, bytes)) {
+                nativeAndroidRenderSvg(bytes, rasterSize, defaultSvgSize)
+            } else {
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-            }.getOrNull()
+                    ?: throw IllegalArgumentException("Android could not decode image source: $src")
+            }
         }
+        Result.success(bitmap)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Throwable) {
+        Result.failure(failure)
     }
 }
 
 internal suspend fun nativeAndroidReadImageBytes(src: String): ByteArray? {
-    return withContext(Dispatchers.IO) {
-        runCatching {
-            when {
-                src.startsWith("http://", ignoreCase = true) ||
-                    src.startsWith("https://", ignoreCase = true) -> URI(src).toURL().readBytes()
-                src.startsWith("file:///android_asset/", ignoreCase = true) ->
-                    nativeAndroidImageReadAsset(src.substringAfter("file:///android_asset/"))
-                src.startsWith("file:", ignoreCase = true) -> File(URI(src)).readBytes()
-                src.startsWith("content:", ignoreCase = true) ->
-                    (nativeAndroidUploadContentResolver() ?: nativeAndroidImageContentResolver())
-                        ?.openInputStream(Uri.parse(src))
-                        ?.use { it.readBytes() }
-                else -> File(src).takeIf { it.exists() && it.isFile }?.readBytes()
-            }
-        }.getOrNull()
+    return nativeAndroidReadImageBytesResult(src).getOrNull()
+}
+
+private suspend fun nativeAndroidReadImageBytesResult(src: String): Result<ByteArray> {
+    return try {
+        Result.success(
+            withContext(Dispatchers.IO) {
+                when {
+                    src.startsWith("http://", ignoreCase = true) ||
+                        src.startsWith("https://", ignoreCase = true) -> URI(src).toURL().readBytes()
+                    src.startsWith("file:///android_asset/", ignoreCase = true) ->
+                        nativeAndroidImageReadAsset(src.substringAfter("file:///android_asset/"))
+                            ?: throw FileNotFoundException("Android asset could not be read: $src")
+                    src.startsWith("file:", ignoreCase = true) -> File(URI(src)).readBytes()
+                    src.startsWith("content:", ignoreCase = true) ->
+                        (nativeAndroidUploadContentResolver() ?: nativeAndroidImageContentResolver())
+                            ?.openInputStream(Uri.parse(src))
+                            ?.use { it.readBytes() }
+                            ?: throw FileNotFoundException("Android content source could not be read: $src")
+                    else -> {
+                        val file = File(src)
+                        if (!file.exists() || !file.isFile) {
+                            throw FileNotFoundException("Image source does not exist or is not a file: $src")
+                        }
+                        file.readBytes()
+                    }
+                }
+            },
+        )
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Throwable) {
+        Result.failure(failure)
     }
 }
 
@@ -63,7 +89,7 @@ private fun nativeAndroidRenderSvg(
     bytes: ByteArray,
     rasterSize: IntSize?,
     defaultSize: IntSize,
-): ImageBitmap? = runCatching {
+): ImageBitmap {
     val svg = SVG.getFromInputStream(ByteArrayInputStream(bytes))
     val resolvedSize = nativeAndroidResolveSvgRasterSize(svg, rasterSize, defaultSize)
     val bitmap = Bitmap.createBitmap(resolvedSize.width, resolvedSize.height, Bitmap.Config.ARGB_8888)
@@ -72,8 +98,8 @@ private fun nativeAndroidRenderSvg(
         canvas,
         RectF(0f, 0f, resolvedSize.width.toFloat(), resolvedSize.height.toFloat()),
     )
-    bitmap.asImageBitmap()
-}.getOrNull()
+    return bitmap.asImageBitmap()
+}
 
 private fun nativeAndroidResolveSvgRasterSize(
     svg: SVG,

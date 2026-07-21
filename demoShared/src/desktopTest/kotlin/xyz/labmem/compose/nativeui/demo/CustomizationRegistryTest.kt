@@ -1,5 +1,6 @@
 package xyz.labmem.compose.nativeui.demo
 
+import xyz.labmem.compose.nativeui.i18n.NativeI18nBundle
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.readText
@@ -116,6 +117,7 @@ class CustomizationRegistryTest {
             assertTrue(spec.demoKeys.isNotEmpty(), "${spec.componentKey} card needs real sub demos")
             assertEquals(spec.demoKeys.size, spec.demoKeys.distinct().size)
             assertTrue(spec.supportsThemeTokens)
+            assertTrue("tokens" in spec.demoKeys, "${spec.componentKey} needs a real token demo")
             assertTrue(spec.supportsPartStyle)
             assertTrue(spec.supportsPartInteractions)
             assertTrue(spec.supportsInspector)
@@ -254,7 +256,7 @@ class CustomizationRegistryTest {
         r3Parts.forEach { (componentKey, expectedParts) ->
             val spec = specs.single { it.componentKey == componentKey }
             assertEquals(expectedParts, spec.supportedParts)
-            assertEquals(listOf("style", "interactions"), spec.demoKeys)
+            assertEquals(listOf("tokens", "style", "interactions"), spec.demoKeys)
             assertFalse(spec.supportsSlotScope)
             assertFalse(spec.supportsPrimitive)
         }
@@ -272,7 +274,7 @@ class CustomizationRegistryTest {
         r4InputParts.forEach { (componentKey, expectedParts) ->
             val spec = specs.single { it.componentKey == componentKey }
             assertEquals(expectedParts, spec.supportedParts)
-            assertEquals(listOf("style", "interactions"), spec.demoKeys)
+            assertEquals(listOf("tokens", "style", "interactions"), spec.demoKeys)
             assertFalse(spec.supportsSlotScope)
             assertFalse(spec.supportsPrimitive)
         }
@@ -290,7 +292,7 @@ class CustomizationRegistryTest {
         r4FeedbackParts.forEach { (componentKey, expectedParts) ->
             val spec = specs.single { it.componentKey == componentKey }
             assertEquals(expectedParts, spec.supportedParts)
-            assertEquals(listOf("style", "interactions"), spec.demoKeys)
+            assertEquals(listOf("tokens", "style", "interactions"), spec.demoKeys)
             assertFalse(spec.supportsSlotScope)
             assertFalse(spec.supportsPrimitive)
         }
@@ -324,7 +326,7 @@ class CustomizationRegistryTest {
         r5Parts.forEach { (componentKey, expectedParts) ->
             val spec = specs.single { it.componentKey == componentKey }
             assertEquals(expectedParts, spec.supportedParts)
-            assertEquals(listOf("style", "interactions"), spec.demoKeys)
+            assertEquals(listOf("tokens", "style", "interactions"), spec.demoKeys)
             assertFalse(spec.supportsSlotScope)
             assertFalse(spec.supportsPrimitive)
         }
@@ -362,10 +364,70 @@ class CustomizationRegistryTest {
         r6Parts.forEach { (componentKey, expectedParts) ->
             val spec = specs.single { it.componentKey == componentKey }
             assertEquals(expectedParts, spec.supportedParts)
-            assertEquals(listOf("style", "interactions", "inspector"), spec.demoKeys)
+            assertEquals(listOf("tokens", "style", "interactions", "inspector"), spec.demoKeys)
             assertFalse(spec.supportsSlotScope)
             assertFalse(spec.supportsPrimitive)
         }
+    }
+
+    @Test
+    fun registryDrivenCustomizationMessagesExistInBothLanguagePacks() {
+        val resourceRoot = locateRepositoryRoot().resolve(
+            "demoShared/src/commonMain/composeResources/files/demo/i18n",
+        )
+        listOf("zh-CN", "en-US").forEach { localeTag ->
+            val bundle = NativeI18nBundle.fromJson(
+                localeTag = localeTag,
+                json = resourceRoot.resolve("$localeTag.json").readText(),
+            )
+            val requiredKeys = buildList {
+                NativeCustomizationDemoRegistry.forEach { spec ->
+                    add("demo.customization.components.${spec.componentKey}.summary")
+                    add("demo.customization.${spec.componentKey}.card.title")
+                    add("demo.customization.${spec.componentKey}.card.description")
+                }
+                add("demo.customization.api.transfer.parts")
+                add("demo.customization.api.transfer.scope")
+                add("demo.customization.shared.tokens.title")
+                add("demo.customization.shared.tokens.description")
+            }
+
+            requiredKeys.forEach { key ->
+                assertTrue(
+                    bundle.messages[key]?.isNotBlank() == true,
+                    "$localeTag customization language pack is missing $key",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun r3ThroughR6CardsRenderAndDocumentTheSharedScopedTokenProvider() {
+        val root = locateRepositoryRoot()
+        val wrapperFiles = listOf(
+            "CustomizationR3DocCards.kt",
+            "CustomizationR4FeedbackDocCards.kt",
+            "CustomizationR4InputDocCards.kt",
+            "CustomizationR5DisplayDocCards.kt",
+            "CustomizationR5NavigationDocCards.kt",
+            "CustomizationR6SimpleDocCards.kt",
+            "CustomizationR6StructuredDocCards.kt",
+        )
+        val sourceRoot = root.resolve(
+            "demoShared/src/commonMain/kotlin/xyz/labmem/compose/nativeui/demo",
+        )
+        wrapperFiles.forEach { fileName ->
+            val source = sourceRoot.resolve(fileName).readText()
+            assertTrue(source.contains("customizationScopedTokenCode(code)"), "$fileName code must show the Provider")
+            assertTrue(source.contains("CustomizationScopedTokenDemo"), "$fileName content must run inside the Provider")
+        }
+
+        val sharedSource = sourceRoot.resolve("CustomizationSharedTokenDemo.kt").readText()
+        assertTrue(sharedSource.contains("NativeConfigProvider("))
+        assertTrue(sharedSource.contains("NativePaletteOverrides("))
+        assertTrue(sharedSource.contains("primary = Color("))
+        assertTrue(sharedSource.contains("borderHover = Color("))
+        assertTrue(sharedSource.contains("cardAlt = if (parentPalette.isDark)"))
     }
 
     @Test

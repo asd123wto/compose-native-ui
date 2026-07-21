@@ -7,12 +7,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Surface
+import org.jetbrains.skia.impl.use
 import org.jetbrains.skia.svg.SVGDOM
 import org.jetbrains.skia.svg.SVGLength
 import org.jetbrains.skia.svg.SVGLengthUnit
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
+import java.io.FileNotFoundException
 import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -20,27 +22,42 @@ import kotlin.math.roundToInt
 import org.jetbrains.skia.Image as SkiaImage
 import org.jetbrains.skia.Rect as SkiaRect
 
-internal actual suspend fun nativeImageDecodeBitmap(src: String, rasterSize: IntSize?): ImageBitmap? {
-    val bytes = nativeImageReadBytes(src) ?: return null
-    if (nativeImageLooksSvg(src, bytes)) {
-        return nativeImageRenderSvg(bytes, rasterSize)
+internal actual suspend fun nativeImageDecodeBitmap(
+    src: String,
+    rasterSize: IntSize?,
+): Result<ImageBitmap> {
+    return try {
+        val bytes = nativeImageReadBytes(src)
+        val bitmap = if (nativeImageLooksSvg(src, bytes)) {
+            nativeImageRenderSvg(bytes, rasterSize)
+        } else {
+            SkiaImage.makeFromEncoded(bytes).use { image ->
+                image.toComposeImageBitmap()
+            }
+        }
+        Result.success(bitmap)
+    } catch (cancellation: kotlinx.coroutines.CancellationException) {
+        throw cancellation
+    } catch (failure: Throwable) {
+        Result.failure(failure)
     }
-    return runCatching {
-        SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap()
-    }.getOrNull()
 }
 
-private suspend fun nativeImageReadBytes(src: String): ByteArray? {
+private suspend fun nativeImageReadBytes(src: String): ByteArray {
     return withContext(Dispatchers.IO) {
-        runCatching {
-            when {
-                src.startsWith("http://", ignoreCase = true) ||
-                    src.startsWith("https://", ignoreCase = true) -> URI(src).toURL().readBytes()
-                src.startsWith("jar:", ignoreCase = true) -> URI(src).toURL().readBytes()
-                src.startsWith("file:", ignoreCase = true) -> File(URI(src)).readBytes()
-                else -> File(src).takeIf { it.exists() && it.isFile }?.readBytes()
+        when {
+            src.startsWith("http://", ignoreCase = true) ||
+                src.startsWith("https://", ignoreCase = true) -> URI(src).toURL().readBytes()
+            src.startsWith("jar:", ignoreCase = true) -> URI(src).toURL().readBytes()
+            src.startsWith("file:", ignoreCase = true) -> File(URI(src)).readBytes()
+            else -> {
+                val file = File(src)
+                if (!file.exists() || !file.isFile) {
+                    throw FileNotFoundException("Image source does not exist or is not a file: $src")
+                }
+                file.readBytes()
             }
-        }.getOrNull()
+        }
     }
 }
 
@@ -56,21 +73,27 @@ private fun nativeImageLooksSvg(src: String, bytes: ByteArray): Boolean {
     return header.startsWith("<svg", ignoreCase = true) || header.contains("<svg", ignoreCase = true)
 }
 
-private fun nativeImageRenderSvg(bytes: ByteArray, rasterSize: IntSize? = null): ImageBitmap? = runCatching {
+private fun nativeImageRenderSvg(bytes: ByteArray, rasterSize: IntSize? = null): ImageBitmap {
     val intrinsicSize = nativeImageReadSvgSize(bytes)
     val svgSize = nativeImageResolveSvgRasterSize(intrinsicSize, rasterSize)
-    val surface = Surface.makeRasterN32Premul(svgSize.width, svgSize.height)
-    val dom = SVGDOM(Data.makeFromBytes(bytes))
-    dom.root?.apply {
-        width = SVGLength(svgSize.width.toFloat(), SVGLengthUnit.PX)
-        height = SVGLength(svgSize.height.toFloat(), SVGLengthUnit.PX)
-        if (viewBox == null) {
-            viewBox = SkiaRect.makeXYWH(0f, 0f, svgSize.width.toFloat(), svgSize.height.toFloat())
+    return Data.makeFromBytes(bytes).use { data ->
+        SVGDOM(data).use { dom ->
+            Surface.makeRasterN32Premul(svgSize.width, svgSize.height).use { surface ->
+                dom.root?.apply {
+                    width = SVGLength(svgSize.width.toFloat(), SVGLengthUnit.PX)
+                    height = SVGLength(svgSize.height.toFloat(), SVGLengthUnit.PX)
+                    if (viewBox == null) {
+                        viewBox = SkiaRect.makeXYWH(0f, 0f, svgSize.width.toFloat(), svgSize.height.toFloat())
+                    }
+                }
+                dom.render(surface.canvas)
+                surface.makeImageSnapshot().use { snapshot ->
+                    snapshot.toComposeImageBitmap()
+                }
+            }
         }
     }
-    dom.render(surface.canvas)
-    surface.makeImageSnapshot().toComposeImageBitmap()
-}.getOrNull()
+}
 
 private fun nativeImageResolveSvgRasterSize(
     intrinsicSize: NativeImageSvgSize,
@@ -152,7 +175,7 @@ internal actual suspend fun nativeImageDownload(src: String): Boolean {
             if (local != null && local.exists()) {
                 Files.copy(local.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
             } else {
-                val bytes = nativeImageReadBytes(src) ?: return@runCatching false
+                val bytes = nativeImageReadBytes(src)
                 target.writeBytes(bytes)
             }
             true

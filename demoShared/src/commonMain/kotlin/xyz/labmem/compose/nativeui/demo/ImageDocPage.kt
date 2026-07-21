@@ -497,8 +497,15 @@ private fun imagePainterApiRows(): List<DocApiRow> = listOf(
         "NativePainterLoadResult",
         "Loading / Success / Error",
         "Loading",
-        "显式加载状态；Success 提供 Painter，Error 可携带平台错误原因。",
+        "显式加载状态；Success 提供 Painter，所有来源都失败时 Error.cause 保留平台返回的实际失败原因。",
         descriptionKey = "demo.pages.image.painterApi.result",
+    ),
+    DocApiRow(
+        "clearNativeImageMemoryCache()",
+        "Unit",
+        "-",
+        "清空进程级 NativeImage 解码位图缓存；仅用于退出账号或显式内存压力处理，不要在重组或每次加载后调用。",
+        descriptionKey = "demo.pages.image.painterApi.clearCache",
     ),
 )
 
@@ -520,7 +527,9 @@ when (val result = rememberNativeImagePainter(
         painter = result.painter,
         contentDescription = null,
     )
-    is NativePainterLoadResult.Error -> Text("Load failed")
+    is NativePainterLoadResult.Error -> Text(
+        result.cause?.message ?: "Load failed",
+    )
 }
 """.trimIndent()
 

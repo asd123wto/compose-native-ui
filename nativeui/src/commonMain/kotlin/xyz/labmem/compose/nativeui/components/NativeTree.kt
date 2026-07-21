@@ -319,13 +319,14 @@ internal fun dispatchNativeTreeOperation(
     compatibility: (() -> Unit)? = null,
     part: NativeInteractions?,
     root: NativeInteractions?,
+    partIsRoot: Boolean = false,
     kind: NativeInteractionKind,
     event: NativePointerEvent,
 ): Boolean {
     if (!enabled) return false
     builtIn?.invoke()
     compatibility?.invoke()
-    dispatchNativeInteraction(part, root, kind, event)
+    dispatchNativeInteraction(part, root, partIsRoot, kind, event)
     return true
 }
 
@@ -2251,6 +2252,7 @@ fun NativeTree(
             compatibility = resolvedCompatibility,
             part = currentInteractions.resolve(snapshot.part),
             root = currentInteractions.root,
+            partIsRoot = snapshot.part == NativeTreeRootPartScope,
             kind = kind,
             event = event,
         )
@@ -2446,6 +2448,7 @@ fun NativeTree(
                                 delay(500L)
                                 if (
                                     gestureState.primaryGestureActive &&
+                                    customizationRuntime.tracker.isPartTracked(snapshot.part) &&
                                     !dragSession.active &&
                                     !scopeDisabled(snapshot.part)
                                 ) {
@@ -2506,8 +2509,8 @@ fun NativeTree(
                         primaryScope != null &&
                         !customizationRuntime.isHandledByClickable(primaryScope)
                     ) {
-                        val snapshot = customizationRuntime.tracker.takePrimaryOrKeyboard()
-                        if (!gestureState.longPressFired) {
+                        val snapshot = customizationRuntime.tracker.takePrimary()
+                        if (snapshot != null && !gestureState.longPressFired) {
                             dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
                             if (!scopeDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
                                 dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)

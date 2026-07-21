@@ -203,12 +203,13 @@ internal fun dispatchNativeTransferOperation(
     builtIn: (() -> Unit)? = null,
     part: NativeInteractions?,
     root: NativeInteractions?,
+    partIsRoot: Boolean = false,
     kind: NativeInteractionKind,
     event: NativePointerEvent,
 ): Boolean {
     if (!enabled) return false
     builtIn?.invoke()
-    dispatchNativeInteraction(part, root, kind, event)
+    dispatchNativeInteraction(part, root, partIsRoot, kind, event)
     return true
 }
 
@@ -604,6 +605,7 @@ fun NativeTransfer(
             builtIn = builtIn,
             part = currentInteractions.resolve(snapshot.part),
             root = currentInteractions.root,
+            partIsRoot = snapshot.part == NativeTransferRootScope,
             kind = kind,
             event = event,
         )
@@ -708,7 +710,11 @@ fun NativeTransfer(
                         ) {
                             gestureState.longPressJob = customizationScope.launch {
                                 delay(500L)
-                                if (gestureState.primaryGestureActive && !scopeDisabled(snapshot.part)) {
+                                if (
+                                    gestureState.primaryGestureActive &&
+                                    customizationRuntime.tracker.isPartTracked(snapshot.part) &&
+                                    !scopeDisabled(snapshot.part)
+                                ) {
                                     gestureState.longPressFired = true
                                     dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
                                 }
@@ -755,8 +761,8 @@ fun NativeTransfer(
                 } else {
                     val primaryScope = gestureState.pendingPrimaryScope
                     if (primaryScope != null && !customizationRuntime.isHandledByClickable(primaryScope)) {
-                        val snapshot = customizationRuntime.tracker.takePrimaryOrKeyboard()
-                        if (!gestureState.longPressFired) {
+                        val snapshot = customizationRuntime.tracker.takePrimary()
+                        if (snapshot != null && !gestureState.longPressFired) {
                             dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
                             if (!scopeDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
                                 dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)

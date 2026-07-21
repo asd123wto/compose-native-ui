@@ -26,6 +26,7 @@ class NativeCustomizationTest {
                 },
             ),
             root = NativeInteractions(onContextClick = { calls += "root" }),
+            partIsRoot = false,
             kind = NativeInteractionKind.ContextClick,
             event = event,
         )
@@ -48,6 +49,7 @@ class NativeCustomizationTest {
         dispatchNativeInteraction(
             part = NativeInteractions(onClick = { calls += "part" }),
             root = NativeInteractions(onClick = { calls += "root" }),
+            partIsRoot = false,
             kind = NativeInteractionKind.Click,
             event = event,
         )
@@ -57,15 +59,66 @@ class NativeCustomizationTest {
     }
 
     @Test
-    fun rootTargetRunsOnlyOnce() {
+    fun logicalRootTargetRunsOnlyOnceEvenWhenResolversReturnDifferentObjects() {
         var calls = 0
-        val root = NativeInteractions(onDoubleClick = { calls += 1 })
 
         dispatchNativeInteraction(
-            part = root,
-            root = root,
+            part = NativeInteractions(onDoubleClick = { calls += 1 }),
+            root = NativeInteractions(onDoubleClick = { calls += 1 }),
+            partIsRoot = true,
             kind = NativeInteractionKind.DoubleClick,
             event = NativePointerEvent(Offset.Zero, NativePointerButton.Primary, NativeKeyModifiers()),
+        )
+
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun distinctPartAndRootTargetsMayReuseTheSameInteractionObject() {
+        val calls = mutableListOf<String>()
+        val shared = NativeInteractions(onClick = { calls += "callback" })
+
+        dispatchNativeInteraction(
+            part = shared,
+            root = shared,
+            partIsRoot = false,
+            kind = NativeInteractionKind.Click,
+            event = NativePointerEvent(Offset.Zero, NativePointerButton.Primary, NativeKeyModifiers()),
+        )
+
+        assertEquals(listOf("callback", "callback"), calls)
+    }
+
+    @Test
+    fun distinctFocusTargetsMayReuseTheSameInteractionObject() {
+        val focusStates = mutableListOf<Boolean>()
+        val shared = NativeInteractions(onFocusChange = { focusStates += it })
+
+        dispatchNativeFocusChange(
+            part = shared,
+            root = shared,
+            partIsRoot = false,
+            focused = true,
+        )
+
+        assertEquals(listOf(true, true), focusStates)
+    }
+
+    @Test
+    fun dispatcherUsesTheLogicalRootPartInsteadOfResolvedObjectIdentity() {
+        var calls = 0
+        val dispatcher = NativePartInteractionDispatcher(rootPart = "root").apply {
+            resolveInteractions = { NativeInteractions(onClick = { calls += 1 }) }
+        }
+
+        dispatcher.dispatch(
+            snapshot = NativePartPointerSnapshot(
+                part = "root",
+                position = Offset.Zero,
+                button = NativePointerButton.Keyboard,
+                modifiers = NativeKeyModifiers(),
+            ),
+            kind = NativeInteractionKind.Click,
         )
 
         assertEquals(1, calls)
@@ -121,6 +174,26 @@ class NativeCustomizationTest {
     }
 
     @Test
+    fun disablingOrRemovingDispatcherTargetsClearsPendingPointers() {
+        fun snapshot(part: String) = NativePartPointerSnapshot(
+            part = part,
+            position = Offset.Zero,
+            button = NativePointerButton.Primary,
+            modifiers = NativeKeyModifiers(),
+        )
+
+        val disabledDispatcher = NativePartInteractionDispatcher(rootPart = "root")
+        disabledDispatcher.tracker.rememberPrimary(snapshot("part"))
+        disabledDispatcher.enabled = false
+        assertEquals(NativePointerButton.Keyboard, disabledDispatcher.tracker.takePrimaryOrKeyboard().button)
+
+        val removedDispatcher = NativePartInteractionDispatcher(rootPart = "root")
+        removedDispatcher.tracker.rememberPrimary(snapshot("part"))
+        removedDispatcher.removePart("part")
+        assertEquals(NativePointerButton.Keyboard, removedDispatcher.tracker.takePrimaryOrKeyboard().button)
+    }
+
+    @Test
     fun trackerDropsBoundsForPartsThatAreNoLongerMounted() {
         val tracker = NativePartInteractionTracker("root")
         tracker.updatePartBounds("label", Rect(0f, 0f, 50f, 50f))
@@ -133,6 +206,26 @@ class NativeCustomizationTest {
 
         assertEquals("root", tracker.targetPartAt(Offset(20f, 20f)))
         assertEquals("icon", tracker.targetPartAt(Offset(70f, 20f)))
+    }
+
+    @Test
+    fun trackerDropsPendingAndDoubleClickStateForUnmountedParts() {
+        val tracker = NativePartInteractionTracker("root")
+        val primary = NativePartPointerSnapshot(
+            part = "label",
+            position = Offset.Zero,
+            button = NativePointerButton.Primary,
+            modifiers = NativeKeyModifiers(),
+        )
+        tracker.rememberPrimary(primary)
+        tracker.rememberContext(primary.copy(button = NativePointerButton.Secondary))
+        assertFalse(tracker.isDoubleClick(primary))
+
+        tracker.retainParts(setOf("icon"))
+
+        assertEquals(NativePointerButton.Keyboard, tracker.takePrimaryOrKeyboard().button)
+        assertEquals(null, tracker.takeContext())
+        assertFalse(tracker.isDoubleClick(primary))
     }
 
     @Test

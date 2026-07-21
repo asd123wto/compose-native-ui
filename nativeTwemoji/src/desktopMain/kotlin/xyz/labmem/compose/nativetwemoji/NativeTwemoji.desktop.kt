@@ -11,11 +11,7 @@ import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Rect
-import org.jetbrains.skia.svg.SVGDOM
-import org.jetbrains.skia.svg.SVGLength
-import org.jetbrains.skia.svg.SVGLengthUnit
-import org.jetbrains.skia.svg.SVGPreserveAspectRatio
-import org.jetbrains.skia.svg.SVGPreserveAspectRatioAlign
+import org.jetbrains.skia.svg.*
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -40,14 +36,34 @@ private object NativeTwemojiSvgResourceCache {
 
     private fun loadBytes(path: String, installRoot: Path?): ByteArray? {
         if (installRoot != null) {
-            val file = installRoot.resolve(path.removePrefix("/"))
-            if (Files.isRegularFile(file)) {
+            val file = installRoot.resolve(path.removePrefix("/")).normalize()
+            if (file.startsWith(installRoot) && Files.isRegularFile(file)) {
                 return Files.readAllBytes(file)
             }
         }
         val normalized = path.removePrefix("/")
+        NativeTwemojiClasspathBundle.bytes(normalized)?.let { return it }
         val stream = NativeTwemoji::class.java.classLoader.getResourceAsStream(normalized) ?: return null
         return stream.use { it.readBytes() }
+    }
+}
+
+private object NativeTwemojiClasspathBundle {
+    private const val ArchivePath = "twemoji-bundle.zip"
+
+    @Volatile
+    private var archive: NativeTwemojiStoredZipArchive? = null
+
+    fun bytes(path: String): ByteArray? {
+        val loaded = archive ?: synchronized(this) {
+            archive ?: loadArchive()?.also { archive = it }
+        } ?: return null
+        return loaded.read(path)
+    }
+
+    private fun loadArchive(): NativeTwemojiStoredZipArchive? {
+        val stream = NativeTwemoji::class.java.classLoader.getResourceAsStream(ArchivePath) ?: return null
+        return stream.use { NativeTwemojiStoredZipArchive(it.readBytes()) }
     }
 }
 
@@ -59,8 +75,8 @@ internal actual fun nativeTwemojiConfigureInstallRoot(root: Any?) {
 internal actual fun nativeTwemojiManifestCacheKey(path: String): String {
     val installRoot = NativeTwemojiSource.installRoot
     if (installRoot != null) {
-        val manifestFile = installRoot.resolve(path)
-        if (Files.isRegularFile(manifestFile)) {
+        val manifestFile = installRoot.resolve(path).normalize()
+        if (manifestFile.startsWith(installRoot) && Files.isRegularFile(manifestFile)) {
             return "fs:${manifestFile.toAbsolutePath().normalize()}"
         }
     }
@@ -70,10 +86,13 @@ internal actual fun nativeTwemojiManifestCacheKey(path: String): String {
 internal actual fun nativeTwemojiReadManifestLines(path: String): List<String> {
     val installRoot = NativeTwemojiSource.installRoot
     if (installRoot != null) {
-        val manifestFile = installRoot.resolve(path)
-        if (Files.isRegularFile(manifestFile)) {
+        val manifestFile = installRoot.resolve(path).normalize()
+        if (manifestFile.startsWith(installRoot) && Files.isRegularFile(manifestFile)) {
             return manifestFile.toFile().readLines(Charsets.UTF_8)
         }
+    }
+    NativeTwemojiClasspathBundle.bytes(path)?.let { bytes ->
+        return bytes.toString(Charsets.UTF_8).lineSequence().toList()
     }
     val stream = NativeTwemoji::class.java.classLoader.getResourceAsStream(path) ?: return emptyList()
     return stream.bufferedReader(Charsets.UTF_8).useLines { it.toList() }
@@ -83,7 +102,8 @@ internal actual fun nativeTwemojiReadManifestLines(path: String): List<String> {
 actual fun rememberNativeTwemojiPainter(resourcePath: String): Painter? {
     return remember(resourcePath, NativeTwemojiSource.installRoot) {
         val bytes = NativeTwemojiSvgResourceCache.bytes(resourcePath) ?: return@remember null
-        NativeTwemojiSvgPainter(SVGDOM(Data.makeFromBytes(bytes)), Density(1f))
+        val dom = Data.makeFromBytes(bytes).use(::SVGDOM)
+        NativeTwemojiSvgPainter(dom, Density(1f))
     }
 }
 

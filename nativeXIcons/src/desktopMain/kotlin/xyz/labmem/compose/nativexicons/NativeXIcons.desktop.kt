@@ -12,11 +12,7 @@ import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.unit.Density
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Rect
-import org.jetbrains.skia.svg.SVGDOM
-import org.jetbrains.skia.svg.SVGLength
-import org.jetbrains.skia.svg.SVGLengthUnit
-import org.jetbrains.skia.svg.SVGPreserveAspectRatio
-import org.jetbrains.skia.svg.SVGPreserveAspectRatioAlign
+import org.jetbrains.skia.svg.*
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
@@ -41,14 +37,34 @@ private object NativeSvgResourceCache {
 
     private fun loadBytes(path: String, installRoot: Path?): ByteArray? {
         if (installRoot != null) {
-            val file = installRoot.resolve(path.removePrefix("/"))
-            if (Files.isRegularFile(file)) {
+            val file = installRoot.resolve(path.removePrefix("/")).normalize()
+            if (file.startsWith(installRoot) && Files.isRegularFile(file)) {
                 return Files.readAllBytes(file)
             }
         }
         val normalized = path.removePrefix("/")
+        NativeXIconsClasspathBundle.bytes(normalized)?.let { return it }
         val stream = NativeXIcons::class.java.classLoader.getResourceAsStream(normalized) ?: return null
         return stream.use { it.readBytes() }
+    }
+}
+
+private object NativeXIconsClasspathBundle {
+    private const val ArchivePath = "xicons-bundle.zip"
+
+    @Volatile
+    private var archive: NativeXIconsStoredZipArchive? = null
+
+    fun bytes(path: String): ByteArray? {
+        val loaded = archive ?: synchronized(this) {
+            archive ?: loadArchive()?.also { archive = it }
+        } ?: return null
+        return loaded.read(path)
+    }
+
+    private fun loadArchive(): NativeXIconsStoredZipArchive? {
+        val stream = NativeXIcons::class.java.classLoader.getResourceAsStream(ArchivePath) ?: return null
+        return stream.use { NativeXIconsStoredZipArchive(it.readBytes()) }
     }
 }
 
@@ -60,8 +76,8 @@ internal actual fun nativeXIconsConfigureInstallRoot(root: Any?) {
 internal actual fun nativeXIconsManifestCacheKey(path: String): String {
     val installRoot = NativeXIconsSource.installRoot
     if (installRoot != null) {
-        val manifestFile = installRoot.resolve(path)
-        if (Files.isRegularFile(manifestFile)) {
+        val manifestFile = installRoot.resolve(path).normalize()
+        if (manifestFile.startsWith(installRoot) && Files.isRegularFile(manifestFile)) {
             return "fs:${manifestFile.toAbsolutePath().normalize()}"
         }
     }
@@ -71,10 +87,13 @@ internal actual fun nativeXIconsManifestCacheKey(path: String): String {
 internal actual fun nativeXIconsReadManifestLines(path: String): List<String> {
     val installRoot = NativeXIconsSource.installRoot
     if (installRoot != null) {
-        val manifestFile = installRoot.resolve(path)
-        if (Files.isRegularFile(manifestFile)) {
+        val manifestFile = installRoot.resolve(path).normalize()
+        if (manifestFile.startsWith(installRoot) && Files.isRegularFile(manifestFile)) {
             return manifestFile.toFile().readLines(Charsets.UTF_8)
         }
+    }
+    NativeXIconsClasspathBundle.bytes(path)?.let { bytes ->
+        return bytes.toString(Charsets.UTF_8).lineSequence().toList()
     }
     val stream = NativeXIcons::class.java.classLoader.getResourceAsStream(path) ?: return emptyList()
     return stream.bufferedReader(Charsets.UTF_8).useLines { it.toList() }
@@ -91,7 +110,8 @@ actual fun rememberNativeXIconPainter(
             .toString(Charsets.UTF_8)
             .replace("currentColor", tint.toSvgColor())
             .encodeToByteArray()
-        NativeSvgPainter(SVGDOM(Data.makeFromBytes(coloredSvg)), Density(1f))
+        val dom = Data.makeFromBytes(coloredSvg).use(::SVGDOM)
+        NativeSvgPainter(dom, Density(1f))
     }
 }
 

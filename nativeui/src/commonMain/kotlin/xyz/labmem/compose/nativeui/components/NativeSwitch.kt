@@ -144,12 +144,13 @@ internal fun dispatchNativeSwitchOperation(
     builtIn: (() -> Unit)? = null,
     part: NativeInteractions?,
     root: NativeInteractions?,
+    partIsRoot: Boolean = false,
     kind: NativeInteractionKind,
     event: NativePointerEvent,
 ): Boolean {
     if (!enabled) return false
     builtIn?.invoke()
-    dispatchNativeInteraction(part, root, kind, event)
+    dispatchNativeInteraction(part, root, partIsRoot, kind, event)
     return true
 }
 
@@ -313,7 +314,7 @@ fun NativeSwitch(
     val interactive = !resolvedDisabled && !loading
     val pressed = interactive && (pressedByMouse || pressedByKey)
     val hasCustomization = style != NativeSwitchStyle() || interactions != NativeSwitchInteractions()
-    customizationDispatcher.enabled = interactive
+    customizationDispatcher.enabled = hasCustomization && interactive
     customizationDispatcher.resolveInteractions = interactions::resolve
     val pressedPart = customizationDispatcher.pressedPart
 
@@ -345,12 +346,13 @@ fun NativeSwitch(
                 state = state.state,
             )
         }
-        return styleModifier.then(inspected).then(
-            if (hasCustomization && targetEnabled) {
-                Modifier.nativePartInteractionTarget(customizationDispatcher, part, onHoverChange)
-            } else {
-                Modifier
-            },
+        return nativeTrackedPartModifier(
+            modifier = styleModifier.then(inspected),
+            dispatcher = customizationDispatcher,
+            part = part,
+            enabled = hasCustomization && targetEnabled,
+            hovered = hovered,
+            onHoverChange = onHoverChange,
         )
     }
     val railStyleUnchecked = railStyle?.invoke(NativeSwitchRailInfo(focused = focused, checked = false))

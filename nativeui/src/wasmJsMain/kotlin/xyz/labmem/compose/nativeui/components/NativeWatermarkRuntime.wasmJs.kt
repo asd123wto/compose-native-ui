@@ -8,5 +8,5 @@ internal actual suspend fun nativeWatermarkLoadBitmap(src: String): ImageBitmap?
         src = src,
         rasterSize = IntSize(128, 128),
         defaultSvgSize = IntSize(128, 128),
-    )
+    ).getOrNull()
 }

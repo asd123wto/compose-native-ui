@@ -1,11 +1,6 @@
 package xyz.labmem.compose.nativetwemoji
 
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -13,13 +8,12 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.skiaCanvas
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Rect
-import org.jetbrains.skia.svg.SVGDOM
-import org.jetbrains.skia.svg.SVGLength
-import org.jetbrains.skia.svg.SVGLengthUnit
-import org.jetbrains.skia.svg.SVGPreserveAspectRatio
-import org.jetbrains.skia.svg.SVGPreserveAspectRatioAlign
+import org.jetbrains.skia.impl.use
+import org.jetbrains.skia.svg.*
 import xyz.labmem.compose.nativetwemoji.generated.resources.Res
 
 internal actual fun nativeTwemojiConfigureInstallRoot(root: Any?) = Unit
@@ -40,17 +34,21 @@ actual fun rememberNativeTwemojiPainter(resourcePath: String): Painter? {
 
 private object NativeTwemojiWasmBundle {
     private var archive: NativeTwemojiStoredZipArchive? = null
+    private val archiveMutex = Mutex()
 
     suspend fun bytes(path: String): ByteArray? {
-        val loaded = archive ?: NativeTwemojiStoredZipArchive(
-            Res.readBytes("files/twemoji/twemoji-bundle.zip"),
-        ).also { archive = it }
+        val loaded = archive ?: archiveMutex.withLock {
+            archive ?: NativeTwemojiStoredZipArchive(
+                Res.readBytes("files/twemoji/twemoji-bundle.zip"),
+            ).also { archive = it }
+        }
         return loaded.read(path)
     }
 }
 
 private fun nativeTwemojiWasmSvgPainter(bytes: ByteArray): Painter? = runCatching {
-    NativeTwemojiWasmSvgPainter(SVGDOM(Data.makeFromBytes(bytes)), Density(1f))
+    val dom = Data.makeFromBytes(bytes).use(::SVGDOM)
+    NativeTwemojiWasmSvgPainter(dom, Density(1f))
 }.getOrNull()
 
 private class NativeTwemojiWasmSvgPainter(

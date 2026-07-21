@@ -250,12 +250,13 @@ internal fun dispatchNativeSelectOperation(
     builtIn: (() -> Unit)? = null,
     part: NativeInteractions?,
     regionRoot: NativeInteractions?,
+    partIsRoot: Boolean = false,
     kind: NativeInteractionKind,
     event: NativePointerEvent,
 ): Boolean {
     if (!enabled) return false
     builtIn?.invoke()
-    dispatchNativeInteraction(part, regionRoot, kind, event)
+    dispatchNativeInteraction(part, regionRoot, partIsRoot, kind, event)
     return true
 }
 
@@ -882,6 +883,7 @@ fun NativeSelect(
             builtIn = builtIn,
             part = currentInteractions.resolve(snapshot.part),
             regionRoot = currentInteractions.resolve(rootScope),
+            partIsRoot = snapshot.part == rootScope,
             kind = kind,
             event = event,
         )
@@ -969,7 +971,11 @@ fun NativeSelect(
                         if (partLongPress != null || rootLongPress != null) {
                             gesture.longPressJob = customizationScope.launch {
                                 delay(500L)
-                                if (gesture.primaryGestureActive && !scopeDisabled(snapshot.part)) {
+                                if (
+                                    gesture.primaryGestureActive &&
+                                    runtime.tracker.isPartTracked(snapshot.part) &&
+                                    !scopeDisabled(snapshot.part)
+                                ) {
                                     gesture.longPressFired = true
                                     dispatchRegionInteraction(snapshot, rootScope, NativeInteractionKind.LongPress)
                                 }
@@ -1018,8 +1024,8 @@ fun NativeSelect(
                 } else {
                     val primaryScope = gesture.pendingPrimaryScope
                     if (primaryScope != null && !runtime.isHandledByClickable(primaryScope)) {
-                        val snapshot = runtime.tracker.takePrimaryOrKeyboard()
-                        if (!gesture.longPressFired) {
+                        val snapshot = runtime.tracker.takePrimary()
+                        if (snapshot != null && !gesture.longPressFired) {
                             dispatchRegionInteraction(snapshot, rootScope, NativeInteractionKind.Click)
                             if (!scopeDisabled(snapshot.part) && runtime.tracker.isDoubleClick(snapshot)) {
                                 dispatchRegionInteraction(snapshot, rootScope, NativeInteractionKind.DoubleClick)
@@ -1433,7 +1439,7 @@ fun NativeSelect(
         triggerCustomizationRuntime.setClickable(NativeSelectTriggerScope, hasCustomization)
         onDispose { triggerCustomizationRuntime.setClickable(NativeSelectTriggerScope, false) }
     }
-    LaunchedEffect(hasCustomization, resolvedDisabled, loading, options, interactions) {
+    LaunchedEffect(hasCustomization, resolvedDisabled, loading, expanded, options, interactions) {
         cancelRegionGesture(triggerCustomizationRuntime, triggerGestureState, resetLongPress = true)
         cancelRegionGesture(menuCustomizationRuntime, menuGestureState, resetLongPress = true)
         if (!hasCustomization) {

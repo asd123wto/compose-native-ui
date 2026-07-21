@@ -5,8 +5,6 @@ package xyz.labmem.compose.nativeui.components
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.domDataTransferOrNull
-import kotlin.js.JsArray
-import kotlin.js.toList
 import org.w3c.dom.DataTransfer
 import org.w3c.files.File
 
@@ -19,7 +17,10 @@ actual class NativeUploadPlatformFile(
     val localPath: String? = null,
     val previewSource: String? = localPath,
     val browserFile: File? = null,
-)
+) {
+    internal var objectUrl: String? = null
+    internal var objectUrlRetainCount: Int = 0
+}
 
 internal actual fun nativeUploadChooseFiles(
     title: String,
@@ -99,7 +100,24 @@ internal actual fun nativeUploadPlatformStableKey(file: NativeUploadPlatformFile
 }
 
 internal actual fun nativeUploadPlatformPreviewSource(file: NativeUploadPlatformFile): String? {
-    return file.previewSource ?: file.localPath
+    return file.previewSource
+        ?: file.localPath
+        ?: file.browserFile?.let { browserFile ->
+            file.objectUrl ?: nativeWasmUploadCreateObjectUrl(browserFile)
+                .takeIf { it.isNotBlank() }
+                ?.also { file.objectUrl = it }
+        }
+}
+
+internal actual fun nativeUploadRetainPlatformFile(file: NativeUploadPlatformFile) {
+    file.objectUrlRetainCount += 1
+}
+
+internal actual fun nativeUploadReleasePlatformFile(file: NativeUploadPlatformFile) {
+    if (file.objectUrlRetainCount > 0) file.objectUrlRetainCount -= 1
+    if (file.objectUrlRetainCount > 0) return
+    file.objectUrl?.let(::nativeWasmUploadRevokeObjectUrl)
+    file.objectUrl = null
 }
 
 internal actual fun nativeUploadPlatformCanOpen(file: NativeUploadFileInfo): Boolean {
@@ -130,9 +148,7 @@ internal actual fun nativeUploadSaveLocalFileAs(
 private fun nativeWasmUploadDownloadSource(file: NativeUploadFileInfo): String? {
     val platformFile = file.file
     return file.url?.takeIf { it.isNotBlank() }
-        ?: platformFile?.previewSource?.takeIf { it.isNotBlank() }
-        ?: platformFile?.localPath?.takeIf { it.isNotBlank() }
-        ?: platformFile?.browserFile?.let(::nativeWasmUploadFileObjectUrl)?.takeIf { it.isNotBlank() }
+        ?: platformFile?.let(::nativeUploadPlatformPreviewSource)?.takeIf { it.isNotBlank() }
 }
 
 private fun nativeWasmUploadPlatformFile(file: File, directory: Boolean): NativeUploadPlatformFile {
@@ -151,7 +167,7 @@ private fun nativeWasmUploadPlatformFile(file: File, directory: Boolean): Native
         type = file.type.takeIf { it.isNotBlank() },
         fullPath = fullPath,
         localPath = null,
-        previewSource = nativeWasmUploadFileObjectUrl(file).takeIf { it.isNotBlank() },
+        previewSource = null,
         browserFile = file,
     )
 }
@@ -245,19 +261,24 @@ private external fun nativeWasmUploadFileRelativePath(file: File): String
     """
     (file) => {
       if (!file || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return '';
-      if (!globalThis.__nativeuiUploadObjectUrls) {
-        globalThis.__nativeuiUploadObjectUrls = new WeakMap();
-      }
-      const cache = globalThis.__nativeuiUploadObjectUrls;
-      const cached = cache.get(file);
-      if (cached) return cached;
-      const url = URL.createObjectURL(file);
-      cache.set(file, url);
-      return url;
+      return URL.createObjectURL(file);
     }
     """,
 )
-private external fun nativeWasmUploadFileObjectUrl(file: File): String
+private external fun nativeWasmUploadCreateObjectUrl(file: File): String
+
+@JsFun(
+    """
+    (url) => {
+      try {
+        if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+          URL.revokeObjectURL(url);
+        }
+      } catch (_) {}
+    }
+    """,
+)
+private external fun nativeWasmUploadRevokeObjectUrl(url: String)
 
 @JsFun(
     """

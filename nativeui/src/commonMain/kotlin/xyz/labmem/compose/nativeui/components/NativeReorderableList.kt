@@ -21,12 +21,10 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import xyz.labmem.compose.nativeui.inspection.nativeInspectionStableKey
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
@@ -101,6 +99,18 @@ fun <T : Any> NativeReorderableList(
         edgeAutoScrollThreshold.coerceAtLeast(0.dp).toPx()
     }
     val indicatorColor = NativeThemeDefaults.palette.primary
+    val dragHandleDescription = NativeThemeDefaults.locale.t(
+        "reorderable.dragHandle",
+        fallback = "Reorder item",
+    )
+    val moveUpDescription = NativeThemeDefaults.locale.t(
+        "reorderable.moveUp",
+        fallback = "Move up",
+    )
+    val moveDownDescription = NativeThemeDefaults.locale.t(
+        "reorderable.moveDown",
+        fallback = "Move down",
+    )
 
     SideEffect {
         when (nativeReorderInputSync(appliedInputKeys, inputKeys, draggingKey != null)) {
@@ -270,6 +280,12 @@ fun <T : Any> NativeReorderableList(
             ) { index, item ->
                 val itemKey = key(item)
                 val itemEnabled = enabled && isItemEnabled(item) && !isItemFixed(item)
+                val availableMoves = nativeReorderAvailableMoves(
+                    items = visualItems,
+                    index = index,
+                    enabled = itemEnabled,
+                    isItemFixed = isItemFixed,
+                )
                 val focusRequester = remember(itemKey) { FocusRequester() }
                 val gestureModifier = Modifier
                     .focusRequester(focusRequester)
@@ -293,6 +309,15 @@ fun <T : Any> NativeReorderableList(
                         onCancel = { if (draggingKey == itemKey) finishDrag(canceled = true) },
                     )
                     .focusable(enabled = itemEnabled)
+                    .nativeReorderSemantics(
+                        description = dragHandleDescription,
+                        enabled = itemEnabled,
+                        canMoveUp = NativeReorderMove.Up in availableMoves,
+                        canMoveDown = NativeReorderMove.Down in availableMoves,
+                        moveUpDescription = moveUpDescription,
+                        moveDownDescription = moveDownDescription,
+                        onMove = { delta -> keyboardMove(itemKey, delta) },
+                    )
                 val itemIsDragging = draggingKey == itemKey
                 val markerAtTop = draggingKey != null && dragCurrentIndex == index && dragStartIndex > dragCurrentIndex
                 val markerAtBottom = draggingKey != null && dragCurrentIndex == index && dragStartIndex < dragCurrentIndex
@@ -351,14 +376,9 @@ private fun NativeReorderHandle(
     enabled: Boolean,
 ) {
     val color = if (enabled) NativeThemeDefaults.palette.textMuted else NativeThemeDefaults.palette.textDisabled
-    val description = NativeThemeDefaults.locale.t("reorderable.dragHandle", fallback = "Reorder item")
     Canvas(
         modifier = modifier
-            .size(28.dp)
-            .semantics {
-                contentDescription = description
-                role = Role.Button
-            },
+            .size(28.dp),
     ) {
         val radius = 1.4.dp.toPx()
         val x1 = size.width * 0.40f
@@ -408,11 +428,67 @@ private fun Modifier.nativeReorderPointer(
 
         onStart(dragStart.position.y)
         dragStart.consume()
-        val completed = drag(dragStart.id) { change ->
-            onDrag(change.positionChange().y)
-            change.consume()
+        val completed = try {
+            drag(dragStart.id) { change ->
+                onDrag(change.positionChange().y)
+                change.consume()
+            }
+        } catch (cancellation: CancellationException) {
+            nativeReorderCancelAndRethrow(cancellation, onCancel)
         }
         if (completed) onEnd() else onCancel()
+    }
+}
+
+private fun Modifier.nativeReorderSemantics(
+    description: String,
+    enabled: Boolean,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    moveUpDescription: String,
+    moveDownDescription: String,
+    onMove: (Int) -> Boolean,
+): Modifier = semantics {
+    val movable = enabled && (canMoveUp || canMoveDown)
+    contentDescription = description
+    role = Role.Button
+    if (movable) {
+        customActions = buildList {
+            if (canMoveUp) {
+                add(CustomAccessibilityAction(moveUpDescription) { onMove(-1) })
+            }
+            if (canMoveDown) {
+                add(CustomAccessibilityAction(moveDownDescription) { onMove(1) })
+            }
+        }
+    } else {
+        disabled()
+    }
+}
+
+internal fun nativeReorderCancelAndRethrow(
+    cancellation: CancellationException,
+    onCancel: () -> Unit,
+): Nothing {
+    onCancel()
+    throw cancellation
+}
+
+internal enum class NativeReorderMove {
+    Up,
+    Down,
+}
+
+internal fun <T> nativeReorderAvailableMoves(
+    items: List<T>,
+    index: Int,
+    enabled: Boolean,
+    isItemFixed: (T) -> Boolean,
+): Set<NativeReorderMove> {
+    if (!enabled || index !in items.indices) return emptySet()
+    return buildSet {
+        if (nativeReorderCanMove(items, index, index - 1, isItemFixed)) add(NativeReorderMove.Up)
+        if (nativeReorderCanMove(items, index, index + 1, isItemFixed)) add(NativeReorderMove.Down)
     }
 }
 

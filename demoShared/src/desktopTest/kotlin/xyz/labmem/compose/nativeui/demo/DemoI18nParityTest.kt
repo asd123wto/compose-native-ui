@@ -14,6 +14,21 @@ import kotlin.test.assertTrue
 
 class DemoI18nParityTest {
     @Test
+    fun languagePacksDoNotContainReplacementOrQuestionMarkCorruption() {
+        val resourceDir = locateRepositoryRoot().resolve(
+            "demoShared/src/commonMain/composeResources/files/demo/i18n",
+        )
+
+        listOf("zh-CN", "en-US").forEach { localeTag ->
+            val bundle = resourceDir.resolve("$localeTag.json").readText()
+            assertFalse(
+                '\uFFFD' in bundle || QUESTION_MARK_CORRUPTION.containsMatchIn(bundle),
+                "$localeTag demo language pack contains corrupted replacement text.",
+            )
+        }
+    }
+
+    @Test
     fun demoTextKeysUsedInSourceExistInBothLanguagePacks() {
         val root = locateRepositoryRoot()
         val sourceDir = root.resolve(
@@ -547,6 +562,7 @@ class DemoI18nParityTest {
             287,
             "43f336b99f0bbcabbe34e220fd46bc18b12a615b0bcce90f9ad56563ecc7cf49",
         )
+        val QUESTION_MARK_CORRUPTION = Regex("\\?{3,}")
         val KOTLIN_IDENTIFIER = Regex("[A-Za-z_][A-Za-z0-9_]*")
         val REGULAR_STRING_LITERAL = Regex("\"((?:\\\\.|[^\"\\\\])*)\"")
         val TITLE_KEY_ARGUMENT = Regex("""\btitleKey\s*=""")

@@ -183,6 +183,7 @@ internal fun nativeInputPartState(
 internal fun dispatchNativeInputInteraction(
     part: NativeInteractions?,
     root: NativeInteractions?,
+    partIsRoot: Boolean = false,
     kind: NativeInteractionKind,
     event: NativePointerEvent,
     builtIn: (() -> Unit)? = null,
@@ -191,6 +192,7 @@ internal fun dispatchNativeInputInteraction(
     dispatchNativeInteraction(
         part = part,
         root = root,
+        partIsRoot = partIsRoot,
         kind = kind,
         event = event,
     )
@@ -713,6 +715,7 @@ fun NativeTextField(
         dispatchNativeInputInteraction(
             part = partInteractions(snapshot.part),
             root = currentInteractions.root,
+            partIsRoot = snapshot.part == NativeInputPartTarget.Root,
             kind = kind,
             event = event,
             builtIn = builtIn,
@@ -747,7 +750,9 @@ fun NativeTextField(
         part: NativeInputPartTarget,
         builtIn: () -> Unit,
     ) {
-        val pending = pendingPrimarySnapshot?.takeIf { it.part == part }
+        val pending = pendingPrimarySnapshot?.takeIf {
+            it.part == part && interactionTracker.isPartTracked(it.part)
+        }
         pendingPrimarySnapshot = null
         primaryGestureActive = false
         val suppressClick = longPressFired || suppressedBuiltInClickPart == part
@@ -863,11 +868,12 @@ fun NativeTextField(
             }
         }
         if (previous != focusedActual) {
-            val inputFocusInteractions = currentInteractions.input
-            inputFocusInteractions?.onFocusChange?.invoke(focusedActual)
-            if (inputFocusInteractions !== currentInteractions.root) {
-                currentInteractions.root?.onFocusChange?.invoke(focusedActual)
-            }
+            dispatchNativeFocusChange(
+                part = currentInteractions.input,
+                root = currentInteractions.root,
+                partIsRoot = false,
+                focused = focusedActual,
+            )
         }
     }
 
@@ -997,10 +1003,9 @@ fun NativeTextField(
     } else {
         Modifier.fillMaxWidth()
     }
-    val passwordToggleOn = showPasswordOn ?: if (showPasswordToggle) NativePasswordShowOn.Click else null
-    val hasPasswordToggle = passwordToggleOn != null &&
-        resolvedType == NativeInputType.Password &&
-        !loadingActive
+    val passwordToggleOn = (showPasswordOn ?: if (showPasswordToggle) NativePasswordShowOn.Click else null)
+        ?.takeIf { resolvedType == NativeInputType.Password && !loadingActive }
+    val hasPasswordToggle = passwordToggleOn != null
     val partInteractionValues = listOf(
         interactions.root,
         interactions.input,
@@ -1047,7 +1052,7 @@ fun NativeTextField(
     SideEffect {
         interactionTracker.retainParts(activePartTargets)
     }
-    LaunchedEffect(resolvedDisabled, activePartTargets, interactionGestureSignature) {
+    LaunchedEffect(resolvedDisabled, hasCustomization, activePartTargets, interactionGestureSignature) {
         cancelPendingGesture(resetLongPress = true)
         suppressedBuiltInClickPart = null
         if (NativeInputPartTarget.Input !in activePartTargets) inputHovered = false
@@ -1122,6 +1127,7 @@ fun NativeTextField(
     val passwordToggleStyleModifier = style.passwordToggle?.resolve(passwordTogglePartState) ?: Modifier
     val countStyleModifier = style.count?.resolve(countPartState) ?: Modifier
 
+    @Composable
     fun Modifier.inputPartTarget(
         part: NativeInputPartTarget,
         onHoverChange: (Boolean) -> Unit,
@@ -1147,18 +1153,28 @@ fun NativeTextField(
                 NativeInputPartTarget.Count -> countPartState
             },
         )
-        if (part !in activePartTargets) return inspected
-        return Modifier
-            .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
-            .nativeOnPointerEvent(PointerEventType.Enter) {
-                onHoverChange(true)
-                partInteractions(part)?.onHoverChange?.invoke(true)
-            }
-            .nativeOnPointerEvent(PointerEventType.Exit) {
-                onHoverChange(false)
-                partInteractions(part)?.onHoverChange?.invoke(false)
-            }
-            .then(inspected)
+        val partHovered = when (part) {
+            NativeInputPartTarget.Root -> pointerHovered
+            NativeInputPartTarget.Input -> inputHovered
+            NativeInputPartTarget.Prefix -> prefixHovered
+            NativeInputPartTarget.Suffix -> suffixHovered
+            NativeInputPartTarget.Clear -> clearHovered
+            NativeInputPartTarget.PasswordToggle -> passwordToggleHovered
+            NativeInputPartTarget.Count -> countHovered
+        }
+        return nativeTrackedInteractionTarget(
+            modifier = inspected,
+            tracker = interactionTracker,
+            part = part,
+            enabled = part in activePartTargets,
+            hovered = partHovered,
+            onHoverChange = onHoverChange,
+            resolveInteractions = ::partInteractions,
+            onRemovePart = {
+                interactionTracker.removePart(it)
+                cancelPendingGesture(resetLongPress = true)
+            },
+        )
     }
 
     val rootCustomizationModifier = if (hasCustomization) {
@@ -1197,7 +1213,11 @@ fun NativeTextField(
                         ) {
                             longPressJob = interactionCoroutineScope.launch {
                                 delay(500L)
-                                if (primaryGestureActive && canDispatchOperations) {
+                                if (
+                                    primaryGestureActive &&
+                                    interactionTracker.isPartTracked(snapshot.part) &&
+                                    canDispatchOperations
+                                ) {
                                     longPressFired = true
                                     dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
                                 }
@@ -1230,13 +1250,19 @@ fun NativeTextField(
                 }
                 longPressJob?.cancel()
                 longPressJob = null
-                val contextSnapshot = pendingContextSnapshot
-                val primarySnapshot = if (primaryGestureActive) pendingPrimarySnapshot else null
+                val contextSnapshot = pendingContextSnapshot?.takeIf {
+                    interactionTracker.isPartTracked(it.part)
+                }
+                val primarySnapshot = if (primaryGestureActive) {
+                    pendingPrimarySnapshot?.takeIf { interactionTracker.isPartTracked(it.part) }
+                } else {
+                    null
+                }
                 val suppressPrimaryClick = longPressFired
                 val builtInTarget = primarySnapshot?.part == NativeInputPartTarget.Clear ||
                     primarySnapshot?.part == NativeInputPartTarget.PasswordToggle
                 if (suppressPrimaryClick && builtInTarget) {
-                    suppressedBuiltInClickPart = primarySnapshot?.part
+                    suppressedBuiltInClickPart = primarySnapshot.part
                 }
                 pendingContextSnapshot = null
                 pendingPrimarySnapshot = null
@@ -1676,7 +1702,7 @@ fun NativeTextField(
                                     )
                                 }
 
-                                if (hasPasswordToggle && passwordToggleOn != null) {
+                                passwordToggleOn?.let { resolvedPasswordToggleOn ->
                                     PasswordToggleButton(
                                         modifier = passwordToggleStyleModifier
                                             .inputPartTarget(NativeInputPartTarget.PasswordToggle) {
@@ -1684,12 +1710,12 @@ fun NativeTextField(
                                             },
                                         enabled = canDispatchOperations,
                                         visible = passwordVisible,
-                                        showOn = passwordToggleOn,
+                                        showOn = resolvedPasswordToggleOn,
                                         visibleIcon = passwordVisibleIcon,
                                         invisibleIcon = passwordInvisibleIcon,
                                         onClick = {
                                             performBuiltInPartInteraction(NativeInputPartTarget.PasswordToggle) {
-                                                if (passwordToggleOn == NativePasswordShowOn.Click) {
+                                                if (resolvedPasswordToggleOn == NativePasswordShowOn.Click) {
                                                     passwordVisible = !passwordVisible
                                                 }
                                             }
@@ -1698,11 +1724,6 @@ fun NativeTextField(
                                     )
                                 }
 
-                                if (false) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Unit
-                                    }
-                                }
                             }
                         }
                     }

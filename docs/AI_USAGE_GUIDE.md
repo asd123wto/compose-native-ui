@@ -5,13 +5,13 @@ only depend on the published NativeUI artifacts. It is intentionally
 self-contained: do not assume the downstream project has this repository, demo
 source, or generated Dokka available.
 
-Current component version: `v0.3` (`0.3.0` Maven coordinates)
+Current component version: `v0.4` (`0.4.0` Maven coordinates)
 
 ## Dependency
 
 Use the root Kotlin Multiplatform artifacts. Gradle metadata resolves the
 matching Desktop, Android, or Web/Wasm variants automatically. A repository
-entry is only usable after it actually serves `0.3.0`; a source checkout and
+entry is only usable after it actually serves `0.4.0`; a source checkout and
 Maven Local verification do not publish anything to Maven Central.
 
 ```kotlin
@@ -27,10 +27,10 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.labmem.compose:nativeui:0.3.0")
-    implementation("xyz.labmem.compose:nativeui-debug:0.3.0") // optional Inspector and DevTools
-    implementation("xyz.labmem.compose:nativexicons:0.3.0") // optional icon resources
-    implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // optional direct Twemoji assets
+    implementation("xyz.labmem.compose:nativeui:0.4.0")
+    implementation("xyz.labmem.compose:nativeui-debug:0.4.0") // optional Inspector and DevTools
+    implementation("xyz.labmem.compose:nativexicons:0.4.0") // optional icon resources
+    implementation("xyz.labmem.compose:nativetwemoji:0.4.0") // optional direct Twemoji assets
 }
 ```
 
@@ -147,14 +147,14 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation("xyz.labmem.compose:nativeui:0.3.0")
+            implementation("xyz.labmem.compose:nativeui:0.4.0")
             // Add only when this module directly renders their resources.
-            implementation("xyz.labmem.compose:nativexicons:0.3.0")
-            implementation("xyz.labmem.compose:nativetwemoji:0.3.0")
+            implementation("xyz.labmem.compose:nativexicons:0.4.0")
+            implementation("xyz.labmem.compose:nativetwemoji:0.4.0")
         }
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
-            implementation("xyz.labmem.compose:nativeui-desktop-window:0.3.0") // optional window UI
+            implementation("xyz.labmem.compose:nativeui-desktop-window:0.4.0") // optional window UI
         }
     }
 }
@@ -239,11 +239,80 @@ fun main() = application {
 
 `NativeWindow` owns `NativeTheme`, synchronizes the supplied `WindowState`, and
 provides minimize, maximize/restore, fullscreen, close, draggable-title, and
-double-click-title behavior. `NativeWindowTitleBar` can instead be embedded in
-a caller-managed undecorated `Window`. `nativeDesktopWindowCapabilities()`
-reports the documented platform family and best-effort limitations. Native
-Windows snap-layout menus, platform shadows, macOS traffic-light menus, and
-Wayland compositor decisions are not emulated.
+double-click-title behavior. `NativeWindowDefaults` supplies `TitleBarHeight`,
+`ResizerThickness`, `MinimumSize`, and theme-derived `titleBarColors()`.
+Use `NativeWindowTitleBarColors` when a title bar needs explicit background,
+border, title, control, control-hover, or close-hover colors.
+
+`nativeDesktopWindowCapabilities()` is a non-invasive description, not a
+native feature probe. It returns `NativeDesktopWindowCapabilities` with the
+resolved `NativeDesktopPlatform`, booleans for draggable regions, edge resize,
+fullscreen and native snap layouts, plus an optional `bestEffortReason`.
+
+```kotlin
+import xyz.labmem.compose.nativeui.window.NativeDesktopPlatform
+import xyz.labmem.compose.nativeui.window.nativeDesktopWindowCapabilities
+
+val windowCapabilities = nativeDesktopWindowCapabilities()
+val canOfferFullscreen = windowCapabilities.fullscreen
+val platformNote = when (windowCapabilities.platform) {
+    NativeDesktopPlatform.Windows -> "Windows manages snap and shadows"
+    NativeDesktopPlatform.MacOS -> "macOS manages Spaces and fullscreen transitions"
+    NativeDesktopPlatform.LinuxX11 -> "The X11 window manager controls snap and shadows"
+    NativeDesktopPlatform.LinuxWayland -> "The compositor may reject global drag coordinates"
+    NativeDesktopPlatform.Unknown -> "Use a regular decorated window"
+}
+```
+
+The platform enum is deliberately coarse. Linux defaults to `LinuxX11` unless
+`XDG_SESSION_TYPE` is `wayland`; an unclassified OS is `Unknown`. Reported
+draggable-region, edge-resize, and fullscreen support is `false` for `Unknown`.
+`nativeSnapLayouts` is currently always `false`: Native Windows snap-layout
+menus, platform shadows, macOS traffic-light menus, and Wayland compositor
+decisions are not emulated.
+
+`NativeWindowTitleBar` can instead be embedded in a caller-managed undecorated
+`Window`. The caller then owns `NativeTheme`, window state, minimum-size policy,
+content layout, and the undecorated resize thickness.
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowDecoration
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import xyz.labmem.compose.nativeui.theme.NativeTheme
+import xyz.labmem.compose.nativeui.window.NativeWindowDefaults
+import xyz.labmem.compose.nativeui.window.NativeWindowTitleBar
+
+@OptIn(ExperimentalComposeUiApi::class)
+fun main() = application {
+    val state = rememberWindowState()
+    Window(
+        title = "My NativeUI App",
+        state = state,
+        onCloseRequest = ::exitApplication,
+        decoration = WindowDecoration.Undecorated(
+            resizerThickness = NativeWindowDefaults.ResizerThickness,
+        ),
+    ) {
+        NativeTheme {
+            Column(Modifier.fillMaxSize()) {
+                NativeWindowTitleBar(
+                    title = "My NativeUI App",
+                    state = state,
+                    onCloseRequest = ::exitApplication,
+                    colors = NativeWindowDefaults.titleBarColors(),
+                )
+                AppContent()
+            }
+        }
+    }
+}
+```
 
 Setting `resizable = false` also removes the maximize/restore control, disables
 double-click-title maximize, and disables edge resize. Do not add a separate
@@ -296,9 +365,10 @@ class MainActivity : ComponentActivity() {
 }
 ```
 
-`NativeAndroidColorPickerBridge` needs a live Activity for its dialog, and
-`NativeAndroidSystemNotificationBridge` needs one to prompt the Android 13+
-notification permission. `NativeAndroidUploadBridge` has a library-owned
+`NativeAndroidColorPickerBridge` needs a live Activity for its dialog. Prefer a
+live Activity for `NativeAndroidSystemNotificationBridge` as well; its Android
+13+ permission prompt is hosted by a library-owned transparent Activity.
+`NativeAndroidUploadBridge` has a library-owned
 transparent picker Activity fallback for an application Context, but installing
 it from the live host Activity gives the normal launch path. `NativeAndroidImageBridge`
 only needs an application Context for image downloads, so passing the Activity
@@ -2736,7 +2806,9 @@ NativeButton(
 Use `rememberNativeImagePainter` when a standard Compose `Image` or another
 Painter consumer should use NativeUI's loader. It shares the same bounded
 bitmap cache, source/fallback order, SVG rasterization, and Desktop/Android/Wasm
-backend as `NativeImage`; `rasterSize` is part of the cache key.
+backend as `NativeImage`; `rasterSize` is part of the cache key. When neither
+source can be decoded, `NativePainterLoadResult.Error.cause` retains the actual
+final failure when the platform backend supplies one.
 
 ```kotlin
 when (val result = rememberNativeImagePainter(
@@ -2752,7 +2824,7 @@ when (val result = rememberNativeImagePainter(
     )
     is NativePainterLoadResult.Error -> NativeResult(
         status = NativeResultStatus.Error,
-        title = "Image failed",
+        title = result.cause?.message ?: "Image failed",
     )
 }
 ```
@@ -2761,7 +2833,18 @@ Treat `NativePainterLoadResult` as explicit asynchronous state. Do not retain a
 Painter by source string yourself or add a second image cache around this API.
 An invalid/non-positive raster size is treated as unspecified. The fallback is
 attempted only after the primary source fails; a successful fallback produces
-`Success`.
+`Success`. Use `clearNativeImageMemoryCache()` only at an application-owned
+boundary such as account teardown or explicit memory-pressure handling. It
+clears decoded bitmaps retained by the process-wide NativeImage cache; later
+loads repopulate it. Do not clear it during recomposition or after every image.
+
+```kotlin
+import xyz.labmem.compose.nativeui.components.clearNativeImageMemoryCache
+
+fun releaseAccountScopedImages() {
+    clearNativeImageMemoryCache()
+}
+```
 
 - For a business-owned gallery, control both visibility and current index.
   `NativeImageGroup` automatically collects child image sources when `srcList`
@@ -7247,7 +7330,7 @@ NativeList(bordered = true, clickable = true) {
 }
 
 NativeThing(
-    title = "Release v0.3",
+    title = "Release v0.4",
     description = "Ready to publish",
     avatar = { NativeAvatar(text = "R") },
     action = { NativeButton(text = "Open", onClick = ::openRelease) },
@@ -8816,9 +8899,9 @@ custom label renderer may require additional content measurement.
   channelDescription, smallIconResId)`.
 - Android hosts using target SDK 33+ must declare
   `android.permission.POST_NOTIFICATIONS`. `requestPermission()` can trigger
-  the runtime permission prompt when the bridge was installed with an Activity
-  context; it returns `Default` immediately after launching the prompt because
-  the final grant callback belongs to the host Activity lifecycle.
+  the runtime permission prompt and suspends until the system reports
+  `Granted` or `Denied`. During an unanswered first prompt, `permission()`
+  continues to report `Default`.
 
 ```kotlin
 @Composable
@@ -10112,7 +10195,7 @@ NativeDropdown(
 - Use `NativeRouter` for in-app route display and navigation.
 - Use popup/overlay components through their `show` state or controller/host
   state. Do not expect global DOM click handling.
-- `Equation` is intentionally not part of v0.3.
+- `Equation` is intentionally not part of v0.4.
 
 ## AI Checklist Before Emitting Code
 

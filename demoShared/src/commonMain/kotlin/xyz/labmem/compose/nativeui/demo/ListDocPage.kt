@@ -9,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import xyz.labmem.compose.nativeui.components.*
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.*
@@ -259,31 +260,107 @@ private fun ListThemeDemo() {
     }
 }
 
-private data class ReorderDemoItem(
+internal data class ReorderDemoItem(
     val id: String,
-    val label: String,
+    val labelKey: String,
+    val ordinal: Int? = null,
     val fixed: Boolean = false,
     val disabled: Boolean = false,
 )
+
+internal fun reorderDemoInitialItems(): List<ReorderDemoItem> = buildList {
+    add(ReorderDemoItem(id = "profile", labelKey = "profile"))
+    add(ReorderDemoItem(id = "security", labelKey = "security", fixed = true))
+    add(ReorderDemoItem(id = "notifications", labelKey = "notifications"))
+    add(ReorderDemoItem(id = "archive", labelKey = "archive", disabled = true))
+    add(ReorderDemoItem(id = "integrations", labelKey = "integrations"))
+    (6..24).forEach { index ->
+        add(
+            ReorderDemoItem(
+                id = "workspace-$index",
+                labelKey = "generated",
+                ordinal = index,
+            ),
+        )
+    }
+}
+
+internal fun reorderDemoRefreshItems(
+    items: List<ReorderDemoItem>,
+    refreshVersion: Int,
+): List<ReorderDemoItem> {
+    require(refreshVersion > 0) { "refreshVersion must be positive" }
+    val targetIndex = items.indexOfFirst { item -> !item.fixed && !item.disabled }
+    if (targetIndex < 0) return items
+    return items.toMutableList().apply {
+        this[targetIndex] = this[targetIndex].copy(id = "external-$refreshVersion")
+    }
+}
+
+private enum class ReorderDemoLifecycle(val messageKey: String) {
+    Started("started"),
+    Moving("moving"),
+    Canceled("canceled"),
+    Completed("completed"),
+}
+
+private fun ReorderDemoItem.localizedLabel(locale: NativeLocale): String {
+    return locale.demoMessage(
+        key = "demo.list.reorderableSample.$labelKey",
+        args = ordinal?.let { index -> mapOf("index" to index) } ?: emptyMap(),
+        fallback = ordinal?.let { index -> "Item $index" } ?: labelKey,
+    )
+}
 
 @Composable
 private fun ListReorderableDemo() {
     val palette = NativeThemeDefaults.palette
     val locale = NativeThemeDefaults.locale
-    var order by remember(locale.localeTag) {
-        mutableStateOf(
-            listOf(
-                ReorderDemoItem("profile", locale.demoMessage("demo.list.reorderableSample.profile", fallback = "个人资料")),
-                ReorderDemoItem("security", locale.demoMessage("demo.list.reorderableSample.security", fallback = "安全策略"), fixed = true),
-                ReorderDemoItem("notifications", locale.demoMessage("demo.list.reorderableSample.notifications", fallback = "通知")),
-                ReorderDemoItem("archive", locale.demoMessage("demo.list.reorderableSample.archive", fallback = "归档"), disabled = true),
-                ReorderDemoItem("integrations", locale.demoMessage("demo.list.reorderableSample.integrations", fallback = "集成")),
-            ),
-        )
+    var order by remember { mutableStateOf(reorderDemoInitialItems()) }
+    var lastEvent by remember { mutableStateOf<NativeReorderEvent<ReorderDemoItem>?>(null) }
+    var lastLifecycle by remember { mutableStateOf<ReorderDemoLifecycle?>(null) }
+    var refreshVersion by remember { mutableIntStateOf(0) }
+    var refreshRequest by remember { mutableIntStateOf(0) }
+    var refreshDuringNextPointerDrag by remember { mutableStateOf(false) }
+
+    fun applyExternalRefresh() {
+        refreshVersion += 1
+        order = reorderDemoRefreshItems(order, refreshVersion)
     }
-    var lastMove by remember { mutableStateOf<Triple<String, Int, Int>?>(null) }
+
+    LaunchedEffect(refreshRequest) {
+        if (refreshRequest == 0) return@LaunchedEffect
+        delay(350)
+        applyExternalRefresh()
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            NativeButton(
+                text = locale.demoMessage(
+                    "demo.list.reorderableSample.refreshNow",
+                    fallback = "立即刷新 key",
+                ),
+                size = NativeSize.Small,
+                onClick = ::applyExternalRefresh,
+            )
+            NativeSwitch(
+                value = refreshDuringNextPointerDrag,
+                onUpdateValue = { value -> refreshDuringNextPointerDrag = value == true },
+            )
+            Text(
+                text = locale.demoMessage(
+                    "demo.list.reorderableSample.refreshDuringDrag",
+                    fallback = "下次 Pointer 拖拽中刷新",
+                ),
+                color = palette.text,
+                modifier = Modifier.weight(1f),
+            )
+        }
         NativeReorderableList(
             items = order,
             key = ReorderDemoItem::id,
@@ -294,7 +371,29 @@ private fun ListReorderableDemo() {
             onMove = { from, to ->
                 order = order.toMutableList().apply { add(to, removeAt(from)) }
             },
-            onDragEnd = { event -> lastMove = Triple(event.item.id, event.fromIndex, event.toIndex) },
+            onDragStart = { event ->
+                lastEvent = event
+                lastLifecycle = ReorderDemoLifecycle.Started
+                if (
+                    refreshDuringNextPointerDrag &&
+                    event.trigger == NativeReorderTrigger.Pointer
+                ) {
+                    refreshDuringNextPointerDrag = false
+                    refreshRequest += 1
+                }
+            },
+            onDragMove = { event ->
+                lastEvent = event
+                lastLifecycle = ReorderDemoLifecycle.Moving
+            },
+            onDragCancel = { event ->
+                lastEvent = event
+                lastLifecycle = ReorderDemoLifecycle.Canceled
+            },
+            onDragEnd = { event ->
+                lastEvent = event
+                lastLifecycle = ReorderDemoLifecycle.Completed
+            },
         ) { item, dragHandle ->
             Row(
                 modifier = Modifier
@@ -307,7 +406,11 @@ private fun ListReorderableDemo() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 dragHandle()
-                Text(item.label, color = if (item.disabled) palette.textDisabled else palette.text, modifier = Modifier.weight(1f))
+                Text(
+                    text = item.localizedLabel(locale),
+                    color = if (item.disabled) palette.textDisabled else palette.text,
+                    modifier = Modifier.weight(1f),
+                )
                 when {
                     item.fixed -> NativeTag(size = NativeSize.Small, bordered = false) {
                         NativeTagText(locale.demoMessage("demo.list.reorderableSample.fixed", fallback = "固定"))
@@ -318,15 +421,33 @@ private fun ListReorderableDemo() {
                 }
             }
         }
-        val status = lastMove?.let { (itemId, from, to) ->
+        val status = lastEvent?.let { event ->
+            val lifecycle = lastLifecycle?.let { value ->
+                locale.demoMessage(
+                    "demo.list.reorderableSample.lifecycle.${value.messageKey}",
+                    fallback = value.messageKey,
+                )
+            }.orEmpty()
+            val trigger = when (event.trigger) {
+                NativeReorderTrigger.Pointer -> locale.demoMessage(
+                    "demo.list.reorderableSample.trigger.pointer",
+                    fallback = "Pointer",
+                )
+                NativeReorderTrigger.Keyboard -> locale.demoMessage(
+                    "demo.list.reorderableSample.trigger.keyboard",
+                    fallback = "Keyboard",
+                )
+            }
             locale.demoMessage(
-                "demo.list.reorderableSample.moveResult",
+                "demo.list.reorderableSample.eventResult",
                 args = mapOf(
-                    "item" to (order.firstOrNull { it.id == itemId }?.label ?: itemId),
-                    "from" to from,
-                    "to" to to,
+                    "lifecycle" to lifecycle,
+                    "item" to event.item.localizedLabel(locale),
+                    "from" to event.fromIndex,
+                    "to" to event.toIndex,
+                    "trigger" to trigger,
                 ),
-                fallback = "{item}: {from} -> {to}",
+                fallback = "{lifecycle}: {item}: {from} -> {to}; {trigger}",
             )
         } ?: locale.demoMessage("demo.list.reorderableSample.noMove", fallback = "尚未移动")
         Text(
@@ -337,6 +458,16 @@ private fun ListReorderableDemo() {
             ),
             color = palette.textMuted,
         )
+        if (refreshVersion > 0) {
+            Text(
+                text = locale.demoMessage(
+                    "demo.list.reorderableSample.refreshStatus",
+                    args = mapOf("version" to refreshVersion),
+                    fallback = "外部刷新 #{version}：数量不变，key 集合已更新",
+                ),
+                color = palette.textMuted,
+            )
+        }
     }
 }
 
@@ -474,7 +605,20 @@ private fun listThemeCode(): String = """
 """.trimIndent()
 
 private fun listReorderableCode(): String = """
+val initialItems = remember {
+    List(24) { index ->
+        ReorderItem(
+            id = "item-${'$'}index",
+            label = "Item ${'$'}{index + 1}",
+            fixed = index == 1,
+            disabled = index == 3,
+        )
+    }
+}
 var items by remember { mutableStateOf(initialItems) }
+var lastEvent by remember {
+    mutableStateOf<NativeReorderEvent<ReorderItem>?>(null)
+}
 
 NativeReorderableList(
     items = items,
@@ -487,6 +631,8 @@ NativeReorderableList(
             add(to, removeAt(from))
         }
     },
+    onDragCancel = { event -> lastEvent = event },
+    onDragEnd = { event -> lastEvent = event },
 ) { item, dragHandle ->
     NativeList(
         items = listOf(
@@ -498,4 +644,11 @@ NativeReorderableList(
         ),
     )
 }
+
+NativeButton(text = "Refresh external keys") {
+    items = refreshKeysWithoutChangingOrder(items)
+}
+Text(lastEvent?.let { event ->
+    "${'$'}{event.trigger}: ${'$'}{event.fromIndex} -> ${'$'}{event.toIndex}"
+} ?: "No move yet")
 """.trimIndent()

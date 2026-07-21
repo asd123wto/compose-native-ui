@@ -28,7 +28,7 @@ private fun r6SimpleCustomizationCard(
     return DocDemoCardSpec(
         title = title,
         description = description,
-        code = { code },
+        code = { customizationScopedTokenCode(code) },
         titleKey = "demo.customization.$componentKey.card.title",
         descriptionKey = "demo.customization.$componentKey.card.description",
     ) {
@@ -38,7 +38,7 @@ private fun r6SimpleCustomizationCard(
                 "demo.customization.$componentKey.demo.description",
                 fallback = "单节点组件只公开真实 root，空定制不安装额外 pointer modifier。",
             ),
-            content = content,
+            content = { CustomizationScopedTokenDemo(content = content) },
         )
     }
 }

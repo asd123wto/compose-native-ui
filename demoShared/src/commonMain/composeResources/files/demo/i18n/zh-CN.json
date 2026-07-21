@@ -789,6 +789,12 @@
       "emptyState": "尚无已完成的个性化组件。",
       "platformNote": "Desktop 与鼠标 Web 在次键释放时触发；Android/触屏使用独立长按。Compose Web 全局阻止 canvas 浏览器菜单，KeepDefault 无法恢复。",
       "anatomyNote": "样式与事件只保证作用于上方列出的公开 part。",
+      "shared": {
+        "tokens": {
+          "title": "局部主题 token",
+          "description": "当前示例运行在独立 Provider 中，并覆盖 primary、borderHover 与 cardAlt palette token。"
+        }
+      },
       "event": { "label": "事件", "waiting": "等待操作" },
       "r3": {
         "open": "打开",
@@ -858,6 +864,30 @@
         "notification": { "summary": "支持 avatar/header/description/content/meta/action/close，并携带稳定 notificationId。" },
         "loading-bar": { "summary": "支持 root/bar，仅在命令式加载条可见期间登记。" },
         "spin": { "summary": "支持 root/content/overlay/indicator/description，并暴露真实 loading/delayed 状态。" },
+        "avatar": { "summary": "支持 root/image/content；图片与 fallback 内容按实际可见性登记。" },
+        "carousel": { "summary": "支持 root/slides/slide/dots/dot/arrows/previous/next；重复项保留稳定索引身份。" },
+        "collapse": { "summary": "支持 root/item/header/arrow/headerExtra/content；重复项保留稳定 key 与展开状态。" },
+        "page-header": { "summary": "支持 root/header/main/back/avatar/title/subtitle/extra/content/footer，并按 slot 可见性登记。" },
+        "tag": { "summary": "支持 root/leading/content/close；关闭行为先执行，再派发命中 part。" },
+        "float-button": { "summary": "支持 root/body/icon/description/close/menu；菜单与关闭状态保持真实 anatomy。" },
+        "affix": { "summary": "只公开 Affix root，并暴露固定状态与跨平台语义事件。" },
+        "anchor": { "summary": "支持 root/rail/indicator/background/link；重复 link 保留稳定 href 身份。" },
+        "back-top": { "summary": "支持 root/button/content；仅在可见时登记可操作按钮。" },
+        "breadcrumb": { "summary": "支持 root/item/link/separator；重复项保留稳定索引与链接状态。" },
+        "pagination": { "summary": "支持 root/prefix/item/sizePicker/quickJumper/suffix；分页项保留稳定页码身份。" },
+        "steps": { "summary": "支持 root/item/indicator/title/description/separator；重复项保留稳定索引与状态。" },
+        "calendar": { "summary": "支持 root/header/grid/dateHeader/cell；日期单元使用稳定日期身份。" },
+        "image": { "summary": "支持 root/image/placeholder/error/preview/toolbar/action，并按加载与预览状态登记。" },
+        "list": { "summary": "支持 root/header/item/prefix/main/suffix/footer；重复项使用稳定 item key。" },
+        "table": { "summary": "支持 root/head/body/row/headerCell/dataCell；行列使用稳定索引身份。" },
+        "descriptions": { "summary": "支持 root/header/title/table/row/label/content；重复描述项保留稳定索引。" },
+        "timeline": { "summary": "支持 root/item/axis/line/marker/title/content/meta；重复项保留稳定索引。" },
+        "infinite-scroll": { "summary": "支持 root/content；加载边界保持滚动容器的真实状态。" },
+        "heatmap": { "summary": "支持 root/content/table/labels/cell/footer/indicator；单元格使用稳定坐标身份。" },
+        "scrollbar": { "summary": "支持 root/viewport/content 与水平、垂直 track/thumb；滚动状态来自真实视口。" },
+        "virtual-list": { "summary": "支持 root/viewport/item；虚拟复用项使用业务 key 而非可见位置。" },
+        "split": { "summary": "支持 root/pane1/pane2/trigger；拖动状态与面板尺寸保持真实。" },
+        "watermark": { "summary": "支持 root/content/overlay；覆盖层保持非交互并与内容分开登记。" },
         "divider": { "summary": "支持 root/leftLine/title/rightLine；垂直模式只保留真实 root。" },
         "ellipsis": { "summary": "只公开真实文本 root；Tooltip 不并入 Ellipsis anatomy。" },
         "gradient-text": { "summary": "只公开渐变文字 root，并暴露类型与自定义渐变状态。" },
@@ -964,7 +994,7 @@
         "interactions": { "title": "side + optionValue 事件", "description": "选择或移除先执行，再派发命中 part；consume 只阻止继续传播到 root。" },
         "events": { "root": "Transfer root 右键", "long": "Transfer root 长按" }
       },
-      "dataTable": {
+      "data-table": {
         "card": { "title": "DataTable 个性化", "description": "覆盖 14 个公开 part、rowKey + columnKey 身份，以及选择、行与单元格事件。" },
         "tokens": { "title": "局部 DataTable token", "description": "只覆盖当前 Provider 子树的表头、行 hover、斑马纹和边框颜色。" },
         "style": { "title": "row/cell 状态样式", "description": "row 使用稳定 rowKey，cell 使用 rowKey + columnKey；虚拟滚动和固定列也保持相同身份。" },
@@ -1293,6 +1323,8 @@
         "transfer": {
           "style": "v4 单实例样式：root/sourcePanel/targetPanel/header/filter/list/item/checkbox/label/close/empty。",
           "interactions": "固定 part 与重复 part 都通过 NativeTransferPartScope 读取 side；选项子部位额外读取 optionValue。",
+          "parts": "root、双面板、header/filter/list 与 item/checkbox/label/close/empty；未公开内部节点没有兼容保证。",
+          "scope": "固定 part 提供 side；重复选项 part 使用 side + optionValue 作为稳定 identity。",
           "dispatch": "选择、取消选择或关闭移除先执行，再按命中 part -> root 派发；consume 不撤销内置变更。",
           "state": "disabled Transfer 或 disabled option 阻止操作事件；part state 保留 checked/selected、hovered、pressed 与 focus。",
           "platform": "次键释放触发 context click；触屏使用独立 long press。目标侧关闭按钮在 Android/触屏 Web 常显。"
@@ -2250,7 +2282,7 @@
         },
         "reorderable": {
           "title": "可重排列表",
-          "description": "鼠标拖拽、触摸长按或键盘移动；固定项不会被移动或跨越。"
+          "description": "24 项长列表支持鼠标拖拽、触摸长按、键盘移动与边缘自动滚动；固定项不可跨越，外部 key 刷新会取消活动拖拽。"
         }
       },
       "apiSections": {
@@ -2301,11 +2333,25 @@
         "notifications": "通知",
         "archive": "归档",
         "integrations": "集成",
+        "generated": "工作区 {index}",
         "fixed": "固定",
         "disabled": "禁用",
-        "moveResult": "{item}：{from} -> {to}",
+        "refreshNow": "立即刷新 key",
+        "refreshDuringDrag": "下次 Pointer 拖拽中刷新",
+        "eventResult": "{lifecycle}：{item} {from} -> {to}；来源 {trigger}",
+        "lifecycle": {
+          "started": "开始",
+          "moving": "移动中",
+          "canceled": "已取消",
+          "completed": "已完成"
+        },
+        "trigger": {
+          "pointer": "Pointer",
+          "keyboard": "Keyboard"
+        },
         "noMove": "尚未移动",
-        "status": "移动结果：{status}"
+        "status": "重排事件：{status}",
+        "refreshStatus": "外部刷新 #{version}：数量不变，key 集合已更新"
       }
     },
     "thing": {
@@ -3770,7 +3816,8 @@
           "src": "图片来源；使用 NativeImage 相同的跨平台后端和有界缓存。",
           "fallbackSrc": "主来源解码失败后的回退来源；成功时返回 Success。",
           "rasterSize": "SVG 栅格尺寸，也是共享缓存 key 的一部分；无效尺寸按未指定处理。",
-          "result": "显式加载状态；Success 提供 Painter，Error 可携带平台错误原因。"
+          "result": "显式加载状态；Success 提供 Painter，所有来源都失败时 Error.cause 保留平台返回的实际失败原因。",
+          "clearCache": "清空进程级 NativeImage 解码位图缓存；仅用于退出账号或显式内存压力处理，不要在重组或每次加载后调用。"
         },
         "api": {
           "style": "按 root、image、placeholder、error、preview、toolbar、action 公开 part 和加载/预览状态解析局部 Modifier。",
@@ -4514,7 +4561,7 @@
       "12069159": "使用 allowInput 限制输入格式，也可以达到 trim 的效果。",
       "12389452": "验证码长度，根据长度渲染对应个数的输入框。",
       "14204413": "名称",
-      "14363962": "??????????????????????? `NativeConfigProvider` ??????",
+      "14363962": "如果你不明确指明主题，被创建信息的主题会与对应 `NativeConfigProvider` 的主题一致。",
       "16799930": "水平",
       "16843386": "获取当前勾选 key 与对应节点。",
       "16962608": "默认指示器线宽",
@@ -4554,7 +4601,7 @@
       "60334682": "不要箭头",
       "62266655": "卡片 Card",
       "63569740": "消息正文。",
-      "64998461": "????????????????????",
+      "64998461": "左上、右上、左下、右下位置到边缘的距离。",
       "66570266": "红烧",
       "67496780": "一大堆数据",
       "68163978": "自定义下载文件：{name}",

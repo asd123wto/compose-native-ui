@@ -1,5 +1,6 @@
 import org.jetbrains.dokka.gradle.formats.DokkaFormatPlugin
 import org.jetbrains.dokka.gradle.internal.InternalDokkaGradlePluginApi
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 @OptIn(InternalDokkaGradlePluginApi::class)
 abstract class DokkaGfmPlugin : DokkaFormatPlugin(formatName = "gfm") {
@@ -31,7 +32,7 @@ plugins {
 apply<DokkaGfmPlugin>()
 
 group = "xyz.labmem.compose"
-version = "0.3.0"
+version = "0.4.0"
 
 fun nonBlankGradleProperty(name: String): Boolean =
     providers.gradleProperty(name).map { it.isNotBlank() }.orElse(false).get()
@@ -40,6 +41,14 @@ val hasMavenCentralCredentials = nonBlankGradleProperty("mavenCentralUsername") 
     nonBlankGradleProperty("mavenCentralPassword")
 val hasSigningCredentials = nonBlankGradleProperty("signingInMemoryKey") &&
     nonBlankGradleProperty("signingInMemoryKeyPassword")
+val generatedAndroidLicenseResourcesDir = layout.buildDirectory.dir("generated/androidApacheLicenseResources")
+val prepareAndroidApacheLicenseResources by tasks.registering(Sync::class) {
+    from(rootProject.layout.projectDirectory.file("LICENSE")) {
+        into("META-INF/licenses/xyz.labmem.compose/nativeui")
+        rename { "LICENSE-APACHE-2.0.txt" }
+    }
+    into(generatedAndroidLicenseResourcesDir)
+}
 
 kotlin {
     jvm("desktop")
@@ -50,6 +59,7 @@ kotlin {
         androidResources.enable = true
         withHostTest {}
     }
+    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
     }
@@ -58,11 +68,11 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-                implementation(compose.ui)
-                implementation(compose.components.resources)
+                api(compose.runtime)
+                api(compose.foundation)
+                api(compose.material3)
+                api(compose.ui)
+                api(compose.components.resources)
                 implementation(libs.kotlinx.coroutines.core)
             }
         }
@@ -75,6 +85,7 @@ kotlin {
             }
         }
         val androidMain by getting {
+            resources.srcDir(prepareAndroidApacheLicenseResources)
             dependencies {
                 implementation(libs.androidsvg)
             }
@@ -145,13 +156,22 @@ mavenPublishing {
 
     pom {
         name.set("NativeUI Compose Multiplatform")
-        description.set("A Compose Multiplatform component library following Naive UI semantics and visual language.")
+        description.set(
+            "A Compose Multiplatform component library following Naive UI semantics and visual language. " +
+                "The Apache-2.0 project license covers library code; bundled Twemoji graphics retain " +
+                "their CC-BY-4.0 license and attribution.",
+        )
         inceptionYear.set("2026")
         url.set("https://gitee.com/notar_development_group/compose-desktop-ui")
         licenses {
             license {
                 name.set("The Apache License, Version 2.0")
                 url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                distribution.set("repo")
+            }
+            license {
+                name.set("Creative Commons Attribution 4.0 International")
+                url.set("https://creativecommons.org/licenses/by/4.0/")
                 distribution.set("repo")
             }
         }
@@ -185,4 +205,8 @@ tasks.matching { task ->
 
 tasks.matching { it.name == "desktopRun" }.configureEach {
     enabled = false
+}
+
+tasks.matching { it.name == "bundleAndroidMainAar" }.configureEach {
+    dependsOn(prepareAndroidApacheLicenseResources)
 }

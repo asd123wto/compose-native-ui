@@ -160,7 +160,9 @@
     "highFrequency": "该节点的组合频率已达到每秒 30 次或以上。"
   },
   "reorderable": {
-    "dragHandle": "调整项目顺序"
+    "dragHandle": "调整项目顺序",
+    "moveUp": "上移",
+    "moveDown": "下移"
   },
   "window": {
     "minimize": "最小化",

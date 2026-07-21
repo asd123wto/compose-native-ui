@@ -2,7 +2,8 @@
 
 NativeUI is a Compose Multiplatform component library that follows Naive UI's
 component semantics, visual language and documentation style. The current
-published component library version is `v0.3`.
+source and Maven Local-verified version is `v0.4`; it has not yet been
+published to Maven Central.
 
 [中文 README](README.md)
 
@@ -20,9 +21,11 @@ This repository contains:
 
 ## Status
 
-`v0.3` is the current Compose Multiplatform release. Desktop remains the full
-visual and interaction reference target, while the three hosts share component
-implementations and complete demo documentation.
+`v0.4` is the current Compose Multiplatform artifact version. Its implementation
+is complete and it is verified as a release candidate, but it has not yet been
+published to Maven Central. Desktop remains the full visual and interaction reference
+target, while the three hosts share component implementations and complete
+demo documentation.
 
 The v3 multiplatform branch has completed its baseline cross-platform build
 verification: `nativeui` component implementations and the complete demo
@@ -45,14 +48,14 @@ The intentionally excluded Naive entries are:
   do not map cleanly to Compose Desktop.
 - `config-consumer`: covered by Config Provider and local config APIs.
 - `legacy-grid` and `legacy-transfer`: legacy Naive compatibility entries, not
-  part of the Compose v0.3 modern surface.
+  part of the Compose v0.4 modern surface.
 
 Use the demo component pages and Dokka API docs as the reference for usage,
 APIs and Compose compatibility notes.
 
 ## Release Notes
 
-- `v4` (implementation complete, pending release and manual platform acceptance): all 89 visible components expose customization and Inspector support according to their real structure. R7 adds Native DevTools, library-level composition/layout/draw statistics, `NativeReorderableList`, the shared-cache `rememberNativeImagePainter` API, and the separate `nativeui-desktop-window` artifact. The automated three-target gate and Maven Local publication pass; follow the [v4 manual visual acceptance guide](docs/V4_MANUAL_VISUAL_ACCEPTANCE.md) for the remaining platform checks. The published version remains `0.3.0` for now.
+- `v0.4` (v4): all 89 visible components expose customization and Inspector support according to their real structure. R7 adds Native DevTools, library-level composition/layout/draw statistics, `NativeReorderableList`, the shared-cache `rememberNativeImagePainter` API, and the separate `nativeui-desktop-window` artifact. The release process includes the automated three-target gate, Maven Local publication, and an independent consumer; retain evidence for cross-platform pixels, touch, IME, window-manager behavior, and accessibility with the [v4 manual visual acceptance guide](docs/V4_MANUAL_VISUAL_ACCEPTANCE.md).
 - `v0.3`: upgraded to Compose Multiplatform with shared components and complete demos across all three targets. API: the three root coordinates now resolve Desktop, Android and Web/Wasm variants; system notifications add `permission()` / `requestPermission()` and platform bridges while existing Desktop calls remain compatible.
 - `v0.2`: added adaptive layout support and Desktop system notifications. API: added `NativeBreakpoint`, `NativeResponsiveMode`, `NativeAdaptiveInfo`, `LocalNativeAdaptiveInfo` and `nativeBreakpointForWidth`; the `notify` signature is unchanged.
 - `v0.1`: first Compose Desktop release with components, theming, i18n, resource bundles and interactive documentation. API: initial public surface.
@@ -84,10 +87,10 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.labmem.compose:nativeui:0.3.0")
-    implementation("xyz.labmem.compose:nativeui-debug:0.3.0") // optional Inspector and DevTools
-    implementation("xyz.labmem.compose:nativexicons:0.3.0") // optional xicons resources
-    implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // optional emoji/result resources
+    implementation("xyz.labmem.compose:nativeui:0.4.0")
+    implementation("xyz.labmem.compose:nativeui-debug:0.4.0") // optional Inspector and DevTools
+    implementation("xyz.labmem.compose:nativexicons:0.4.0") // optional xicons resources
+    implementation("xyz.labmem.compose:nativetwemoji:0.4.0") // optional emoji/result resources
 }
 ```
 
@@ -96,7 +99,7 @@ Add the optional NativeUI window artifact only to a Desktop source set:
 ```kotlin
 kotlin {
     sourceSets.desktopMain.dependencies {
-        implementation("xyz.labmem.compose:nativeui-desktop-window:0.3.0")
+        implementation("xyz.labmem.compose:nativeui-desktop-window:0.4.0")
     }
 }
 ```
@@ -104,8 +107,9 @@ kotlin {
 Inside this repository, demo and component development can still use
 `implementation(project(":nativeui"))`.
 
-`nativeui`, `nativeui-debug`, `nativexicons` and `nativetwemoji` are published as separate Kotlin
-Multiplatform coordinates. Compose Desktop, Android and Web/Wasm consumers
+`nativeui`, `nativeui-debug`, `nativexicons` and `nativetwemoji` are configured
+as separate Kotlin Multiplatform publication coordinates and have been verified
+through Maven Local. Compose Desktop, Android and Web/Wasm consumers
 should depend on the root coordinates; Gradle selects the matching platform
 variants automatically. Do not depend on `*-desktop` variants in ordinary apps.
 `nativeui-desktop-window` is a separate JVM/Desktop artifact and belongs only in
@@ -142,7 +146,7 @@ The current library version is available at:
 ```kotlin
 import xyz.labmem.compose.nativeui.core.NativeUiVersion
 
-println(NativeUiVersion.DISPLAY_VERSION) // v0.3
+println(NativeUiVersion.DISPLAY_VERSION) // v0.4
 ```
 
 ## Documentation

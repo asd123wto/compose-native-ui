@@ -15,7 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-internal actual suspend fun nativeImageDecodeBitmap(src: String, rasterSize: IntSize?): ImageBitmap? {
+internal actual suspend fun nativeImageDecodeBitmap(
+    src: String,
+    rasterSize: IntSize?,
+): Result<ImageBitmap> {
     return nativeAndroidLoadImageBitmap(src, rasterSize)
 }
 

@@ -26,7 +26,7 @@ private fun r5DisplayCustomizationCard(
     return DocDemoCardSpec(
         title = title,
         description = description,
-        code = { code },
+        code = { customizationScopedTokenCode(code) },
         titleKey = "demo.customization.$componentKey.card.title",
         descriptionKey = "demo.customization.$componentKey.card.description",
     ) {
@@ -39,7 +39,7 @@ private fun r5DisplayCustomizationCard(
                 "demo.customization.$componentKey.demo.description",
                 fallback = "重复、虚拟化和跨 root 节点只在真实组合生命周期内登记。",
             ),
-            content = content,
+            content = { CustomizationScopedTokenDemo(content = content) },
         )
     }
 }

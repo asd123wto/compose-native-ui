@@ -466,9 +466,9 @@ internal fun dataTableCustomizationCard(): DocDemoCardSpec {
         )
     }
     return DocDemoCardSpec(
-        title = locale.demoMessage("demo.customization.dataTable.card.title", fallback = "DataTable 个性化"),
+        title = locale.demoMessage("demo.customization.data-table.card.title", fallback = "DataTable 个性化"),
         description = locale.demoMessage(
-            "demo.customization.dataTable.card.description",
+            "demo.customization.data-table.card.description",
             fallback = "覆盖 14 个公开 part、rowKey + columnKey 身份，以及选择、行与单元格事件。",
         ),
         code = { dataTableCustomizationCode() },
@@ -477,9 +477,9 @@ internal fun dataTableCustomizationCard(): DocDemoCardSpec {
         var status by remember(locale.localeTag) { mutableStateOf(waiting) }
         Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
             CustomizationDemoBlock(
-                title = locale.demoMessage("demo.customization.dataTable.tokens.title", fallback = "局部 DataTable token"),
+                title = locale.demoMessage("demo.customization.data-table.tokens.title", fallback = "局部 DataTable token"),
                 description = locale.demoMessage(
-                    "demo.customization.dataTable.tokens.description",
+                    "demo.customization.data-table.tokens.description",
                     fallback = "只覆盖当前 Provider 子树的表头、行 hover、斑马纹和边框颜色。",
                 ),
             ) {
@@ -510,9 +510,9 @@ internal fun dataTableCustomizationCard(): DocDemoCardSpec {
             }
 
             CustomizationDemoBlock(
-                title = locale.demoMessage("demo.customization.dataTable.style.title", fallback = "row/cell 状态样式"),
+                title = locale.demoMessage("demo.customization.data-table.style.title", fallback = "row/cell 状态样式"),
                 description = locale.demoMessage(
-                    "demo.customization.dataTable.style.description",
+                    "demo.customization.data-table.style.description",
                     fallback = "row 使用稳定 rowKey，cell 使用 rowKey + columnKey；虚拟滚动和固定列也保持相同身份。",
                 ),
             ) {
@@ -546,9 +546,9 @@ internal fun dataTableCustomizationCard(): DocDemoCardSpec {
             }
 
             CustomizationDemoBlock(
-                title = locale.demoMessage("demo.customization.dataTable.interactions.title", fallback = "rowKey + columnKey 事件"),
+                title = locale.demoMessage("demo.customization.data-table.interactions.title", fallback = "rowKey + columnKey 事件"),
                 description = locale.demoMessage(
-                    "demo.customization.dataTable.interactions.description",
+                    "demo.customization.data-table.interactions.description",
                     fallback = "选择、展开、排序和 rowProps/onRowClick 先执行，再派发命中 part；loading 时不派发操作事件。",
                 ),
             ) {
@@ -563,14 +563,14 @@ internal fun dataTableCustomizationCard(): DocDemoCardSpec {
                         root = NativeInteractions(
                             onContextClick = {
                                 status = locale.demoMessage(
-                                    "demo.customization.dataTable.events.root",
+                                    "demo.customization.data-table.events.root",
                                     fallback = "DataTable root 右键",
                                 )
                                 it.consume()
                             },
                             onLongPress = {
                                 status = locale.demoMessage(
-                                    "demo.customization.dataTable.events.long",
+                                    "demo.customization.data-table.events.long",
                                     fallback = "DataTable root 长按",
                                 )
                             },

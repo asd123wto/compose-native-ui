@@ -41,6 +41,7 @@ class NativeWindowTest {
     fun commonDesktopFamiliesAreClassified() {
         assertEquals(NativeDesktopPlatform.Windows, nativeDesktopWindowCapabilities("Windows 11").platform)
         assertEquals(NativeDesktopPlatform.MacOS, nativeDesktopWindowCapabilities("Mac OS X").platform)
+        assertEquals(NativeDesktopPlatform.MacOS, nativeDesktopWindowCapabilities("Darwin").platform)
         assertEquals(NativeDesktopPlatform.LinuxX11, nativeDesktopWindowCapabilities("Linux", "x11").platform)
     }
 }

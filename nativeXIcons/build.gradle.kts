@@ -1,6 +1,8 @@
 import org.gradle.jvm.tasks.Jar
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import java.security.MessageDigest
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 
 plugins {
     alias(libs.plugins.androidKmpLibrary)
@@ -12,7 +14,7 @@ plugins {
 }
 
 group = "xyz.labmem.compose"
-version = "0.3.0"
+version = "0.4.0"
 
 fun nonBlankGradleProperty(name: String): Boolean =
     providers.gradleProperty(name).map { it.isNotBlank() }.orElse(false).get()
@@ -26,8 +28,12 @@ val rawXiconsDir = layout.projectDirectory.dir("src/desktopMain/resources/xicons
 val generatedBundleResourcesDir = layout.buildDirectory.dir("generated/xiconsBundleResources")
 val generatedComposeResourcesDir = layout.buildDirectory.dir("generated/xiconsComposeResources")
 val generatedManifestSourceDir = layout.buildDirectory.dir("generated/source/xiconsManifest/commonMain")
+val thirdPartyNoticesFile = layout.projectDirectory.file("THIRD_PARTY_NOTICES.md")
+val apacheLicenseFile = rootProject.layout.projectDirectory.file("LICENSE")
 val bundleZipName = "xicons-bundle.zip"
 val bundleMetadataName = "xicons-bundle.properties"
+val thirdPartyNoticePath = "META-INF/THIRD_PARTY_NOTICES.md"
+val apacheLicensePath = "META-INF/LICENSE-APACHE-2.0.txt"
 
 abstract class GenerateXiconsBundleMetadataTask : org.gradle.api.DefaultTask() {
     @get:InputFile
@@ -35,6 +41,9 @@ abstract class GenerateXiconsBundleMetadataTask : org.gradle.api.DefaultTask() {
 
     @get:Input
     abstract val entryCount: Property<Int>
+
+    @get:Input
+    abstract val archiveEntryCount: Property<Int>
 
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
@@ -51,9 +60,78 @@ abstract class GenerateXiconsBundleMetadataTask : org.gradle.api.DefaultTask() {
                 appendLine("version=$hash")
                 appendLine("archive=${bundle.name}")
                 appendLine("entryCount=${entryCount.get()}")
+                appendLine("archiveEntryCount=${archiveEntryCount.get()}")
             },
             Charsets.UTF_8,
         )
+    }
+}
+
+@CacheableTask
+abstract class VerifyXiconsDesktopJarResourceLayoutTask : org.gradle.api.DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val jarFile: RegularFileProperty
+
+    @get:Input
+    abstract val bundleName: Property<String>
+
+    @get:Input
+    abstract val metadataName: Property<String>
+
+    @get:Input
+    abstract val noticePath: Property<String>
+
+    @get:Input
+    abstract val licensePath: Property<String>
+
+    @TaskAction
+    fun verifyLayout() {
+        val expectedBundleName = bundleName.get()
+        val expectedMetadataName = metadataName.get()
+        val expectedNoticePath = noticePath.get()
+        val expectedLicensePath = licensePath.get()
+        ZipFile(jarFile.get().asFile).use { zip ->
+            val entries = zip.entries().asSequence().map { it.name }.toList()
+            val bundledArchives = entries.filter {
+                it == expectedBundleName || it.endsWith("/$expectedBundleName")
+            }
+            check(bundledArchives == listOf(expectedBundleName)) {
+                "Desktop jar must contain exactly one root $expectedBundleName; found $bundledArchives"
+            }
+            val bundledMetadata = entries.filter {
+                it == expectedMetadataName || it.endsWith("/$expectedMetadataName")
+            }
+            check(bundledMetadata == listOf(expectedMetadataName)) {
+                "Desktop jar must contain exactly one root $expectedMetadataName; found $bundledMetadata"
+            }
+            check(entries.none { it.startsWith("xicons/") || "/xicons/" in it }) {
+                "Desktop jar must not contain expanded xicons resources"
+            }
+            check(entries.count { it == expectedNoticePath } == 1) {
+                "Desktop jar must contain exactly one $expectedNoticePath"
+            }
+            check(entries.count { it == expectedLicensePath } == 1) {
+                "Desktop jar must contain exactly one $expectedLicensePath"
+            }
+
+            val bundleEntry = zip.getEntry(expectedBundleName)
+                ?: error("Desktop jar is missing $expectedBundleName")
+            var bundledNoticeCount = 0
+            var bundledLicenseCount = 0
+            ZipInputStream(zip.getInputStream(bundleEntry)).use { bundle ->
+                generateSequence { bundle.nextEntry }.forEach { entry ->
+                    if (entry.name == expectedNoticePath) bundledNoticeCount += 1
+                    if (entry.name == expectedLicensePath) bundledLicenseCount += 1
+                }
+            }
+            check(bundledNoticeCount == 1) {
+                "$expectedBundleName must contain exactly one $expectedNoticePath"
+            }
+            check(bundledLicenseCount == 1) {
+                "$expectedBundleName must contain exactly one $expectedLicensePath"
+            }
+        }
     }
 }
 
@@ -73,7 +151,7 @@ abstract class GenerateXiconsManifestSourceTask : org.gradle.api.DefaultTask() {
             .replace("\r", "\n")
             .trimStart('\uFEFF')
             .trimEnd()
-        val chunks = normalized.chunked(24_000)
+        val chunks = chunkManifestAtLineBoundaries(normalized)
         val output = outputFile.get().asFile
         output.parentFile.mkdirs()
         output.writeText(
@@ -98,6 +176,22 @@ abstract class GenerateXiconsManifestSourceTask : org.gradle.api.DefaultTask() {
             Charsets.UTF_8,
         )
     }
+
+    private fun chunkManifestAtLineBoundaries(manifest: String): List<String> {
+        val chunks = mutableListOf<String>()
+        var current = StringBuilder()
+        manifest.lineSequence().forEach { line ->
+            val separatorLength = if (current.isEmpty()) 0 else 1
+            if (current.isNotEmpty() && current.length + separatorLength + line.length > 24_000) {
+                chunks += current.toString()
+                current = StringBuilder()
+            }
+            if (current.isNotEmpty()) current.append('\n')
+            current.append(line)
+        }
+        if (current.isNotEmpty()) chunks += current.toString()
+        return chunks
+    }
 }
 
 val packageXiconsBundle by tasks.registering(Zip::class) {
@@ -105,6 +199,13 @@ val packageXiconsBundle by tasks.registering(Zip::class) {
     description = "Packages full xicons resources into a single runtime bundle."
     from(rawXiconsDir) {
         into("xicons")
+    }
+    from(thirdPartyNoticesFile) {
+        into("META-INF")
+    }
+    from(apacheLicenseFile) {
+        into("META-INF")
+        rename { "LICENSE-APACHE-2.0.txt" }
     }
     archiveFileName.set(bundleZipName)
     destinationDirectory.set(generatedBundleResourcesDir)
@@ -118,7 +219,14 @@ val generateXiconsBundleMetadata by tasks.registering(GenerateXiconsBundleMetada
     description = "Generates version metadata for the packaged xicons bundle."
     dependsOn(packageXiconsBundle)
     bundleFile.set(packageXiconsBundle.flatMap { it.archiveFile })
-    entryCount.set(provider { rawXiconsDir.asFileTree.files.count { it.isFile } })
+    entryCount.set(
+        provider {
+            rawXiconsDir.file("manifest.tsv").asFile.useLines { lines ->
+                lines.count { it.isNotBlank() }
+            }
+        },
+    )
+    archiveEntryCount.set(provider { rawXiconsDir.asFileTree.files.count { it.isFile } + 2 })
     outputFile.set(generatedBundleResourcesDir.map { it.file(bundleMetadataName) })
 }
 
@@ -164,11 +272,11 @@ kotlin {
         val commonMain by getting {
             kotlin.srcDir(generatedManifestSourceDir)
             dependencies {
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-                implementation(compose.ui)
-                implementation(compose.components.resources)
+                api(compose.runtime)
+                api(compose.foundation)
+                api(compose.material3)
+                api(compose.ui)
+                api(compose.components.resources)
                 implementation(libs.kotlinx.coroutines.core)
             }
         }
@@ -180,6 +288,11 @@ kotlin {
         val androidMain by getting {
             dependencies {
                 implementation(libs.androidsvg)
+            }
+        }
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.kotlin.test.junit)
             }
         }
     }
@@ -222,13 +335,27 @@ mavenPublishing {
 
     pom {
         name.set("NativeXIcons Compose Multiplatform")
-        description.set("A Compose Multiplatform icon resource module for NativeUI.")
+        description.set(
+            "A Compose Multiplatform icon resource module for NativeUI. " +
+                "The Apache-2.0 project license covers library code; bundled icons retain the upstream " +
+                "licenses documented in THIRD_PARTY_NOTICES.md.",
+        )
         inceptionYear.set("2026")
         url.set("https://gitee.com/notar_development_group/compose-desktop-ui")
         licenses {
             license {
                 name.set("The Apache License, Version 2.0")
                 url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                distribution.set("repo")
+            }
+            license {
+                name.set("MIT License")
+                url.set("https://opensource.org/license/mit")
+                distribution.set("repo")
+            }
+            license {
+                name.set("Creative Commons Attribution 4.0 International")
+                url.set("https://creativecommons.org/licenses/by/4.0/")
                 distribution.set("repo")
             }
         }
@@ -262,9 +389,42 @@ tasks.matching { task ->
 
 tasks.named<Jar>("desktopJar") {
     dependsOn(packageXiconsBundle, generateXiconsBundleMetadata)
-    from(generatedBundleResourcesDir) {
-        exclude("xicons/**")
+    exclude("xicons/**")
+    exclude("composeResources/xyz.labmem.compose.nativexicons.generated.resources/files/xicons/**")
+    from(generatedBundleResourcesDir)
+    from(thirdPartyNoticesFile) {
+        into("META-INF")
     }
+    from(apacheLicenseFile) {
+        into("META-INF")
+        rename { "LICENSE-APACHE-2.0.txt" }
+    }
+}
+
+val verifyDesktopJarResourceLayout by tasks.registering(VerifyXiconsDesktopJarResourceLayoutTask::class) {
+    group = "verification"
+    description = "Verifies that the Desktop jar contains one xicons bundle and no expanded SVG resources."
+    val desktopJar = tasks.named<Jar>("desktopJar")
+    dependsOn(desktopJar)
+    jarFile.set(desktopJar.flatMap { it.archiveFile })
+    bundleName.set(bundleZipName)
+    metadataName.set(bundleMetadataName)
+    noticePath.set(thirdPartyNoticePath)
+    licensePath.set(apacheLicensePath)
+}
+
+tasks.matching { it.name == "check" }.configureEach {
+    dependsOn(verifyDesktopJarResourceLayout)
+}
+
+tasks.matching { task ->
+    task.name in setOf(
+        "publishToMavenLocal",
+        "publishToMavenCentral",
+        "publishAndReleaseToMavenCentral",
+    )
+}.configureEach {
+    dependsOn(verifyDesktopJarResourceLayout)
 }
 
 tasks.matching { it.name == "prepareComposeResourcesTaskForCommonMain" }.configureEach {

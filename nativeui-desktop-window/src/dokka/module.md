@@ -1,4 +1,4 @@
-# Module NativeUI Desktop Window v0.3 API
+# Module NativeUI Desktop Window v0.4 API
 
 Desktop-only NativeUI window chrome for Compose Desktop. The artifact provides
 an undecorated `NativeWindow`, a reusable `NativeWindowTitleBar`, draggable title

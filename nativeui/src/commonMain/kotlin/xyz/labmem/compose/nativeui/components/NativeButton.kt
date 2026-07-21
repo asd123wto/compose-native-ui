@@ -401,7 +401,9 @@ fun NativeButton(
     var longPressJob by remember { mutableStateOf<Job?>(null) }
     var longPressFired by remember { mutableStateOf(false) }
     var pendingPressPosition by remember { mutableStateOf<Offset?>(null) }
+    var primaryPointerPending by remember { mutableStateOf(false) }
     val touchSlop = LocalViewConfiguration.current.touchSlop
+    val hasCustomization = style != NativeButtonStyle() || interactions != NativeButtonInteractions()
 
     fun partInteractions(part: NativeButtonPartTarget): NativeInteractions? {
         return when (part) {
@@ -421,6 +423,7 @@ fun NativeButton(
         dispatchNativeInteraction(
             part = partInteractions(snapshot.part),
             root = interactions.root,
+            partIsRoot = snapshot.part == NativeButtonPartTarget.Root,
             kind = kind,
             event = event,
         )
@@ -432,13 +435,14 @@ fun NativeButton(
         longPressJob = null
         interactionTracker.cancelPending()
         pendingPressPosition = null
+        primaryPointerPending = false
         if (resetLongPress) longPressFired = false
     }
 
     DisposableEffect(Unit) {
         onDispose { cancelPendingGesture(resetLongPress = true) }
     }
-    LaunchedEffect(enabledNow, loading, interactions) {
+    LaunchedEffect(enabledNow, loading, interactions, hasCustomization) {
         keyPressed = false
         cancelPendingGesture(resetLongPress = true)
         if (!enabledNow) {
@@ -796,14 +800,22 @@ fun NativeButton(
     }
 
     fun performPrimaryClick() {
+        val pointerActivation = primaryPointerPending
+        primaryPointerPending = false
         if (longPressFired) {
             longPressFired = false
-            interactionTracker.takePrimaryOrKeyboard()
+            interactionTracker.takePrimary()
             return
         }
         onClick()
         playReleaseWave()
-        val snapshot = interactionTracker.takePrimaryOrKeyboard()
+        val snapshot = (
+            if (pointerActivation) {
+                interactionTracker.takePrimary()
+            } else {
+                interactionTracker.takePrimaryOrKeyboard()
+            }
+        ) ?: return
         dispatchPartInteraction(snapshot, NativeInteractionKind.Click)
         if (interactionTracker.isDoubleClick(snapshot)) {
             dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
@@ -848,7 +860,6 @@ fun NativeButton(
     val rootStyleModifier = style.root?.resolve(rootPartState) ?: Modifier
     val labelStyleModifier = style.label?.resolve(labelPartState) ?: Modifier
     val iconStyleModifier = style.icon?.resolve(iconPartState) ?: Modifier
-    val hasCustomization = style != NativeButtonStyle() || interactions != NativeButtonInteractions()
     val hasLabelCustomization = style.label != null || interactions.label != null
     val hasIconCustomization = style.icon != null || interactions.icon != null
     val circlePartTarget = when {
@@ -881,6 +892,7 @@ fun NativeButton(
         interactionTracker.retainParts(activePartTargets)
     }
 
+    @Composable
     fun Modifier.buttonPartTarget(
         part: NativeButtonPartTarget,
         onHoverChange: (Boolean) -> Unit,
@@ -915,20 +927,26 @@ fun NativeButton(
             NativeButtonPartTarget.TrailingIcon,
             NativeButtonPartTarget.CircleIcon -> style.icon != null || interactions.icon != null
         }
-        if (!enabled) return inspected
-        return Modifier
-            .onGloballyPositioned { interactionTracker.updatePartBounds(part, it) }
-            .nativeOnPointerEvent(PointerEventType.Enter) {
-                if (enabledNow) {
-                    onHoverChange(true)
-                    partInteractions(part)?.onHoverChange?.invoke(true)
-                }
-            }
-            .nativeOnPointerEvent(PointerEventType.Exit) {
-                onHoverChange(false)
-                partInteractions(part)?.onHoverChange?.invoke(false)
-            }
-            .then(inspected)
+        val partHovered = when (part) {
+            NativeButtonPartTarget.Root -> hovered
+            NativeButtonPartTarget.Label -> labelHovered
+            NativeButtonPartTarget.LeadingIcon,
+            NativeButtonPartTarget.TrailingIcon,
+            NativeButtonPartTarget.CircleIcon -> iconHovered
+        }
+        return nativeTrackedInteractionTarget(
+            modifier = inspected,
+            tracker = interactionTracker,
+            part = part,
+            enabled = enabled && enabledNow,
+            hovered = partHovered,
+            onHoverChange = onHoverChange,
+            resolveInteractions = ::partInteractions,
+            onRemovePart = {
+                interactionTracker.removePart(it)
+                cancelPendingGesture(resetLongPress = true)
+            },
+        )
     }
 
     var rootHoverInitialized by remember { mutableStateOf(false) }
@@ -963,6 +981,7 @@ fun NativeButton(
                     NativePointerButton.Touch -> {
                         interactionTracker.rememberPrimary(snapshot)
                         pendingPressPosition = snapshot.position
+                        primaryPointerPending = true
                         longPressFired = false
                         longPressJob?.cancel()
                         val partLongPress = partInteractions(snapshot.part)?.onLongPress
@@ -970,8 +989,10 @@ fun NativeButton(
                         if (partLongPress != null || rootLongPress != null) {
                             longPressJob = scope.launch {
                                 delay(500L)
-                                longPressFired = true
-                                dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                                if (interactionTracker.isPartTracked(snapshot.part)) {
+                                    longPressFired = true
+                                    dispatchPartInteraction(snapshot, NativeInteractionKind.LongPress)
+                                }
                             }
                         }
                     }
@@ -999,10 +1020,12 @@ fun NativeButton(
                 val releaseConsumed = pointerEvent.changes.any { it.isConsumed }
                 if (releaseConsumed) {
                     interactionTracker.cancelPrimary()
+                    primaryPointerPending = false
                     longPressFired = false
                 }
                 val snapshot = interactionTracker.takeContext()
                 if (snapshot != null && !releaseConsumed && enabledNow && !loading) {
+                    primaryPointerPending = false
                     val event = dispatchPartInteraction(snapshot, NativeInteractionKind.ContextClick)
                     val suppressDefault = event.isConsumed ||
                         partInteractions(snapshot.part).suppressesDefaultContextMenu() ||

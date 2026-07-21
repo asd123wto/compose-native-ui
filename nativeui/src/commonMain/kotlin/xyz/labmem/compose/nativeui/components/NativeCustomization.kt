@@ -138,13 +138,24 @@ internal enum class NativeInteractionKind {
 internal fun dispatchNativeInteraction(
     part: NativeInteractions?,
     root: NativeInteractions?,
+    partIsRoot: Boolean,
     kind: NativeInteractionKind,
     event: NativePointerEvent,
 ) {
     part.callback(kind)?.invoke(event)
-    if (!event.isConsumed && part !== root) {
+    if (!event.isConsumed && !partIsRoot) {
         root.callback(kind)?.invoke(event)
     }
+}
+
+internal fun dispatchNativeFocusChange(
+    part: NativeInteractions?,
+    root: NativeInteractions?,
+    partIsRoot: Boolean,
+    focused: Boolean,
+) {
+    part?.onFocusChange?.invoke(focused)
+    if (!partIsRoot) root?.onFocusChange?.invoke(focused)
 }
 
 internal fun NativeInteractions?.suppressesDefaultContextMenu(): Boolean {
@@ -225,7 +236,16 @@ internal class NativePartInteractionTracker<P : Any>(
 
     fun retainParts(parts: Set<P>) {
         partBounds.keys.retainAll(parts)
+        fun isRetained(part: P): Boolean = part == rootPart || part in parts
+        if (pendingPrimary?.part?.let(::isRetained) == false) pendingPrimary = null
+        if (pendingContext?.part?.let(::isRetained) == false) pendingContext = null
+        if (lastClick?.part?.let(::isRetained) == false) {
+            lastClick = null
+            lastClickMark = null
+        }
     }
+
+    fun isPartTracked(part: P): Boolean = part == rootPart || part in partBounds
 
     fun snapshot(event: PointerEvent): NativePartPointerSnapshot<P> {
         val change = event.changes.firstOrNull()
@@ -327,7 +347,17 @@ internal class NativePartInteractionDispatcher<P : Any>(
 ) {
     val tracker = NativePartInteractionTracker(rootPart)
     var enabled: Boolean = true
+        set(value) {
+            val shouldCancel = field && !value
+            field = value
+            if (shouldCancel) cancel(resetLongPress = true)
+        }
     var isPartEnabled: (P) -> Boolean = { true }
+        set(value) {
+            field = value
+            val pressed = pressedPart
+            if (pressed != null && !value(pressed)) cancel(resetLongPress = true)
+        }
     var resolveInteractions: (P) -> NativeInteractions? = { null }
     var pressedPart by mutableStateOf<P?>(null)
         private set
@@ -345,6 +375,7 @@ internal class NativePartInteractionDispatcher<P : Any>(
         dispatchNativeInteraction(
             part = resolveInteractions(snapshot.part),
             root = resolveInteractions(rootPart),
+            partIsRoot = snapshot.part == rootPart,
             kind = kind,
             event = event,
         )
@@ -464,7 +495,10 @@ internal class NativePartInteractionDispatcher<P : Any>(
                 if (partLongPress != null || rootLongPress != null) {
                     longPressJob = scope.launch {
                         delay(500L)
-                        if (enabled) {
+                        val stillHandlesLongPress =
+                            resolveInteractions(snapshot.part)?.onLongPress != null ||
+                                resolveInteractions(rootPart)?.onLongPress != null
+                        if (enabled && isPartEnabled(snapshot.part) && stillHandlesLongPress) {
                             longPressFired = true
                             dispatch(snapshot, NativeInteractionKind.LongPress)
                         }
@@ -514,6 +548,12 @@ internal class NativePartInteractionDispatcher<P : Any>(
         pendingPressPosition = null
         if (resetLongPress) longPressFired = false
     }
+
+    fun removePart(part: P) {
+        val wasPressed = pressedPart == part
+        tracker.removePart(part)
+        if (wasPressed) cancel(resetLongPress = true)
+    }
 }
 
 internal fun <P : Any> Modifier.nativePartInteractionRoot(
@@ -562,23 +602,59 @@ internal fun <P : Any> nativeTrackedPartModifier(
     hovered: Boolean,
     onHoverChange: (Boolean) -> Unit,
 ): Modifier {
+    return nativeTrackedInteractionTarget(
+        modifier = modifier,
+        tracker = dispatcher.tracker,
+        part = part,
+        enabled = enabled,
+        hovered = hovered,
+        onHoverChange = onHoverChange,
+        resolveInteractions = { dispatcher.resolveInteractions(it) },
+        onRemovePart = dispatcher::removePart,
+    )
+}
+
+@Composable
+internal fun <P : Any> nativeTrackedInteractionTarget(
+    modifier: Modifier,
+    tracker: NativePartInteractionTracker<P>,
+    part: P,
+    enabled: Boolean,
+    hovered: Boolean,
+    onHoverChange: (Boolean) -> Unit,
+    resolveInteractions: (P) -> NativeInteractions?,
+    onRemovePart: (P) -> Unit = tracker::removePart,
+): Modifier {
     val currentHovered by rememberUpdatedState(hovered)
     val currentOnHoverChange by rememberUpdatedState(onHoverChange)
-    DisposableEffect(dispatcher, part) {
+    val currentResolveInteractions by rememberUpdatedState(resolveInteractions)
+    var activeHoverInteraction by remember(tracker, part) { mutableStateOf<NativeInteractions?>(null) }
+    DisposableEffect(tracker, part, enabled) {
         onDispose {
-            if (currentHovered) {
+            if (enabled && currentHovered) {
                 currentOnHoverChange(false)
-                dispatcher.resolveInteractions(part)?.onHoverChange?.invoke(false)
+                activeHoverInteraction?.onHoverChange?.invoke(false)
             }
-            dispatcher.tracker.removePart(part)
+            activeHoverInteraction = null
+            onRemovePart(part)
         }
     }
     if (!enabled) return modifier
-    return modifier.nativePartInteractionTarget(
-        dispatcher = dispatcher,
-        part = part,
-        onHoverChange = onHoverChange,
-    )
+    return Modifier
+        .onGloballyPositioned { tracker.updatePartBounds(part, it) }
+        .nativeOnPointerEvent(PointerEventType.Enter) {
+            onHoverChange(true)
+            currentResolveInteractions(part)?.also { interactions ->
+                activeHoverInteraction = interactions
+                interactions.onHoverChange?.invoke(true)
+            }
+        }
+        .nativeOnPointerEvent(PointerEventType.Exit) {
+            onHoverChange(false)
+            (activeHoverInteraction ?: currentResolveInteractions(part))?.onHoverChange?.invoke(false)
+            activeHoverInteraction = null
+        }
+        .then(modifier)
 }
 
 private fun PointerEvent.nativePointerButton(): NativePointerButton {

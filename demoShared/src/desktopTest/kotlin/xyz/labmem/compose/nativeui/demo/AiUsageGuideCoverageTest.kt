@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class AiUsageGuideCoverageTest {
     @Test
-    fun publicCommonMainApiSymbolsMissingFromGuideDoNotGrowWithoutReview() {
+    fun publicApiSymbolsMissingFromGuideDoNotGrowWithoutReview() {
         val root = locateRepositoryRoot()
         val guide = root.resolve("docs/AI_USAGE_GUIDE.md").readText()
         val symbols = collectPublicTopLevelApi(root).mapTo(linkedSetOf()) { declaration -> declaration.name }
@@ -21,12 +21,12 @@ class AiUsageGuideCoverageTest {
 
         assertTrue(
             symbols.size >= MINIMUM_PUBLIC_API_SYMBOLS,
-            "Public commonMain API parser found only ${symbols.size} symbols.",
+            "Public API parser found only ${symbols.size} symbols.",
         )
         assertEquals(
             KNOWN_MISSING_API_SYMBOLS,
             missing.fingerprint(),
-            coverageMessage("public commonMain API symbols", missing),
+            coverageMessage("public API symbols", missing),
         )
     }
 
@@ -51,6 +51,23 @@ class AiUsageGuideCoverageTest {
             KNOWN_MISSING_FUNCTION_EXAMPLES,
             missing.fingerprint(),
             coverageMessage("Kotlin composable/factory examples", missing),
+        )
+    }
+
+    @Test
+    fun imagePainterGuideDocumentsCacheControlAndFailureCause() {
+        val guide = locateRepositoryRoot().resolve("docs/AI_USAGE_GUIDE.md").readText()
+        val kotlinExamples = KOTLIN_CODE_BLOCK.findAll(guide)
+            .joinToString("\n") { match -> match.groupValues[1] }
+
+        assertTrue(
+            kotlinExamples.containsIdentifier("clearNativeImageMemoryCache"),
+            "AI_USAGE_GUIDE needs a Kotlin example for explicit NativeImage cache cleanup.",
+        )
+        assertTrue(
+            Regex("""NativePainterLoadResult\.Error[\s\S]{0,300}result\.cause""")
+                .containsMatchIn(kotlinExamples),
+            "AI_USAGE_GUIDE must show callers how to read the actual painter failure cause.",
         )
     }
 
@@ -112,10 +129,10 @@ class AiUsageGuideCoverageTest {
 
     private fun collectPublicTopLevelApi(root: Path): Set<PublicApiDeclaration> {
         val declarations = linkedSetOf<PublicApiDeclaration>()
-        COMMON_MAIN_SOURCE_DIRECTORIES.forEach { relativePath ->
+        PUBLIC_API_SOURCE_DIRECTORIES.forEach { relativePath ->
             val sourceDir = root.resolve(relativePath)
             check(sourceDir.exists() && sourceDir.isDirectory()) {
-                "NativeUI commonMain API directory is missing: $sourceDir"
+                "NativeUI public API directory is missing: $sourceDir"
             }
             Files.walk(sourceDir).use { stream ->
                 stream
@@ -308,13 +325,14 @@ class AiUsageGuideCoverageTest {
     )
 
     private companion object {
-        val COMMON_MAIN_SOURCE_DIRECTORIES = listOf(
+        val PUBLIC_API_SOURCE_DIRECTORIES = listOf(
             "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/components",
             "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/core",
             "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/theme",
             "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/i18n",
             "nativeui/src/commonMain/kotlin/xyz/labmem/compose/nativeui/inspection",
             "nativeui-debug/src/commonMain/kotlin/xyz/labmem/compose/nativeui/debug",
+            "nativeui-desktop-window/src/main/kotlin/xyz/labmem/compose/nativeui/window",
         )
 
         val NON_PUBLIC_DECLARATION = Regex("""^(?:private|internal|protected)\b""")

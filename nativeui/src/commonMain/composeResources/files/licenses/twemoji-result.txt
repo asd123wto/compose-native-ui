@@ -1,9 +1,15 @@
-Result HTTP status artwork is copied from /run/media/ltty/public/project/github/twemoji-master/assets/svg.
+Result HTTP status artwork is derived from the Twemoji 14.0.3 SVG collection:
+https://github.com/twitter/twemoji
 Bundled SVG files:
 - 403: 1f91a.svg
 - 404: 1f914.svg
 - 418: 1f375.svg
 - 500: 1f635.svg
 
-The graphics are licensed under CC-BY 4.0 by Twitter, Inc. and other contributors:
+The graphics are Copyright 2019 Twitter, Inc. and other contributors and are
+licensed under CC-BY 4.0:
 https://creativecommons.org/licenses/by/4.0/
+
+The SVG artwork is redistributed without visual modification. Only its
+packaging and resource names differ from upstream. Twitter and the Twemoji
+contributors have not endorsed NativeUI.

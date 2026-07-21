@@ -1,4 +1,4 @@
-# Module NativeUI v0.3 / v4 API
+# Module NativeUI v0.4 API
 
 NativeUI is a Compose Multiplatform component library that follows Naive UI's
 public semantics while using Compose-native state, slot and controller patterns.
@@ -25,6 +25,12 @@ public semantics while using Compose-native state, slot and controller patterns.
   layout, and draw counters. The optional `nativeui-debug` artifact owns the
   observable registry and DevTools UI; the core artifact remains no-op when no
   enabled inspection host is present.
+
+## Licensing
+
+The Apache-2.0 project license covers NativeUI library code. The bundled HTTP
+status artwork remains CC-BY-4.0 Twemoji content; attribution is packaged in
+`files/licenses/twemoji-result.txt`.
 
 ## Author
 

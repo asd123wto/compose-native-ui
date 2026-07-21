@@ -1200,6 +1200,7 @@ fun NativeDropdown(
                     dispatchNativeInteraction(
                         part = currentInteractions.resolve(optionScope),
                         root = currentInteractions.resolve(menuScope),
+                        partIsRoot = false,
                         kind = NativeInteractionKind.Click,
                         event = NativePointerEvent(
                             position = Offset.Zero,

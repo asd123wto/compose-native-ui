@@ -1,6 +1,8 @@
 import org.gradle.jvm.tasks.Jar
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import java.security.MessageDigest
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 
 plugins {
     alias(libs.plugins.androidKmpLibrary)
@@ -12,7 +14,7 @@ plugins {
 }
 
 group = "xyz.labmem.compose"
-version = "0.3.0"
+version = "0.4.0"
 
 fun nonBlankGradleProperty(name: String): Boolean =
     providers.gradleProperty(name).map { it.isNotBlank() }.orElse(false).get()
@@ -26,8 +28,13 @@ val rawTwemojiDir = layout.projectDirectory.dir("src/desktopMain/resources/twemo
 val generatedBundleResourcesDir = layout.buildDirectory.dir("generated/twemojiBundleResources")
 val generatedComposeResourcesDir = layout.buildDirectory.dir("generated/twemojiComposeResources")
 val generatedManifestSourceDir = layout.buildDirectory.dir("generated/source/twemojiManifest/commonMain")
+val twemojiNoticeFile = rawTwemojiDir.file("NOTICE.txt")
+val apacheLicenseFile = rootProject.layout.projectDirectory.file("LICENSE")
 val bundleZipName = "twemoji-bundle.zip"
 val bundleMetadataName = "twemoji-bundle.properties"
+val thirdPartyNoticePath = "META-INF/THIRD_PARTY_NOTICES.md"
+val apacheLicensePath = "META-INF/LICENSE-APACHE-2.0.txt"
+val twemojiBundledNoticePath = "twemoji/NOTICE.txt"
 
 abstract class GenerateTwemojiBundleMetadataTask : org.gradle.api.DefaultTask() {
     @get:InputFile
@@ -35,6 +42,9 @@ abstract class GenerateTwemojiBundleMetadataTask : org.gradle.api.DefaultTask() 
 
     @get:Input
     abstract val entryCount: Property<Int>
+
+    @get:Input
+    abstract val archiveEntryCount: Property<Int>
 
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
@@ -51,9 +61,82 @@ abstract class GenerateTwemojiBundleMetadataTask : org.gradle.api.DefaultTask() 
                 appendLine("version=$hash")
                 appendLine("archive=${bundle.name}")
                 appendLine("entryCount=${entryCount.get()}")
+                appendLine("archiveEntryCount=${archiveEntryCount.get()}")
             },
             Charsets.UTF_8,
         )
+    }
+}
+
+@CacheableTask
+abstract class VerifyTwemojiDesktopJarResourceLayoutTask : org.gradle.api.DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val jarFile: RegularFileProperty
+
+    @get:Input
+    abstract val bundleName: Property<String>
+
+    @get:Input
+    abstract val metadataName: Property<String>
+
+    @get:Input
+    abstract val noticePath: Property<String>
+
+    @get:Input
+    abstract val licensePath: Property<String>
+
+    @get:Input
+    abstract val bundledNoticePath: Property<String>
+
+    @TaskAction
+    fun verifyLayout() {
+        val expectedBundleName = bundleName.get()
+        val expectedMetadataName = metadataName.get()
+        val expectedNoticePath = noticePath.get()
+        val expectedLicensePath = licensePath.get()
+        val expectedBundledNoticePath = bundledNoticePath.get()
+        ZipFile(jarFile.get().asFile).use { zip ->
+            val entries = zip.entries().asSequence().map { it.name }.toList()
+            val bundledArchives = entries.filter {
+                it == expectedBundleName || it.endsWith("/$expectedBundleName")
+            }
+            check(bundledArchives == listOf(expectedBundleName)) {
+                "Desktop jar must contain exactly one root $expectedBundleName; found $bundledArchives"
+            }
+            val bundledMetadata = entries.filter {
+                it == expectedMetadataName || it.endsWith("/$expectedMetadataName")
+            }
+            check(bundledMetadata == listOf(expectedMetadataName)) {
+                "Desktop jar must contain exactly one root $expectedMetadataName; found $bundledMetadata"
+            }
+            check(entries.none { it.startsWith("twemoji/") || "/twemoji/" in it }) {
+                "Desktop jar must not contain expanded twemoji resources"
+            }
+            check(entries.count { it == expectedNoticePath } == 1) {
+                "Desktop jar must contain exactly one $expectedNoticePath"
+            }
+            check(entries.count { it == expectedLicensePath } == 1) {
+                "Desktop jar must contain exactly one $expectedLicensePath"
+            }
+
+            val bundleEntry = zip.getEntry(expectedBundleName)
+                ?: error("Desktop jar is missing $expectedBundleName")
+            var bundledNoticeCount = 0
+            var bundledLicenseCount = 0
+            ZipInputStream(zip.getInputStream(bundleEntry)).use { bundle ->
+                generateSequence { bundle.nextEntry }.forEach { entry ->
+                    if (entry.name == expectedBundledNoticePath) bundledNoticeCount += 1
+                    if (entry.name == expectedLicensePath) bundledLicenseCount += 1
+                }
+            }
+            check(bundledNoticeCount == 1) {
+                "$expectedBundleName must contain exactly one $expectedBundledNoticePath"
+            }
+            check(bundledLicenseCount == 1) {
+                "$expectedBundleName must contain exactly one $expectedLicensePath"
+            }
+        }
     }
 }
 
@@ -73,7 +156,7 @@ abstract class GenerateTwemojiManifestSourceTask : org.gradle.api.DefaultTask() 
             .replace("\r", "\n")
             .trimStart('\uFEFF')
             .trimEnd()
-        val chunks = normalized.chunked(24_000)
+        val chunks = chunkManifestAtLineBoundaries(normalized)
         val output = outputFile.get().asFile
         output.parentFile.mkdirs()
         output.writeText(
@@ -98,6 +181,22 @@ abstract class GenerateTwemojiManifestSourceTask : org.gradle.api.DefaultTask() 
             Charsets.UTF_8,
         )
     }
+
+    private fun chunkManifestAtLineBoundaries(manifest: String): List<String> {
+        val chunks = mutableListOf<String>()
+        var current = StringBuilder()
+        manifest.lineSequence().forEach { line ->
+            val separatorLength = if (current.isEmpty()) 0 else 1
+            if (current.isNotEmpty() && current.length + separatorLength + line.length > 24_000) {
+                chunks += current.toString()
+                current = StringBuilder()
+            }
+            if (current.isNotEmpty()) current.append('\n')
+            current.append(line)
+        }
+        if (current.isNotEmpty()) chunks += current.toString()
+        return chunks
+    }
 }
 
 val packageTwemojiBundle by tasks.registering(Zip::class) {
@@ -105,6 +204,10 @@ val packageTwemojiBundle by tasks.registering(Zip::class) {
     description = "Packages twemoji SVG resources into a single runtime bundle."
     from(rawTwemojiDir) {
         into("twemoji")
+    }
+    from(apacheLicenseFile) {
+        into("META-INF")
+        rename { "LICENSE-APACHE-2.0.txt" }
     }
     archiveFileName.set(bundleZipName)
     destinationDirectory.set(generatedBundleResourcesDir)
@@ -118,7 +221,14 @@ val generateTwemojiBundleMetadata by tasks.registering(GenerateTwemojiBundleMeta
     description = "Generates version metadata for the packaged twemoji bundle."
     dependsOn(packageTwemojiBundle)
     bundleFile.set(packageTwemojiBundle.flatMap { it.archiveFile })
-    entryCount.set(provider { rawTwemojiDir.asFileTree.files.count { it.isFile } })
+    entryCount.set(
+        provider {
+            rawTwemojiDir.file("manifest.tsv").asFile.useLines { lines ->
+                lines.count { it.isNotBlank() }
+            }
+        },
+    )
+    archiveEntryCount.set(provider { rawTwemojiDir.asFileTree.files.count { it.isFile } + 1 })
     outputFile.set(generatedBundleResourcesDir.map { it.file(bundleMetadataName) })
 }
 
@@ -164,11 +274,11 @@ kotlin {
         val commonMain by getting {
             kotlin.srcDir(generatedManifestSourceDir)
             dependencies {
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.material3)
-                implementation(compose.ui)
-                implementation(compose.components.resources)
+                api(compose.runtime)
+                api(compose.foundation)
+                api(compose.material3)
+                api(compose.ui)
+                api(compose.components.resources)
                 implementation(libs.kotlinx.coroutines.core)
             }
         }
@@ -180,6 +290,11 @@ kotlin {
         val androidMain by getting {
             dependencies {
                 implementation(libs.androidsvg)
+            }
+        }
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.kotlin.test.junit)
             }
         }
     }
@@ -222,13 +337,22 @@ mavenPublishing {
 
     pom {
         name.set("NativeTwemoji Compose Multiplatform")
-        description.set("A Compose Multiplatform Twemoji resource module for NativeUI.")
+        description.set(
+            "A Compose Multiplatform Twemoji resource module for NativeUI. " +
+                "The Apache-2.0 project license covers library code; bundled Twemoji graphics retain " +
+                "their CC-BY-4.0 license and attribution documented in THIRD_PARTY_NOTICES.md.",
+        )
         inceptionYear.set("2026")
         url.set("https://gitee.com/notar_development_group/compose-desktop-ui")
         licenses {
             license {
                 name.set("The Apache License, Version 2.0")
                 url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                distribution.set("repo")
+            }
+            license {
+                name.set("Creative Commons Attribution 4.0 International")
+                url.set("https://creativecommons.org/licenses/by/4.0/")
                 distribution.set("repo")
             }
         }
@@ -262,9 +386,44 @@ tasks.matching { task ->
 
 tasks.named<Jar>("desktopJar") {
     dependsOn(packageTwemojiBundle, generateTwemojiBundleMetadata)
-    from(generatedBundleResourcesDir) {
-        exclude("twemoji/**")
+    exclude("twemoji/**")
+    exclude("composeResources/xyz.labmem.compose.nativetwemoji.generated.resources/files/twemoji/**")
+    from(generatedBundleResourcesDir)
+    from(twemojiNoticeFile) {
+        into("META-INF")
+        rename { "THIRD_PARTY_NOTICES.md" }
     }
+    from(apacheLicenseFile) {
+        into("META-INF")
+        rename { "LICENSE-APACHE-2.0.txt" }
+    }
+}
+
+val verifyDesktopJarResourceLayout by tasks.registering(VerifyTwemojiDesktopJarResourceLayoutTask::class) {
+    group = "verification"
+    description = "Verifies that the Desktop jar contains one twemoji bundle and no expanded SVG resources."
+    val desktopJar = tasks.named<Jar>("desktopJar")
+    dependsOn(desktopJar)
+    jarFile.set(desktopJar.flatMap { it.archiveFile })
+    bundleName.set(bundleZipName)
+    metadataName.set(bundleMetadataName)
+    noticePath.set(thirdPartyNoticePath)
+    licensePath.set(apacheLicensePath)
+    bundledNoticePath.set(twemojiBundledNoticePath)
+}
+
+tasks.matching { it.name == "check" }.configureEach {
+    dependsOn(verifyDesktopJarResourceLayout)
+}
+
+tasks.matching { task ->
+    task.name in setOf(
+        "publishToMavenLocal",
+        "publishToMavenCentral",
+        "publishAndReleaseToMavenCentral",
+    )
+}.configureEach {
+    dependsOn(verifyDesktopJarResourceLayout)
 }
 
 tasks.matching { it.name == "prepareComposeResourcesTaskForCommonMain" }.configureEach {

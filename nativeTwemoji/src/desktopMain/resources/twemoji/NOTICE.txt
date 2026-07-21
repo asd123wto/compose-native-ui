@@ -1,4 +1,15 @@
-Twemoji graphics are sourced from /run/media/ltty/public/project/github/twemoji-master/assets/svg.
-The graphics are licensed under CC-BY 4.0 by Twitter, Inc. and other contributors:
-https://creativecommons.org/licenses/by/4.0/
-The source repository also contains MIT-licensed software files; this module bundles the SVG graphics assets.
+NativeTwemoji Third-Party Notice
+
+NativeTwemoji bundles the SVG graphics from Twemoji 14.0.3. The graphics are
+Copyright 2019 Twitter, Inc. and other contributors and are licensed under the
+Creative Commons Attribution 4.0 International license (CC-BY-4.0).
+
+Source: https://github.com/twitter/twemoji
+License: https://creativecommons.org/licenses/by/4.0/
+
+The SVG files are redistributed without visual modification; NativeTwemoji
+changes only their packaging and lookup metadata. Twitter and the Twemoji
+contributors have not endorsed NativeUI.
+
+The upstream repository also contains MIT-licensed software. NativeTwemoji
+bundles its CC-BY-4.0 graphics, not that software.

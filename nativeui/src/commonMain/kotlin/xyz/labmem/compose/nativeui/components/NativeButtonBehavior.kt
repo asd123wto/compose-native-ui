@@ -76,6 +76,7 @@ fun NativeButtonBehavior(
         dispatchNativeInteraction(
             part = interactions,
             root = interactions,
+            partIsRoot = true,
             kind = kind,
             event = event,
         )

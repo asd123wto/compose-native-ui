@@ -207,12 +207,13 @@ internal fun dispatchNativeTabsOperation(
     builtIn: (() -> Unit)? = null,
     part: NativeInteractions?,
     root: NativeInteractions?,
+    partIsRoot: Boolean = false,
     kind: NativeInteractionKind,
     event: NativePointerEvent,
 ): Boolean {
     if (!enabled) return false
     builtIn?.invoke()
-    dispatchNativeInteraction(part, root, kind, event)
+    dispatchNativeInteraction(part, root, partIsRoot, kind, event)
     return true
 }
 
@@ -312,7 +313,7 @@ private fun Modifier.nativeTabsPart(
                 customization.hoveredScopes.remove(scope)
                 customization.mountedScopes -= scope
                 customization.disabledScopes -= scope
-                customization.dispatcher.tracker.retainParts(customization.mountedScopes)
+                customization.dispatcher.removePart(scope)
             }
         }
     }

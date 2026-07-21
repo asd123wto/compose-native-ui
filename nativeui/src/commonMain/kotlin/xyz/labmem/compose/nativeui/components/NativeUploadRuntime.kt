@@ -50,6 +50,10 @@ internal expect fun nativeUploadPlatformStableKey(file: NativeUploadPlatformFile
 
 internal expect fun nativeUploadPlatformPreviewSource(file: NativeUploadPlatformFile): String?
 
+internal expect fun nativeUploadRetainPlatformFile(file: NativeUploadPlatformFile)
+
+internal expect fun nativeUploadReleasePlatformFile(file: NativeUploadPlatformFile)
+
 internal expect fun nativeUploadPlatformCanOpen(file: NativeUploadFileInfo): Boolean
 
 internal expect fun nativeUploadPlatformOpen(file: NativeUploadFileInfo)

@@ -1,8 +1,8 @@
 package xyz.labmem.compose.nativeui.components
 
 import android.app.Activity
-import android.content.ContentValues
 import android.content.ContentResolver
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
@@ -141,6 +141,10 @@ internal actual fun nativeUploadPlatformStableKey(file: NativeUploadPlatformFile
 internal actual fun nativeUploadPlatformPreviewSource(file: NativeUploadPlatformFile): String? {
     return file.previewSource ?: file.uri ?: file.localPath
 }
+
+internal actual fun nativeUploadRetainPlatformFile(file: NativeUploadPlatformFile) = Unit
+
+internal actual fun nativeUploadReleasePlatformFile(file: NativeUploadPlatformFile) = Unit
 
 internal actual fun nativeUploadPlatformCanOpen(file: NativeUploadFileInfo): Boolean {
     return nativeAndroidUploadViewUri(file) != null

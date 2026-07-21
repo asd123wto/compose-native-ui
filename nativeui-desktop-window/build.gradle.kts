@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "xyz.labmem.compose"
-version = "0.3.0"
+version = "0.4.0"
 
 fun nonBlankGradleProperty(name: String): Boolean =
     providers.gradleProperty(name).map { it.isNotBlank() }.orElse(false).get()

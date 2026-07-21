@@ -43,10 +43,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeThemeDefaults
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 private val NativeUploadEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private var NativeUploadIdCounter = 0L
@@ -243,6 +246,7 @@ data class NativeUploadRejectedFile(
 
 /**
  * 自定义上传请求入参。业务层完成请求后需要调用 [onFinish] 或 [onError]。
+ * 每次请求只应调用一次 [registerCancel]；重复注册会关闭该请求并取消两个句柄。
  *
  * @author ltty
  */
@@ -262,6 +266,126 @@ data class NativeUploadCustomRequestOptions(
     val onErrorMessage: (String?) -> Unit = { onError() },
     val registerCancel: (() -> Unit) -> Unit = {},
 )
+
+@OptIn(ExperimentalAtomicApi::class)
+internal class NativeUploadCancelRegistry {
+    enum class RegistrationResult {
+        Registered,
+        Rejected,
+        DuplicateClosed,
+    }
+
+    data class CallbackIdentity(
+        val requestToken: String,
+    )
+
+    private data class Request(
+        val token: String,
+        val cancel: (() -> Unit)? = null,
+    )
+
+    private data class State(
+        val requests: Map<String, Request> = emptyMap(),
+        val closed: Boolean = false,
+    )
+
+    private val state = AtomicReference(State())
+
+    fun ids(): List<String> = state.load().requests.keys.toList()
+
+    fun start(fileId: String, token: String): Boolean {
+        while (true) {
+            val current = state.load()
+            if (current.closed) return false
+            val previous = current.requests[fileId]
+            val next = current.copy(
+                requests = current.requests + (fileId to Request(token)),
+            )
+            if (state.compareAndSet(current, next)) {
+                previous?.cancel?.let(::invokeSafely)
+                return true
+            }
+        }
+    }
+
+    fun callbackIdentity(fileId: String, token: String): CallbackIdentity? {
+        val request = state.load().requests[fileId]
+        return if (request?.token == token) {
+            CallbackIdentity(requestToken = token)
+        } else {
+            null
+        }
+    }
+
+    fun isCurrent(fileId: String, identity: CallbackIdentity): Boolean {
+        val request = state.load().requests[fileId]
+        return request?.token == identity.requestToken
+    }
+
+    fun register(fileId: String, token: String, cancel: () -> Unit): RegistrationResult {
+        while (true) {
+            val current = state.load()
+            val request = current.requests[fileId]
+            if (current.closed || request?.token != token) {
+                invokeSafely(cancel)
+                return RegistrationResult.Rejected
+            }
+            val previousCancel = request.cancel
+            if (previousCancel != null) {
+                val next = current.copy(requests = current.requests - fileId)
+                if (!state.compareAndSet(current, next)) continue
+                invokeSafely(previousCancel)
+                invokeSafely(cancel)
+                return RegistrationResult.DuplicateClosed
+            }
+            val next = current.copy(
+                requests = current.requests + (fileId to request.copy(cancel = cancel)),
+            )
+            if (state.compareAndSet(current, next)) return RegistrationResult.Registered
+        }
+    }
+
+    fun forget(fileId: String, identity: CallbackIdentity): Boolean {
+        while (true) {
+            val current = state.load()
+            val request = current.requests[fileId]
+            if (request?.token != identity.requestToken) {
+                return false
+            }
+            val next = current.copy(requests = current.requests - fileId)
+            if (state.compareAndSet(current, next)) return true
+        }
+    }
+
+    fun cancel(fileId: String, token: String? = null): Boolean {
+        while (true) {
+            val current = state.load()
+            val request = current.requests[fileId] ?: return false
+            if (token != null && request.token != token) return false
+            val next = current.copy(requests = current.requests - fileId)
+            if (state.compareAndSet(current, next)) {
+                request.cancel?.let(::invokeSafely)
+                return true
+            }
+        }
+    }
+
+    fun cancelAllAndClose() {
+        while (true) {
+            val current = state.load()
+            if (current.closed) return
+            val next = State(closed = true)
+            if (state.compareAndSet(current, next)) {
+                current.requests.values.mapNotNull(Request::cancel).forEach(::invokeSafely)
+                return
+            }
+        }
+    }
+
+    private fun invokeSafely(cancel: () -> Unit) {
+        runCatching(cancel)
+    }
+}
 
 /**
  * 下载按钮事件入参。用于保存为、打开文件、打开所在目录等桌面端动作。
@@ -431,7 +555,8 @@ fun NativeUpload(
     var innerFileList by remember { mutableStateOf(defaultFileList.map(::nativeUploadSettleFile)) }
     val mergedFileList = fileList?.map(::nativeUploadSettleFile) ?: innerFileList
     var operationFileList by remember { mutableStateOf<List<NativeUploadFileInfo>?>(null) }
-    val cancelHandlers = remember { mutableMapOf<String, () -> Unit>() }
+    var activeFileAdditionBatches by remember { mutableIntStateOf(0) }
+    val cancelRegistry = remember { NativeUploadCancelRegistry() }
     LaunchedEffect(mergedFileList) {
         operationFileList = null
     }
@@ -452,6 +577,7 @@ fun NativeUpload(
     val latestFileDialog = rememberUpdatedState(fileDialog)
     val latestShouldUseThumbnailSource = rememberUpdatedState(shouldUseThumbnailSource)
     val latestCreateThumbnailSource = rememberUpdatedState(createThumbnailSource)
+    val trackedPlatformFiles = remember { mutableListOf<NativeUploadPlatformFile>() }
     val resolvedDirectoryDnd = directoryDnd ?: directory
     var previewImageSources by remember { mutableStateOf(emptyList<String>()) }
     var previewImageCurrent by remember { mutableStateOf(0) }
@@ -469,6 +595,23 @@ fun NativeUpload(
 
     val maxReached = max != null && mergedFileList.size >= max
 
+    SideEffect {
+        if (nativeUploadShouldClearOperationFileList(fileList != null, activeFileAdditionBatches)) {
+            operationFileList = null
+        }
+        // 受控更新可能被父级拒绝；外部列表与待确认操作列表中的资源都必须保持有效。
+        val currentPlatformFiles = nativeUploadDistinctByIdentity(
+            (mergedFileList + (operationFileList ?: emptyList()))
+                .mapNotNull(NativeUploadFileInfo::file),
+        )
+        nativeUploadRemovedByIdentity(trackedPlatformFiles, currentPlatformFiles)
+            .forEach(::nativeUploadReleasePlatformFile)
+        nativeUploadAddedByIdentity(trackedPlatformFiles, currentPlatformFiles)
+            .forEach(::nativeUploadRetainPlatformFile)
+        trackedPlatformFiles.clear()
+        trackedPlatformFiles.addAll(currentPlatformFiles)
+    }
+
     fun emitFileList(next: List<NativeUploadFileInfo>, changedFile: NativeUploadFileInfo) {
         operationFileList = next
         if (fileList == null) innerFileList = next
@@ -481,51 +624,77 @@ fun NativeUpload(
         if (next.any { it.id == nextFile.id }) emitFileList(next, nextFile)
     }
 
+    fun markFileCanceled(fileId: String) {
+        currentList().firstOrNull {
+            it.id == fileId && it.status == NativeUploadFileStatus.Uploading
+        }?.let { current ->
+            replaceFile(
+                current.copy(
+                    status = NativeUploadFileStatus.Error,
+                    errorMessage = locale.t("upload.canceled", fallback = "已取消"),
+                ),
+            )
+        }
+    }
+
     fun cancelFile(fileId: String? = null) {
-        val targets = if (fileId == null) cancelHandlers.keys.toList() else listOf(fileId)
+        val targets = if (fileId == null) {
+            (cancelRegistry.ids() + currentList()
+                .filter { it.status == NativeUploadFileStatus.Uploading }
+                .map(NativeUploadFileInfo::id))
+                .distinct()
+        } else {
+            listOf(fileId)
+        }
         targets.forEach { id ->
-            cancelHandlers.remove(id)?.invoke()
-            currentList().firstOrNull { it.id == id && it.status == NativeUploadFileStatus.Uploading }?.let { current ->
-                replaceFile(
-                    current.copy(
-                        status = NativeUploadFileStatus.Error,
-                        errorMessage = locale.t("upload.canceled", fallback = "已取消"),
-                    ),
-                )
-            }
+            cancelRegistry.cancel(id)
+            markFileCanceled(id)
         }
     }
 
     fun removeFile(nextFile: NativeUploadFileInfo) {
-        cancelHandlers.remove(nextFile.id)?.invoke()
+        cancelRegistry.cancel(nextFile.id)
         val next = currentList().filterNot { it.id == nextFile.id }
         emitFileList(next, nextFile.copy(status = NativeUploadFileStatus.Removed))
     }
 
     fun removeFileWithCancel(nextFile: NativeUploadFileInfo) {
         if (nextFile.status == NativeUploadFileStatus.Uploading) {
-            cancelHandlers.remove(nextFile.id)?.invoke()
+            cancelRegistry.cancel(nextFile.id)
         }
         removeFile(nextFile)
     }
 
-    fun finishFile(fileId: String) {
-        cancelHandlers.remove(fileId)
+    fun finishFile(fileId: String, callbackIdentity: NativeUploadCancelRegistry.CallbackIdentity) {
+        if (!cancelRegistry.forget(fileId, callbackIdentity)) return
         val existing = currentList().firstOrNull { it.id == fileId } ?: return
         val base = existing.copy(status = NativeUploadFileStatus.Finished, percentage = 100, errorMessage = null)
         val next = latestOnFinish.value?.invoke(NativeUploadFinish(base)) ?: base
         replaceFile(nativeUploadSettleFile(next))
     }
 
-    fun errorFile(fileId: String, message: String? = null) {
-        cancelHandlers.remove(fileId)
+    fun applyErrorFile(fileId: String, message: String? = null) {
         val existing = currentList().firstOrNull { it.id == fileId } ?: return
         val base = existing.copy(status = NativeUploadFileStatus.Error, percentage = existing.percentage ?: 0, errorMessage = message)
         val next = latestOnError.value?.invoke(NativeUploadError(base)) ?: base
         replaceFile(nativeUploadSettleFile(next))
     }
 
-    fun updateProgress(fileId: String, progress: NativeUploadTransferProgress) {
+    fun errorFile(
+        fileId: String,
+        callbackIdentity: NativeUploadCancelRegistry.CallbackIdentity,
+        message: String? = null,
+    ) {
+        if (!cancelRegistry.forget(fileId, callbackIdentity)) return
+        applyErrorFile(fileId, message)
+    }
+
+    fun updateProgress(
+        fileId: String,
+        callbackIdentity: NativeUploadCancelRegistry.CallbackIdentity,
+        progress: NativeUploadTransferProgress,
+    ) {
+        if (!cancelRegistry.isCurrent(fileId, callbackIdentity)) return
         val current = currentList().firstOrNull { it.id == fileId } ?: return
         if (current.status == NativeUploadFileStatus.Removed) return
         val totalBytes = progress.totalBytes ?: current.size
@@ -555,39 +724,82 @@ fun NativeUpload(
                 (file.status == NativeUploadFileStatus.Pending || (file.status == NativeUploadFileStatus.Error && shouldReupload))
         }
         candidates.forEach { candidate ->
+            val requestToken = nativeUploadNextId(prefix = "request")
+            if (!cancelRegistry.start(candidate.id, requestToken)) return@forEach
             val uploading = candidate.copy(status = NativeUploadFileStatus.Uploading, percentage = candidate.percentage ?: 0)
             replaceFile(uploading)
             val custom = latestCustomRequest.value
             if (custom != null) {
-                custom(
-                    NativeUploadCustomRequestOptions(
-                        file = uploading,
-                        action = action,
-                        name = name,
-                        method = method,
-                        data = data,
-                        headers = headers,
-                        withCredentials = withCredentials,
-                        responseType = responseType,
-                        onProgress = { percent ->
-                            scope.launch {
-                                updateProgress(uploading.id, NativeUploadTransferProgress(percent = percent))
-                            }
-                        },
-                        onProgressDetail = { progress ->
-                            scope.launch { updateProgress(uploading.id, progress) }
-                        },
-                        onFinish = { scope.launch { finishFile(uploading.id) } },
-                        onError = { scope.launch { errorFile(uploading.id) } },
-                        onErrorMessage = { message -> scope.launch { errorFile(uploading.id, message) } },
-                        registerCancel = { cancel -> cancelHandlers[uploading.id] = cancel },
-                    ),
-                )
+                try {
+                    custom(
+                        NativeUploadCustomRequestOptions(
+                            file = uploading,
+                            action = action,
+                            name = name,
+                            method = method,
+                            data = data,
+                            headers = headers,
+                            withCredentials = withCredentials,
+                            responseType = responseType,
+                            onProgress = { percent ->
+                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
+                                    scope.launch {
+                                        updateProgress(
+                                            uploading.id,
+                                            identity,
+                                            NativeUploadTransferProgress(percent = percent),
+                                        )
+                                    }
+                                }
+                            },
+                            onProgressDetail = { progress ->
+                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
+                                    scope.launch { updateProgress(uploading.id, identity, progress) }
+                                }
+                            },
+                            onFinish = {
+                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
+                                    scope.launch { finishFile(uploading.id, identity) }
+                                }
+                            },
+                            onError = {
+                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
+                                    scope.launch { errorFile(uploading.id, identity) }
+                                }
+                            },
+                            onErrorMessage = { message ->
+                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
+                                    scope.launch { errorFile(uploading.id, identity, message) }
+                                }
+                            },
+                            registerCancel = { cancel ->
+                                if (
+                                    cancelRegistry.register(uploading.id, requestToken, cancel) ==
+                                    NativeUploadCancelRegistry.RegistrationResult.DuplicateClosed
+                                ) {
+                                    scope.launch { markFileCanceled(uploading.id) }
+                                }
+                            },
+                        ),
+                    )
+                } catch (error: Throwable) {
+                    val canceled = cancelRegistry.cancel(uploading.id, requestToken)
+                    if (error is CancellationException) {
+                        if (canceled) markFileCanceled(uploading.id)
+                        throw error
+                    }
+                    if (canceled) {
+                        applyErrorFile(uploading.id, error.message)
+                    }
+                }
             } else {
-                errorFile(
-                    uploading.id,
-                    locale.t("upload.requestMissing", fallback = "未配置上传请求"),
-                )
+                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
+                    errorFile(
+                        uploading.id,
+                        identity,
+                        locale.t("upload.requestMissing", fallback = "未配置上传请求"),
+                    )
+                }
             }
         }
     }
@@ -595,75 +807,116 @@ fun NativeUpload(
     fun addFiles(rawFiles: List<NativeUploadPlatformFile>, fromDrop: Boolean = false) {
         if (resolvedDisabled) return
         scope.launch {
-            val selected = nativeUploadExpandFiles(
-                rawFiles = rawFiles,
-                directory = directory,
-                allowDirectoryDrop = resolvedDirectoryDnd,
-                fromDrop = fromDrop,
-            )
-                .let { expanded -> if (multiple || directory) expanded else expanded.take(1) }
-            if (selected.isEmpty()) return@launch
-            val batchId = nativeUploadNextId(prefix = "batch")
-            val accepted = mutableListOf<NativeUploadFileInfo>()
-            val rejected = mutableListOf<NativeUploadRejectedFile>()
-            selected.forEach { item ->
-                val info = nativeUploadFileInfoFromSelection(item, batchId)
-                val current = currentList()
-                val duplicateIndex = current.indexOfFirst { nativeUploadDuplicateKey(it) == nativeUploadDuplicateKey(info) }
-                val reject = when {
-                    !nativeUploadMatchAccept(item.file, accept) -> NativeUploadRejectedFile(
-                        file = item.file,
-                        reason = NativeUploadRejectReason.Accept,
-                        message = locale.t("upload.rejectAccept", fallback = "文件类型不匹配"),
+            activeFileAdditionBatches += 1
+            try {
+                val selected = nativeUploadExpandFiles(
+                    rawFiles = rawFiles,
+                    directory = directory,
+                    allowDirectoryDrop = resolvedDirectoryDnd,
+                    fromDrop = fromDrop,
+                )
+                    .let { expanded -> if (multiple || directory) expanded else expanded.take(1) }
+                if (selected.isEmpty()) return@launch
+                val batchId = nativeUploadNextId(prefix = "batch")
+                val accepted = mutableListOf<NativeUploadFileInfo>()
+                val rejected = mutableListOf<NativeUploadRejectedFile>()
+                selected.forEach { item ->
+                    val info = nativeUploadFileInfoFromSelection(item, batchId)
+                    val current = currentList()
+                    val duplicateIndex = current.indexOfFirst {
+                        nativeUploadDuplicateKey(it) == nativeUploadDuplicateKey(info)
+                    }
+                    val reject = when {
+                        !nativeUploadMatchAccept(item.file, accept) -> NativeUploadRejectedFile(
+                            file = item.file,
+                            reason = NativeUploadRejectReason.Accept,
+                            message = locale.t("upload.rejectAccept", fallback = "文件类型不匹配"),
+                        )
+                        maxFileSize != null && info.size != null && info.size > maxFileSize -> NativeUploadRejectedFile(
+                            file = item.file,
+                            reason = NativeUploadRejectReason.MaxSize,
+                            message = locale.t("upload.rejectMaxSize", fallback = "文件过大"),
+                        )
+                        duplicateIndex >= 0 && duplicatePolicy == NativeUploadDuplicatePolicy.Ignore -> NativeUploadRejectedFile(
+                            file = item.file,
+                            reason = NativeUploadRejectReason.Duplicate,
+                            message = locale.t("upload.rejectDuplicate", fallback = "文件已存在"),
+                        )
+                        max != null && current.size >= max &&
+                            !(duplicateIndex >= 0 && duplicatePolicy == NativeUploadDuplicatePolicy.Replace) ->
+                            NativeUploadRejectedFile(
+                                file = item.file,
+                                reason = NativeUploadRejectReason.MaxCount,
+                                message = locale.t("upload.rejectMaxCount", fallback = "文件数量超过限制"),
+                            )
+                        else -> null
+                    }
+                    if (reject != null) {
+                        rejected += reject
+                        return@forEach
+                    }
+                    val allowed = nativeUploadBeforeUploadAllowed(
+                        file = info,
+                        fileList = currentList(),
+                        onBeforeUpload = latestOnBeforeUpload.value,
                     )
-                    maxFileSize != null && info.size != null && info.size > maxFileSize -> NativeUploadRejectedFile(
-                        file = item.file,
-                        reason = NativeUploadRejectReason.MaxSize,
-                        message = locale.t("upload.rejectMaxSize", fallback = "文件过大"),
-                    )
-                    duplicateIndex >= 0 && duplicatePolicy == NativeUploadDuplicatePolicy.Ignore -> NativeUploadRejectedFile(
-                        file = item.file,
-                        reason = NativeUploadRejectReason.Duplicate,
-                        message = locale.t("upload.rejectDuplicate", fallback = "文件已存在"),
-                    )
-                    max != null && current.size >= max && !(duplicateIndex >= 0 && duplicatePolicy == NativeUploadDuplicatePolicy.Replace) -> NativeUploadRejectedFile(
-                        file = item.file,
-                        reason = NativeUploadRejectReason.MaxCount,
-                        message = locale.t("upload.rejectMaxCount", fallback = "文件数量超过限制"),
-                    )
-                    else -> null
-                }
-                if (reject != null) {
-                    rejected += reject
-                    return@forEach
-                }
-                if (duplicateIndex >= 0 && duplicatePolicy == NativeUploadDuplicatePolicy.Replace) {
-                    cancelHandlers.remove(current[duplicateIndex].id)?.invoke()
-                    val next = current.filterIndexed { index, _ -> index != duplicateIndex } + info
+                    if (!allowed) {
+                        rejected += NativeUploadRejectedFile(
+                            file = item.file,
+                            reason = NativeUploadRejectReason.BeforeUpload,
+                            message = locale.t("upload.rejectBeforeUpload", fallback = "上传前校验未通过"),
+                        )
+                        return@forEach
+                    }
+                    val admittedCurrent = currentList()
+                    val admittedDuplicateIndex = admittedCurrent.indexOfFirst {
+                        nativeUploadDuplicateKey(it) == nativeUploadDuplicateKey(info)
+                    }
+                    val admissionReject = when {
+                        admittedDuplicateIndex >= 0 && duplicatePolicy == NativeUploadDuplicatePolicy.Ignore ->
+                            NativeUploadRejectReason.Duplicate
+                        max != null && admittedCurrent.size >= max &&
+                            !(admittedDuplicateIndex >= 0 && duplicatePolicy == NativeUploadDuplicatePolicy.Replace) ->
+                            NativeUploadRejectReason.MaxCount
+                        else -> null
+                    }
+                    if (admissionReject != null) {
+                        rejected += NativeUploadRejectedFile(
+                            file = item.file,
+                            reason = admissionReject,
+                            message = locale.t(
+                                if (admissionReject == NativeUploadRejectReason.Duplicate) {
+                                    "upload.rejectDuplicate"
+                                } else {
+                                    "upload.rejectMaxCount"
+                                },
+                                fallback = if (admissionReject == NativeUploadRejectReason.Duplicate) {
+                                    "文件已存在"
+                                } else {
+                                    "文件数量超过限制"
+                                },
+                            ),
+                        )
+                        return@forEach
+                    }
+                    if (admittedDuplicateIndex >= 0 && duplicatePolicy == NativeUploadDuplicatePolicy.Replace) {
+                        val replacedFile = admittedCurrent[admittedDuplicateIndex]
+                        cancelRegistry.cancel(replacedFile.id)
+                        val next = admittedCurrent.filterIndexed { index, _ -> index != admittedDuplicateIndex } + info
+                        emitFileList(next, info)
+                        accepted += info
+                        return@forEach
+                    }
+                    val next = admittedCurrent + info
                     emitFileList(next, info)
                     accepted += info
-                    return@forEach
                 }
-                val allowed = runCatching {
-                    latestOnBeforeUpload.value?.invoke(
-                        NativeUploadBeforeUpload(file = info, fileList = currentList()),
-                    ) != false
-                }.getOrDefault(false)
-                if (allowed) {
-                    val next = currentList() + info
-                    emitFileList(next, info)
-                    accepted += info
-                } else {
-                    rejected += NativeUploadRejectedFile(
-                        file = item.file,
-                        reason = NativeUploadRejectReason.BeforeUpload,
-                        message = locale.t("upload.rejectBeforeUpload", fallback = "上传前校验未通过"),
-                    )
+                if (rejected.isNotEmpty()) latestOnRejected.value?.invoke(rejected)
+                if (defaultUpload && accepted.isNotEmpty()) {
+                    accepted.forEach { submit(fileId = it.id) }
                 }
-            }
-            if (rejected.isNotEmpty()) latestOnRejected.value?.invoke(rejected)
-            if (defaultUpload && accepted.isNotEmpty()) {
-                accepted.forEach { submit(fileId = it.id) }
+            } finally {
+                activeFileAdditionBatches -= 1
             }
         }
     }
@@ -718,6 +971,15 @@ fun NativeUpload(
             controller?.openAction = null
             controller?.submitAction = null
             controller?.cancelAction = null
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            cancelRegistry.cancelAllAndClose()
+            nativeUploadDistinctByIdentity(trackedPlatformFiles)
+                .forEach(::nativeUploadReleasePlatformFile)
+            trackedPlatformFiles.clear()
         }
     }
 
@@ -1731,6 +1993,43 @@ private fun nativeUploadDuplicateKey(file: NativeUploadFileInfo): String {
         ?: file.fullPath
         ?: file.name
 }
+
+internal suspend fun nativeUploadBeforeUploadAllowed(
+    file: NativeUploadFileInfo,
+    fileList: List<NativeUploadFileInfo>,
+    onBeforeUpload: (suspend (NativeUploadBeforeUpload) -> Boolean?)?,
+): Boolean {
+    return try {
+        onBeforeUpload?.invoke(NativeUploadBeforeUpload(file = file, fileList = fileList)) != false
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: Throwable) {
+        false
+    }
+}
+
+internal fun <T : Any> nativeUploadRemovedByIdentity(
+    previous: List<T>,
+    current: List<T>,
+): List<T> = nativeUploadDistinctByIdentity(previous).filter { candidate ->
+    current.none { it === candidate }
+}
+
+internal fun <T : Any> nativeUploadAddedByIdentity(
+    previous: List<T>,
+    current: List<T>,
+): List<T> = nativeUploadRemovedByIdentity(current, previous)
+
+internal fun <T : Any> nativeUploadDistinctByIdentity(values: List<T>): List<T> = buildList {
+    values.forEach { candidate ->
+        if (none { it === candidate }) add(candidate)
+    }
+}
+
+internal fun nativeUploadShouldClearOperationFileList(
+    controlled: Boolean,
+    activeFileAdditionBatches: Int,
+): Boolean = controlled && activeFileAdditionBatches == 0
 
 internal fun nativeUploadAcceptExtensions(accept: String?): List<String> {
     if (accept.isNullOrBlank()) return emptyList()

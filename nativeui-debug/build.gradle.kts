@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
 plugins {
     alias(libs.plugins.androidKmpLibrary)
     alias(libs.plugins.jetbrainsCompose)
@@ -8,7 +10,7 @@ plugins {
 }
 
 group = "xyz.labmem.compose"
-version = "0.3.0"
+version = "0.4.0"
 
 fun nonBlankGradleProperty(name: String): Boolean =
     providers.gradleProperty(name).map { it.isNotBlank() }.orElse(false).get()
@@ -17,6 +19,14 @@ val hasMavenCentralCredentials = nonBlankGradleProperty("mavenCentralUsername") 
     nonBlankGradleProperty("mavenCentralPassword")
 val hasSigningCredentials = nonBlankGradleProperty("signingInMemoryKey") &&
     nonBlankGradleProperty("signingInMemoryKeyPassword")
+val generatedAndroidLicenseResourcesDir = layout.buildDirectory.dir("generated/androidApacheLicenseResources")
+val prepareAndroidApacheLicenseResources by tasks.registering(Sync::class) {
+    from(rootProject.layout.projectDirectory.file("LICENSE")) {
+        into("META-INF/licenses/xyz.labmem.compose/nativeui-debug")
+        rename { "LICENSE-APACHE-2.0.txt" }
+    }
+    into(generatedAndroidLicenseResourcesDir)
+}
 
 kotlin {
     jvm("desktop")
@@ -26,6 +36,7 @@ kotlin {
         minSdk = libs.versions.android.minSdk.get().toInt()
         withHostTest {}
     }
+    @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
     }
@@ -35,9 +46,9 @@ kotlin {
         val commonMain by getting {
             dependencies {
                 api(projects.nativeui)
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.ui)
+                api(compose.runtime)
+                api(compose.foundation)
+                api(compose.ui)
                 implementation(libs.kotlinx.coroutines.core)
             }
         }
@@ -45,6 +56,9 @@ kotlin {
             dependencies {
                 implementation(libs.kotlin.test)
             }
+        }
+        val androidMain by getting {
+            resources.srcDir(prepareAndroidApacheLicenseResources)
         }
         val desktopTest by getting {
             dependencies {
@@ -122,4 +136,8 @@ tasks.matching { task ->
             "Maven Central publishing requires signingInMemoryKey and signingInMemoryKeyPassword Gradle properties."
         }
     }
+}
+
+tasks.matching { it.name == "bundleAndroidMainAar" }.configureEach {
+    dependsOn(prepareAndroidApacheLicenseResources)
 }

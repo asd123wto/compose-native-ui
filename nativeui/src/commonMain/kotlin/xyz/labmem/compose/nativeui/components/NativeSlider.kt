@@ -797,10 +797,12 @@ private fun NativeHorizontalSliderLayout(
                                 if (customization.hasCustomization) {
                                     val partInteractions = customization.interactions.resolve(thumbScope)
                                     val rootInteractions = customization.interactions.root
-                                    partInteractions?.onFocusChange?.invoke(it.isFocused)
-                                    if (partInteractions !== rootInteractions) {
-                                        rootInteractions?.onFocusChange?.invoke(it.isFocused)
-                                    }
+                                    dispatchNativeFocusChange(
+                                        part = partInteractions,
+                                        root = rootInteractions,
+                                        partIsRoot = false,
+                                        focused = it.isFocused,
+                                    )
                                 }
                             }
                             .then(
@@ -1101,10 +1103,12 @@ private fun NativeVerticalSliderLayout(
                                 if (customization.hasCustomization) {
                                     val partInteractions = customization.interactions.resolve(thumbScope)
                                     val rootInteractions = customization.interactions.root
-                                    partInteractions?.onFocusChange?.invoke(it.isFocused)
-                                    if (partInteractions !== rootInteractions) {
-                                        rootInteractions?.onFocusChange?.invoke(it.isFocused)
-                                    }
+                                    dispatchNativeFocusChange(
+                                        part = partInteractions,
+                                        root = rootInteractions,
+                                        partIsRoot = false,
+                                        focused = it.isFocused,
+                                    )
                                 }
                             }
                             .then(

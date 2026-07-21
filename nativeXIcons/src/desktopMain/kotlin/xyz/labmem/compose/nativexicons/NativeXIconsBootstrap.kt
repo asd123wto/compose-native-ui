@@ -4,12 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.InputStream
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.Paths
-import java.nio.file.StandardCopyOption
-import java.util.Comparator
-import java.util.Properties
+import java.nio.file.*
+import java.util.*
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
@@ -69,9 +65,15 @@ object NativeXIconsBootstrap {
             )
         }
 
+        val cacheLocation = resolveCacheLocation()
+        val cacheRoot = nativeXIconsPrepareCacheRoot(cacheLocation.root)
+        val installRoot = nativeXIconsResolveInstallRoot(
+            appName = appName,
+            cacheRoot = cacheRoot,
+            includeCacheDirectory = cacheLocation.includeCacheDirectory,
+        )
         val metadata = loadBundleMetadata()
-        val installRoot = resolveInstallRoot(appName)
-        Files.createDirectories(installRoot)
+        nativeXIconsCreateCacheDirectories(installRoot, cacheRoot)
 
         val versionFile = installRoot.resolve(InstallVersionFileName)
         val manifestFile = installRoot.resolve("xicons/manifest.tsv")
@@ -100,9 +102,12 @@ object NativeXIconsBootstrap {
             ),
         )
 
-        val tempRoot = installRoot.parent.resolve("${installRoot.fileName}.tmp-${System.currentTimeMillis()}")
-        deleteRecursively(tempRoot)
-        Files.createDirectories(tempRoot)
+        val tempRoot = requireXIconsCacheContainedPath(
+            installRoot.parent.resolve("${installRoot.fileName}.tmp-${System.currentTimeMillis()}"),
+            cacheRoot,
+        )
+        nativeXIconsDeleteRecursively(tempRoot, cacheRoot)
+        nativeXIconsCreateCacheDirectories(tempRoot, cacheRoot)
 
         val archiveStream = NativeXIconsBootstrap::class.java.classLoader.getResourceAsStream(metadata.archive)
             ?: error("Missing bundled xicons archive: ${metadata.archive}")
@@ -111,15 +116,15 @@ object NativeXIconsBootstrap {
             extractBundle(
                 input = stream,
                 targetRoot = tempRoot,
-                totalEntries = metadata.entryCount,
+                totalEntries = metadata.archiveEntryCount,
                 onProgress = onProgress,
             )
         }
 
         Files.writeString(tempRoot.resolve(InstallVersionFileName), metadata.version)
 
-        deleteRecursively(installRoot)
-        Files.move(tempRoot, installRoot, StandardCopyOption.REPLACE_EXISTING)
+        nativeXIconsDeleteRecursively(installRoot, cacheRoot)
+        nativeXIconsMoveWithinCache(tempRoot, installRoot, cacheRoot)
         NativeXIcons.configureInstallRoot(installRoot)
 
         onProgress(NativeXIconsBootstrapProgress("Icon library ready", "Loaded ${metadata.entryCount} icons.", 1f))
@@ -136,10 +141,12 @@ object NativeXIconsBootstrap {
             ?: error("Missing bundled xicons metadata: $BundleMetadataPath")
         val properties = Properties()
         stream.use { properties.load(it) }
+        val entryCount = properties.getProperty("entryCount")?.toIntOrNull() ?: 0
         return BundleMetadata(
             version = properties.getProperty("version").orEmpty(),
             archive = properties.getProperty("archive").orEmpty().ifBlank { BundleArchivePath },
-            entryCount = properties.getProperty("entryCount")?.toIntOrNull() ?: 0,
+            entryCount = entryCount,
+            archiveEntryCount = properties.getProperty("archiveEntryCount")?.toIntOrNull() ?: entryCount,
         )
     }
 
@@ -189,14 +196,22 @@ object NativeXIconsBootstrap {
         }
     }
 
-    private fun resolveInstallRoot(appName: String): Path {
-        val localAppData = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }?.let(Path::of)
-        return when {
-            localAppData != null -> localAppData.resolve(appName).resolve("cache").resolve("nativeXIcons")
-            System.getProperty("os.name").contains("Mac", ignoreCase = true) ->
-                Path.of(System.getProperty("user.home"), "Library", "Caches", appName, "nativeXIcons")
-            else -> Path.of(System.getProperty("user.home"), ".cache", appName, "nativeXIcons")
+    private fun resolveCacheLocation(): CacheLocation {
+        val localAppData = System.getenv("LOCALAPPDATA")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { Path.of(it) }.getOrNull() }
+        val osName = System.getProperty("os.name").orEmpty()
+        val userHome = System.getProperty("user.home").orEmpty().ifBlank { "." }
+        val root = when {
+            localAppData != null -> localAppData
+            osName.contains("Mac", ignoreCase = true) || osName.contains("Darwin", ignoreCase = true) ->
+                Path.of(userHome, "Library", "Caches")
+            else -> Path.of(userHome, ".cache")
         }
+        return CacheLocation(
+            root = root.toAbsolutePath().normalize(),
+            includeCacheDirectory = localAppData != null,
+        )
     }
 
     private fun detectDevelopmentInstallRoot(): Path? {
@@ -210,16 +225,159 @@ object NativeXIconsBootstrap {
             }
     }
 
-    private fun deleteRecursively(path: Path) {
-        if (!Files.exists(path)) return
-        Files.walk(path).use { walk ->
-            walk.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
-        }
-    }
-
     private data class BundleMetadata(
         val version: String,
         val archive: String,
         val entryCount: Int,
+        val archiveEntryCount: Int,
     )
+
+    private data class CacheLocation(
+        val root: Path,
+        val includeCacheDirectory: Boolean,
+    )
+}
+
+internal fun nativeXIconsResolveInstallRoot(
+    appName: String,
+    cacheRoot: Path,
+    includeCacheDirectory: Boolean = true,
+): Path {
+    require(appName.isNotBlank()) { "appName must not be blank" }
+    require(appName != "." && appName != "..") { "appName must be a directory name, not a path" }
+    require(appName.none { it == '/' || it == '\\' || it == ':' || it.isISOControl() }) {
+        "appName must not contain path separators, drive prefixes, or control characters"
+    }
+    val appPath = runCatching { Path.of(appName) }
+        .getOrElse { throw IllegalArgumentException("appName is not a valid directory name", it) }
+    require(!appPath.isAbsolute && appPath.nameCount == 1) { "appName must be a single directory name" }
+
+    val normalizedCacheRoot = cacheRoot.toAbsolutePath().normalize()
+    val appRoot = normalizedCacheRoot.resolve(appName)
+    val installRoot = (if (includeCacheDirectory) appRoot.resolve("cache") else appRoot)
+        .resolve("nativeXIcons")
+        .toAbsolutePath()
+        .normalize()
+    return requireXIconsCacheContainedPath(installRoot, normalizedCacheRoot)
+}
+
+private fun nativeXIconsPrepareCacheRoot(cacheRoot: Path): Path {
+    val normalizedCacheRoot = cacheRoot.toAbsolutePath().normalize()
+    Files.createDirectories(normalizedCacheRoot)
+    require(Files.isDirectory(normalizedCacheRoot)) {
+        "XIcons cache root is not a directory: $normalizedCacheRoot"
+    }
+    return normalizedCacheRoot.toRealPath()
+}
+
+internal fun nativeXIconsCreateCacheDirectories(path: Path, cacheRoot: Path): Path {
+    val normalizedCacheRoot = requireXIconsCacheRoot(cacheRoot)
+    val safePath = requireXIconsCacheContainedPath(path, normalizedCacheRoot)
+    var current = normalizedCacheRoot
+    normalizedCacheRoot.relativize(safePath).forEach { segment ->
+        current = current.resolve(segment)
+        if (!Files.exists(current, LinkOption.NOFOLLOW_LINKS)) {
+            try {
+                Files.createDirectory(current)
+            } catch (_: FileAlreadyExistsException) {
+                // Another process may have created it; validate the resulting entry below.
+            }
+        }
+        require(Files.isDirectory(current, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(current)) {
+            "Refusing to use a non-directory or symbolic link in the XIcons cache: $current"
+        }
+        requireXIconsCacheContainedPath(current, normalizedCacheRoot)
+    }
+    return safePath
+}
+
+internal fun nativeXIconsDeleteRecursively(path: Path, cacheRoot: Path) {
+    val normalizedCacheRoot = requireXIconsCacheRoot(cacheRoot)
+    val safePath = requireXIconsCacheContainedPath(
+        path = path,
+        cacheRoot = normalizedCacheRoot,
+        allowFinalSymbolicLink = true,
+    )
+    if (!Files.exists(safePath, LinkOption.NOFOLLOW_LINKS)) return
+    val paths = Files.walk(safePath).use { walk -> walk.toList() }
+    paths.forEach { candidate ->
+        requireXIconsCacheContainedPath(
+            path = candidate,
+            cacheRoot = normalizedCacheRoot,
+            allowFinalSymbolicLink = true,
+        )
+    }
+    paths.sortedWith(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+}
+
+internal fun nativeXIconsMoveWithinCache(source: Path, target: Path, cacheRoot: Path) {
+    val normalizedCacheRoot = requireXIconsCacheRoot(cacheRoot)
+    val safeSource = requireXIconsCacheContainedPath(source, normalizedCacheRoot)
+    val safeTarget = requireXIconsCacheContainedPath(target, normalizedCacheRoot)
+    nativeXIconsCreateCacheDirectories(
+        safeTarget.parent ?: error("XIcons cache target has no parent: $safeTarget"),
+        normalizedCacheRoot,
+    )
+    requireXIconsCacheContainedPath(
+        safeSource.parent ?: error("XIcons cache source has no parent: $safeSource"),
+        normalizedCacheRoot,
+    )
+    requireXIconsCacheContainedPath(
+        safeTarget.parent ?: error("XIcons cache target has no parent: $safeTarget"),
+        normalizedCacheRoot,
+    )
+    try {
+        Files.move(
+            safeSource,
+            safeTarget,
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING,
+        )
+    } catch (_: AtomicMoveNotSupportedException) {
+        Files.move(safeSource, safeTarget, StandardCopyOption.REPLACE_EXISTING)
+    }
+    requireXIconsCacheContainedPath(safeTarget, normalizedCacheRoot)
+}
+
+private fun requireXIconsCacheRoot(cacheRoot: Path): Path {
+    val normalizedCacheRoot = cacheRoot.toAbsolutePath().normalize()
+    require(Files.isDirectory(normalizedCacheRoot, LinkOption.NOFOLLOW_LINKS)) {
+        "XIcons cache root is missing, is not a directory, or is a symbolic link: $normalizedCacheRoot"
+    }
+    require(!Files.isSymbolicLink(normalizedCacheRoot)) {
+        "XIcons cache root must be resolved before use: $normalizedCacheRoot"
+    }
+    return normalizedCacheRoot
+}
+
+private fun requireXIconsCacheContainedPath(
+    path: Path,
+    cacheRoot: Path,
+    allowFinalSymbolicLink: Boolean = false,
+): Path {
+    val normalizedCacheRoot = cacheRoot.toAbsolutePath().normalize()
+    val normalizedPath = path.toAbsolutePath().normalize()
+    require(normalizedPath != normalizedCacheRoot && normalizedPath.startsWith(normalizedCacheRoot)) {
+        "Refusing to access a path outside the xicons cache root: $normalizedPath"
+    }
+    if (!Files.exists(normalizedCacheRoot, LinkOption.NOFOLLOW_LINKS)) return normalizedPath
+
+    val realCacheRoot = normalizedCacheRoot.toRealPath()
+    var current = normalizedCacheRoot
+    val segments = normalizedCacheRoot.relativize(normalizedPath).toList()
+    segments.forEachIndexed { index, segment ->
+        current = current.resolve(segment)
+        if (!Files.exists(current, LinkOption.NOFOLLOW_LINKS)) return@forEachIndexed
+        val isFinalSegment = index == segments.lastIndex
+        if (Files.isSymbolicLink(current)) {
+            require(isFinalSegment && allowFinalSymbolicLink) {
+                "Refusing to follow a symbolic link in the XIcons cache: $current"
+            }
+        } else {
+            require(current.toRealPath().startsWith(realCacheRoot)) {
+                "Refusing to access a path outside the XIcons cache root: $current"
+            }
+        }
+    }
+    return normalizedPath
 }

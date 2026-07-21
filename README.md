@@ -1,6 +1,6 @@
 # NativeUI Compose Multiplatform
 
-NativeUI 是一个面向 Compose Multiplatform 的组件库，目标是在 Compose 生态中复刻 Naive UI 的组件语义、视觉语言和文档体验。当前已发布组件库版本为 `v0.3`。
+NativeUI 是一个面向 Compose Multiplatform 的组件库，目标是在 Compose 生态中复刻 Naive UI 的组件语义、视觉语言和文档体验。当前源码与本地发布验证版本为 `v0.4`；该版本尚未发布到 Maven Central。
 
 [English README](README-en.md)
 
@@ -24,7 +24,7 @@ NativeUI 是一个面向 Compose Multiplatform 的组件库，目标是在 Compo
 
 ## 当前状态
 
-`v0.3` 是当前的 Compose Multiplatform 发布版本。Desktop 仍是视觉和交互的完整参考目标，三端共享组件实现与完整 demo 文档。
+`v0.4` 是当前的 Compose Multiplatform artifact 版本，已完成实现并按发布候选流程验证，但尚未发布到 Maven Central。Desktop 仍是视觉和交互的完整参考目标，三端共享组件实现与完整 demo 文档。
 
 v3 多端适配分支已经完成基础链路验证：`nativeui` 主体组件与完整 demo 文档已经迁入 common source set，并通过 Desktop、Android 和 Web/Wasm 编译/打包链路验证。三端共用 `demoShared` 中的真实文档页面和路由，不再维护独立的缩水版 Web/Android 文档框架。少数依赖宿主能力的功能仍按平台降级，例如 Android 平台原生取色器、Android 打开所在文件夹和部分日期/时区格式化。
 
@@ -34,13 +34,13 @@ Desktop demo 的系统通知与托盘兼容 Windows、macOS 和 Linux。托盘�
 
 - `Equation`：暂不实现。KaTeX DOM/HTML 的选择、复制和 CSS 兼容语义难以在 Compose Desktop 中等价还原。
 - `config-consumer`：语义并入 Config Provider 与本地配置 API。
-- `legacy-grid`、`legacy-transfer`：属于 Naive 旧兼容入口，不纳入 v0.3 现代组件面。
+- `legacy-grid`、`legacy-transfer`：属于 Naive 旧兼容入口，不纳入 v0.4 现代组件面。
 
 组件用法、API 和 Compose 差异说明以 demo 组件页与 Dokka API 文档为准。
 
 ## 版本变化
 
-- `v4`（实现完成，待发布与人工平台验收）：89 个可见组件已按真实结构接入强类型 part 样式、自定义交互和 Inspector；R7 新增 Native DevTools、库内组合/布局/绘制统计、`NativeReorderableList`、`rememberNativeImagePainter` 共享缓存，以及独立的 `nativeui-desktop-window`。自动化三端门禁与本地发布已通过，需人工执行 [v4 目视验收手册](docs/V4_MANUAL_VISUAL_ACCEPTANCE.md)；当前公开发布版本号仍保持 `0.3.0`。
+- `v0.4`（v4）：89 个可见组件已按真实结构接入强类型 part 样式、自定义交互和 Inspector；R7 新增 Native DevTools、库内组合/布局/绘制统计、`NativeReorderableList`、`rememberNativeImagePainter` 共享缓存，以及独立的 `nativeui-desktop-window`。自动化三端门禁、本地发布与独立消费者验证纳入发布流程；跨平台像素、触摸、IME、窗口管理器与辅助功能按 [v4 目视验收手册](docs/V4_MANUAL_VISUAL_ACCEPTANCE.md) 留存证据。
 - `v0.3`：升级为 Compose Multiplatform，三端共享组件和完整 demo。API：三个根坐标可解析 Desktop、Android、Web/Wasm 变体；系统通知增加 `permission()` / `requestPermission()` 和平台 bridge，既有 Desktop 调用保持兼容。
 - `v0.2`：补充自适应布局和 Desktop 系统通知。API：新增 `NativeBreakpoint`、`NativeResponsiveMode`、`NativeAdaptiveInfo`、`LocalNativeAdaptiveInfo`、`nativeBreakpointForWidth`；`notify` 签名不变。
 - `v0.1`：首个 Compose Desktop 发布，提供组件、主题、i18n、资源包和交互式文档。API：初始公开 API。
@@ -68,10 +68,10 @@ repositories {
 }
 
 dependencies {
-    implementation("xyz.labmem.compose:nativeui:0.3.0")
-    implementation("xyz.labmem.compose:nativeui-debug:0.3.0") // 可选：Inspector 与 DevTools
-    implementation("xyz.labmem.compose:nativexicons:0.3.0") // 可选：xicons 资源
-    implementation("xyz.labmem.compose:nativetwemoji:0.3.0") // 可选：Twemoji 资源
+    implementation("xyz.labmem.compose:nativeui:0.4.0")
+    implementation("xyz.labmem.compose:nativeui-debug:0.4.0") // 可选：Inspector 与 DevTools
+    implementation("xyz.labmem.compose:nativexicons:0.4.0") // 可选：xicons 资源
+    implementation("xyz.labmem.compose:nativetwemoji:0.4.0") // 可选：Twemoji 资源
 }
 ```
 
@@ -80,14 +80,14 @@ Desktop source set 如需 NativeUI 无边框窗口，再单独添加：
 ```kotlin
 kotlin {
     sourceSets.desktopMain.dependencies {
-        implementation("xyz.labmem.compose:nativeui-desktop-window:0.3.0")
+        implementation("xyz.labmem.compose:nativeui-desktop-window:0.4.0")
     }
 }
 ```
 
 在本仓库内开发 demo 或组件时，也可以继续使用 `implementation(project(":nativeui"))`。
 
-`nativeui`、`nativeui-debug`、`nativexicons` 和 `nativetwemoji` 都是独立发布的 Kotlin Multiplatform 坐标。Compose Desktop、Android 与 Web/Wasm 项目依赖根坐标即可，Gradle 会自动选择对应平台变体；不要在普通应用中直接依赖 `*-desktop` 变体。`nativeui-desktop-window` 是独立 JVM/Desktop artifact，只能放在 Desktop source set。
+`nativeui`、`nativeui-debug`、`nativexicons` 和 `nativetwemoji` 都配置为独立的 Kotlin Multiplatform 发布坐标，并已在 Maven Local 验证。Compose Desktop、Android 与 Web/Wasm 项目依赖根坐标即可，Gradle 会自动选择对应平台变体；不要在普通应用中直接依赖 `*-desktop` 变体。`nativeui-desktop-window` 是独立 JVM/Desktop artifact，只能放在 Desktop source set。
 
 资源包平台说明：
 
@@ -120,7 +120,7 @@ NativeTheme {
 ```kotlin
 import xyz.labmem.compose.nativeui.core.NativeUiVersion
 
-println(NativeUiVersion.DISPLAY_VERSION) // v0.3
+println(NativeUiVersion.DISPLAY_VERSION) // v0.4
 ```
 
 ## 文档

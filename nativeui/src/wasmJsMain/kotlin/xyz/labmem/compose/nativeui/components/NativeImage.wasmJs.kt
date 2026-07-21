@@ -6,10 +6,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.IntSize
 import kotlinx.browser.window
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.await
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Surface
+import org.jetbrains.skia.impl.use
 import org.jetbrains.skia.svg.SVGDOM
 import org.jetbrains.skia.svg.SVGLength
 import org.jetbrains.skia.svg.SVGLengthUnit
@@ -22,7 +24,10 @@ import kotlin.wasm.unsafe.UnsafeWasmMemoryApi
 import kotlin.wasm.unsafe.withScopedMemoryAllocator
 import org.jetbrains.skia.Rect as SkiaRect
 
-internal actual suspend fun nativeImageDecodeBitmap(src: String, rasterSize: IntSize?): ImageBitmap? {
+internal actual suspend fun nativeImageDecodeBitmap(
+    src: String,
+    rasterSize: IntSize?,
+): Result<ImageBitmap> {
     return nativeWasmLoadImageBitmap(src, rasterSize = rasterSize)
 }
 
@@ -35,27 +40,53 @@ internal suspend fun nativeWasmLoadImageBitmap(
     src: String,
     rasterSize: IntSize? = null,
     defaultSvgSize: IntSize = IntSize(256, 256),
-): ImageBitmap? {
-    val bytes = nativeWasmFetchBytes(src) ?: return null
-    if (nativeWasmLooksSvg(src, bytes)) {
-        return nativeWasmRenderSvg(bytes, rasterSize, defaultSvgSize)
+): Result<ImageBitmap> {
+    val bytes = nativeWasmFetchBytesResult(src).getOrElse { return Result.failure(it) }
+    return try {
+        val bitmap = if (nativeWasmLooksSvg(src, bytes)) {
+            nativeWasmRenderSvg(bytes, rasterSize, defaultSvgSize)
+        } else {
+            bytes.decodeToImageBitmap()
+        }
+        Result.success(bitmap)
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Throwable) {
+        Result.failure(failure)
     }
-    return runCatching { bytes.decodeToImageBitmap() }.getOrNull()
 }
 
-private suspend fun nativeWasmFetchBytes(src: String): ByteArray? {
-    val blob = nativeWasmFetchBlob(src) ?: return null
-    val buffer = nativeWasmBlobAsArrayBuffer(blob).await()
-    return nativeWasmArrayBufferToByteArray(buffer)
+private suspend fun nativeWasmFetchBytesResult(src: String): Result<ByteArray> {
+    if (!nativeWasmCanFetch(src)) {
+        return Result.failure(IllegalArgumentException("Unsupported Wasm image source: $src"))
+    }
+    return try {
+        val response = window.fetch(src).await()
+        if (!response.ok) {
+            return Result.failure(
+                IllegalStateException("Image request failed with HTTP ${response.status}: $src"),
+            )
+        }
+        val buffer = nativeWasmBlobAsArrayBuffer(response.blob().await()).await()
+        Result.success(nativeWasmArrayBufferToByteArray(buffer))
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (failure: Throwable) {
+        Result.failure(failure)
+    }
 }
 
 private suspend fun nativeWasmFetchBlob(src: String): Blob? {
     if (!nativeWasmCanFetch(src)) return null
-    return runCatching {
+    return try {
         val response = window.fetch(src).await()
         if (!response.ok) return null
         response.blob().await()
-    }.getOrNull()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: Throwable) {
+        null
+    }
 }
 
 private fun nativeWasmCanFetch(src: String): Boolean {
@@ -80,21 +111,27 @@ private fun nativeWasmRenderSvg(
     bytes: ByteArray,
     rasterSize: IntSize?,
     defaultSize: IntSize,
-): ImageBitmap? = runCatching {
+): ImageBitmap {
     val intrinsicSize = nativeWasmReadSvgSize(bytes, defaultSize)
     val svgSize = nativeWasmResolveSvgRasterSize(intrinsicSize, rasterSize)
-    val surface = Surface.makeRasterN32Premul(svgSize.width, svgSize.height)
-    val dom = SVGDOM(Data.makeFromBytes(bytes))
-    dom.root?.apply {
-        width = SVGLength(svgSize.width.toFloat(), SVGLengthUnit.PX)
-        height = SVGLength(svgSize.height.toFloat(), SVGLengthUnit.PX)
-        if (viewBox == null) {
-            viewBox = SkiaRect.makeXYWH(0f, 0f, svgSize.width.toFloat(), svgSize.height.toFloat())
+    return Data.makeFromBytes(bytes).use { data ->
+        SVGDOM(data).use { dom ->
+            Surface.makeRasterN32Premul(svgSize.width, svgSize.height).use { surface ->
+                dom.root?.apply {
+                    width = SVGLength(svgSize.width.toFloat(), SVGLengthUnit.PX)
+                    height = SVGLength(svgSize.height.toFloat(), SVGLengthUnit.PX)
+                    if (viewBox == null) {
+                        viewBox = SkiaRect.makeXYWH(0f, 0f, svgSize.width.toFloat(), svgSize.height.toFloat())
+                    }
+                }
+                dom.render(surface.canvas)
+                surface.makeImageSnapshot().use { snapshot ->
+                    snapshot.toComposeImageBitmap()
+                }
+            }
         }
     }
-    dom.render(surface.canvas)
-    surface.makeImageSnapshot().toComposeImageBitmap()
-}.getOrNull()
+}
 
 private fun nativeWasmResolveSvgRasterSize(
     intrinsicSize: IntSize,

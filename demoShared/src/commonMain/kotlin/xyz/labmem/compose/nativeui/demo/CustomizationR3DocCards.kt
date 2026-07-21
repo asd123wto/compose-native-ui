@@ -32,7 +32,7 @@ private fun r3CustomizationCard(
     return DocDemoCardSpec(
         title = title,
         description = description,
-        code = { code },
+        code = { customizationScopedTokenCode(code) },
         titleKey = "demo.customization.$componentKey.card.title",
         descriptionKey = "demo.customization.$componentKey.card.description",
     ) {
@@ -45,7 +45,7 @@ private fun r3CustomizationCard(
                 "demo.customization.$componentKey.demo.description",
                 fallback = "内置行为先执行，再派发命中 part 和当前区域 root。",
             ),
-            content = { content() },
+            content = { CustomizationScopedTokenDemo { content() } },
         )
     }
 }
