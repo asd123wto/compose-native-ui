@@ -23,13 +23,15 @@ private const val NativeAndroidUploadExtraTitle = "nativeui.upload.title"
 private const val NativeAndroidUploadExtraMultiple = "nativeui.upload.multiple"
 private const val NativeAndroidUploadExtraDirectory = "nativeui.upload.directory"
 private const val NativeAndroidUploadExtraAccept = "nativeui.upload.accept"
+private const val NativeAndroidUploadExtraSaveFileName = "nativeui.upload.save_file_name"
+private const val NativeAndroidUploadExtraInitialDirectory = "nativeui.upload.initial_directory"
 private const val NativeAndroidUploadPickerRequestCode = 0x5550
 private const val NativeAndroidUploadDownloadDirectory = "NativeUI"
 
 private val nativeAndroidUploadNextRequestId = AtomicInteger(2_400)
 private val nativeAndroidUploadPendingCallbacks =
     mutableMapOf<Int, (List<NativeUploadPlatformFile>?) -> Unit>()
-private var nativeAndroidUploadBridge: NativeAndroidUploadBridgeState? = null
+internal var nativeAndroidUploadBridge: NativeAndroidUploadBridgeState? = null
 
 actual class NativeUploadPlatformFile(
     val name: String,
@@ -372,6 +374,8 @@ internal class NativeAndroidUploadBridgeState(
         multiple: Boolean,
         directory: Boolean,
         accept: String?,
+        saveFileName: String? = null,
+        initialDirectory: String? = null,
         onSelected: (List<NativeUploadPlatformFile>?) -> Unit,
     ) {
         val requestId = nativeAndroidUploadRegisterCallback(onSelected)
@@ -381,6 +385,8 @@ internal class NativeAndroidUploadBridgeState(
             putExtra(NativeAndroidUploadExtraMultiple, multiple)
             putExtra(NativeAndroidUploadExtraDirectory, directory)
             putExtra(NativeAndroidUploadExtraAccept, accept)
+            putExtra(NativeAndroidUploadExtraSaveFileName, saveFileName)
+            putExtra(NativeAndroidUploadExtraInitialDirectory, initialDirectory)
         }
         runCatching {
             activity?.get()?.startActivity(intent)
@@ -412,6 +418,8 @@ class NativeUploadPickerActivity : Activity() {
             multiple = intent.getBooleanExtra(NativeAndroidUploadExtraMultiple, false),
             directory = intent.getBooleanExtra(NativeAndroidUploadExtraDirectory, false),
             accept = intent.getStringExtra(NativeAndroidUploadExtraAccept),
+            saveFileName = intent.getStringExtra(NativeAndroidUploadExtraSaveFileName),
+            initialDirectory = intent.getStringExtra(NativeAndroidUploadExtraInitialDirectory),
         )
         runCatching {
             @Suppress("DEPRECATION")
@@ -432,6 +440,7 @@ class NativeUploadPickerActivity : Activity() {
                 resolver = contentResolver,
                 data = data,
                 directory = intent.getBooleanExtra(NativeAndroidUploadExtraDirectory, false),
+                writable = intent.getStringExtra(NativeAndroidUploadExtraSaveFileName) != null,
             )
         } else {
             null
@@ -478,21 +487,29 @@ private fun nativeAndroidUploadCreatePickerIntent(
     multiple: Boolean,
     directory: Boolean,
     accept: String?,
+    saveFileName: String?,
+    initialDirectory: String?,
 ): Intent {
     if (directory) {
         return Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
             putExtra(Intent.EXTRA_TITLE, title)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !initialDirectory.isNullOrBlank()) {
+                putExtra("android.provider.extra.INITIAL_URI", Uri.parse(initialDirectory))
+            }
             addFlags(nativeAndroidUploadReadFlags(directory = true))
         }
     }
     val mimeTypes = nativeAndroidUploadMimeTypes(accept)
-    return Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+    return Intent(if (saveFileName != null) Intent.ACTION_CREATE_DOCUMENT else Intent.ACTION_OPEN_DOCUMENT).apply {
         addCategory(Intent.CATEGORY_OPENABLE)
         type = nativeAndroidUploadPrimaryMimeType(mimeTypes)
-        putExtra(Intent.EXTRA_TITLE, title)
-        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
+        putExtra(Intent.EXTRA_TITLE, saveFileName ?: title)
+        if (saveFileName == null) putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
         if (mimeTypes.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes.toTypedArray())
-        addFlags(nativeAndroidUploadReadFlags(directory = false))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !initialDirectory.isNullOrBlank()) {
+            putExtra("android.provider.extra.INITIAL_URI", Uri.parse(initialDirectory))
+        }
+        addFlags(nativeAndroidUploadReadFlags(directory = false, writable = saveFileName != null))
     }
 }
 
@@ -500,6 +517,7 @@ private fun nativeAndroidUploadReadSelection(
     resolver: ContentResolver,
     data: Intent,
     directory: Boolean,
+    writable: Boolean = false,
 ): List<NativeUploadPlatformFile>? {
     val uris = buildList {
         data.clipData?.let { clip ->
@@ -511,7 +529,9 @@ private fun nativeAndroidUploadReadSelection(
     }
     uris.forEach { uri ->
         runCatching {
-            val flags = nativeAndroidUploadPersistableModeFlags(data.flags)
+            val flags = nativeAndroidUploadPersistableModeFlags(data.flags).let { granted ->
+                if (writable) granted or Intent.FLAG_GRANT_WRITE_URI_PERMISSION else granted
+            }
             if (flags != 0) resolver.takePersistableUriPermission(uri, flags)
         }
     }
@@ -573,9 +593,11 @@ private fun Cursor.nativeAndroidUploadLong(columnName: String): Long? {
     return runCatching { getLong(index) }.getOrNull()
 }
 
-private fun nativeAndroidUploadReadFlags(directory: Boolean): Int {
+private fun nativeAndroidUploadReadFlags(directory: Boolean, writable: Boolean = false): Int {
     val base = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
-    return if (directory) base or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION else base
+    val directoryFlags = if (directory) Intent.FLAG_GRANT_PREFIX_URI_PERMISSION else 0
+    val writeFlags = if (writable) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0
+    return base or directoryFlags or writeFlags
 }
 
 private fun nativeAndroidUploadPersistableModeFlags(flags: Int): Int {

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -13,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.components.*
+import xyz.labmem.compose.nativeui.core.NativeResponsiveMode
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.theme.*
 
@@ -276,11 +278,17 @@ fun DataTablePageAdvanced(onPushMessage: (NativeMessageItem) -> Unit) {
         dataTableCard("rowProps", "自定义行属性", "rowProps 在 Compose 中映射为行 Modifier、整行短点击和右键回调；默认文本仍可拖动选择。", dataTableRowPropsCode()) {
             DataTableRowPropsDemo(onPushMessage)
         },
+        dataTableCard("rowActivation", "行激活与子控件仲裁", "对比普通行点击、selection 与子按钮的 onRowClick / onRowActivation；子控件消费会显式报告 consumedByChild。", dataTableRowActivationCode()) {
+            DataTableRowActivationDemo()
+        },
         dataTableCard("mergeCell", "合并单元格", "通过 titleColSpan、colSpan 和 rowSpan 控制表头与单元格合并。", dataTableMergeCellCode()) {
             DataTableMergeCellDemo()
         },
         dataTableCard("filterSorter", "筛选与排序", "本地数据默认在组件内部完成筛选和排序；remote=true 时只发出状态。", dataTableFilterSorterCode()) {
             DataTableFilterSorterDemo()
+        },
+        dataTableCard("pagination", "完整 Pagination 委托", "Data Table 透传 prefix、suffix、prev、next、goto、label、响应式、展示顺序和强类型 page-size 选项。", dataTablePaginationCode()) {
+            DataTablePaginationDemo()
         },
         dataTableCard("paginationBehavior", "过滤后页面状态", "paginationBehaviorOnFilter 可控制筛选后回首页或保留当前页并夹到最后一页。", dataTablePaginationBehaviorCode()) {
             DataTablePaginationBehaviorDemo()
@@ -510,6 +518,7 @@ private fun DataTablePropsApiSection() {
             dataTableApiRow("props", "onUnstableColumnResize", "onUnstableColumnResize", "(column, width) -> Unit", "null", "拖拽列宽结束时触发。"),
             dataTableApiRow("props", "onLoad", "onLoad", "(T) -> Unit", "null", "异步展开树节点时触发；Compose 侧通过外部状态写回子节点。"),
             dataTableApiRow("props", "onRowClick", "onRowClick", "(T) -> Unit", "null", "短点击数据行任意非独占子控件区域时触发；拖选文本以及 selection/expand 控件不会触发行点击。"),
+            dataTableApiRow("props", "onRowActivation", "onRowActivation", "(NativeDataTableRowActivation<T>) -> Unit", "null", "观察普通行激活和子控件消费，包含稳定 rowKey、rowIndex、sourceColumnKey、consumedByChild 与指针事件。"),
         ),
     )
 }
@@ -539,7 +548,7 @@ private fun DataTableUsageApiSection() {
             dataTableApiRow("usage", "filter", "filterOptions / filter / filterMode", "List / ((Any, T) -> Boolean)? / Or|And", "empty / null / Or", "筛选菜单选项与本地筛选函数；filterMultiple 控制单选或多选，filterMode 控制同列多选为或/与。"),
             dataTableApiRow("usage", "customFilterHooks", "renderFilterIcon / renderFilterMenu / renderSorterIcon", "@Composable lambda", "null", "自定义筛选图标、筛选菜单和排序图标，对应 Naive 的自定义图标 demo。"),
             dataTableApiRow("usage", "renderScopes", "header/filter/sorter scopes", "typed scope", "-", "表头 scope 提供列、排序和筛选值；筛选图标提供 active/show；菜单提供 values/setValues/hide；排序图标提供 order。"),
-            dataTableApiRow("usage", "pagination", "NativeDataTablePagination", "page/pageSize/defaultPageSize/showSizePicker", "-", "Data Table 内部复用 NativePagination；DataTable 只保留与数据切片有关的轻量配置。"),
+            dataTableApiRow("usage", "pagination", "NativeDataTablePagination", "NativePagination 全部公开配置 + layout", "-", "Data Table 完整透传 Pagination 的 slots、响应式、展示顺序、size options、样式与交互；额外提供分页栏对齐、间距、上边距和宽度配置。"),
             dataTableApiRow("usage", "controller", "NativeDataTableController", "clearFilters / filters / clearSorter / page / sort / scrollTo / downloadCsv", "-", "命令式控制器，同时可读取 filters、sorter、sorters 和 page，可滚动表体并返回 CSV 字符串。"),
             dataTableApiRow("usage", "controllerSort", "controller.sort", "(columnKey, order = Ascend)", "-", "只接受普通且声明 sortable 或 sorter 的列；未知、选择、展开和不可排序列为 no-op，null 清除该列排序。"),
             dataTableApiRow("usage", "controllerOwnership", "controller ownership", "one active table", "-", "一个 controller 只绑定一个活动表格；状态变化不会反复拆装 action，释放旧表格只清理自己安装的回调。"),
@@ -756,6 +765,61 @@ private fun DataTableRowPropsDemo(onPushMessage: (NativeMessageItem) -> Unit) {
             )
         },
     )
+}
+
+@Composable
+private fun DataTableRowActivationDemo() {
+    val readyText = dataTableMessage("samples.notTriggered", "尚未触发")
+    val rowClickLabel = dataTableMessage("samples.rowClick", "onRowClick")
+    val rowActivationLabel = dataTableMessage("samples.rowActivation", "onRowActivation")
+    val childActionLabel = dataTableMessage("samples.childAction", "子按钮")
+    var checkedKeys by remember { mutableStateOf(emptySet<Any>()) }
+    var rowClickText by remember(readyText) { mutableStateOf(readyText) }
+    var rowActivationText by remember(readyText) { mutableStateOf(readyText) }
+    var childActionText by remember(readyText) { mutableStateOf(readyText) }
+    val columns = listOf(
+        NativeDataTableColumn<DataTableSong>(
+            key = "selection",
+            type = NativeDataTableColumnType.Selection,
+            width = 48.dp,
+        ),
+    ) + songColumns() + NativeDataTableColumn(
+        key = "actions",
+        title = dataTableMessage("samples.action", "操作"),
+        width = 96.dp,
+        align = NativeDataTableAlign.Center,
+        render = {
+            NativeButton(
+                text = dataTableMessage("samples.play", "播放"),
+                size = NativeSize.Small,
+                onClick = { childActionText = row.title },
+            )
+        },
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("$rowClickLabel: $rowClickText", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+        Text("$rowActivationLabel: $rowActivationText", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+        Text("$childActionLabel: $childActionText", color = NativeThemeDefaults.palette.textMuted, fontSize = 12.sp)
+        NativeDataTable(
+            columns = columns,
+            data = DataTableSongs.take(4),
+            rowKey = { it.id },
+            scrollX = 790.dp,
+            checkedRowKeys = checkedKeys,
+            onUpdateCheckedRowKeys = { keys, _ -> checkedKeys = keys },
+            onRowClick = { row -> rowClickText = "key=${row.id}, ${row.title}" },
+            onRowActivation = { activation ->
+                val window = activation.pointer.positionInWindow
+                rowActivationText = buildString {
+                    append("key=${activation.rowKey}, index=${activation.rowIndex}, column=${activation.sourceColumnKey}")
+                    append(", consumed=${activation.consumedByChild}")
+                    append(", window=")
+                    if (window == null) append("-") else append("${window.x.toInt()},${window.y.toInt()}")
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -1532,7 +1596,7 @@ private fun DataTableAjaxUsageDemo() {
             pageSize = pageSize,
             itemCount = itemCount,
             showSizePicker = true,
-            pageSizes = listOf(10, 20, 30),
+            pageSizes = nativePaginationSizeOptions(10, 20, 30),
             onUpdatePage = { page = it },
             onUpdatePageSize = { next ->
                 pageSize = next
@@ -2155,16 +2219,75 @@ private fun DataTableExpandDemo() {
 
 @Composable
 private fun DataTablePaginationDemo() {
-    NativeDataTable(
-        columns = songColumns(),
-        data = DataTableSongs,
-        rowKey = { it.id },
-        pagination = NativeDataTablePagination(
-            defaultPageSize = 4,
-            showSizePicker = true,
-            pageSizes = listOf(4, 6, 8),
-        ),
-    )
+    val rows = remember {
+        List(48) { index ->
+            val source = DataTableSongs[index % DataTableSongs.size]
+            source.copy(id = index + 1, title = "${source.title} ${index + 1}")
+        }
+    }
+    val perPageText = dataTableMessage("samples.perPage", "条/页")
+    val disabledText = dataTableMessage("samples.disabledOption", "禁用")
+    val rangeText = dataTableMessage("samples.range", "范围")
+    val rowsText = dataTableMessage("samples.rows", "条")
+    val gotoText = dataTableMessage("samples.goto", "跳至")
+    val eventText = dataTableMessage("samples.paginationEvent", "分页事件")
+    var page by remember { mutableIntStateOf(1) }
+    var pageSize by remember { mutableIntStateOf(4) }
+    var pageUpdates by remember { mutableIntStateOf(0) }
+    var pageSizeUpdates by remember { mutableIntStateOf(0) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "$eventText: page=$page ($pageUpdates), pageSize=$pageSize ($pageSizeUpdates)",
+            color = NativeThemeDefaults.palette.textMuted,
+            fontSize = 12.sp,
+        )
+        NativeDataTable(
+            columns = songColumns(),
+            data = rows,
+            rowKey = { it.id },
+            pagination = NativeDataTablePagination(
+                page = page,
+                pageSize = pageSize,
+                showSizePicker = true,
+                pageSizes = listOf(
+                    NativePaginationSizeOption(label = "4 $perPageText", value = 4),
+                    NativePaginationSizeOption(label = "6 $perPageText ($disabledText)", value = 6, disabled = true),
+                    NativePaginationSizeOption(label = "8 $perPageText", value = 8),
+                ),
+                showQuickJumper = true,
+                pageSlot = 5,
+                responsive = NativeResponsiveMode.Auto,
+                displayOrder = listOf(
+                    NativePaginationDisplaySection.SizePicker,
+                    NativePaginationDisplaySection.Pages,
+                    NativePaginationDisplaySection.QuickJumper,
+                ),
+                showQuickJumpDropdown = true,
+                onUpdatePage = {
+                    page = it
+                    pageUpdates += 1
+                },
+                onUpdatePageSize = {
+                    pageSize = it
+                    pageSizeUpdates += 1
+                },
+                prefix = { info -> Text("$rangeText ${info.startIndex + 1}-${info.endIndex + 1}") },
+                suffix = { info -> Text("${info.itemCount} $rowsText") },
+                prev = { Text("<") },
+                next = { Text(">") },
+                goto = { Text(gotoText) },
+                label = { info ->
+                    val label = info.page?.toString() ?: "..."
+                    Text(if (info.active) "[$label]" else label)
+                },
+                alignment = Alignment.CenterHorizontally,
+                spacing = 8.dp,
+                marginTop = 12.dp,
+                fillMaxWidth = true,
+            ),
+        )
+    }
 }
 
 @Composable
@@ -2344,7 +2467,7 @@ private fun DataTableControlledPageDemo() {
             page = page,
             pageSize = pageSize,
             showSizePicker = true,
-            pageSizes = listOf(3, 5, 7),
+            pageSizes = nativePaginationSizeOptions(3, 5, 7),
             onUpdatePage = { page = it },
             onUpdatePageSize = { next ->
                 pageSize = next
@@ -2720,6 +2843,25 @@ private fun dataTableRowPropsCode(): String = """
             NativeDataTableRowProps(
                 backgroundColor = if (row.status == "draft") Color.Yellow.copy(alpha = 0.08f) else null,
                 onClick = { println(row.title) }
+            )
+        }
+    )
+""".trimIndent()
+
+private fun dataTableRowActivationCode(): String = """
+    var checkedKeys by remember { mutableStateOf(emptySet<Any>()) }
+
+    NativeDataTable(
+        columns = listOf(selectionColumn, titleColumn, actionColumn),
+        data = data,
+        rowKey = { it.id },
+        checkedRowKeys = checkedKeys,
+        onUpdateCheckedRowKeys = { keys, _ -> checkedKeys = keys },
+        onRowClick = { row -> println("row click: ${'$'}{row.id}") },
+        onRowActivation = { activation ->
+            println(
+                "key=${'$'}{activation.rowKey}, index=${'$'}{activation.rowIndex}, " +
+                    "column=${'$'}{activation.sourceColumnKey}, consumed=${'$'}{activation.consumedByChild}"
             )
         }
     )
@@ -3189,14 +3331,42 @@ private fun dataTableColumnDraggableCode(): String = """
 """.trimIndent()
 
 private fun dataTablePaginationCode(): String = """
+    var page by remember { mutableStateOf(1) }
+    var pageSize by remember { mutableStateOf(4) }
+
     NativeDataTable(
         columns = columns,
         data = data,
         rowKey = { it.id },
         pagination = NativeDataTablePagination(
-            defaultPageSize = 4,
+            page = page,
+            pageSize = pageSize,
             showSizePicker = true,
-            pageSizes = listOf(4, 6, 8)
+            pageSizes = listOf(
+                NativePaginationSizeOption("4 / page", 4),
+                NativePaginationSizeOption("6 / page (disabled)", 6, disabled = true),
+                NativePaginationSizeOption("8 / page", 8)
+            ),
+            showQuickJumper = true,
+            pageSlot = 5,
+            responsive = NativeResponsiveMode.Auto,
+            displayOrder = listOf(
+                NativePaginationDisplaySection.SizePicker,
+                NativePaginationDisplaySection.Pages,
+                NativePaginationDisplaySection.QuickJumper
+            ),
+            onUpdatePage = { page = it },
+            onUpdatePageSize = { pageSize = it },
+            prefix = { info -> Text("${'$'}{info.startIndex + 1}-${'$'}{info.endIndex + 1}") },
+            suffix = { info -> Text("${'$'}{info.itemCount} rows") },
+            prev = { Text("<") },
+            next = { Text(">") },
+            goto = { Text("Go to") },
+            label = { info -> Text(info.page?.toString() ?: "...") },
+            alignment = Alignment.CenterHorizontally,
+            spacing = 8.dp,
+            marginTop = 12.dp,
+            fillMaxWidth = true
         )
     )
 """.trimIndent()
@@ -3242,7 +3412,7 @@ private fun dataTableControlledPageCode(): String = """
             page = page,
             pageSize = pageSize,
             showSizePicker = true,
-            pageSizes = listOf(3, 5, 7),
+            pageSizes = nativePaginationSizeOptions(3, 5, 7),
             onUpdatePage = { page = it },
             onUpdatePageSize = {
                 pageSize = it

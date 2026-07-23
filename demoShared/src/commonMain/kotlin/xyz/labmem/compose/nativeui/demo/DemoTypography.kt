@@ -18,7 +18,11 @@ internal fun DemoTypography(
     content: @Composable () -> Unit,
 ) {
     val demoFont = rememberDemoFont()
-    val loadedDemoFont = demoFont ?: return
+    if (demoFont == null) {
+        ProvideTextStyle(MaterialTheme.typography.bodyMedium, content)
+        return
+    }
+    val loadedDemoFont = demoFont
     val demoFontFamily = remember(loadedDemoFont) { FontFamily(loadedDemoFont) }
     val baseTypography = MaterialTheme.typography
     val typography = remember(baseTypography, demoFontFamily) {

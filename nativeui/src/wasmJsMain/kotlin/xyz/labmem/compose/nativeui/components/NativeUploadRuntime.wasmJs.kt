@@ -17,6 +17,7 @@ actual class NativeUploadPlatformFile(
     val localPath: String? = null,
     val previewSource: String? = localPath,
     val browserFile: File? = null,
+    val fileSystemHandle: JsAny? = null,
 ) {
     internal var objectUrl: String? = null
     internal var objectUrlRetainCount: Int = 0

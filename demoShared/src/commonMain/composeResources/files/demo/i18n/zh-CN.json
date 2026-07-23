@@ -3801,7 +3801,40 @@
       },
       "upload": {
         "title": "上传 Upload",
-        "subtitle": "如果不在意延迟，我更想用卡车和硬盘。"
+        "subtitle": "如果不在意延迟，我更想用卡车和硬盘。",
+        "fileDialog": {
+          "cardTitle": "独立文件对话框",
+          "cardDescription": "showNativeFileDialog 可独立于 Upload 打开文件、保存路径或目录，并返回明确的选择、取消和错误结果。",
+          "openFiles": "选择多个文件",
+          "cancelled": "已取消"
+        },
+        "requestState": {
+          "cardTitle": "请求句柄与取消状态",
+          "cardDescription": "不选择本机文件也可以验证 Accepted、Rejected、Committing、重试新 token 和旧回调失效。",
+          "start": "启动三项请求",
+          "cancelAccepted": "取消 accepted",
+          "cancelRejected": "取消 rejected",
+          "cancelCommit": "尝试取消 commit",
+          "retry": "重试 accepted",
+          "oldCallback": "发送旧回调",
+          "reset": "重置",
+          "oldCallbackResult": "旧句柄回调结果：",
+          "rejectedMessage": "业务请求仍在使用，暂不允许取消",
+          "commitMessage": "已进入提交阶段，不能取消",
+          "status": {
+            "pending": "待提交",
+            "uploading": "上传中",
+            "committing": "提交中",
+            "error": "错误",
+            "finished": "已完成",
+            "removed": "已移除"
+          },
+          "decision": {
+            "accepted": "Accepted：请求已取消",
+            "rejected": "Rejected：请求继续上传",
+            "committing": "Rejected：提交阶段不可取消"
+          }
+        }
       },
       "image": {
         "title": "图像 Image",
@@ -4000,6 +4033,10 @@
             "title": "自定义行属性",
             "description": "rowProps 在 Compose 中映射为行 Modifier、背景、整行短点击和右键回调；默认文本仍可拖动选择。"
           },
+          "rowActivation": {
+            "title": "行激活与子控件仲裁",
+            "description": "对比普通行点击、selection 与子按钮的 onRowClick / onRowActivation；子控件消费会显式报告 consumedByChild。"
+          },
           "mergeCell": {
             "title": "合并单元格",
             "description": "通过 titleColSpan、colSpan 和 rowSpan 控制表头与单元格合并。"
@@ -4073,8 +4110,8 @@
             "description": "virtualScroll 用于大量行；与 Naive 一样，开启后 rowSpan 不生效。"
           },
           "pagination": {
-            "title": "分页",
-            "description": "Data Table 的分页条复用 NativePagination，分页状态仍通过 NativeDataTablePagination 配置。"
+            "title": "完整 Pagination 委托",
+            "description": "Data Table 透传 prefix、suffix、prev、next、goto、label、响应式、展示顺序和强类型 page-size 选项。"
           },
           "paginationBehavior": {
             "title": "过滤后页面状态",
@@ -4212,6 +4249,7 @@
             "onScroll": "表体滚动时触发。",
             "onUnstableColumnResize": "拖拽列宽结束时触发。",
             "onRowClick": "短点击数据行任意非独占子控件区域时触发；拖选文本以及 selection/expand 控件不会触发行点击。",
+            "onRowActivation": "观察普通行激活和子控件消费，包含稳定 rowKey、rowIndex、sourceColumnKey、consumedByChild 与指针事件。",
             "virtualScrollX": "按横向 viewport 裁剪普通表体列，并保留半屏 overscan 与所有 fixed 列；需为列提供稳定宽度并设置 scrollX。",
             "virtualScrollHeader": "仅在 virtualScrollX=true 时虚拟化表头；开启后按单层叶子列渲染，分组 colSpan/rowSpan 不生效；关闭时仍完整渲染分组表头。",
             "headerHeight": "自定义表头行高；未设置时跟随当前 size 的行高。",
@@ -4243,7 +4281,7 @@
             "customNextSortOrder": "自定义点击表头时排序状态的切换顺序。",
             "sortOrderControlled": "把列标记为受控排序列，用来表达 Naive sortOrder=false 的清空但受控状态。",
             "filter": "筛选菜单选项与本地筛选函数；filterMultiple 控制单选或多选，filterMode 控制同列多选为或/与。",
-            "pagination": "Data Table 内部复用 NativePagination；DataTable 只保留与数据切片有关的轻量配置。",
+            "pagination": "Data Table 完整透传 Pagination 的 slots、响应式、展示顺序、size options、样式与交互；额外提供分页栏对齐、间距、上边距和宽度配置。",
             "controller": "命令式控制器，同时可读取 filters、sorter、sorters 和 page，可滚动表体并返回 CSV 字符串。",
             "controllerSort": "只接受普通且声明 sortable 或 sorter 的列；未知、选择、展开和不可排序列为 no-op，null 清除该列排序。",
             "controllerOwnership": "一个 controller 只绑定一个活动表格；状态变化不会反复拆装 action，释放旧表格只清理自己安装的回调。",
@@ -4275,6 +4313,16 @@
           "openStriped": "开启斑马纹",
           "closeStriped": "关闭斑马纹",
           "clicked": "点击",
+          "notTriggered": "尚未触发",
+          "rowClick": "onRowClick",
+          "rowActivation": "onRowActivation",
+          "childAction": "子按钮",
+          "perPage": "条/页",
+          "disabledOption": "禁用",
+          "range": "范围",
+          "rows": "条",
+          "goto": "跳至",
+          "paginationEvent": "分页事件",
           "sortSongAsc": "歌曲升序",
           "sortYearAsc": "年份升序",
           "sortYearDesc": "年份降序",
@@ -4468,6 +4516,7 @@
             "responsive": "自适应模式；Auto 下中窄宽会隐藏 size picker / quick jumper，compact 宽度进入 simple。",
             "displayOrder": "不同部分的展示顺序。",
             "showQuickJumpDropdown": "是否在页码省略项 hover 时显示可跳转页下拉菜单。",
+            "itemSpacing": "分页前缀、页码、size picker、quick jumper 与后缀之间的间距；null 使用主题 token。",
             "style": "按 root、prefix、item、sizePicker、quickJumper、suffix 公开 part 和页码状态解析局部 Modifier。",
             "interactions": "按分页 item type/page 解析语义交互；页码与 pageSize 更新先执行。",
             "onUpdatePage": "当前页变化时触发。",
@@ -4557,6 +4606,7 @@
       "detail": "后续会补齐组件实现、示例区和 API 参数表。"
     },
     "text": {
+      "0aeb388e": "文件上传状态枚举；Committing 表示不可取消的最终提交阶段。",
       "10278428": "组件实例",
       "12069159": "使用 allowInput 限制输入格式，也可以达到 trim 的效果。",
       "12389452": "验证码长度，根据长度渲染对应个数的输入框。",
@@ -4605,6 +4655,11 @@
       "66570266": "红烧",
       "67496780": "一大堆数据",
       "68163978": "自定义下载文件：{name}",
+      "a2d88990": "每次提交/重试独立的请求句柄；终态和旧 token 的迟到回调返回 false，beginCommit 后取消返回 Rejected。",
+      "e5f9a027": "自定义请求入参。推荐通过 request 句柄提交进度、进入 commit、完成、失败和注册异步取消；旧回调继续兼容。",
+      "5718962e": "异步取消决定；Rejected 保留 Uploading 状态和文件项。",
+      "56b8e9ea": "fileDialog 为 null 时组件复用 NativeFileDialog；只有宿主提供同步兼容选择器时才需要传入 fileDialog。",
+      "5f4d6618": "独立跨平台文件对话框；支持单选、多选、保存和目录，返回元数据句柄且不读取正文。",
       "69519477": "当你想触发一些操作的时候。",
       "70959456": "固钉 Affix",
       "70983379": "NativeLayoutState API",

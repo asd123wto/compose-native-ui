@@ -776,6 +776,7 @@
       }
     },
     "text": {
+      "0aeb388e": "Upload status enum; Committing is the final non-cancellable commit phase.",
       "10046398": "Set `closable` on `n-drawer-content`.",
       "10278428": "Demos",
       "12069159": "Use allowInput to restrict the input format; it can also achieve trimming.",
@@ -818,6 +819,11 @@
       "52140963": "Controlled value, corresponds to size",
       "52288174": "Long text is ellipsized on one line, and the full content is shown in a Tooltip on hover.",
       "53763272": "Limit the maximum number of messages shown at the same time.",
+      "a2d88990": "Each submit/retry receives an independent request handle; late callbacks from terminal or old tokens return false, and cancellation is rejected after beginCommit.",
+      "e5f9a027": "Custom request options. Prefer the request handle for progress, commit, completion, failure, and asynchronous cancellation; legacy callbacks remain compatible.",
+      "5718962e": "Asynchronous cancellation decision; Rejected keeps the file item in Uploading state.",
+      "56b8e9ea": "When fileDialog is null, the component reuses NativeFileDialog; pass fileDialog only for a host-provided synchronous compatibility picker.",
+      "5f4d6618": "Standalone cross-platform file dialog supporting single/multiple open, save, and directory selection; it returns metadata without reading file contents.",
       "55761303": "The input `type` can be set to `'textarea'`.",
       "59586927": "Popover",
       "59860811": "Content wrapped by the mask",
@@ -7824,7 +7830,40 @@
       },
       "upload": {
         "title": "Upload",
-        "subtitle": "If latency is not a concern, I would rather use a truck and hard drives."
+        "subtitle": "If latency is not a concern, I would rather use a truck and hard drives.",
+        "fileDialog": {
+          "cardTitle": "Standalone File Dialog",
+          "cardDescription": "showNativeFileDialog opens files, save targets, or directories independently from Upload and returns explicit selected, cancelled, or error results.",
+          "openFiles": "Select multiple files",
+          "cancelled": "Cancelled"
+        },
+        "requestState": {
+          "cardTitle": "Request Handles And Cancellation",
+          "cardDescription": "Verify Accepted, Rejected, Committing, retry tokens, and rejected stale callbacks without selecting a local file.",
+          "start": "Start three requests",
+          "cancelAccepted": "Cancel accepted",
+          "cancelRejected": "Cancel rejected",
+          "cancelCommit": "Try canceling commit",
+          "retry": "Retry accepted",
+          "oldCallback": "Send stale callback",
+          "reset": "Reset",
+          "oldCallbackResult": "Stale handle results: ",
+          "rejectedMessage": "The business request is still active and rejected cancellation",
+          "commitMessage": "The request is committing and can no longer be canceled",
+          "status": {
+            "pending": "Pending",
+            "uploading": "Uploading",
+            "committing": "Committing",
+            "error": "Error",
+            "finished": "Finished",
+            "removed": "Removed"
+          },
+          "decision": {
+            "accepted": "Accepted: request canceled",
+            "rejected": "Rejected: upload continues",
+            "committing": "Rejected: commit cannot be canceled"
+          }
+        }
       },
       "image": {
         "title": "Image",
@@ -8015,6 +8054,10 @@
             "title": "Custom Row Props",
             "description": "rowProps maps to row Modifier, background, full-row short click and context-menu callbacks in Compose; default text remains drag-selectable."
           },
+          "rowActivation": {
+            "title": "Row Activation and Child Arbitration",
+            "description": "Compare onRowClick and onRowActivation for normal rows, selection controls and child buttons; child consumption is reported explicitly through consumedByChild."
+          },
           "mergeCell": {
             "title": "Merged Cells",
             "description": "Use titleColSpan, colSpan and rowSpan to merge header and body cells."
@@ -8072,8 +8115,8 @@
             "description": "virtualScroll handles large row sets. Like Naive UI, rowSpan is not active when it is enabled."
           },
           "pagination": {
-            "title": "Pagination",
-            "description": "Data Table reuses NativePagination for its pager while keeping NativeDataTablePagination for data slicing state."
+            "title": "Complete Pagination Delegation",
+            "description": "Data Table delegates prefix, suffix, prev, next, goto, label, responsive behavior, display order and typed page-size options."
           },
           "paginationBehavior": {
             "title": "Page State After Filter",
@@ -8239,6 +8282,7 @@
             "onScroll": "Called when the table body scrolls.",
             "onUnstableColumnResize": "Called when a resizable column drag finishes.",
             "onRowClick": "Called by a short click in any non-owning area of a data row; text selection drags and selection or expand controls do not fire the row click.",
+            "onRowActivation": "Observes ordinary row activation and child-control consumption with stable rowKey, rowIndex, sourceColumnKey, consumedByChild and pointer event data.",
             "virtualScrollX": "Clips ordinary body columns to the horizontal viewport, retaining half a viewport of overscan and every fixed column. Give each column a stable width and set scrollX.",
             "virtualScrollHeader": "Virtualizes the header only when virtualScrollX=true. The virtual header renders one leaf row without grouped colSpan/rowSpan; when disabled, the full grouped header remains rendered.",
             "headerHeight": "Custom header row height. When unset, it follows the current size row height.",
@@ -8270,7 +8314,7 @@
             "customNextSortOrder": "Customizes the order cycle when clicking a sortable header.",
             "sortOrderControlled": "Marks a column as controlled for sorting, representing Naive sortOrder=false as cleared but still controlled.",
             "filter": "Filter menu options and local filter predicate; filterMultiple controls single or multiple selection, and filterMode controls OR / AND matching within one column.",
-            "pagination": "Data Table reuses NativePagination internally; DataTable keeps only the lightweight config related to data slicing.",
+            "pagination": "Data Table delegates every Pagination slot, responsive option, display order, size option, style and interaction, plus pager alignment, spacing, top margin and width layout.",
             "controller": "Imperative controller; also exposes filters, sorter, sorters and page, can scroll the body, and returns CSV text.",
             "controllerSort": "Accepts only default columns that declare sortable or sorter. Unknown, selection, expand and non-sortable columns are no-ops; null clears that column sort.",
             "controllerOwnership": "Bind one controller to one active table. State changes do not reinstall actions, and an old table clears only callbacks it installed.",
@@ -8302,6 +8346,16 @@
           "openStriped": "Enable stripes",
           "closeStriped": "Disable stripes",
           "clicked": "Clicked",
+          "notTriggered": "Not triggered",
+          "rowClick": "onRowClick",
+          "rowActivation": "onRowActivation",
+          "childAction": "Child button",
+          "perPage": "per page",
+          "disabledOption": "disabled",
+          "range": "Range",
+          "rows": "rows",
+          "goto": "Go to",
+          "paginationEvent": "Pagination events",
           "sortSongAsc": "Song ascending",
           "sortYearAsc": "Year ascending",
           "sortYearDesc": "Year descending",
@@ -8495,6 +8549,7 @@
             "responsive": "Responsive mode. Auto hides the size picker / quick jumper on medium-narrow widths and uses simple mode on compact widths.",
             "displayOrder": "Display order of sections.",
             "showQuickJumpDropdown": "Whether ellipsis items show a jump-page dropdown on hover.",
+            "itemSpacing": "Spacing between prefix, pages, size picker, quick jumper and suffix; null uses the theme token.",
             "style": "Resolve a local Modifier for root, prefix, item, sizePicker, quickJumper and suffix from pagination state.",
             "interactions": "Resolve semantic interactions by pagination item type/page; page and pageSize updates run first.",
             "onUpdatePage": "Called when current page changes.",

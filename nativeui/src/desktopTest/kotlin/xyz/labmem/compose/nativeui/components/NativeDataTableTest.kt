@@ -76,6 +76,7 @@ class NativeDataTableTest {
     fun rowPropsClickCoversTextAndWhitespaceAcrossTheWholeRow() {
         var rowBounds = Rect.Zero
         var clickCount = 0
+        val activations = mutableListOf<NativeDataTableRowActivation<Row>>()
         val scene = ImageComposeScene(
             width = 600,
             height = 120,
@@ -116,6 +117,7 @@ class NativeDataTableTest {
                             },
                         )
                     },
+                    onRowActivation = activations::add,
                 )
             }
         }
@@ -134,6 +136,10 @@ class NativeDataTableTest {
             }
 
             assertEquals(3, clickCount)
+            assertEquals(3, activations.size)
+            assertTrue(activations.all { !it.consumedByChild && it.sourceColumnKey != null })
+            assertEquals(listOf("name", "name", "score"), activations.map { it.sourceColumnKey })
+            assertTrue(activations.all { it.pointer.positionInWindow != null })
         } finally {
             scene.close()
         }
@@ -203,6 +209,7 @@ class NativeDataTableTest {
         var rowBounds = Rect.Zero
         var rowClickCount = 0
         var selectionUpdateCount = 0
+        val activations = mutableListOf<NativeDataTableRowActivation<Row>>()
         val scene = ImageComposeScene(
             width = 600,
             height = 120,
@@ -239,6 +246,7 @@ class NativeDataTableTest {
                     onUpdateCheckedRowKeys = { keys, _ ->
                         if (rows.first().id in keys) selectionUpdateCount++
                     },
+                    onRowActivation = activations::add,
                 )
             }
         }
@@ -249,6 +257,42 @@ class NativeDataTableTest {
 
             assertEquals(1, selectionUpdateCount)
             assertEquals(0, rowClickCount)
+            assertEquals(1, activations.size)
+            assertTrue(activations.single().consumedByChild)
+            assertEquals("selection", activations.single().sourceColumnKey)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun localPaginationSlotsReceiveTheRealItemCount() {
+        var info: NativePaginationInfo? = null
+        val scene = ImageComposeScene(
+            width = 600,
+            height = 260,
+            density = Density(1f),
+        ) {
+            NativeTheme(darkTheme = false) {
+                NativeDataTable(
+                    modifier = Modifier.width(600.dp),
+                    columns = columns,
+                    data = rows,
+                    rowKey = { it.id },
+                    pagination = NativeDataTablePagination(
+                        defaultPageSize = 3,
+                        prefix = { info = it },
+                    ),
+                )
+            }
+        }
+
+        try {
+            scene.render()
+            assertEquals(4, info?.itemCount)
+            assertEquals(0, info?.startIndex)
+            assertEquals(2, info?.endIndex)
         } finally {
             scene.close()
         }

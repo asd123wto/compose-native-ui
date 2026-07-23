@@ -133,6 +133,56 @@ class DemoBundledI18nTest {
         assertTrue(zhCN.message("demo.pages.dataTable.api.usage.virtualXDifference").contains("首帧"))
         assertTrue(zhCN.message("demo.pages.dataTable.api.usage.rowInteraction").contains("Stylus"))
         assertTrue(enUS.message("demo.pages.dataTable.api.usage.contextMenu").contains("physical pixels"))
+        assertTrue(zhCN.message("demo.pages.dataTable.demos.rowActivation.description").contains("consumedByChild"))
+        assertTrue(enUS.message("demo.pages.dataTable.demos.pagination.description").contains("prefix"))
+        val uploadRequestStateKeys = listOf(
+            "cardTitle",
+            "cardDescription",
+            "start",
+            "cancelAccepted",
+            "cancelRejected",
+            "cancelCommit",
+            "retry",
+            "oldCallback",
+            "reset",
+            "oldCallbackResult",
+            "rejectedMessage",
+            "commitMessage",
+            "status.pending",
+            "status.uploading",
+            "status.committing",
+            "status.error",
+            "status.finished",
+            "status.removed",
+            "decision.accepted",
+            "decision.rejected",
+            "decision.committing",
+        )
+        uploadRequestStateKeys.forEach { suffix ->
+            val key = "demo.pages.upload.requestState.$suffix"
+            assertTrue(zhCN.message(key) != key, "zh-CN is missing $key")
+            assertTrue(enUS.message(key) != key, "en-US is missing $key")
+        }
+        assertTrue(zhCN.message("demo.pages.upload.requestState.cardDescription").contains("旧回调"))
+        assertTrue(enUS.message("demo.pages.upload.requestState.decision.committing").contains("cannot be canceled"))
+        val paginationArgs = mapOf<String, Any?>("startIndex" to 1, "itemCount" to 101)
+        assertEquals(
+            "从第 1 项开始, 共 101 项",
+            zhCN.message("demo.pages.pagination.samples.prefix", args = paginationArgs),
+        )
+        assertEquals(
+            "Starts from item 1, total 101",
+            enUS.message("demo.pages.pagination.samples.prefix", args = paginationArgs),
+        )
+        val paginationSuffixArgs = mapOf<String, Any?>("endIndex" to 10)
+        assertEquals(
+            "从第 10 项结束",
+            zhCN.message("demo.pages.pagination.samples.suffix", args = paginationSuffixArgs),
+        )
+        assertEquals(
+            "Ends at item 10",
+            enUS.message("demo.pages.pagination.samples.suffix", args = paginationSuffixArgs),
+        )
         assertTrue(zhCN.message("demo.pages.dataTable.api.usage.controllerSort").contains("no-op"))
         assertTrue(enUS.message("demo.pages.dataTable.api.usage.controllerOwnership").contains("one active"))
         assertTrue(zhCN.message("demo.pages.dataTable.api.usage.scrollUnits").contains("Lazy index/offset"))

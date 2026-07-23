@@ -62,6 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import xyz.labmem.compose.nativeui.core.LocalNativePlatformInfo
+import xyz.labmem.compose.nativeui.core.NativeResponsiveMode
 import xyz.labmem.compose.nativeui.core.NativeSize
 import xyz.labmem.compose.nativeui.core.nativeOnPointerEvent
 import xyz.labmem.compose.nativeui.theme.NativeDataTableTokens
@@ -375,16 +376,57 @@ data class NativeDataTableFilterOption(
  */
 @Immutable
 data class NativeDataTablePagination(
+    val simple: Boolean = false,
     val page: Int? = null,
     val defaultPage: Int = 1,
     val pageSize: Int? = null,
     val defaultPageSize: Int = 10,
     val pageCount: Int? = null,
     val itemCount: Int? = null,
+    val defaultPageCount: Int = 1,
     val showSizePicker: Boolean = false,
-    val pageSizes: List<Int> = listOf(10, 20, 30, 40),
+    val pageSizes: List<NativePaginationSizeOption> = listOf(NativePaginationSizeOption(value = 10)),
+    val showQuickJumper: Boolean = false,
+    val size: NativeSize = NativeSize.Small,
+    val disabled: Boolean = false,
+    val pageSlot: Int = 9,
+    val responsive: NativeResponsiveMode = NativeResponsiveMode.Auto,
+    val displayOrder: List<NativePaginationDisplaySection> = listOf(
+        NativePaginationDisplaySection.Pages,
+        NativePaginationDisplaySection.SizePicker,
+        NativePaginationDisplaySection.QuickJumper,
+    ),
+    val showQuickJumpDropdown: Boolean = true,
     val onUpdatePage: ((Int) -> Unit)? = null,
     val onUpdatePageSize: ((Int) -> Unit)? = null,
+    val prefix: (@Composable (NativePaginationInfo) -> Unit)? = null,
+    val suffix: (@Composable (NativePaginationInfo) -> Unit)? = null,
+    val prev: (@Composable (NativePaginationInfo) -> Unit)? = null,
+    val next: (@Composable (NativePaginationInfo) -> Unit)? = null,
+    val goto: (@Composable () -> Unit)? = null,
+    val label: (@Composable (NativePaginationLabelInfo) -> Unit)? = null,
+    val style: NativePaginationStyle = NativePaginationStyle(),
+    val interactions: NativePaginationInteractions = NativePaginationInteractions(),
+    val alignment: Alignment.Horizontal = Alignment.End,
+    val spacing: Dp? = null,
+    val marginTop: Dp? = null,
+    val fillMaxWidth: Boolean = true,
+)
+
+/**
+ * 稳定的行激活事件。只有 selection、expand 或调用方子控件消费主按键释放时，
+ * [consumedByChild] 才为 true，且兼容的 `onRowClick` 不会执行。
+ *
+ * @author ltty
+ */
+@Immutable
+data class NativeDataTableRowActivation<T>(
+    val row: T,
+    val rowKey: Any,
+    val rowIndex: Int,
+    val sourceColumnKey: Any?,
+    val consumedByChild: Boolean,
+    val pointer: NativePointerEvent,
 )
 
 /**
@@ -813,6 +855,7 @@ private class NativeDataTableCustomizationContext(
     val loading: Boolean,
     val pressedScope: NativeDataTablePartScope?,
     val onActivate: (NativeDataTablePartScope, (() -> Unit)?, (() -> Unit)?) -> Unit,
+    val onActivateWithEvent: (NativeDataTablePartScope, (() -> Unit)?, (() -> Unit)?, (NativePointerEvent) -> Unit) -> Unit,
     val onFocusChange: (NativeDataTablePartScope, Boolean) -> Unit,
 ) {
     fun isFocused(scope: NativeDataTablePartScope): Boolean = scope in runtime.focusedScopes
@@ -978,6 +1021,7 @@ fun <T> NativeDataTable(
     onUpdateCheckedRowKeysWithMeta: ((Set<Any>, List<T>, NativeDataTableCheckMeta<T>) -> Unit)? = null,
     onUpdateExpandedRowKeys: ((Set<Any>, List<T>) -> Unit)? = null,
     onRowClick: ((T) -> Unit)? = null,
+    onRowActivation: ((NativeDataTableRowActivation<T>) -> Unit)? = null,
     style: NativeDataTableStyle = NativeDataTableStyle(),
     interactions: NativeDataTableInteractions = NativeDataTableInteractions(),
 ) {
@@ -1222,6 +1266,7 @@ fun <T> NativeDataTable(
         ownerScope: NativeDataTablePartScope,
         builtIn: (() -> Unit)?,
         compatibility: (() -> Unit)?,
+        onEvent: ((NativePointerEvent) -> Unit)? = null,
     ) {
         if (!hasCustomization) {
             builtIn?.invoke()
@@ -1245,12 +1290,13 @@ fun <T> NativeDataTable(
             gestureState.longPressFired = false
             return
         }
-        dispatchPartInteraction(
+        val event = dispatchPartInteraction(
             snapshot = snapshot,
             kind = NativeInteractionKind.Click,
             builtIn = builtIn,
             compatibility = compatibility,
         )
+        onEvent?.invoke(event)
         if (!customizationRuntime.isDisabled(snapshot.part) && customizationRuntime.tracker.isDoubleClick(snapshot)) {
             dispatchPartInteraction(snapshot, NativeInteractionKind.DoubleClick)
         }
@@ -1423,6 +1469,9 @@ fun <T> NativeDataTable(
         loading = loading,
         pressedScope = gestureState.pressedScope,
         onActivate = ::performPrimaryClick,
+        onActivateWithEvent = { ownerScope, builtIn, compatibility, onEvent ->
+            performPrimaryClick(ownerScope, builtIn, compatibility, onEvent)
+        },
         onFocusChange = ::updateFocusedScope,
     )
     val rootTargetModifier = nativeDataTablePartTargetModifier(
@@ -1687,6 +1736,7 @@ fun <T> NativeDataTable(
                                 if (finished) onUnstableColumnResize?.invoke(column, width)
                             },
                             onRowClick = onRowClick,
+                            onRowActivation = onRowActivation,
                             customization = customization,
                         )
                         if (loading) {
@@ -1739,6 +1789,7 @@ fun <T> NativeDataTable(
                     currentPage = currentPage,
                     pageCount = pageCount,
                     pageSize = pageSize,
+                    itemCount = paginationItemCount,
                     tokens = tokens,
                     onUpdatePage = ::updatePage,
                     onUpdatePageSize = ::updatePageSize,
@@ -1805,6 +1856,7 @@ private fun <T> NativeDataTableSurface(
     onLoad: ((T) -> Unit)?,
     onColumnResize: (NativeDataTableColumn<T>, Dp, Boolean) -> Unit,
     onRowClick: ((T) -> Unit)?,
+    onRowActivation: ((NativeDataTableRowActivation<T>) -> Unit)?,
     customization: NativeDataTableCustomizationContext,
 ) {
     val rowHeight = minRowHeight ?: tokens.rowHeight(size)
@@ -2018,6 +2070,7 @@ private fun <T> NativeDataTableSurface(
                                 onExpandedChange = onExpandedChange,
                                 onLoad = onLoad,
                                 onRowClick = onRowClick,
+                                onRowActivation = onRowActivation,
                                 customization = customization,
                             )
                         }
@@ -2074,6 +2127,7 @@ private fun <T> NativeDataTableSurface(
                             onExpandedChange = onExpandedChange,
                             onLoad = onLoad,
                             onRowClick = onRowClick,
+                            onRowActivation = onRowActivation,
                             customization = customization,
                         )
                     }
@@ -2798,6 +2852,7 @@ private fun <T> NativeDataTableBodyBlock(
     onExpandedChange: (Set<Any>) -> Unit,
     onLoad: ((T) -> Unit)?,
     onRowClick: ((T) -> Unit)?,
+    onRowActivation: ((NativeDataTableRowActivation<T>) -> Unit)?,
     customization: NativeDataTableCustomizationContext,
 ) {
     val row = displayRow.row
@@ -2850,6 +2905,7 @@ private fun <T> NativeDataTableBodyBlock(
         onExpandedChange = onExpandedChange,
         onLoad = onLoad,
         onRowClick = onRowClick,
+        onRowActivation = onRowActivation,
         customization = customization,
     )
     val expandColumn = columns.firstOrNull { it.column.type == NativeDataTableColumnType.Expand }?.column
@@ -2907,6 +2963,7 @@ private fun <T> NativeDataTableBodyRow(
     onExpandedChange: (Set<Any>) -> Unit,
     onLoad: ((T) -> Unit)?,
     onRowClick: ((T) -> Unit)?,
+    onRowActivation: ((NativeDataTableRowActivation<T>) -> Unit)?,
     customization: NativeDataTableCustomizationContext,
 ) {
     val row = displayRow.row
@@ -2917,7 +2974,8 @@ private fun <T> NativeDataTableBodyRow(
     val interactionSource = remember { MutableInteractionSource() }
     val props = rowProps?.invoke(row, rowIndex)
     val rowClick = props?.onClick ?: onRowClick
-    val clickable = rowClick != null
+    val clickable = rowClick != null || onRowActivation != null
+    var rowBounds by remember { mutableStateOf(IntRect.Zero) }
     val rowPartScope = remember(rowKey, rowIndex) {
         NativeDataTablePartScope(
             part = NativeDataTablePart.Row,
@@ -2925,13 +2983,66 @@ private fun <T> NativeDataTableBodyRow(
             rowIndex = rowIndex,
         )
     }
-    val rowActivation = rememberUpdatedState<() -> Unit> {
-        customization.onActivate(rowPartScope, null, { rowClick?.invoke(row) })
+    fun sourceColumnKeyAt(position: Offset): Any? {
+        var x = 0f
+        columns.forEach { column ->
+            val width = with(density) { column.width.toPx() }
+            if (position.x >= x && position.x < x + width) return column.column.key
+            x += width
+        }
+        return null
+    }
+
+    fun pointerEventAt(position: Offset, button: NativePointerButton = NativePointerButton.Primary): NativePointerEvent {
+        val windowPosition = if (rowBounds != IntRect.Zero) {
+            Offset(rowBounds.left + position.x, rowBounds.top + position.y)
+        } else {
+            null
+        }
+        val targetBounds = if (rowBounds != IntRect.Zero) {
+            Rect(rowBounds.left.toFloat(), rowBounds.top.toFloat(), rowBounds.right.toFloat(), rowBounds.bottom.toFloat())
+        } else {
+            null
+        }
+        return NativePointerEvent(
+            position = position,
+            button = button,
+            modifiers = NativeKeyModifiers(),
+            positionInWindow = windowPosition,
+            targetBoundsInWindow = targetBounds,
+        )
+    }
+
+    fun emitRowActivation(position: Offset, consumedByChild: Boolean, pointer: NativePointerEvent? = null) {
+        onRowActivation?.invoke(
+            NativeDataTableRowActivation(
+                row = row,
+                rowKey = rowKey,
+                rowIndex = rowIndex,
+                sourceColumnKey = sourceColumnKeyAt(position),
+                consumedByChild = consumedByChild,
+                pointer = pointer ?: pointerEventAt(position),
+            ),
+        )
+    }
+
+    val rowActivation = rememberUpdatedState<(Offset) -> Unit> { position ->
+        if (!customization.enabled) {
+            rowClick?.invoke(row)
+            emitRowActivation(position, consumedByChild = false)
+        } else {
+            customization.onActivateWithEvent(
+                rowPartScope,
+                null,
+                { rowClick?.invoke(row) },
+            ) { event ->
+                emitRowActivation(position, consumedByChild = event.isConsumed, pointer = event)
+            }
+        }
     }
     val supportsMouseHover = LocalNativePlatformInfo.current.capabilities.supportsMouseHover
     val hovered = if (supportsMouseHover) interactionSource.collectIsHoveredAsState().value else false
     val pressed = if (clickable) interactionSource.collectIsPressedAsState().value else false
-    var rowBounds by remember { mutableStateOf(IntRect.Zero) }
     val rowBackground by animateColorAsState(
         targetValue = when {
             nativeDataTableRowShowsInteractionFeedback(hovered, pressed) -> tokens.tdColorHover
@@ -3023,12 +3134,14 @@ private fun <T> NativeDataTableBodyRow(
                 if (clickable) {
                     Modifier
                         .pointerHoverIcon(nativeClickablePointerIcon(true))
-                        .nativeDataTableRowClick(interactionSource) {
-                            rowActivation.value()
-                        }
+                        .nativeDataTableRowClick(
+                            interactionSource = interactionSource,
+                            onClick = { position -> rowActivation.value(position) },
+                            onChildConsumed = { position -> emitRowActivation(position, consumedByChild = true) },
+                        )
                         .semantics {
                             onClick {
-                                rowActivation.value()
+                                rowActivation.value(Offset.Zero)
                                 true
                             }
                         }
@@ -3932,6 +4045,7 @@ private fun NativeDataTablePaginationBar(
     currentPage: Int,
     pageCount: Int,
     pageSize: Int,
+    itemCount: Int?,
     tokens: NativeDataTableTokens,
     onUpdatePage: (Int) -> Unit,
     onUpdatePageSize: (Int) -> Unit,
@@ -3942,27 +4056,47 @@ private fun NativeDataTablePaginationBar(
         modifier = Modifier,
         customization = customization,
         scope = NativeDataTablePaginationPartScope,
-        disabled = customization.loading,
+        disabled = customization.loading || pagination.disabled,
         hovered = hovered,
         onHoverChange = { hovered = it },
     )
     Row(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = tokens.paginationMarginTop)
+            .then(if (pagination.fillMaxWidth) Modifier.fillMaxWidth() else Modifier.wrapContentWidth())
+            .padding(top = pagination.marginTop ?: tokens.paginationMarginTop)
             .then(customizationModifier),
-        horizontalArrangement = Arrangement.End,
+        horizontalArrangement = Arrangement.spacedBy(0.dp, pagination.alignment),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NativePagination(
+            simple = pagination.simple,
             page = currentPage,
+            defaultPage = pagination.defaultPage,
+            itemCount = itemCount,
             pageCount = pageCount,
+            defaultPageCount = pagination.defaultPageCount,
             pageSize = pageSize,
+            defaultPageSize = pagination.defaultPageSize,
             showSizePicker = pagination.showSizePicker,
-            pageSizes = pagination.pageSizes.distinct().map { NativePaginationSizeOption(value = it) },
-            size = NativeSize.Small,
+            pageSizes = pagination.pageSizes,
+            showQuickJumper = pagination.showQuickJumper,
+            size = pagination.size,
+            disabled = customization.loading || pagination.disabled,
+            pageSlot = pagination.pageSlot,
+            responsive = pagination.responsive,
+            displayOrder = pagination.displayOrder,
+            showQuickJumpDropdown = pagination.showQuickJumpDropdown,
             onUpdatePage = onUpdatePage,
             onUpdatePageSize = onUpdatePageSize,
+            prefix = pagination.prefix,
+            suffix = pagination.suffix,
+            prev = pagination.prev,
+            next = pagination.next,
+            goto = pagination.goto,
+            label = pagination.label,
+            itemSpacing = pagination.spacing,
+            style = pagination.style,
+            interactions = pagination.interactions,
         )
     }
 }
@@ -4905,7 +5039,8 @@ internal fun nativeDataTableAcceptsRowPress(
 
 private fun Modifier.nativeDataTableRowClick(
     interactionSource: MutableInteractionSource,
-    onClick: () -> Unit,
+    onClick: (Offset) -> Unit,
+    onChildConsumed: (Offset) -> Unit,
 ): Modifier = pointerInput(interactionSource) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -4916,12 +5051,15 @@ private fun Modifier.nativeDataTableRowClick(
         val downAfterChildren = awaitPointerEvent(PointerEventPass.Final)
             .changes
             .firstOrNull { it.id == pointerId }
-        if (downAfterChildren == null || downAfterChildren.isConsumed) return@awaitEachGesture
+            ?: return@awaitEachGesture
+        val downConsumedByChild = downAfterChildren.isConsumed
 
         val press = PressInteraction.Press(downPosition)
-        interactionSource.tryEmit(press)
-        var pressFinished = false
-        var gestureCanceled = false
+        if (!downConsumedByChild) interactionSource.tryEmit(press)
+        var pressFinished = downConsumedByChild
+        var gestureCanceled = downConsumedByChild
+        var childConsumedByChild = downConsumedByChild
+        var movedBeyondSlop = false
 
         try {
             while (true) {
@@ -4934,9 +5072,11 @@ private fun Modifier.nativeDataTableRowClick(
 
                 val released = initialChange.changedToUpIgnoreConsumed() || !initialChange.pressed
                 val movedPastSlop = downPosition.nativeDataTableDistanceTo(initialChange.position) > viewConfiguration.touchSlop
+                movedBeyondSlop = movedBeyondSlop || movedPastSlop
                 val finalEvent = awaitPointerEvent(PointerEventPass.Final)
                 val finalChange = finalEvent.changes.firstOrNull { it.id == pointerId }
-                val childConsumedEvent = finalChange?.isConsumed != false
+                val childConsumedEvent = finalChange?.isConsumed == true
+                childConsumedByChild = childConsumedByChild || childConsumedEvent
 
                 if (!gestureCanceled && (movedPastSlop || (!released && childConsumedEvent))) {
                     interactionSource.tryEmit(PressInteraction.Cancel(press))
@@ -4948,7 +5088,9 @@ private fun Modifier.nativeDataTableRowClick(
                     if (!gestureCanceled && !childConsumedEvent) {
                         interactionSource.tryEmit(PressInteraction.Release(press))
                         pressFinished = true
-                        onClick()
+                        onClick(initialChange.position)
+                    } else if (childConsumedByChild && !movedBeyondSlop) {
+                        onChildConsumed(initialChange.position)
                     }
                     break
                 }

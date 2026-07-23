@@ -14,8 +14,13 @@ private fun paginationDemoDescriptionKey(id: String): String = "demo.pages.pagin
 private fun paginationApiSectionKey(id: String): String = "demo.pages.pagination.apiSections.$id"
 
 @Composable
-private fun paginationMessage(key: String, fallback: String): String =
-    NativeThemeDefaults.locale.demoMessage(key = "demo.pages.pagination.$key", fallback = fallback)
+private fun paginationMessage(
+    key: String,
+    fallback: String,
+): String = NativeThemeDefaults.locale.demoMessage(
+    key = "demo.pages.pagination.$key",
+    fallback = fallback,
+)
 
 private fun paginationApiRow(
     section: String,
@@ -103,6 +108,7 @@ fun PaginationPageAdvanced() {
             paginationApiRow("props", "responsive", "responsive", "NativeResponsiveMode", "Auto", "自适应模式；Auto 下中窄宽会隐藏 size picker / quick jumper，compact 宽度进入 simple。"),
             paginationApiRow("props", "displayOrder", "displayOrder", "List<NativePaginationDisplaySection>", "[Pages, SizePicker, QuickJumper]", "不同部分的展示顺序。"),
             paginationApiRow("props", "showQuickJumpDropdown", "showQuickJumpDropdown", "Boolean", "true", "是否在页码省略项 hover 时显示可跳转页下拉菜单。"),
+            paginationApiRow("props", "itemSpacing", "itemSpacing", "Dp?", "null", "分页前缀、页码、size picker、quick jumper 与后缀之间的间距；null 使用主题 token。"),
             paginationApiRow("props", "style", "style", "NativePaginationStyle", "NativePaginationStyle()", "按 root、prefix、item、sizePicker、quickJumper、suffix 公开 part 和页码状态解析局部 Modifier。"),
             paginationApiRow("props", "interactions", "interactions", "NativePaginationInteractions", "NativePaginationInteractions()", "按分页 item type/page 解析语义交互；页码与 pageSize 更新先执行。"),
         ),
@@ -271,12 +277,22 @@ private fun PaginationPrefixDemo() {
     NativePagination(
         itemCount = 101,
         prefix = { info ->
-            Text(paginationMessage("samples.prefix", "从第 {startIndex} 项开始, 共 {itemCount} 项")
-                .replace("{startIndex}", info.startIndex.toString())
-                .replace("{itemCount}", info.itemCount.toString()))
+            Text(
+                NativeThemeDefaults.locale.demoMessage(
+                    key = "demo.pages.pagination.samples.prefix",
+                    fallback = "从第 {startIndex} 项开始, 共 {itemCount} 项",
+                    args = mapOf("startIndex" to info.startIndex + 1, "itemCount" to info.itemCount),
+                ),
+            )
         },
         suffix = { info ->
-            Text(paginationMessage("samples.suffix", "从第 {endIndex} 项结束").replace("{endIndex}", info.endIndex.toString()))
+            Text(
+                NativeThemeDefaults.locale.demoMessage(
+                    key = "demo.pages.pagination.samples.suffix",
+                    fallback = "从第 {endIndex} 项结束",
+                    args = mapOf("endIndex" to info.endIndex + 1),
+                ),
+            )
         },
     )
 }

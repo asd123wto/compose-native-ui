@@ -177,6 +177,7 @@ fun NativePagination(
     next: (@Composable (NativePaginationInfo) -> Unit)? = null,
     goto: (@Composable () -> Unit)? = null,
     label: (@Composable (NativePaginationLabelInfo) -> Unit)? = null,
+    itemSpacing: Dp? = null,
     style: NativePaginationStyle = NativePaginationStyle(),
     interactions: NativePaginationInteractions = NativePaginationInteractions(),
 ) {
@@ -328,7 +329,9 @@ fun NativePagination(
                 Modifier.wrapContentWidth()
             },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(NativeThemeDefaults.semantic.pagination.itemMargin),
+            horizontalArrangement = Arrangement.spacedBy(
+                itemSpacing ?: NativeThemeDefaults.semantic.pagination.itemMargin,
+            ),
         ) {
             if (prefix != null) {
                 Box(

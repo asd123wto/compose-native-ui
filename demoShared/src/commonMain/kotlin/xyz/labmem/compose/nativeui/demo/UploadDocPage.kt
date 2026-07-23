@@ -160,7 +160,7 @@ fun UploadPageAdvanced(
                         },
                         uploadCard(
                             "平台文件选择",
-                            "fileDialog 为 null 时组件使用平台默认选择桥；只有宿主提供同步选择器时才需要传入 fileDialog。",
+                            "fileDialog 为 null 时组件复用 NativeFileDialog；只有宿主提供同步兼容选择器时才需要传入 fileDialog。",
                             fileDialogUploadCode(),
                         ) {
                             val request = rememberDemoUploadRequest(onPushMessage)
@@ -171,6 +171,74 @@ fun UploadPageAdvanced(
                                 customRequest = request,
                                 onRejected = { rejected -> pushUploadRejectedMessage(onPushMessage, rejected) },
                             )
+                        },
+                        uploadCard(
+                            NativeThemeDefaults.locale.demoMessage(
+                                key = "demo.pages.upload.fileDialog.cardTitle",
+                                fallback = "独立文件对话框",
+                            ),
+                            NativeThemeDefaults.locale.demoMessage(
+                                key = "demo.pages.upload.fileDialog.cardDescription",
+                                fallback = "showNativeFileDialog 可独立于 Upload 打开文件、保存路径或目录，并返回明确的选择、取消和错误结果。",
+                            ),
+                            nativeFileDialogCode(),
+                        ) {
+                            val scope = rememberCoroutineScope()
+                            var resultText by remember { mutableStateOf("") }
+                            val cancelledText = NativeThemeDefaults.locale.demoMessage(
+                                key = "demo.pages.upload.fileDialog.cancelled",
+                                fallback = "已取消",
+                            )
+                            NativeButton(
+                                text = NativeThemeDefaults.locale.demoMessage(
+                                    key = "demo.pages.upload.fileDialog.openFiles",
+                                    fallback = "选择多个文件",
+                                ),
+                                onClick = {
+                                    scope.launch {
+                                        resultText = when (
+                                            val result = showNativeFileDialog(
+                                                NativeFileDialogOptions(
+                                                    mode = NativeFileDialogMode.OpenFiles,
+                                                    title = "NativeUI",
+                                                    filters = listOf(
+                                                        NativeFileDialogFilter(
+                                                            name = "Images",
+                                                            extensions = listOf(".png", ".jpg", ".jpeg"),
+                                                            mimeTypes = listOf("image/*"),
+                                                        ),
+                                                    ),
+                                                ),
+                                            )
+                                        ) {
+                                            is NativeFileDialogResult.Selected -> result.files.joinToString { it.name }
+                                            NativeFileDialogResult.Cancelled -> cancelledText
+                                            is NativeFileDialogResult.Error -> result.error.message
+                                        }
+                                    }
+                                },
+                            )
+                            if (resultText.isNotBlank()) {
+                                Text(
+                                    text = resultText,
+                                    color = NativeThemeDefaults.palette.textMuted,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                        },
+                        uploadCard(
+                            NativeThemeDefaults.locale.demoMessage(
+                                key = "demo.pages.upload.requestState.cardTitle",
+                                fallback = "请求句柄与取消状态",
+                            ),
+                            NativeThemeDefaults.locale.demoMessage(
+                                key = "demo.pages.upload.requestState.cardDescription",
+                                fallback = "不选择本机文件也可以验证 Accepted、Rejected、Committing、重试新 token 和旧回调失效。",
+                            ),
+                            requestStateUploadCode(),
+                        ) {
+                            RequestStateUploadDemo()
                         },
                         uploadCard(
                             "缩略图文件列表",
@@ -339,6 +407,205 @@ private fun uploadCard(
 }
 
 @Composable
+private fun RequestStateUploadDemo() {
+    var generation by remember { mutableIntStateOf(0) }
+    key(generation) {
+        RequestStateUploadScenario(onReset = { generation += 1 })
+    }
+}
+
+@Composable
+private fun RequestStateUploadScenario(onReset: () -> Unit) {
+    val locale = NativeThemeDefaults.locale
+    val scope = rememberCoroutineScope()
+    val controller = rememberNativeUploadController()
+    val handles = remember { mutableStateMapOf<String, NativeUploadRequestHandle>() }
+    val cancelDecisions = remember { mutableStateMapOf<String, String>() }
+    var files by remember { mutableStateOf(requestStateUploadFiles()) }
+    var oldHandle by remember { mutableStateOf<NativeUploadRequestHandle?>(null) }
+    var oldCallbackResult by remember { mutableStateOf<String?>(null) }
+    val request = remember(scope, locale) {
+        { options: NativeUploadCustomRequestOptions ->
+            handles[options.file.id] = options.request
+            if (options.file.id == "accepted" && oldHandle == null) oldHandle = options.request
+            val job = scope.launch {
+                when (options.file.id) {
+                    "accepted" -> {
+                        options.request.progress(NativeUploadTransferProgress(percent = 18))
+                        delay(1400)
+                        options.request.finish()
+                    }
+                    "rejected" -> {
+                        options.request.progress(NativeUploadTransferProgress(percent = 42))
+                        delay(2200)
+                        options.request.finish()
+                    }
+                    else -> {
+                        options.request.progress(NativeUploadTransferProgress(percent = 38))
+                        delay(160)
+                        options.request.beginCommit()
+                        delay(1200)
+                        options.request.finish()
+                    }
+                }
+            }
+            options.request.registerCancel {
+                when (options.file.id) {
+                    "accepted" -> {
+                        job.cancel()
+                        cancelDecisions[options.file.id] = locale.demoMessage(
+                            key = "demo.pages.upload.requestState.decision.accepted",
+                            fallback = "Accepted：请求已取消",
+                        )
+                        NativeUploadCancelDecision.Accepted
+                    }
+                    "rejected" -> {
+                        val message = locale.demoMessage(
+                            key = "demo.pages.upload.requestState.rejectedMessage",
+                            fallback = "业务请求仍在使用，暂不允许取消",
+                        )
+                        cancelDecisions[options.file.id] = locale.demoMessage(
+                            key = "demo.pages.upload.requestState.decision.rejected",
+                            fallback = "Rejected：请求继续上传",
+                        )
+                        NativeUploadCancelDecision.Rejected(message)
+                    }
+                    else -> {
+                        val message = locale.demoMessage(
+                            key = "demo.pages.upload.requestState.commitMessage",
+                            fallback = "已进入提交阶段，不能取消",
+                        )
+                        cancelDecisions[options.file.id] = locale.demoMessage(
+                            key = "demo.pages.upload.requestState.decision.committing",
+                            fallback = "Rejected：提交阶段不可取消",
+                        )
+                        NativeUploadCancelDecision.Rejected(message)
+                    }
+                }
+            }
+        }
+    }
+    val text = { key: String, fallback: String ->
+        locale.demoMessage(key = key, fallback = fallback)
+    }
+    val statusLabel = { status: NativeUploadFileStatus ->
+        when (status) {
+            NativeUploadFileStatus.Pending -> text("demo.pages.upload.requestState.status.pending", "待提交")
+            NativeUploadFileStatus.Uploading -> text("demo.pages.upload.requestState.status.uploading", "上传中")
+            NativeUploadFileStatus.Committing -> text("demo.pages.upload.requestState.status.committing", "提交中")
+            NativeUploadFileStatus.Error -> text("demo.pages.upload.requestState.status.error", "错误")
+            NativeUploadFileStatus.Finished -> text("demo.pages.upload.requestState.status.finished", "已完成")
+            NativeUploadFileStatus.Removed -> text("demo.pages.upload.requestState.status.removed", "已移除")
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            NativeButton(
+                text = text("demo.pages.upload.requestState.start", "启动三项请求"),
+                size = NativeSize.Small,
+                onClick = {
+                    controller.submit(fileId = "accepted")
+                    controller.submit(fileId = "rejected")
+                    controller.submit(fileId = "commit")
+                },
+            )
+            NativeButton(
+                text = text("demo.pages.upload.requestState.cancelAccepted", "取消 accepted"),
+                size = NativeSize.Small,
+                onClick = { controller.cancel(fileId = "accepted") },
+            )
+            NativeButton(
+                text = text("demo.pages.upload.requestState.cancelRejected", "取消 rejected"),
+                size = NativeSize.Small,
+                onClick = { controller.cancel(fileId = "rejected") },
+            )
+            NativeButton(
+                text = text("demo.pages.upload.requestState.cancelCommit", "尝试取消 commit"),
+                size = NativeSize.Small,
+                onClick = {
+                    controller.cancel(fileId = "commit")
+                    cancelDecisions["commit"] = text(
+                        "demo.pages.upload.requestState.decision.committing",
+                        "Rejected：提交阶段不可取消",
+                    )
+                },
+            )
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            NativeButton(
+                text = text("demo.pages.upload.requestState.retry", "重试 accepted"),
+                size = NativeSize.Small,
+                onClick = { controller.submit(fileId = "accepted", retry = true) },
+            )
+            NativeButton(
+                text = text("demo.pages.upload.requestState.oldCallback", "发送旧回调"),
+                size = NativeSize.Small,
+                disabled = oldHandle == null,
+                onClick = {
+                    val handle = oldHandle ?: return@NativeButton
+                    val progress = handle.progress(NativeUploadTransferProgress(percent = 77))
+                    val finish = handle.finish()
+                    oldCallbackResult = "progress=$progress, finish=$finish"
+                },
+            )
+            NativeButton(
+                text = text("demo.pages.upload.requestState.reset", "重置"),
+                size = NativeSize.Small,
+                onClick = onReset,
+            )
+        }
+        NativeUpload(
+            controller = controller,
+            fileList = files,
+            onUpdateFileList = { files = it },
+            defaultUpload = false,
+            showTrigger = false,
+            showCancelButton = false,
+            showRemoveButton = false,
+            showRetryButton = false,
+            customRequest = request,
+        )
+        files.forEach { file ->
+            val handle = handles[file.id]
+            Text(
+                text = buildString {
+                    append(file.name)
+                    append("  ")
+                    append(statusLabel(file.status))
+                    append("  ")
+                    append("${file.percentage ?: 0}%")
+                    if (handle != null) {
+                        append("  token=${handle.token.value.takeLast(8)} active=${handle.active}")
+                    }
+                    cancelDecisions[file.id]?.let { decision -> append("  $decision") }
+                },
+                color = NativeThemeDefaults.palette.textMuted,
+                fontSize = 12.sp,
+            )
+        }
+        if (oldCallbackResult != null) {
+            Text(
+                text = text("demo.pages.upload.requestState.oldCallbackResult", "旧句柄回调结果：") + oldCallbackResult,
+                color = NativeThemeDefaults.palette.textMuted,
+                fontSize = 12.sp,
+            )
+        }
+    }
+}
+
+private fun requestStateUploadFiles(): List<NativeUploadFileInfo> = listOf(
+    NativeUploadFileInfo(id = "accepted", name = "accepted.mock"),
+    NativeUploadFileInfo(id = "rejected", name = "rejected.mock"),
+    NativeUploadFileInfo(id = "commit", name = "commit.mock"),
+)
+
+@Composable
 private fun rememberDemoUploadRequest(
     onPushMessage: (NativeMessageItem) -> Unit,
     onFinishMessage: String = "模拟上传完成：{name}",
@@ -348,18 +615,24 @@ private fun rememberDemoUploadRequest(
     val latestFinishMessage = rememberUpdatedState(onFinishMessage)
     return remember(scope) {
         { options ->
-            scope.launch {
-                for (percent in listOf(20, 48, 76, 100)) {
+            val job = scope.launch {
+                for (percent in listOf(20, 48, 76, 96)) {
                     delay(120)
-                    options.onProgress(percent)
+                    options.request.progress(NativeUploadTransferProgress(percent = percent))
                 }
+                options.request.beginCommit()
+                delay(80)
                 latestMessage.value(
                     NativeMessageItem(
                         type = NativeMessageType.Success,
                         content = demoStaticText(latestFinishMessage.value, mapOf("name" to options.file.name)),
                     ),
                 )
-                options.onFinish()
+                options.request.finish()
+            }
+            options.request.registerCancel {
+                job.cancel()
+                NativeUploadCancelDecision.Accepted
             }
         }
     }
@@ -845,7 +1118,7 @@ private fun uploadEventRows(): List<DocApiRow> {
 private fun uploadTypeRows(): List<DocApiRow> {
     return listOf(
         DocApiRow("NativeUploadFileInfo", "id, name, status, file, url, size, progress...", "-", "文件信息。file 为 NativeUploadPlatformFile?；id 需要稳定唯一；包含路径、大小、修改时间、进度、速度和错误信息。"),
-        DocApiRow("NativeUploadFileStatus", "Pending / Uploading / Error / Finished / Removed", "-", "文件上传状态枚举。"),
+        DocApiRow("NativeUploadFileStatus", "Pending / Uploading / Committing / Error / Finished / Removed", "-", "文件上传状态枚举；Committing 表示不可取消的最终提交阶段。"),
         DocApiRow("NativeUploadListType", "Text / Image / ImageCard", "Text", "文件列表展示类型。"),
         DocApiRow("NativeUploadDuplicatePolicy", "Allow / Ignore / Replace", "Allow", "重复文件处理策略。"),
         DocApiRow("NativeUploadDownloadMode", "Open / SaveAs", "Open", "下载按钮默认行为。"),
@@ -853,8 +1126,11 @@ private fun uploadTypeRows(): List<DocApiRow> {
         DocApiRow("NativeUploadPlatformFile", "expect class", "-", "跨平台文件句柄。Desktop actual 为 java.io.File；Android/Web 为轻量文件引用。"),
         DocApiRow("NativeUploadFileDialog", "(NativeUploadFileDialogOptions) -> List<NativeUploadPlatformFile>?", "-", "自定义同步文件选择接口。返回 null 或空列表表示取消；Android/Web 通常保持 null，使用组件内置异步平台桥。"),
         DocApiRow("nativeUploadDefaultFileDialog", "(NativeUploadFileDialogOptions) -> List<NativeUploadPlatformFile>?", "-", "同步兼容入口。Desktop 打开系统选择器；Android/Web 返回 null，但组件默认触发器会使用异步平台桥。"),
-        DocApiRow("NativeUploadCustomRequestOptions", "file, action, name, method, data, headers, onProgressDetail, registerCancel...", "-", "自定义请求入参。外部完成请求后必须调用 onFinish 或 onError。"),
+        DocApiRow("NativeUploadCustomRequestOptions", "file, request, action, name, method, data, headers...", "-", "自定义请求入参。推荐通过 request 句柄提交进度、进入 commit、完成、失败和注册异步取消；旧回调继续兼容。"),
+        DocApiRow("NativeUploadRequestHandle", "token, active, progress, beginCommit, finish, fail, registerCancel", "-", "每次提交/重试独立的请求句柄；终态和旧 token 的迟到回调返回 false，beginCommit 后取消返回 Rejected。"),
+        DocApiRow("NativeUploadCancelDecision", "Accepted / Rejected(message)", "-", "异步取消决定；Rejected 保留 Uploading 状态和文件项。"),
         DocApiRow("NativeUploadTransferProgress", "transferredBytes, totalBytes, percent, speedBytesPerSecond, etaMillis", "-", "上传进度详情；适合分片上传和大文件进度展示。"),
+        DocApiRow("NativeFileDialog", "options / Selected / Cancelled / Error", "-", "独立跨平台文件对话框；支持单选、多选、保存和目录，返回元数据句柄且不读取正文。"),
         DocApiRow("NativeUploadDownloadRequest", "file, chooseSaveFile, saveLocalFileAs, openFile, openContainingFolder", "-", "平台下载请求入参。Desktop 支持保存、打开和定位；Android bridge 支持保存和打开；Web 支持浏览器打开和下载，Android/Web 不支持打开所在目录。"),
         DocApiRow("NativeUploadRejectedFile", "file, name, reason, message", "-", "被拒绝文件信息。"),
         DocApiRow("NativeUploadController.clear", "() -> Unit", "-", "清空文件列表。"),
@@ -1000,14 +1276,78 @@ private fun fileDialogUploadCode(): String = """
 NativeUpload(
     multiple = true,
     accept = ".png,image/png",
-    // fileDialog 保持 null 时使用平台默认选择桥：
-    // Desktop 打开系统对话框，Android/Web 使用异步平台选择器。
+    // fileDialog 保持 null 时复用 showNativeFileDialog：
+    // Desktop 系统对话框，Android 文档选择器，Web File API。
     // 只有宿主提供同步选择器时才传入 fileDialog。
     onRejected = { rejected ->
         message.warning("已拒绝 ${'$'}{rejected.size} 个文件")
     },
     customRequest = request,
 )
+""".trimIndent()
+
+private fun nativeFileDialogCode(): String = """
+val result = showNativeFileDialog(
+    NativeFileDialogOptions(
+        mode = NativeFileDialogMode.OpenFiles,
+        title = "Select images",
+        filters = listOf(
+            NativeFileDialogFilter(
+                name = "Images",
+                extensions = listOf(".png", ".jpg"),
+                mimeTypes = listOf("image/*"),
+            ),
+        ),
+    ),
+)
+when (result) {
+    is NativeFileDialogResult.Selected -> result.files.forEach { file -> println(file.name) }
+    NativeFileDialogResult.Cancelled -> Unit
+    is NativeFileDialogResult.Error -> println(result.error.message)
+}
+""".trimIndent()
+
+private fun requestStateUploadCode(): String = """
+val controller = rememberNativeUploadController()
+var files by remember {
+    mutableStateOf(
+        listOf(
+            NativeUploadFileInfo(id = "accepted", name = "accepted.mock"),
+            NativeUploadFileInfo(id = "rejected", name = "rejected.mock"),
+            NativeUploadFileInfo(id = "commit", name = "commit.mock"),
+        ),
+    )
+}
+var firstAcceptedHandle by remember { mutableStateOf<NativeUploadRequestHandle?>(null) }
+
+NativeUpload(
+    controller = controller,
+    fileList = files,
+    onUpdateFileList = { files = it },
+    defaultUpload = false,
+    showTrigger = false,
+    customRequest = { options ->
+        if (options.file.id == "accepted" && firstAcceptedHandle == null) {
+            firstAcceptedHandle = options.request
+        }
+        options.request.registerCancel {
+            when (options.file.id) {
+                "accepted" -> NativeUploadCancelDecision.Accepted
+                else -> NativeUploadCancelDecision.Rejected("Request is still committing")
+            }
+        }
+        if (options.file.id == "commit") options.request.beginCommit()
+    },
+)
+
+NativeButton(text = "Start") { controller.submit() }
+NativeButton(text = "Cancel accepted") { controller.cancel(fileId = "accepted") }
+NativeButton(text = "Retry accepted") {
+    controller.submit(fileId = "accepted", retry = true) // creates a new token
+}
+NativeButton(text = "Send stale callback") {
+    check(firstAcceptedHandle?.progress(NativeUploadTransferProgress(percent = 80)) == false)
+}
 """.trimIndent()
 
 private fun imageStyleUploadCode(): String = """
@@ -1056,8 +1396,9 @@ NativeUpload(
     data = mapOf("naive-data" to "cool! naive!"),
     customRequest = { options ->
         // 业务层在这里接入 Ktor、OkHttp 或自己的请求框架。
-        options.onProgress(50)
-        options.onFinish()
+        options.request.progress(NativeUploadTransferProgress(percent = 50))
+        options.request.beginCommit()
+        options.request.finish()
     },
 )
 """.trimIndent()

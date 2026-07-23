@@ -62,9 +62,176 @@ private var NativeUploadIdCounter = 0L
 enum class NativeUploadFileStatus {
     Pending,
     Uploading,
+    Committing,
     Error,
     Finished,
     Removed,
+}
+
+/**
+ * 单次上传提交的稳定身份。每次 submit 或 retry 都会生成新 token。
+ *
+ * @author ltty
+ */
+@Immutable
+data class NativeUploadRequestToken(val value: String)
+
+/**
+ * 业务侧取消请求的决定。拒绝取消时上传继续保持当前状态。
+ *
+ * @author ltty
+ */
+sealed interface NativeUploadCancelDecision {
+    data object Accepted : NativeUploadCancelDecision
+    data class Rejected(val message: String? = null) : NativeUploadCancelDecision
+}
+
+/**
+ * 与单次上传请求绑定的状态句柄。终态或旧 token 的回调会返回 false。
+ *
+ * @author ltty
+ */
+interface NativeUploadRequestHandle {
+    val token: NativeUploadRequestToken
+    val active: Boolean
+
+    fun progress(value: NativeUploadTransferProgress): Boolean
+    fun beginCommit(): Boolean
+    fun finish(): Boolean
+    fun fail(message: String? = null): Boolean
+    fun registerCancel(cancel: suspend () -> NativeUploadCancelDecision)
+}
+
+@OptIn(ExperimentalAtomicApi::class)
+internal class NativeUploadRequestHandleImpl(
+    override val token: NativeUploadRequestToken,
+    private val onProgress: (NativeUploadTransferProgress) -> Unit,
+    private val onBeginCommit: () -> Unit,
+    private val onFinish: () -> Unit,
+    private val onFail: (String?) -> Unit,
+    private val onInvalidated: () -> Unit,
+) : NativeUploadRequestHandle {
+    private enum class Phase { Uploading, Committing, Finished, Failed, Cancelled }
+    private data class State(
+        val phase: Phase = Phase.Uploading,
+        val cancel: (suspend () -> NativeUploadCancelDecision)? = null,
+        val cancellationInProgress: Boolean = false,
+    )
+
+    private val state = AtomicReference(State())
+
+    override val active: Boolean
+        get() = state.load().phase == Phase.Uploading || state.load().phase == Phase.Committing
+
+    override fun progress(value: NativeUploadTransferProgress): Boolean {
+        val current = state.load()
+        if (current.phase != Phase.Uploading && current.phase != Phase.Committing) return false
+        onProgress(value)
+        return true
+    }
+
+    override fun beginCommit(): Boolean {
+        while (true) {
+            val current = state.load()
+            if (current.phase != Phase.Uploading || current.cancellationInProgress) return false
+            val next = current.copy(phase = Phase.Committing)
+            if (state.compareAndSet(current, next)) {
+                onBeginCommit()
+                return true
+            }
+        }
+    }
+
+    override fun finish(): Boolean {
+        while (true) {
+            val current = state.load()
+            if (current.phase != Phase.Uploading && current.phase != Phase.Committing) return false
+            if (state.compareAndSet(current, current.copy(phase = Phase.Finished))) {
+                onFinish()
+                return true
+            }
+        }
+    }
+
+    override fun fail(message: String?): Boolean {
+        while (true) {
+            val current = state.load()
+            if (current.phase != Phase.Uploading && current.phase != Phase.Committing) return false
+            if (state.compareAndSet(current, current.copy(phase = Phase.Failed))) {
+                onFail(message)
+                return true
+            }
+        }
+    }
+
+    override fun registerCancel(cancel: suspend () -> NativeUploadCancelDecision) {
+        while (true) {
+            val current = state.load()
+            if (current.phase != Phase.Uploading || current.cancellationInProgress) return
+            if (current.cancel != null) return
+            if (state.compareAndSet(current, current.copy(cancel = cancel))) return
+        }
+    }
+
+    suspend fun requestCancel(): NativeUploadCancelDecision {
+        var claimed: State? = null
+        while (claimed == null) {
+            val current = state.load()
+            if (current.phase != Phase.Uploading) {
+                return NativeUploadCancelDecision.Rejected("Upload request is no longer cancellable")
+            }
+            if (current.cancellationInProgress) {
+                return NativeUploadCancelDecision.Rejected("Upload cancellation is already in progress")
+            }
+            val next = current.copy(cancellationInProgress = true)
+            if (state.compareAndSet(current, next)) claimed = next
+        }
+        val claimedState = checkNotNull(claimed)
+        val decision = try {
+            claimedState.cancel?.invoke() ?: NativeUploadCancelDecision.Accepted
+        } catch (error: CancellationException) {
+            resetCancellationClaim()
+            throw error
+        } catch (error: Throwable) {
+            NativeUploadCancelDecision.Rejected(error.message)
+        }
+        if (decision is NativeUploadCancelDecision.Rejected) {
+            return if (resetCancellationClaim()) {
+                decision
+            } else {
+                NativeUploadCancelDecision.Rejected("Upload request is no longer cancellable")
+            }
+        }
+        while (true) {
+            val current = state.load()
+            if (current.phase != Phase.Uploading || !current.cancellationInProgress) {
+                return NativeUploadCancelDecision.Rejected("Upload request is no longer cancellable")
+            }
+            if (state.compareAndSet(current, current.copy(phase = Phase.Cancelled, cancellationInProgress = false))) {
+                onInvalidated()
+                return NativeUploadCancelDecision.Accepted
+            }
+        }
+    }
+
+    private fun resetCancellationClaim(): Boolean {
+        while (true) {
+            val current = state.load()
+            if (current.phase != Phase.Uploading || !current.cancellationInProgress) return false
+            if (state.compareAndSet(current, current.copy(cancellationInProgress = false))) return true
+        }
+    }
+
+    fun invalidate() {
+        while (true) {
+            val current = state.load()
+            if (!current.phase.let { it == Phase.Uploading || it == Phase.Committing }) return
+            if (state.compareAndSet(current, current.copy(phase = Phase.Cancelled))) {
+                onInvalidated()
+                return
+            }
+        }
+    }
 }
 
 /**
@@ -151,7 +318,7 @@ data class NativeUploadFileInfo(
     val fullPath: String? = file?.let(::nativeUploadPlatformFullPath),
     val size: Long? = file?.let(::nativeUploadPlatformSize),
     val lastModified: Long? = file?.let(::nativeUploadPlatformLastModified),
-    val percentage: Int? = if (status == NativeUploadFileStatus.Uploading) 0 else null,
+    val percentage: Int? = if (status in setOf(NativeUploadFileStatus.Uploading, NativeUploadFileStatus.Committing)) 0 else null,
     val transferredBytes: Long? = null,
     val speedBytesPerSecond: Long? = null,
     val etaMillis: Long? = null,
@@ -252,6 +419,7 @@ data class NativeUploadRejectedFile(
  */
 data class NativeUploadCustomRequestOptions(
     val file: NativeUploadFileInfo,
+    val request: NativeUploadRequestHandle,
     val action: String?,
     val name: String,
     val method: String,
@@ -265,7 +433,9 @@ data class NativeUploadCustomRequestOptions(
     val onError: () -> Unit,
     val onErrorMessage: (String?) -> Unit = { onError() },
     val registerCancel: (() -> Unit) -> Unit = {},
-)
+) {
+    val requestHandle: NativeUploadRequestHandle get() = request
+}
 
 @OptIn(ExperimentalAtomicApi::class)
 internal class NativeUploadCancelRegistry {
@@ -557,6 +727,7 @@ fun NativeUpload(
     var operationFileList by remember { mutableStateOf<List<NativeUploadFileInfo>?>(null) }
     var activeFileAdditionBatches by remember { mutableIntStateOf(0) }
     val cancelRegistry = remember { NativeUploadCancelRegistry() }
+    val requestHandles = remember { mutableMapOf<String, NativeUploadRequestHandleImpl>() }
     LaunchedEffect(mergedFileList) {
         operationFileList = null
     }
@@ -639,7 +810,7 @@ fun NativeUpload(
 
     fun cancelFile(fileId: String? = null) {
         val targets = if (fileId == null) {
-            (cancelRegistry.ids() + currentList()
+            (requestHandles.keys + cancelRegistry.ids() + currentList()
                 .filter { it.status == NativeUploadFileStatus.Uploading }
                 .map(NativeUploadFileInfo::id))
                 .distinct()
@@ -647,12 +818,22 @@ fun NativeUpload(
             listOf(fileId)
         }
         targets.forEach { id ->
-            cancelRegistry.cancel(id)
-            markFileCanceled(id)
+            val handle = requestHandles[id]
+            if (handle == null) {
+                cancelRegistry.cancel(id)
+                markFileCanceled(id)
+            } else {
+                scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                    if (handle.requestCancel() == NativeUploadCancelDecision.Accepted) {
+                        markFileCanceled(id)
+                    }
+                }
+            }
         }
     }
 
     fun removeFile(nextFile: NativeUploadFileInfo) {
+        requestHandles.remove(nextFile.id)?.invalidate()
         cancelRegistry.cancel(nextFile.id)
         val next = currentList().filterNot { it.id == nextFile.id }
         emitFileList(next, nextFile.copy(status = NativeUploadFileStatus.Removed))
@@ -696,7 +877,7 @@ fun NativeUpload(
     ) {
         if (!cancelRegistry.isCurrent(fileId, callbackIdentity)) return
         val current = currentList().firstOrNull { it.id == fileId } ?: return
-        if (current.status == NativeUploadFileStatus.Removed) return
+        if (current.status !in setOf(NativeUploadFileStatus.Uploading, NativeUploadFileStatus.Committing)) return
         val totalBytes = progress.totalBytes ?: current.size
         val percent = progress.percent ?: if (totalBytes != null && totalBytes > 0 && progress.transferredBytes != null) {
             ((progress.transferredBytes.toDouble() / totalBytes.toDouble()) * 100).toInt()
@@ -705,7 +886,7 @@ fun NativeUpload(
         }
         replaceFile(
             current.copy(
-                status = NativeUploadFileStatus.Uploading,
+                status = current.status,
                 percentage = percent.coerceIn(0, 100),
                 transferredBytes = progress.transferredBytes ?: current.transferredBytes,
                 size = totalBytes ?: current.size,
@@ -725,15 +906,59 @@ fun NativeUpload(
         }
         candidates.forEach { candidate ->
             val requestToken = nativeUploadNextId(prefix = "request")
+            requestHandles.remove(candidate.id)?.invalidate()
             if (!cancelRegistry.start(candidate.id, requestToken)) return@forEach
             val uploading = candidate.copy(status = NativeUploadFileStatus.Uploading, percentage = candidate.percentage ?: 0)
             replaceFile(uploading)
+            val callbackIdentity = NativeUploadCancelRegistry.CallbackIdentity(requestToken)
+            lateinit var requestHandle: NativeUploadRequestHandleImpl
+            requestHandle = NativeUploadRequestHandleImpl(
+                token = NativeUploadRequestToken(requestToken),
+                onProgress = { progress ->
+                    scope.launch {
+                        if (requestHandles[uploading.id] === requestHandle) {
+                            updateProgress(uploading.id, callbackIdentity, progress)
+                        }
+                    }
+                },
+                onBeginCommit = {
+                    scope.launch {
+                        if (requestHandles[uploading.id] === requestHandle) {
+                            currentList().firstOrNull {
+                                it.id == uploading.id && it.status == NativeUploadFileStatus.Uploading
+                            }?.let { current -> replaceFile(current.copy(status = NativeUploadFileStatus.Committing)) }
+                        }
+                    }
+                },
+                onFinish = {
+                    scope.launch {
+                        if (requestHandles[uploading.id] === requestHandle) {
+                            finishFile(uploading.id, callbackIdentity)
+                            requestHandles.remove(uploading.id)
+                        }
+                    }
+                },
+                onFail = { message ->
+                    scope.launch {
+                        if (requestHandles[uploading.id] === requestHandle) {
+                            errorFile(uploading.id, callbackIdentity, message)
+                            requestHandles.remove(uploading.id)
+                        }
+                    }
+                },
+                onInvalidated = {
+                    cancelRegistry.cancel(uploading.id, requestToken)
+                    if (requestHandles[uploading.id] === requestHandle) requestHandles.remove(uploading.id)
+                },
+            )
+            requestHandles[uploading.id] = requestHandle
             val custom = latestCustomRequest.value
             if (custom != null) {
                 try {
                     custom(
                         NativeUploadCustomRequestOptions(
                             file = uploading,
+                            request = requestHandle,
                             action = action,
                             name = name,
                             method = method,
@@ -741,37 +966,11 @@ fun NativeUpload(
                             headers = headers,
                             withCredentials = withCredentials,
                             responseType = responseType,
-                            onProgress = { percent ->
-                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
-                                    scope.launch {
-                                        updateProgress(
-                                            uploading.id,
-                                            identity,
-                                            NativeUploadTransferProgress(percent = percent),
-                                        )
-                                    }
-                                }
-                            },
-                            onProgressDetail = { progress ->
-                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
-                                    scope.launch { updateProgress(uploading.id, identity, progress) }
-                                }
-                            },
-                            onFinish = {
-                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
-                                    scope.launch { finishFile(uploading.id, identity) }
-                                }
-                            },
-                            onError = {
-                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
-                                    scope.launch { errorFile(uploading.id, identity) }
-                                }
-                            },
-                            onErrorMessage = { message ->
-                                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
-                                    scope.launch { errorFile(uploading.id, identity, message) }
-                                }
-                            },
+                            onProgress = { percent -> requestHandle.progress(NativeUploadTransferProgress(percent = percent)) },
+                            onProgressDetail = requestHandle::progress,
+                            onFinish = { requestHandle.finish() },
+                            onError = { requestHandle.fail() },
+                            onErrorMessage = requestHandle::fail,
                             registerCancel = { cancel ->
                                 if (
                                     cancelRegistry.register(uploading.id, requestToken, cancel) ==
@@ -783,23 +982,15 @@ fun NativeUpload(
                         ),
                     )
                 } catch (error: Throwable) {
-                    val canceled = cancelRegistry.cancel(uploading.id, requestToken)
                     if (error is CancellationException) {
-                        if (canceled) markFileCanceled(uploading.id)
+                        requestHandle.invalidate()
+                        markFileCanceled(uploading.id)
                         throw error
                     }
-                    if (canceled) {
-                        applyErrorFile(uploading.id, error.message)
-                    }
+                    requestHandle.fail(error.message)
                 }
             } else {
-                cancelRegistry.callbackIdentity(uploading.id, requestToken)?.let { identity ->
-                    errorFile(
-                        uploading.id,
-                        identity,
-                        locale.t("upload.requestMissing", fallback = "未配置上传请求"),
-                    )
-                }
+                requestHandle.fail(locale.t("upload.requestMissing", fallback = "未配置上传请求"))
             }
         }
     }
@@ -933,13 +1124,28 @@ fun NativeUpload(
         if (customDialog != null) {
             customDialog(options)?.takeIf { it.isNotEmpty() }?.let { addFiles(it, fromDrop = false) }
         } else {
-            nativeUploadChooseFilesAsync(
-                title = options.title,
-                multiple = options.multiple,
-                directory = options.directory,
-                accept = options.accept,
-            ) { selected ->
-                selected?.takeIf { it.isNotEmpty() }?.let { addFiles(it, fromDrop = false) }
+            scope.launch {
+                val result = showNativeFileDialog(
+                    NativeFileDialogOptions(
+                        mode = when {
+                            options.directory -> NativeFileDialogMode.SelectDirectory
+                            options.multiple -> NativeFileDialogMode.OpenFiles
+                            else -> NativeFileDialogMode.OpenFile
+                        },
+                        title = options.title,
+                        filters = options.accept.orEmpty().split(',').mapNotNull { token ->
+                            val value = token.trim()
+                            if (value.isBlank()) null else if (value.startsWith('.')) {
+                                NativeFileDialogFilter(extensions = listOf(value))
+                            } else {
+                                NativeFileDialogFilter(mimeTypes = listOf(value))
+                            }
+                        },
+                    ),
+                )
+                if (result is NativeFileDialogResult.Selected) {
+                    addFiles(result.files.map(NativeFileDialogFile::asUploadPlatformFile), fromDrop = false)
+                }
             }
         }
     }
@@ -976,6 +1182,8 @@ fun NativeUpload(
 
     DisposableEffect(Unit) {
         onDispose {
+            requestHandles.values.toList().forEach(NativeUploadRequestHandleImpl::invalidate)
+            requestHandles.clear()
             cancelRegistry.cancelAllAndClose()
             nativeUploadDistinctByIdentity(trackedPlatformFiles)
                 .forEach(::nativeUploadReleasePlatformFile)
@@ -1127,6 +1335,10 @@ fun NativeUpload(
                             shouldUseThumbnailSource = latestShouldUseThumbnailSource.value,
                             createThumbnailSource = latestCreateThumbnailSource.value,
                             onRemove = { target ->
+                                if (target.status == NativeUploadFileStatus.Uploading) {
+                                    cancelFile(target.id)
+                                    return@NativeUploadFileCard
+                                }
                                 val current = currentList()
                                 val currentIndex = current.indexOfFirst { it.id == target.id }
                                 if (currentIndex >= 0) {
@@ -1177,6 +1389,10 @@ fun NativeUpload(
                             createThumbnailSource = latestCreateThumbnailSource.value,
                             hasCustomPreview = latestOnPreview.value != null,
                             onRemove = { target ->
+                                if (target.status == NativeUploadFileStatus.Uploading) {
+                                    cancelFile(target.id)
+                                    return@NativeUploadFileRow
+                                }
                                 val current = currentList()
                                 val currentIndex = current.indexOfFirst { it.id == target.id }
                                 if (currentIndex >= 0) {
@@ -1502,7 +1718,7 @@ private fun NativeUploadFileRow(
                 ),
             )
         }
-        AnimatedVisibility(visible = file.status == NativeUploadFileStatus.Uploading) {
+        AnimatedVisibility(visible = file.status in setOf(NativeUploadFileStatus.Uploading, NativeUploadFileStatus.Committing)) {
             NativeUploadProgress(
                 percent = file.percentage ?: 0,
                 error = false,
@@ -1608,7 +1824,7 @@ private fun NativeUploadFileCard(
             customization = customization,
         )
         AnimatedVisibility(
-            visible = file.status == NativeUploadFileStatus.Uploading,
+            visible = file.status in setOf(NativeUploadFileStatus.Uploading, NativeUploadFileStatus.Committing),
             modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
             NativeUploadProgress(
@@ -1960,7 +2176,9 @@ private fun nativeUploadNextId(prefix: String = "upload"): String {
 private fun nativeUploadSettleFile(file: NativeUploadFileInfo): NativeUploadFileInfo {
     return file.copy(
         percentage = when (file.status) {
-            NativeUploadFileStatus.Uploading -> file.percentage ?: 0
+            NativeUploadFileStatus.Uploading,
+            NativeUploadFileStatus.Committing,
+            -> file.percentage ?: 0
             NativeUploadFileStatus.Finished -> file.percentage ?: 100
             else -> file.percentage
         },

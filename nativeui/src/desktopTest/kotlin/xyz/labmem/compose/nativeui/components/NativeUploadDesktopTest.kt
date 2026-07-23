@@ -6,10 +6,7 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.CancellationException
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
+import kotlin.test.*
 
 class NativeUploadDesktopTest {
     @OptIn(ExperimentalComposeUiApi::class)
@@ -182,6 +179,90 @@ class NativeUploadDesktopTest {
             assertTrue(firstCanceled)
             assertTrue(duplicateCanceled)
             assertEquals(NativeUploadFileStatus.Error, latest.single().status)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun rejectedAsyncCancellationKeepsTheFileUploading() {
+        val controller = NativeUploadController()
+        val initial = NativeUploadFileInfo(id = "pending", name = "report.pdf")
+        lateinit var request: NativeUploadRequestHandle
+        var latest = listOf(initial)
+        var cancelCount = 0
+        val scene = uploadScene {
+            NativeUpload(
+                modifier = Modifier.fillMaxSize(),
+                defaultFileList = listOf(initial),
+                showTrigger = false,
+                controller = controller,
+                customRequest = { options ->
+                    request = options.request
+                    options.request.registerCancel {
+                        cancelCount += 1
+                        NativeUploadCancelDecision.Rejected("server is committing")
+                    }
+                },
+                onUpdateFileList = { latest = it },
+            )
+        }
+
+        try {
+            scene.render()
+            controller.submit()
+            controller.cancel()
+            repeat(2) { scene.render() }
+
+            assertEquals(1, cancelCount)
+            assertEquals(NativeUploadFileStatus.Uploading, latest.single().status)
+            assertTrue(request.active)
+            assertTrue(request.progress(NativeUploadTransferProgress(percent = 50)))
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun committingRequestRejectsControllerCancellationAndCanFinish() {
+        val controller = NativeUploadController()
+        val initial = NativeUploadFileInfo(id = "pending", name = "report.pdf")
+        lateinit var request: NativeUploadRequestHandle
+        var latest = listOf(initial)
+        var cancelCalled = false
+        val scene = uploadScene {
+            NativeUpload(
+                modifier = Modifier.fillMaxSize(),
+                defaultFileList = listOf(initial),
+                showTrigger = false,
+                controller = controller,
+                customRequest = { options ->
+                    request = options.request
+                    request.registerCancel {
+                        cancelCalled = true
+                        NativeUploadCancelDecision.Accepted
+                    }
+                },
+                onUpdateFileList = { latest = it },
+            )
+        }
+
+        try {
+            scene.render()
+            controller.submit()
+            assertTrue(request.beginCommit())
+            controller.cancel()
+            repeat(2) { scene.render() }
+
+            assertFalse(cancelCalled)
+            assertEquals(NativeUploadFileStatus.Committing, latest.single().status)
+            assertTrue(request.active)
+
+            assertTrue(request.finish())
+            repeat(2) { scene.render() }
+            assertEquals(NativeUploadFileStatus.Finished, latest.single().status)
         } finally {
             scene.close()
         }

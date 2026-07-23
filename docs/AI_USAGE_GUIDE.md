@@ -864,10 +864,9 @@ specific integration is required.
   `NativePaginationSizeOption` models.
 - `NativeUploadFileDialog` is a synchronous function type from
   `NativeUploadFileDialogOptions` to nullable platform files. Pass it through
-  `NativeUpload(fileDialog = ...)` only for a host-owned synchronous picker;
-  `nativeUploadDefaultFileDialog(options)` is Desktop-oriented. Android/Web
-  should use the component's default asynchronous picker or their documented
-  platform bridge.
+  `NativeUpload(fileDialog = ...)` only for a host-owned compatibility picker.
+  New application code should call suspend `showNativeFileDialog(options)`;
+  NativeUpload uses that same implementation when `fileDialog` is null.
 - `LocalNativeRouter` and `LocalNativeButtonContentColor` are advanced
   CompositionLocals. Read them inside their provider tree; do not override
   `LocalNativeButtonContentColor`, because NativeButton manages contrast for
@@ -884,6 +883,10 @@ val pageSizes = nativePaginationSizeOptions(10, 20, 50)
 val customFileDialog: NativeUploadFileDialog = { options ->
     nativeUploadDefaultFileDialog(options)
 }
+
+val selected = showNativeFileDialog(
+    NativeFileDialogOptions(mode = NativeFileDialogMode.OpenFiles),
+)
 ```
 
 ### Coverage Recipes For Less Common Public Entrypoints
@@ -6293,7 +6296,9 @@ NativeTransfer(
   `NativeUploadBeforeUpload`, `NativeUploadRemove`, `NativeUploadFinish`,
   `NativeUploadError`, `NativeUploadRetry`, `NativeUploadTransferProgress`,
   `NativeUploadRejectedFile`, `NativeUploadCustomRequestOptions`,
-  `NativeUploadDownloadRequest`, `NativeUploadFileDialogOptions`,
+  `NativeUploadRequestToken`, `NativeUploadRequestHandle`,
+  `NativeUploadCancelDecision`, `NativeUploadDownloadRequest`,
+  `NativeUploadFileDialogOptions`,
   `NativeUploadPlatformFile`.
 - Enums: `NativeUploadFileStatus`, `NativeUploadListType`,
   `NativeUploadDuplicatePolicy`, `NativeUploadDownloadMode`,
@@ -6311,6 +6316,17 @@ NativeTransfer(
   component will launch Android's document picker asynchronously and return
   `content://`-backed `NativeUploadPlatformFile` items. Do not call the
   synchronous helper directly for Android picking.
+- `showNativeFileDialog(NativeFileDialogOptions)` is the standalone suspend
+  API. Modes are `OpenFile`, `OpenFiles`, `SaveFile(suggestedFileName)` and
+  `SelectDirectory`; results are explicit `Selected`, `Cancelled` or `Error`.
+  Configure filters with `NativeFileDialogFilter`; the explicit result model is
+  `NativeFileDialogResult`, selected metadata is exposed as
+  `NativeFileDialogFile`, and failures use `NativeFileDialogError` with a
+  `NativeFileDialogErrorCode`. Selected values expose metadata without reading
+  file contents. Desktop supports an AWT window owner and recent/initial
+  directories; Android accepts `NativeFileDialogOwner(Context)` or the
+  installed bridge; Wasm uses file input and the File System Access API for
+  save when the browser provides it.
 - Android directory selection uses `ACTION_OPEN_DOCUMENT_TREE` and returns the
   selected tree Uri as one platform file. It does not recursively enumerate
   directory contents like Desktop directory mode.
@@ -6337,6 +6353,14 @@ NativeTransfer(
   them with AWT/`Desktop`; Web/Wasm maps save/open to browser anchor/window
   primitives; Android maps open/save through the installed upload bridge where
   the source is locally readable.
+- In `customRequest`, prefer `options.request` over the compatibility callbacks.
+  Each submit/retry receives a new monotonic token. `progress`, `finish`, and
+  `fail` return false after a terminal transition or when an old request calls
+  back. `beginCommit()` changes the file to `Committing`, keeps the handle
+  active for progress/finish/fail, and rejects cancellation. Register a suspend
+  cancellation decision with `request.registerCancel`; `Rejected` preserves
+  the file and its Uploading state. Accepted cancellation is distinct from
+  removal and leaves the file in Error with the cancellation message.
 
 #### Form
 
@@ -6704,8 +6728,8 @@ controller, summary, summaryPlacement, empty, loadingContent, renderCell,
 renderExpandIcon, rowProps, rowModifier, getCsvCell, getCsvHeader, onLoad,
 onScroll, onUnstableColumnResize, onUpdateSorter, onUpdateSorters,
 onUpdateFilters, onUpdateCheckedRowKeys, onUpdateCheckedRowKeysWithMeta,
-onUpdateExpandedRowKeys, onRowClick, style, interactions)` is the only table
-composable.
+onUpdateExpandedRowKeys, onRowClick, onRowActivation, style, interactions)` is
+the only table composable.
 
 Layout and appearance parameters:
 
@@ -6749,6 +6773,10 @@ State and events:
 - `onUnstableColumnResize(column, width)` fires when a resize drag finishes.
   `onRowClick(row)` is the table-level fallback; a row-specific callback in
   `rowProps` takes priority.
+- `onRowActivation(NativeDataTableRowActivation<T>)` observes both ordinary row
+  activation and a child-owned primary release. It provides row/key/index,
+  `sourceColumnKey`, `consumedByChild`, and the semantic pointer event. Child
+  controls never invoke `onRowClick`.
 
 **v4 anatomy and interactions**
 
@@ -6914,15 +6942,19 @@ val statusColumn = NativeDataTableColumn<JobRow>(
 
 **Pagination**
 
-`NativeDataTablePagination(page, defaultPage, pageSize, defaultPageSize,
-pageCount, itemCount, showSizePicker, pageSizes, onUpdatePage,
-onUpdatePageSize)` is a lightweight bridge to `NativePagination`.
+`NativeDataTablePagination` delegates the full `NativePagination` public API:
+simple/page/pageSize/count state, `NativePaginationSizeOption`, quick jumper,
+size, disabled, pageSlot, responsive mode, display order, quick-jump dropdown,
+all prefix/suffix/prev/next/goto/label slots, style and interactions. It adds
+pagination-bar `alignment`, `spacing`, `marginTop`, and `fillMaxWidth` layout.
 
 - Non-null `page`/`pageSize` are controlled. Defaults seed internal state.
 - In local mode page count is derived from transformed row count and page size.
 - In remote mode `itemCount` takes priority; otherwise explicit `pageCount` is
   used. The caller supplies already-paged data.
 - `paginateSinglePage=false` hides the pagination bar when there is one page.
+- `spacing` maps to Pagination item spacing. Size-picker entries preserve their
+  custom labels and disabled state and are never clearable.
 
 **Selection and tree data**
 
@@ -6955,6 +6987,8 @@ backgroundColor)` customizes one row.
 - Touch, Stylus and Eraser clicks do not depend on mouse button flags. Mouse
   rows accept primary click only. Clicks canceled by child controls or scrolling
   do not fire the row callback.
+- Child controls emit one row activation observation with
+  `consumedByChild=true` on release; drags beyond touch slop emit no activation.
 - Touch-only Android/Web skip hover observation and show the same row feedback
   during press. Desktop and hover-capable Web keep hover feedback.
 - `onContextMenu(NativeDataTableContextMenuScope<T>)` is secondary-click only.

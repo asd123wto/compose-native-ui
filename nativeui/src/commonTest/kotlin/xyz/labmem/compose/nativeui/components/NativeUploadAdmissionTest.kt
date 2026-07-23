@@ -1,6 +1,8 @@
 package xyz.labmem.compose.nativeui.components
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
@@ -150,5 +152,98 @@ class NativeUploadAdmissionTest {
         assertEquals(listOf("file"), registry.ids())
         assertTrue(registry.cancel("file"))
         assertTrue(registry.ids().isEmpty())
+    }
+
+    @Test
+    fun requestHandleRejectsLateUpdatesAfterFinish() {
+        val calls = mutableListOf<String>()
+        val handle = NativeUploadRequestHandleImpl(
+            token = NativeUploadRequestToken("request-1"),
+            onProgress = { calls += "progress:${it.percent}" },
+            onBeginCommit = { calls += "commit" },
+            onFinish = { calls += "finish" },
+            onFail = { calls += "fail:$it" },
+            onInvalidated = { calls += "invalidated" },
+        )
+
+        assertTrue(handle.progress(NativeUploadTransferProgress(percent = 25)))
+        assertTrue(handle.finish())
+        assertFalse(handle.active)
+        assertFalse(handle.progress(NativeUploadTransferProgress(percent = 75)))
+        assertFalse(handle.fail("late"))
+        assertFalse(handle.finish())
+        assertEquals(listOf("progress:25", "finish"), calls)
+    }
+
+    @Test
+    fun committingRequestIsActiveButCannotBeCancelled() = runTest {
+        val calls = mutableListOf<String>()
+        val handle = NativeUploadRequestHandleImpl(
+            token = NativeUploadRequestToken("request-2"),
+            onProgress = { calls += "progress" },
+            onBeginCommit = { calls += "commit" },
+            onFinish = { calls += "finish" },
+            onFail = { calls += "fail" },
+            onInvalidated = { calls += "invalidated" },
+        )
+        handle.registerCancel {
+            calls += "cancel"
+            NativeUploadCancelDecision.Accepted
+        }
+
+        assertTrue(handle.beginCommit())
+        assertTrue(handle.active)
+        assertIs<NativeUploadCancelDecision.Rejected>(handle.requestCancel())
+        assertTrue(handle.progress(NativeUploadTransferProgress(percent = 100)))
+        assertTrue(handle.finish())
+        assertEquals(listOf("commit", "progress", "finish"), calls)
+    }
+
+    @Test
+    fun rejectedCancellationPreservesTheUploadingRequest() = runTest {
+        var progressCount = 0
+        val handle = NativeUploadRequestHandleImpl(
+            token = NativeUploadRequestToken("request-3"),
+            onProgress = { progressCount += 1 },
+            onBeginCommit = {},
+            onFinish = {},
+            onFail = {},
+            onInvalidated = { fail("Rejected cancellation must not invalidate the request") },
+        )
+        handle.registerCancel { NativeUploadCancelDecision.Rejected("server is committing") }
+
+        assertIs<NativeUploadCancelDecision.Rejected>(handle.requestCancel())
+        assertTrue(handle.active)
+        assertTrue(handle.progress(NativeUploadTransferProgress(percent = 50)))
+        assertEquals(1, progressCount)
+    }
+
+    @Test
+    fun concurrentCancellationInvokesTheAsyncHandlerOnlyOnce() = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<NativeUploadCancelDecision>()
+        var cancelCount = 0
+        val handle = NativeUploadRequestHandleImpl(
+            token = NativeUploadRequestToken("request-4"),
+            onProgress = {},
+            onBeginCommit = {},
+            onFinish = {},
+            onFail = {},
+            onInvalidated = { fail("Rejected cancellation must keep the request active") },
+        )
+        handle.registerCancel {
+            cancelCount += 1
+            entered.complete(Unit)
+            release.await()
+        }
+
+        val first = async { handle.requestCancel() }
+        entered.await()
+        assertIs<NativeUploadCancelDecision.Rejected>(handle.requestCancel())
+        release.complete(NativeUploadCancelDecision.Rejected("still uploading"))
+
+        assertIs<NativeUploadCancelDecision.Rejected>(first.await())
+        assertEquals(1, cancelCount)
+        assertTrue(handle.active)
     }
 }
