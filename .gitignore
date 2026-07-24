@@ -52,3 +52,17 @@ bin/
 /.codex_*
 *.vue
 .workbuddy
+
+### Local release archive (not published) ###
+/AGENTS.md
+/docs/COMPONENT_AUDIT_2026-07-04.md
+/docs/COMPONENT_BASELINE_AUDIT_2026-05-22.md
+/docs/DEVELOPMENT_BASELINE.md
+/docs/DEVELOPMENT_MEMORY.md
+/docs/NATIVEUI_0_4_SUPPORT_PROPOSAL.md
+/docs/PUBLISHING.md
+/docs/RELEASE_CHECKLIST_V0_1.md
+/docs/V4_CUSTOMIZATION_SPEC.md
+/docs/V4_DEVELOPMENT_ROADMAP.md
+/docs/V4_MANUAL_VISUAL_ACCEPTANCE.md
+/scripts/generate-demo-font.sh
