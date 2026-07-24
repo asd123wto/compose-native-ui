@@ -1,6 +1,6 @@
 # NativeUI v4 人工目视验收手册
 
-状态：2026-07-24 本机发布验收已记录，跨平台人工验收待外部执行
+状态：2026-07-24 本机发布验收与 Maven Central 发布已记录，跨平台人工验收待外部执行
 更新时间：2026-07-24
 适用范围：V4-R2 Inspector、V4-R7 DevTools/ReorderableList/Painter/Desktop Window、V4-R8 DataTable/Pagination/FileDialog/Upload，以及 v4 改造后的整体视觉回归
 

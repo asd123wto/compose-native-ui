@@ -1,6 +1,6 @@
 # NativeUI v4 开发路线图
 
-状态：`0.4.0` 发布验收通过，正式发布执行中；完整跨平台人工矩阵持续跟踪
+状态：`0.4.0` 已发布到 Maven Central；完整跨平台人工矩阵持续跟踪
 更新时间：2026-07-24
 发布日期：2026-07-24
 规范：`docs/V4_CUSTOMIZATION_SPEC.md`
@@ -198,6 +198,7 @@ nativeui-desktop-window
 - Web production 在 Chromium `1280x720` 实际打开 DataTable 行激活与完整 Pagination、Upload、Image/Painter/preview、Customization、Inspector 和 DevTools 四页；Components、Layout、Compose、Theme 数据可见，Console 无应用 error。`390x844` 页面宽度与视口一致，移动头部和组件搜索可用。
 - Linux 分发版 80-task 构建通过，app image 含五个 `0.4.0` JAR；Debian `nativeui-demo_0.4.0-1_amd64.deb` SHA-256 为 `d86fd0101f74328a6f53574b1a5dcb4b882769b0ea57f8d5fdd46ab6b2cca6df`。分发版约 2.37 秒达到 `rebuilt interactive ready`，托盘安装成功。
 - Web production 的 `webDemo.js` 约 563 KiB、应用 Wasm 约 19.7 MiB、Skiko Wasm 约 8.25 MiB，属于已知包体积风险，不阻断本次功能发布。Compose Canvas 截图接口仍超时；Windows、macOS、Linux X11、Android 真机、Firefox、真实系统文件对话框以及完整深浅色/高 DPI/像素矩阵继续保持 `BLOCKED`，不得外推为全平台人工验收通过。
+- 五模块已在同一 Central Portal deployment `4d0ba446-87da-4a53-827c-3bbc023aeace` 中完成验证并发布，状态为 `PUBLISHED`；五个根 POM 在 Maven Central 均返回 HTTP 200。独立消费者移除 `mavenLocal()` 后 clean 79-task 远程构建通过。Gitee `master` 与 `v0.4.0` 已推送；GitHub 镜像同步因本机缺少 HTTPS 凭据被拒绝，未改写其远端历史。
 
 ## 7. 每批完成定义
 

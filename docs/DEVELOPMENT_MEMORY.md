@@ -2633,3 +2633,10 @@ demo 当前已接入大量页面，包含 Button、Card、Dropdown、Icon、Inpu
 - Linux app image 与 Debian 包的 80-task 构建通过，五个 `0.4.0` JAR 均进入 classpath。Debian `nativeui-demo_0.4.0-1_amd64.deb` SHA-256 为 `d86fd0101f74328a6f53574b1a5dcb4b882769b0ea57f8d5fdd46ab6b2cca6df`；分发版约 2.37 秒达到 interactive ready，托盘安装成功。
 - Web production 当前 `webDemo.js` 约 563 KiB、应用 Wasm 约 19.7 MiB、Skiko Wasm 约 8.25 MiB。这是发布后的性能优化项，不阻断 0.4.0 功能发布；后续应建立稳定的压缩后体积预算，避免只依赖 webpack warning。
 - Windows、macOS、Linux X11、Android 真机、Firefox、真实系统文件对话框和完整深浅色/高 DPI/像素矩阵仍按 `V4_MANUAL_VISUAL_ACCEPTANCE.md` 保持 `BLOCKED`。本机自动/运行门禁足以批准本次版本，但不能把未执行平台写成已验收。
+
+## 2026-07-24 v0.4.0 Maven Central 发布完成
+
+- 五模块在同一次 Gradle `publishToMavenCentral` 调用中上传到 Central Portal deployment `4d0ba446-87da-4a53-827c-3bbc023aeace`；Portal 验证显示 `VALIDATED`、25 个预期 PURL 且无校验错误，随后手动 publish 返回 HTTP 204，最终状态为 `PUBLISHED`。
+- 公开仓库核验：`nativeui`、`nativeui-debug`、`nativeui-desktop-window`、`nativexicons`、`nativetwemoji` 的 `0.4.0` 根 POM 全部返回 HTTP 200。Portal 在 `PUBLISHED` 后查询组件清单会返回 `Deployment components info not found`，但不影响已公开 POM 和制品的可解析性。
+- 独立消费者已移除 `mavenLocal()`，仅保留 `google()` 与 `mavenCentral()`；clean 79-task 远程构建通过 Desktop、Android、Wasm、Wasm production distribution 和 Android APK。Wasm 自动链接 `intl-messageformat:11.2.10`，未在消费者声明；本次 `--refresh-dependencies` 首轮因 GitHub Yarn 下载超时失败，使用已有工具链缓存重跑后成功，失败原因属于外部网络而非发布制品。
+- Gitee `master` 已推进到 `599861db`，annotated `v0.4.0` 已推送；GitHub mirror 的 `master` 是祖先提交，但本机 HTTPS askpass 无凭据，推送被拒绝，未修改 GitHub 远端历史。

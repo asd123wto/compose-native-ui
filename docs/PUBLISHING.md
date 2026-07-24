@@ -6,12 +6,11 @@ Central release process.
 ## Current v0.4.0 Status
 
 `0.4.0` passed the final release gate on `2026-07-24`. It was published to
-Maven Local and verified from an independent Kotlin Multiplatform consumer.
-The release commit and `v0.4.0` tag must be pushed before the Central upload.
-Do not tell downstream users to resolve `0.4.0` from `mavenCentral()` until all
-five root coordinates below are publicly reachable and the remote-only
-consumer verification succeeds. Immediately before the upload, all five
-remote `0.4.0` POM URLs returned 404, so the version was not occupied.
+Maven Local, uploaded as Central Portal deployment
+`4d0ba446-87da-4a53-827c-3bbc023aeace`, and published successfully. All five
+root POMs are publicly reachable, and the remote-only consumer verification
+also succeeds. Immediately before the upload, all five remote `0.4.0` POM URLs
+returned 404, so the version was not occupied.
 
 The earlier `0.3.0` release is publicly reachable for `nativeui`,
 `nativexicons`, and `nativetwemoji`. The optional `nativeui-debug` and
@@ -175,6 +174,12 @@ META-INF/licenses/xyz.labmem.compose/nativeui/LICENSE-APACHE-2.0.txt
 META-INF/licenses/xyz.labmem.compose/nativeui-debug/LICENSE-APACHE-2.0.txt
 ```
 
+After publication, the sibling consumer removed `mavenLocal()` and resolved
+only from `google()` and `mavenCentral()`. A clean 79-task build passed
+Desktop, Android, Wasm, Wasm production distribution and Android APK. The
+Wasm bundle linked the transitive `intl-messageformat:11.2.10` dependency
+without a consumer declaration.
+
 ## Maven Central Release Prerequisites
 
 The Gradle publication configuration does not mean that a version is already
@@ -240,6 +245,10 @@ for artifact in nativeui nativeui-debug nativeui-desktop-window nativexicons nat
     "https://repo.maven.apache.org/maven2/xyz/labmem/compose/${artifact}/0.4.0/${artifact}-0.4.0.pom"
 done
 ```
+
+The `2026-07-24` remote check returned HTTP 200 for all five roots:
+`nativeui`, `nativeui-debug`, `nativeui-desktop-window`, `nativexicons` and
+`nativetwemoji`.
 
 Next, use a fresh external Kotlin Multiplatform consumer with repository
 configuration such as the following. Do not include `mavenLocal()` for this
